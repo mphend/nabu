@@ -15,7 +15,6 @@
 
 
 namespace Json {
-
 void TimeToJson(const cor::Time& t, Json::Value& v)
 {
     if (!t.Valid())
@@ -24,11 +23,19 @@ void TimeToJson(const cor::Time& t, Json::Value& v)
     }
     else
     {
-        struct timespec ts = t.ToTimeSpec();
+        BigTime bt = t.ToBigTime();
         //std::cout << "TimeToJson: "  << ts.tv_sec << ", " << ts.tv_nsec << std::endl;
-        v["sec"] = (int)ts.tv_sec;
-        v["nsec"] = (int)ts.tv_nsec;
+        v["sec"] = Json::Value::Int64(bt.mSeconds);
+        v["asec"] = Json::Value::Int64(bt.mAttoSeconds);
     }
+}
+
+Json::Value
+TimeToJson(const cor::Time& t)
+{
+    Json::Value r;
+    TimeToJson(t, r);
+    return r;
 }
 
 cor::Time TimeFromJson(const Json::Value& v)
@@ -36,11 +43,11 @@ cor::Time TimeFromJson(const Json::Value& v)
     if (v.isMember("invalid"))
         return cor::Time(cor::Time::eInvalid);
 
-    struct timespec t;
-    t.tv_sec = v["sec"].asInt();
-    t.tv_nsec = v["nsec"].asInt();
+    BigTime bt;
+    bt.mSeconds = v["sec"].asInt64();
+    bt.mAttoSeconds = v["asec"].asInt64();
 
-    return cor::Time(t);
+    return cor::Time(bt);
 }
 
 void TimeRangeToJson(const cor::TimeRange& tr, Json::Value& v)
@@ -54,6 +61,14 @@ void TimeRangeToJson(const cor::TimeRange& tr, Json::Value& v)
         TimeToJson(tr.First(), v["first"]);
         TimeToJson(tr.Final(), v["final"]);
     }
+}
+
+Json::Value
+TimeRangeToJson(const cor::TimeRange& tr)
+{
+    Json::Value r;
+    TimeRangeToJson(tr, r);
+    return r;
 }
 
 cor::TimeRange TimeRangeFromJson(const Json::Value& v)

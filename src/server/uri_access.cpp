@@ -4,11 +4,10 @@
 // version of the MIT License.
 // https://www.opensource.org/licenses/MIT
 //
-#include <string.h>
 
-#include <mcor/binary.h>
 #include <mfcgi/exception.h>
 #include <mcor/strutil.h>
+#include <mcor/json_time.h>
 
 #include <nabu/filenamer.h>
 
@@ -17,66 +16,48 @@
 
 namespace nabu {
 
-
 void
-NewAccessHandler::Process(fcgi::Request& request,
-                       const fcgi::KeyedFieldMap& keyedFields,
-                       const fcgi::ParameterMap& parameters)
+AccessCreateIop::Process(fcgi::Request& request,
+                        const fcgi::KeyedFieldMap& keyedFields,
+                        const fcgi::ParameterMap& parameters)
 {
-    std::vector<nabu::MetaKey> columns;
-    cor::TimeRange tr;
+    cor::TimeRange tr = parameters.GetTimeRange("timerange");
+    IterationDirection direction = parameters.GetBool("backwards_iteration") ? eIterateBackwards : eIterateForwards;
 
-    nabu::MetaKey branchPath;
+    std::string accessUuid;
     try {
-        std::string branchPathStr = keyedFields.at("branch_path");
-        if (!cor::IEquals(branchPathStr, "null")) // 'null' means invalid
-            branchPath = branchPathStr;
+        accessUuid = keyedFields.at("access_handle");
     } catch (const cor::Exception&)
     {
-        throw fcgi::Exception(400, "missing branch name");
+        throw fcgi::Exception(400, "missing operation ID");
     }
 
-    DatabasePtr database = GetDatabase(keyedFields);
-
-    tr.First() = parameters.GetTime("start", cor::Time::NegativeInf());
-    tr.Final() = parameters.GetTime("end", cor::Time::PositiveInf());
-    std::string typeS = parameters.GetString("type");
-    const std::string noTag = "";
-    std::string tagName = parameters.GetString("tag", noTag);
-
-    AccessType type;
-    if (cor::IEquals(typeS, "read"))
-        type = eRead;
-    else if (cor::IEquals(typeS, "write"))
-        type = eWrite;
-    else
+    IOAccess ac;
+    try {
+        ac = mAccessCache.Get(accessUuid);
+    } catch (...)
     {
-        throw fcgi::Exception(400, "bad 'type' parameter value %s", typeS.c_str());
+        throw fcgi::Exception(404, "unknown or expired access '%s'", accessUuid.c_str());
     }
 
-    AccessPtr newAccess = database->CreateAccess(branchPath, tr, type, tagName);
-    if (!newAccess)
-        throw fcgi::Exception(404, "no such branch or tag");
+    IOOperationPtr iop = (*ac).CreateIOOperation(tr, direction);
+    mIOPCache.Put(iop->GetHandle().string(), iop, ac->GetHandle().string(), &mAccessCache);
 
-    mAccessCache.Put(newAccess->GetHandle().string(), newAccess, "", NULL, &mIopCache);
-    Json::Value newUuid = newAccess->GetHandle().string();
-
-    bool ready = newAccess->Open(0);
+    Json::Value newUuid = iop->GetHandle().string();
 
     fcgi::Header responseHeader;
-    request.Reply(ready ? 200 : 202, responseHeader, newUuid);
+    request.Reply(200, responseHeader, newUuid);
 }
 
-
 void
-QueryAccessHandler::Process(fcgi::Request& request,
+AccessQuery::Process(fcgi::Request& request,
                          const fcgi::KeyedFieldMap& keyedFields,
                          const fcgi::ParameterMap& parameters)
 {
     std::string accessHandle;
 
     try {
-        accessHandle = keyedFields.at("access_id");
+        accessHandle = keyedFields.at("access_handle");
     } catch (const cor::Exception&)
     {
         throw fcgi::Exception(400, "missing access ID");
@@ -107,13 +88,13 @@ QueryAccessHandler::Process(fcgi::Request& request,
 }
 
 void
-SelectAccessHandler::Process(fcgi::Request& request,
+AccessSelect::Process(fcgi::Request& request,
                             const fcgi::KeyedFieldMap& keyedFields,
                             const fcgi::ParameterMap& parameters)
 {
     std::string iopUuid;
     try {
-        iopUuid = keyedFields.at("access_id");
+        iopUuid = keyedFields.at("access_handle");
     } catch (const cor::Exception&)
     {
         throw fcgi::Exception(400, "missing access ID");
@@ -130,8 +111,7 @@ SelectAccessHandler::Process(fcgi::Request& request,
     nabu::WrittenColumnsMap wcm;
     std::set<MetaKey> columns;
 
-    Json::Value root;
-    request.GetReader().Read(root);
+    Json::Value root = parameters.GetJson("columns");
 
     // parse JSON into selected column set
     std::set<MetaKey> selectColumns;
@@ -154,7 +134,7 @@ SelectAccessHandler::Process(fcgi::Request& request,
     Json::Value v;
     if (r == eComplete)
     {
-        wcm.Render(v);
+        wcm.ToJson(v);
     }
 
     fcgi::Header responseHeader;
@@ -169,13 +149,13 @@ SelectAccessHandler::Process(fcgi::Request& request,
 }
 
 void
-SelectAbortHandler::Process(fcgi::Request& request,
+AccessAbortSelect::Process(fcgi::Request& request,
                              const fcgi::KeyedFieldMap& keyedFields,
                              const fcgi::ParameterMap& parameters)
 {
     std::string iopUuid;
     try {
-        iopUuid = keyedFields.at("access_id");
+        iopUuid = keyedFields.at("access_handle");
     } catch (const cor::Exception&)
     {
         throw fcgi::Exception(400, "missing access ID");
@@ -198,13 +178,87 @@ SelectAbortHandler::Process(fcgi::Request& request,
 }
 
 void
-ExtentsAccessHandler::Process(fcgi::Request& request,
+AccessGetColumns::Process(fcgi::Request& request,
+                 const fcgi::KeyedFieldMap& keyedFields,
+                 const fcgi::ParameterMap& parameters)
+{
+    std::string iopUuid;
+    try {
+        iopUuid = keyedFields.at("access_handle");
+    } catch (const cor::Exception&)
+    {
+        throw fcgi::Exception(400, "missing access ID");
+    }
+
+    IOAccess ac;
+    try {
+        ac = mAccessCache.Get(iopUuid);
+    } catch (const cor::Exception&)
+    {
+        throw fcgi::Exception(404, "unknown or expired access ID");
+    }
+    
+    std::vector<nabu::MetaKey> columns;
+    ac->GetColumns(nabu::MetaKey(), columns);
+
+    Json::Value v;
+    v[(int)0]; // force to empty array type
+    for (int i = 0; i < columns.size(); i++)
+    {
+        v[i] = columns[i].GetLiteral();
+    }
+
+    fcgi::Header responseHeader;
+    request.Reply(200, responseHeader, v);
+}
+
+void
+AccessHasColumn::Process(fcgi::Request& request,
+                 const fcgi::KeyedFieldMap& keyedFields,
+                 const fcgi::ParameterMap& parameters)
+{
+    std::string iopUuid;
+    try {
+        iopUuid = keyedFields.at("access_handle");
+    } catch (const cor::Exception&)
+    {
+        throw fcgi::Exception(400, "missing access ID");
+    }
+
+    IOAccess ac;
+    try {
+        ac = mAccessCache.Get(iopUuid);
+    } catch (const cor::Exception&)
+    {
+        throw fcgi::Exception(404, "unknown or expired access ID");
+    }
+
+    std::string columnString;
+
+    try {
+        columnString = keyedFields.at("column");
+    } catch (const cor::Exception&)
+    {
+        throw fcgi::Exception(400, "missing column name");
+    }
+
+    bool r;
+    {
+        r = ac->HasColumn(columnString);
+    }
+
+    fcgi::Header responseHeader;
+    request.Reply(200, responseHeader, r);
+}
+
+void
+AccessExtents::Process(fcgi::Request& request,
                           const fcgi::KeyedFieldMap& keyedFields,
                           const fcgi::ParameterMap& parameters)
 {
     std::string iopUuid;
     try {
-        iopUuid = keyedFields.at("access_id");
+        iopUuid = keyedFields.at("access_handle");
     } catch (const cor::Exception&)
     {
         throw fcgi::Exception(400, "missing access ID");
@@ -221,8 +275,7 @@ ExtentsAccessHandler::Process(fcgi::Request& request,
     nabu::WrittenColumnsMap wcm;
     std::set<MetaKey> columns;
 
-    Json::Value root;
-    request.GetReader().Read(root);
+    Json::Value root = parameters.GetJson("columns");
 
     // parse JSON into selected column set
     std::set<MetaKey> selectColumns;
@@ -242,7 +295,7 @@ ExtentsAccessHandler::Process(fcgi::Request& request,
     (*ac)->Extents(selectColumns, wcm);
 
     Json::Value v;
-    wcm.Render(v);
+    wcm.ToJson(v);
 
     fcgi::Header responseHeader;
     request.Reply(200, responseHeader, v);
@@ -250,13 +303,13 @@ ExtentsAccessHandler::Process(fcgi::Request& request,
 
 
 void
-TickHandler::Process(fcgi::Request& request,
+AccessTick::Process(fcgi::Request& request,
                              const fcgi::KeyedFieldMap& keyedFields,
                              const fcgi::ParameterMap& parameters)
 {
     std::string accessUuid;
     try {
-        accessUuid = keyedFields.at("access_id");
+        accessUuid = keyedFields.at("access_handle");
     } catch (const cor::Exception&)
     {
         throw fcgi::Exception(400, "missing access ID");
@@ -264,6 +317,7 @@ TickHandler::Process(fcgi::Request& request,
 
     IOAccess ac;
     try {
+        // fetching from the cache itself refreshes the timeout
         ac = mAccessCache.Get(accessUuid);
     } catch (const cor::Exception&)
     {
@@ -275,13 +329,13 @@ TickHandler::Process(fcgi::Request& request,
 }
 
 void
-EnableGCHandler::Process(fcgi::Request& request,
+AccessEnableGC::Process(fcgi::Request& request,
                              const fcgi::KeyedFieldMap& keyedFields,
                              const fcgi::ParameterMap& parameters)
 {
     std::string accessUuid;
     try {
-        accessUuid = keyedFields.at("access_id");
+        accessUuid = keyedFields.at("access_handle");
     } catch (const cor::Exception&)
     {
         throw fcgi::Exception(400, "missing access ID");
@@ -305,14 +359,14 @@ EnableGCHandler::Process(fcgi::Request& request,
 }
 
 void
-CloseAccessHandler::Process(fcgi::Request& request,
+AccessClose::Process(fcgi::Request& request,
                          const fcgi::KeyedFieldMap& keyedFields,
                          const fcgi::ParameterMap& parameters)
 {
     std::string iopUuid;
 
     try {
-        iopUuid = keyedFields.at("access_id");
+        iopUuid = keyedFields.at("access_handle");
     } catch (...)
     {
         throw fcgi::Exception(400, "missing access handle");

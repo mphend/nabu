@@ -1,4 +1,6 @@
 //
+//  main.cpp : nabu utility
+//
 // Copyright notice:
 // Free use is permitted under the guidelines and in accordance with the most current
 // version of the MIT License.
@@ -6,205 +8,174 @@
 //
 
 #include <iostream>
+#include <sstream>
 #include <stdio.h>
 
-#include <mcor/arg_map.h>
+#include <CLI11.hpp>
+
 #include <mcor/mexception.h>
+#include <mcor/json_safe_file.h>
 #include <mcor/strutil.h>
 
 #include <nabu/database_imp.h>
+#include <nabu/config.h>
 #include <nabu_client/database.h>
 #include <nabu_client/iop.h>
 
-void
-Usage()
-{
-    printf("--source  <URL>\n");
-    printf("     set the URL ('file:\\' or 'http:\\') of the source database\n");
-    printf("--dest   <URL>\n");
-    printf("     set the URL ('file:\\' or 'http:\\') of the destination database\n");
-	printf("--db   <database name>\n");
-	printf("     set the name of the database, if more than one exists\n");
-    printf("\n");
-    printf("--clone\n");
-    printf("     make 'dest' a brand-new nabu instance that is a copy of 'source'\n");
-    printf("--pull\n");
-    printf("     pull from source to dest (source is a server)\n");
-    printf("--push\n");
-    printf("     push from source to dest (dest is a server)\n");
-}
+using namespace nabu;
+using namespace CLI;
+
+const std::string localConfigFileName{"/.nabu/localconfig.*.json"};
+
+// returns the root of the current database, or throws if CWD is not
+// within a nabu database
+std::string rootOfCurrentNabu();
+
+// return the remote database as determined by the localconfig.json file
+DatabasePtr getRemoteDatabase();
+// return the local database based on the current working directory
+DatabaseImpPtr getLocalDatabase();
+// get either of the above based on useRemote flag being set or not
+DatabasePtr getEitherDatabase();
+
+// ---- parameters set by command line options
+
+// perform operation on remote, rather than local, database
+bool useRemote = false;
+// explicit URL
+std::string remoteUrl;
+void useRemoteCB() { useRemote = true; }
+// branch for operation
+std::string branchName = MetaKey::MainBranch();
+// column matching glob
+std::string columnGlob;
+// all
+bool all = false;
+// force
+bool force = false;
+void forceCB() { force = true; }
+
+// create a new database with comma (and no space) delimited radix scheme
+void init(const std::vector<std::string>& radix);
+
+// clone a remote database
+// NOTE: 'clone' symbol is already defined in standard library, so avoid it
+namespace Clone {
+	std::string mUrl;
+	std::string mName;
+	void execute();
+};
 
 
-int main(int argc, const char * argv[])
+
+// create a branch
+void branchCreate(const std::vector<std::string>& args);
+// delete a branch
+void branchDelete(const std::string& branch);
+// list all branches
+void branchList();
+
+// create a snapshot
+void tagCreate(const std::vector<std::string>& args);
+// delete a snapshot
+void tagDelete(const std::string& tagName);
+// list all snapshots
+void tagList();
+
+// set sync source
+void setRemote(const std::string& url);
+// pull from remote
+void syncPull();
+// push to remote
+void syncPush();
+
+// get data extents
+void dataExtents();
+
+// delete columns
+void deleteColumns();
+
+int main(int argc, char * argv[])
 {
 	try
 	{
-	    cor::ArgMap argMap;
-	    argMap.Parse(argv, argc);
+		CLI::App app{"nabu command line"};
+		argv = app.ensure_utf8(argv);
 
-	    if (argMap.Find("help"))
-	    {
-	        Usage();
-	        return 0;
-	    }
+		// new database creation
+		app.add_option_function<std::vector<std::string>>("--init", init,
+			"<name> <radix scheme (closest_to_data ... highest)>");
 
-	    cor::Url sourceUrl;
-	    if (argMap.Find("source"))
-	    {
-	        sourceUrl.Set(argMap.Next());
-	    }
-	    else
-	    {
-	        Usage();
-	        return 1;
-	    }
+		// clone a remote database
+		App* cloneApp = app.add_subcommand("clone", "create empty database compatible with remote");
+		cloneApp->add_option("url", Clone::mUrl, "URL of source");
+		cloneApp->add_option("name", Clone::mName, "name of instance")->expected(0, 1);
+		cloneApp->callback(Clone::execute);
 
-	    cor::Url destUrl;
-	    if (argMap.Find("dest"))
-	    {
-	        destUrl.Set(argMap.Next());
-	    }
-	    else
-	    {
-	        Usage();
-	        return 1;
-	    }
+		// set the remote
+		app.add_option_function<std::string>("--set-remote", setRemote, "<URL> set remote URL");
 
-	    std::string instance;
-	    if (argMap.Find("db"))
-	    {
-	        instance = argMap.Next();
-	    }
+		// branch management
+		App* branchApp = app.add_subcommand("branch",
+			"manage data branches");
+		branchApp->add_flag_callback("-r, --remote", useRemoteCB, "operate on remote, rather than local, database");
+	    branchApp->add_option("-u, --url", remoteUrl, "URL of database");
+		branchApp->add_option_function<std::vector<std::string>>("--create", branchCreate,
+			"<path> <origin_branch=main> create a branch");
+		branchApp->add_option_function<std::string>("--delete", branchDelete,
+			"<branch> delete a branch");
+		branchApp->add_flag_callback("--list", branchList,
+			"list branches");
 
-	    enum Cmd { ePull, ePush, eClone } cmd;
+		// tag management
+		App* tagApp = app.add_subcommand("snapshot",
+			"manage data snapshot");
+		tagApp->add_flag_callback("-r, --remote", useRemoteCB, "operate on remote, rather than local, database");
+	    tagApp->add_option("-u, --url", remoteUrl, "URL of database");
+		tagApp->add_option_function<std::vector<std::string>>("--create", tagCreate,
+			"<name> <branch='main'> create a snapshot");
+		tagApp->add_option_function<std::string>("--delete", tagDelete,
+			"<snapshot> delete a snapshot");
+		tagApp->add_flag_callback("--list", tagList,
+			"list snapshots");
 
-	    // must have exactly one command
-	    if (argMap.Find("pull"))
-	        cmd = ePull;
-	    else if (argMap.Find("push"))
-	        cmd = ePush;
-	    else if (argMap.Find("clone"))
-	        cmd = eClone;
-	    else
-	    {
-	        Usage();
-	        return 1;
-	    }
+		// pull
+		App* pull = app.add_subcommand("pull",
+			"pull from remote");
+		pull->add_option("branch", branchName, "branch glob [='main']")->expected(0, 1);
+		pull->add_flag("--all", all, "all branches and tags");
+		pull->callback(syncPull);
 
-	    nabu::DatabaseImpPtr destImp;
-	    nabu::DatabasePtr dest;
-	    if (destUrl.GetProtocol() == cor::Url::eFile)
-	    {
-	        destImp.reset(new nabu::DatabaseImp(destUrl.GetResource()));
-	        if (cmd != eClone)
-	        {
-	            destImp->Initialize();
-	        }
-	        dest = destImp;
-	    }
-	    else if (destUrl.GetProtocol() == cor::Url::eHttp ||
-                  destUrl.GetProtocol() == cor::Url::eHttps)
-	    {
-	        // if no particular instance is given, see if the URL serves only one
-	        // database, in which case it can be assumed as the target
-	        if (instance.empty())
-	        {
-	            std::set<std::string> dbs;
-	            nabu::client::GetDatabases(destUrl + "nabu/v1", dbs);
-	            if (dbs.size() == 1)  // exactly one
-	                instance = *dbs.begin();
-	            else
-	            {
-	                printf("Need to specify a destination database instance (one of the following):\n");
-	                std::set<std::string>::const_iterator i = dbs.begin();
-	                for (; i != dbs.end(); i++)
-	                    printf("   %s\n", i->c_str());
-	                Usage();
-	                return 1;
-	            }
-	            printf("Assuming destination database instance '%s'\n", instance.c_str());
-	        }
+		// push
+		App* push = app.add_subcommand("push",
+			"pull from remote");
+		push->add_option("branch", branchName, "branch glob [='main']")->expected(0, 1);
+		push->add_flag("--all", all, "all branches and tags");
+		push->callback(syncPush);
 
-	        dest.reset(new nabu::client::Database(destUrl + "/nabu/v1", instance));
-	    }
-	    printf(">>> dest is %s\n", dest->GetLiteral().c_str());
+		// data extents
+		App* extents = app.add_subcommand("extents",
+					"show data extents");
+		extents->add_option("columns", columnGlob, "columns with wildcards [=*]")->expected(0, 1);
+		extents->add_flag_callback("-r, --remote", useRemoteCB, "operate on remote, rather than local, database");
+	    extents->add_option("-u, --url", remoteUrl, "URL of database");
+	    extents->add_option("-b, --branch", branchName, "branch [=main]");
+		extents->callback(dataExtents);
 
-	    nabu::DatabaseImpPtr sourceImp;
-	    nabu::DatabasePtr source;
-	    if (sourceUrl.GetProtocol() == cor::Url::eFile)
-	    {
-	        sourceImp.reset(new nabu::DatabaseImp(sourceUrl.GetResource()));
-	        sourceImp->Initialize();
-	        source = sourceImp;
-	    }
-	    else if (sourceUrl.GetProtocol() == cor::Url::eHttp ||
-                  sourceUrl.GetProtocol() == cor::Url::eHttps)
-	    {
-	        // if no particular instance is given, see if the URL serves only one
-	        // database, in which case it can be assumed as the target
-	        if (instance.empty())
-	        {
-	            std::set<std::string> dbs;
-	            nabu::client::GetDatabases(sourceUrl + "nabu/v1", dbs);
-	            if (dbs.size() == 1)  // exactly one
-	                instance = *dbs.begin();
-	            else
-	            {
-	                printf("Need to specify a source database instance (one of the following):\n");
-	                std::set<std::string>::const_iterator i = dbs.begin();
-	                for (; i != dbs.end(); i++)
-	                    printf("   %s\n", i->c_str());
-	                Usage();
-	                return 1;
-	            }
-	            printf("Assuming source database instance '%s'\n", instance.c_str());
-	        }
+	    // delete columns
+	    App* deleteColumnsApp = app.add_subcommand("rmcol",
+                    "delete one or more columns");
+	    deleteColumnsApp->add_option("columns", columnGlob, "columns with wildcards [=*]")->expected(0, 1);
+	    deleteColumnsApp->add_flag_callback("-r, --remote", useRemoteCB, "operate on remote, rather than local, database");
+	    deleteColumnsApp->add_flag_callback("-f, --force", forceCB, "do not prompt for confirmation");
+	    deleteColumnsApp->add_option("-u, --url", remoteUrl, "URL of database");
+	    deleteColumnsApp->add_option("-b, --branch", branchName, "branch [=main]");
+	    deleteColumnsApp->callback(deleteColumns);
 
-	        source.reset(new nabu::client::Database(sourceUrl + "/nabu/v1", instance));
-	    }
-	    printf(">>> source is %s\n", source->GetLiteral().c_str());
-
-	    nabu::CopyStats cs;
-	    if (cmd == eClone)
-	    {
-	        if (!destImp)
-	            throw cor::Exception("Destination of 'clone' must be a local database");
-	        printf("cloning %s -> %s\n", sourceUrl.GetLiteral().c_str(), destUrl.GetLiteral().c_str());
-            cs = destImp->Clone(source);
-        }
-        else if (cmd == ePull)
-        {
-            if (!destImp)
-                throw cor::Exception("Destination of 'pull' must be a local database");
-            printf("pulling %s -> %s\n", source->GetLiteral().c_str(), dest->GetLiteral().c_str());
-            cs = destImp->Pull(source);
-        }
-	    else if (cmd == ePush)
-	    {
-	        if (!sourceImp)
-	            throw cor::Exception("Source of 'push' must be a local database");
-	        printf("pushing %s -> %s\n", sourceUrl.GetLiteral().c_str(), destUrl.GetLiteral().c_str());
-	        cs = sourceImp->Push(dest);
-	    }
-	    printf("%s\n", cs.Print().c_str());
-
-
-	    if (sourceImp)
-	    {
-	        printf("Emptying garbage at %s\n", sourceUrl.GetResource().c_str());
-	        sourceImp->GetGarbage().EmptyAllInteractive();
-	    }
-
-
-	    if (destImp)
-	    {
-	        printf("Emptying garbage at %s\n", destUrl.GetResource().c_str());
-	        destImp->GetGarbage().EmptyAllInteractive();
-	    }
-
+		CLI11_PARSE(app, argc, argv);
 
     } catch (const cor::Exception& err) {
-        std::cout << "cor Error: " << err.what() << std::endl;
+        std::cout << err.what() << std::endl;
     } catch (const std::exception& err) {
         std::cout << "std Error: " << err.what() << std::endl;
     }
@@ -212,3 +183,365 @@ int main(int argc, const char * argv[])
     return 0;
 }
 
+std::string rootOfCurrentNabu()
+{
+    std::string root;
+    bool valid = false;
+    try {
+        std::vector<std::string> pathComponents;
+        cor::File::CanonicalPath(cor::File::CWD(), pathComponents);
+        while (!pathComponents.empty())
+        {
+            // note Join will not create leading slash, so prepend it
+            root = "/" + cor::Join(pathComponents, '/');
+            if (nabu::Config::Exists(root))
+            {
+                valid = true;
+                break;
+            }
+            pathComponents.pop_back();
+        }
+        if (!valid)
+            throw cor::Exception();
+    } catch (const cor::Exception& err)
+    {
+        throw cor::Exception("Not in a nabu database");
+    }
+    return root;
+}
+
+DatabaseImpPtr getLocalDatabase() {
+	DatabaseImpPtr r(new DatabaseImp(rootOfCurrentNabu()));
+	r->Initialize();
+
+	return r;
+}
+
+DatabasePtr getRemoteDatabase() {
+    cor::Url url;
+    std::string instance;
+    if (remoteUrl.empty()) {
+        Json::SafeJsonFile jsonFile(rootOfCurrentNabu() + localConfigFileName);
+        if (!jsonFile.Load()) {
+            throw cor::Exception("Could not load local configuration; set remote with\n\n"
+                "   nabu --set-remote <url>\n"
+                "                ex)  http://127.0.0.1\n");
+        }
+        url = jsonFile.mRoot["remote"]["url"].asString();
+        instance = jsonFile.mRoot["remote"]["instance"].asString();
+    }
+    else {
+        url = remoteUrl;
+    }
+
+    // usually only one database is being served, so use this if unspecified
+    if (instance.empty()) {
+        std::set<std::string> dbs;
+        nabu::client::GetDatabases(url + "nabu/v1", dbs);
+        if (dbs.size() == 1)  // exactly one
+            instance = *dbs.begin();
+        else
+            throw cor::Exception("Multiple database instances served at %s", url.GetLiteral().c_str());
+    }
+
+	DatabasePtr remote(new client::Database(url + "/nabu/v1", instance));
+	return remote;
+}
+
+DatabasePtr getEitherDatabase() {
+	if (useRemote) {
+		return getRemoteDatabase();
+	}
+	return getLocalDatabase();
+}
+
+void init(const std::vector<std::string> &args) {
+	DatabaseImpPtr localImp(new DatabaseImp(args[0]));
+	UtcTimeScheme newTimeScheme;
+
+	if (args.size() < 2)
+	{
+		throw cor::Exception("Bad args\n");
+	}
+
+	std::vector<unsigned int> periods;
+	auto ii = args.begin();
+	ii++; // go past path, the first argument
+	for (; ii != args.end(); ii++) {
+		std::istringstream iss(*ii);
+		printf("parsing %s\n", ii->c_str());
+		int period;
+		iss >> period;
+		periods.push_back(period);
+		if (iss.bad() || iss.fail())
+		{
+			throw("Bad time scheme specified");
+		}
+	}
+
+	newTimeScheme.SetPeriods(periods);
+	localImp->TryCreateNew(newTimeScheme);
+}
+
+namespace Clone {
+void execute() {
+	std::string instance;
+	std::set<std::string> dbs;
+	nabu::client::GetDatabases(mUrl + "/nabu/v1", dbs);
+	if (dbs.size() == 1)  // exactly one
+		instance = *dbs.begin();
+	else
+	{
+		printf("Need to specify a source database instance (one of the following):\n");
+		std::set<std::string>::const_iterator i = dbs.begin();
+		for (; i != dbs.end(); i++)
+			printf("   %s\n", i->c_str());
+		return;
+	}
+	printf("Assuming source database instance '%s'\n", instance.c_str());
+
+	cor::Url fullUrl = mUrl + "/nabu/v1";
+	DatabasePtr remote(new client::Database(fullUrl, instance));
+
+	if (mName.empty()) {
+		mName = instance;
+	}
+	DatabaseImpPtr localImp(new DatabaseImp(cor::File::CWD() + "/" + mName));
+	localImp->clone(remote);
+
+	Json::SafeJsonFile jsonFile(localImp->GetFileNamer().GetRoot() + "/" + localConfigFileName);
+	jsonFile.Load();
+	jsonFile.mRoot["remote"]["url"] = mUrl;
+	jsonFile.mRoot["remote"]["instance"] = instance;
+	jsonFile.Save();
+}
+
+}
+
+void branchCreate(const std::vector<std::string>& args) {
+	std::string branchName;
+	std::string sourceBranch = "main";
+	if (args.size() < 2)
+		branchName = args[0];
+	else
+		sourceBranch = args[1];
+
+	DatabasePtr db;
+	if (useRemote) {
+		db = getRemoteDatabase();
+	}
+	else {
+		db = getLocalDatabase();
+	}
+
+	BranchPtr newBranch = db->CreateBranch(branchName, sourceBranch);
+	if (!newBranch)
+		throw cor::Exception("Could not create '%s' from '%s'", branchName.c_str(), sourceBranch.c_str());
+}
+
+void branchDelete(const std::string &branch) {
+
+	DatabasePtr db;
+	if (useRemote) {
+		db = getRemoteDatabase();
+	}
+	else {
+		db = getLocalDatabase();
+	}
+
+	if (!db->DeleteBranch(branch))
+		throw cor::Exception("Could not delete branch '%s'", branch.c_str());
+}
+
+void branchList() {
+	DatabasePtr db;
+	if (useRemote) {
+		db = getRemoteDatabase();
+	}
+	else {
+		db = getLocalDatabase();
+	}
+
+	std::set<std::string> branches;
+	db->GetBranches(branches);
+
+	printf("Branches:\n");
+	for (auto branch: branches) {
+		std::cout << branch << std::endl;
+	}
+}
+
+void tagCreate(const std::vector<std::string>& args) {
+	DatabasePtr db;
+	if (useRemote) {
+		db = getRemoteDatabase();
+	}
+	else {
+		db = getLocalDatabase();
+	}
+
+	std::string branchName = "main";
+	if (args.size() > 1)
+		branchName = args[1];
+
+	auto [isNew, newTag] = db->createTagOfBranchHead(args[0], branchName, false);
+	if (!newTag)
+		throw cor::Exception("Could not create tag '%s' on branch '%s'", args[0].c_str(), branchName.c_str());
+}
+
+void tagDelete(const std::string& tagName) {
+	DatabasePtr db;
+	if (useRemote) {
+		db = getRemoteDatabase();
+	}
+	else {
+		db = getLocalDatabase();
+	}
+
+	if (!db->DeleteTag(tagName))
+		throw cor::Exception("Could not delete tag '%s'", tagName.c_str());
+}
+
+void tagList() {
+	DatabasePtr db = getEitherDatabase();
+
+	std::set<std::string> tags;
+	db->GetTags(tags);
+	if (tags.empty()) {
+		printf("no snapshots exist\n");
+		return;
+	}
+
+	printf("Snapshots:\n");
+	for (auto tag: tags) {
+		std::cout << tag << std::endl;
+	}
+}
+
+void setRemote(const std::string& url) {
+	DatabaseImpPtr localImp = getLocalDatabase();
+
+	std::string instance;
+	std::set<std::string> dbs;
+	nabu::client::GetDatabases(url + "/nabu/v1", dbs);
+	if (dbs.size() == 1)  // exactly one
+		instance = *dbs.begin();
+	else
+	{
+		printf("Need to specify a source database instance (one of the following):\n");
+		std::set<std::string>::const_iterator i = dbs.begin();
+		for (; i != dbs.end(); i++)
+			printf("   %s\n", i->c_str());
+		return;
+	}
+	printf("Assuming source database instance '%s'\n", instance.c_str());
+
+	cor::Url fullUrl = url + "/nabu/v1";
+	DatabasePtr remote(new client::Database(fullUrl, instance));
+	if (remote->GetFingerprint() != localImp->GetFingerprint()) {
+		throw cor::Exception("remote %s at %s is not related to local", instance.c_str(), url.c_str());
+	}
+
+	Json::SafeJsonFile jsonFile(rootOfCurrentNabu() + localConfigFileName);
+	jsonFile.Load();
+	jsonFile.mRoot["remote"]["url"] = url;
+	jsonFile.mRoot["remote"]["instance"] = instance;
+	jsonFile.Save();
+}
+
+void syncPull() {
+	DatabaseImpPtr localImp = getLocalDatabase();
+	DatabasePtr remote = getRemoteDatabase();
+
+	CopyStats cs;
+	const bool dontTrim = false;
+	if (all) {
+		cs = localImp->pullAll(remote, dontTrim);
+	}
+	else {
+		std::set<std::string> branches;
+		remote->GetBranches(branches);
+		for (auto branch: branches) {
+			if (cor::GlobMatch(branch, branchName)) {
+				printf("Pulling branch '%s'\n", branch.c_str());
+				cs += localImp->pull(remote, branch);
+			}
+		}
+	}
+
+	std::cout << cs.Print() << std::endl;
+}
+
+void syncPush() {
+	DatabaseImpPtr localImp = getLocalDatabase();
+	DatabasePtr remote = getRemoteDatabase();
+
+	CopyStats cs;
+	const bool dontTrim = false;
+	if (all) {
+		cs = localImp->pushAll(remote, dontTrim);
+	}
+	else {
+		std::set<std::string> branches;
+		remote->GetBranches(branches);
+		for (auto branch: branches) {
+			if (cor::GlobMatch(branch, branchName)) {
+				printf("Pushing branch '%s'\n", branch.c_str());
+				cs += localImp->push(remote, branch);
+			}
+		}
+	}
+
+	std::cout << cs.Print() << std::endl;
+}
+
+
+void dataExtents() {
+	DatabasePtr database = getEitherDatabase();
+
+	std::set<nabu::MetaKey> allColumns;
+	auto [isNew, branch] = database->getBranch(branchName);
+
+	if (!branch) {
+		throw cor::Exception("Could not get branch '%s'", branchName.c_str());
+	}
+	branch->getColumns(allColumns);
+	for (auto ii = allColumns.begin(); ii != allColumns.end(); ++ii) {
+		if (columnGlob.empty() || cor::GlobMatch(ii->GetLiteral(), columnGlob)) {
+			cor::TimeRange tr = branch->Extents(*ii, nabu::Branch::eReadable);
+			printf("%-60s %s\n", ii->GetLiteral().c_str(), tr.Print().c_str());
+		}
+	}
+}
+
+void deleteColumns() {
+    DatabasePtr database = getEitherDatabase();
+
+    std::set<nabu::MetaKey> allColumns;
+    auto [isNew, branch] = database->getBranch(branchName);
+
+    if (!branch) {
+        throw cor::Exception("Could not get branch '%s'", branchName.c_str());
+    }
+    branch->getColumns(allColumns);
+    for (auto ii = allColumns.begin(); ii != allColumns.end(); ++ii) {
+        if (cor::GlobMatch(ii->GetLiteral(), columnGlob)) {
+            cor::TimeRange tr = branch->Extents(*ii, nabu::Branch::eReadable);
+
+
+            char yesno = 'X';
+            if (!force) {
+                printf("delete column %s? (%s)\n", ii->GetLiteral().c_str(), tr.Print().c_str());
+                std::cin >> yesno;
+                if (std::cin.fail())
+                    throw cor::Exception("Bad input");
+            }
+            else {
+                printf("deleting %s (%s)\n", ii->GetLiteral().c_str(), tr.Print().c_str());
+            }
+            if (force || (yesno == 'y' || yesno == 'Y')) {
+                branch->DeleteColumn(*ii);
+            }
+        }
+    }
+}

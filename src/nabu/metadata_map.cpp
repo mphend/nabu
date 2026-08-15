@@ -6,8 +6,10 @@
 //
 
 #include <fstream>
+#include <string.h>
 
 #include <mcor/mfile.h>
+#include <mcor/strutil.h>
 #include <openssl/md5.h>
 
 #include "filenamer.h"
@@ -84,19 +86,27 @@ MetaDataMapImp::Persist(const std::string& filename) const
     // create any necessary directories
     cor::File::MakePath(filename);
 
-    std::ofstream ofs(filename);
-
-    if (ofs.fail() || ofs.bad())
-        throw cor::Exception("Could not open file '%s'", filename.c_str());
-
-    try {
-        PersistDocument(ofs);
-    }
-    catch (cor::Exception& err)
+    // create a temporary unique file
+    std::string tempName = filename + "." + muuid::uuid::random().string();
     {
-        err.SetWhat("Error with %s: %s", filename.c_str(), err.what());
-        throw err;
+        std::ofstream ofs(tempName);
+
+        if (ofs.fail() || ofs.bad())
+            throw cor::Exception("Could not open file '%s'", filename.c_str());
+
+        try {
+            PersistDocument(ofs);
+        }
+        catch (cor::Exception& err)
+        {
+            err.SetWhat("Error with %s: %s", filename.c_str(), err.what());
+            throw err;
+        }
     }
+
+    //printf("renaming %s -> %s\n", tempName.c_str(), filename.c_str());
+    cor::File::Rename(tempName, filename);
+    cor::File::Delete(tempName);
 
     // persistence of metadata to disk is ordered to avoid incoherency in the
     // event of an interruption. Do not let the file system cache this and
@@ -122,7 +132,7 @@ MetaDataMapImp::PersistDocument(std::ostream& os) const
     Base::const_iterator i = Base::begin();
     for (; i != Base::end(); i++, line++)
     {
-        os << i->first << " " << i->second.mVersion.mNumber.string() << std::endl;
+        os << i->first << " " << i->second.mVersion.GetLiteral() << std::endl;
         if (os.fail() || os.bad())
             throw cor::Exception("Could not write line %ld", line);
 
@@ -150,6 +160,27 @@ MetaDataMapImp::LoadDocument(const std::string &document)
 {
     std::istringstream iss(document);
     LoadDocument(iss, false);
+}
+
+void
+MetaDataMapImp::Hash(unsigned char (*hash)[16]) const
+{
+    MD5_CTX md5Ctx;
+    MD5_Init(&md5Ctx);
+
+    const_iterator i = begin();
+    for (; i != end(); i++)
+    {
+        i->first.MD5Update(md5Ctx);
+        i->second.MD5Update(md5Ctx);
+    }
+
+    unsigned char md[MD5_DIGEST_LENGTH];
+    MD5_Final(md, &md5Ctx);
+
+    memcpy(hash, md, MD5_DIGEST_LENGTH);
+    //printf("MetadataMap:\n%s", Print().c_str());
+    //printf("Computed MetadataMap hash: %s", cor::HexDump(hash, 16).c_str());
 }
 
 void
@@ -273,7 +304,7 @@ MetaDataMapImp::LoadDocument(std::istream& ifs, bool permissive)
             ifs >> branchIgnored >> suuid;
             if (!muuid::uuid::is_valid(suuid))
                 throw cor::Exception("line %d: invalid GUID '%s'", lineNo, suuid.c_str());
-            version.mNumber.set(suuid);
+            version.Parse(suuid);
             version.MD5_Update(md5Ctx);
         }
         else
@@ -282,7 +313,7 @@ MetaDataMapImp::LoadDocument(std::istream& ifs, bool permissive)
             ifs >> suuid;
             if (!muuid::uuid::is_valid(suuid))
                 throw cor::Exception("line %d: invalid GUID '%s'", lineNo, suuid.c_str());
-            version.mNumber.set(suuid);
+            version.Parse(suuid);
             version.MD5_Update(md5Ctx);
         }
         if (ifs.fail() || ifs.bad())
@@ -330,6 +361,35 @@ MetaDataMapImp::LoadDocument(std::istream& ifs, bool permissive)
     Base::swap(incoming);
 }
 
+void
+MetaDataMapImp::ToJson(Json::Value& v) const
+{
+    const_iterator i = begin();
+    for (; i != end(); i++)
+    {
+        Json::Value entry;
+        i->first.ToJson(entry["key"]);
+        i->second.ToJson(entry["value"]);
+        v.append(entry);
+    }
+}
+
+void
+MetaDataMapImp::FromJson(const Json::Value& v)
+{
+    clear();
+    Json::ValueConstIterator i = v.begin();
+    for (; i != v.end(); i++)
+    {
+        MetaKey key;
+        key.FromJson((*i)["key"]);
+        MetaData value;
+        value.FromJson((*i)["value"]);
+
+        (*this)[key] = value;
+    }
+}
+
 std::string
 MetaDataMapImp::Print() const
 {
@@ -337,7 +397,7 @@ MetaDataMapImp::Print() const
     std::map<MetaKey, MetaData>::const_iterator i = begin();
     for (; i != end(); i++)
     {
-        oss << i->first.GetLiteral() << " : " << i->second.GetLiteral() << std::endl;
+        oss << i->first.GetLiteral() << " : " << i->second.Print() << std::endl;
         //printf("%s : %s\n", i->first.GetLiteral().c_str(), i->second.GetLiteral().c_str());
     }
 

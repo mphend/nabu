@@ -80,7 +80,7 @@ IOOperation::Read(const MetaKey& column,
         http::RequestPtr response = rq.Post(mUrl +
                         "/iop/" + mHandle.string() +
                         "/read/" + column.GetLiteral(':'), p, timeoutSeconds);
-        response->AssertReturnCode(200);
+        response->AssertNonErrorCode();
 
         const unsigned char* d = (unsigned char*)response->GetBinaryPtr()->data();
         size_t dSize = response->GetBinaryPtr()->size();
@@ -142,15 +142,14 @@ IOOperation::Read(const MetaKey& column,
             dSize -= recordSize;
         }
     }
-    catch(cor::Exception& err)
+    catch (const std::exception& err)
     {
-        err.SetWhat("IOOperation::Read() -- %s", err.what());
-        throw err;
+        throw cor::Exception("IOOperation::Read() -- %s", err.what());
     }
 }
 
 void
-IOOperation::Render(Json::Value& v)
+IOOperation::ToJson(Json::Value& v) const
 {
     v["url"] = mUrl.GetLiteral();
     v["uuid"] = mHandle.string();
@@ -171,14 +170,13 @@ IOOperation::Close()
 
         http::RequestPtr response = rq.Delete(mUrl +
                                             "/iop/" + mHandle.string() , p);
-        response->AssertReturnCode(200);
+        response->AssertNonErrorCode();
 
         mHandle.string() = "";
     }
-    catch(cor::Exception& err)
+    catch (const std::exception& err)
     {
-        err.SetWhat("IOOperation::Close() -- %s", err.what());
-        throw err;
+        throw cor::Exception("IOOperation::Close() -- %s", err.what());
     }
 }
 
@@ -197,18 +195,17 @@ IOOperation::ReadSeek(const MetaKey& column, const cor::Time& whence)
         http::RequestPtr response = rq.Post(mUrl +
                                               "/iop/" + mHandle.string() +
                                               "/read_seek/" + column.GetLiteral(':'), p);
-        response->AssertReturnCode(200);
+        response->AssertNonErrorCode();
 
         return response->GetJson().asBool();
     }
-    catch(cor::Exception& err)
+    catch (const std::exception& err)
     {
-        err.SetWhat("IOOperation::ReadSeek() -- %s", err.what());
-        throw err;
+        throw cor::Exception("IOOperation::ReadSeek() -- %s", err.what());
     }
 }
 
-void
+/*void
 IOOperation::Search(const MetaKey& column,
                   const std::string& predicate,
                   nabu::SearchResultVector& results)
@@ -226,7 +223,7 @@ IOOperation::Search(const MetaKey& column,
         http::RequestPtr response = rq.Post(mUrl +
                                             "/iop/" + mHandle.string() +
                                             "/search/" + column.GetLiteral(':'), p);
-        response->AssertReturnCode(200);
+        response->AssertNonErrorCode();
 
         results.clear();
         if (!response->Empty())
@@ -234,12 +231,12 @@ IOOperation::Search(const MetaKey& column,
             results.Parse(response->GetJson());
         }
     }
-    catch(cor::Exception& err)
+    catch (const std::exception& err)
     {
-        err.SetWhat("IOOperation::Search() -- %s", err.what());
+        throw cor::Exception("IOOperation::Search() -- %s", err.what());
         throw err;
     }
-}
+}*/
 
 
 void
@@ -315,12 +312,11 @@ IOOperation::Write(const MetaKey& column, const RecordVector& records)
         http::RequestPtr response = rq.Post(mUrl +
                                             "/iop/" + mHandle.string() +
                                             "/write/" + column.GetLiteral(':'), p);
-        response->AssertReturnCode(200);
+        response->AssertNonErrorCode();
     }
     catch (cor::Exception& err)
     {
-        err.SetWhat("IOOperation::Write() -- %s", err.what());
-        throw err;
+        throw cor::Exception("IOOperation::Write() -- %s", err.what());
     }
 }
 
@@ -336,12 +332,11 @@ IOOperation::CommitImp(bool abort)
         http::RequestPtr response = rq.Post(mUrl +
                                             "/iop/" + mHandle.string() +
                                             "/commit", p);
-        response->AssertReturnCode(200);
+        response->AssertNonErrorCode();
     }
-    catch(cor::Exception& err)
+    catch (const std::exception& err)
     {
-        err.SetWhat("IOOperation::Commit() -- %s", err.what());
-        throw err;
+        throw cor::Exception("IOOperation::Commit() -- %s", err.what());
     }
 }
 

@@ -255,9 +255,9 @@ FileNamer::Parse(const std::string& filePath, TableAddress& ta, FileType& type) 
             }
             else
             {
-                version.mNumber.set(dotFields[1]);
+                version.Parse(dotFields[1]);
             }
-            DEBUG_LOCAL("      %s\n", version.mNumber.string().c_str());
+            DEBUG_LOCAL("      %s\n", version.GetLiteral().c_str());
         }
         catch (...)
         {
@@ -288,7 +288,7 @@ FileNamer::Parse(const std::string& filePath, TableAddress& ta, FileType& type) 
             if (!muuid::uuid::is_valid(dotFields[1]))
                 throw cor::Exception("Invalid version field '%s' in %s", dotFields[1].c_str(), filePath.c_str());
 
-            version.mNumber.set(dotFields[1]);
+            version.Parse(dotFields[1]);
             uint64_t n = version.ToNumber();
             // DEFENSIVE
             if ((n < 1) || (n > 2))
@@ -463,7 +463,7 @@ FileNamer::GetRoot() const
     return mRoot;
 }
 
-muuid::uuid
+Version
 FileNamer::ExtractVersion(const std::string& candidate)
 {
     std::string::size_type slash = candidate.find_last_of('/');
@@ -486,12 +486,12 @@ FileNamer::ExtractVersion(const std::string& candidate)
     //printf("dot1=%d, dot2=%d\n", dot1, dot2);
 
     // extract version
-    muuid::uuid r;
+    Version r;
     std::string versionString(candidate.substr(dot1 + 1, dot2 - dot1 - 1));
     if (muuid::uuid::is_valid(versionString))
     {
         //printf("Candidate version = '%s'\n", iss.str().c_str());
-        r.set(versionString);
+        r.Parse(versionString);
         //printf("Candidate version = %d\n", version);
     }
     else
@@ -502,9 +502,7 @@ FileNamer::ExtractVersion(const std::string& candidate)
         iss >> version;
         if (iss.bad() || iss.fail())
             throw cor::Exception("Unable to interpret apparent version field '%s' to an integer", iss.str().c_str());
-        Version v;
-        v.AsNumber(version);
-        r = v.mNumber;
+        r.AsNumber(version);
     }
     return r;
 }

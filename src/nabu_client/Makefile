@@ -19,6 +19,7 @@ OBJS += iop.o
 OBJS += tag.o
 
 
+OEM_INCLUDE_PATHS += /opt/$(ARCH)-jsoncpp/include
 OEM_INCLUDE_PATHS += /opt/$(ARCH)-libuuid/include
 OEM_INCLUDE_PATHS += /opt/$(ARCH)-curl/include
 OEM_INCLUDE_PATHS += /opt/$(ARCH)-openssl/include
@@ -66,7 +67,7 @@ endif
 
 ${OUTPUT_DIR}/%.o : %.cpp
 	@echo $@
-	${GCC} $(GDB) -std=c++0x -c $(CFLAGS) $(foreach dir,$(OEM_INCLUDE_PATHS),-I $(dir)) -I ../ $(CPPFLAGS) $< -o $@
+	${GCC} $(GDB) -std=c++17 -c $(CFLAGS) $(foreach dir,$(OEM_INCLUDE_PATHS),-I $(dir)) -I ../ $(CPPFLAGS) $< -o $@
 
 ${OUTPUT_DIR}/%.o : %.c
 	@echo $@

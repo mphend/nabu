@@ -41,15 +41,15 @@ SimulationThread::ThreadFunction()
     {
         nabu::client::Database sourceDatabase(mSourceUrl, mSourceInstance);
         
-        std::vector<nabu::MetaKey> columns;
-        columns = Options().SimulationColumns();
+        std::set<nabu::MetaKey> columns;
+        Options().SimulationColumns(columns);
 
         // if no columns are specified in options, use all columns in source
         // database
         if (columns.empty())
         {
-            nabu::BranchPtr b = sourceDatabase.GetBranch(nabu::MetaKey::MainBranch());
-            b->GetColumns(nabu::MetaKey::EmptyAddress(), columns);
+            auto [isNew, b] = sourceDatabase.getBranch(nabu::MetaKey::MainBranch());
+            b->getColumns(columns);
         }
 
         // this is the integer second time difference between the data as it
@@ -72,10 +72,11 @@ SimulationThread::ThreadFunction()
                 cor::TimeRange sourceTimeRange(lastDestination - delta, now - delta);
                 cor::TimeRange destinationTimeRange(lastDestination, now);
                 DEBUG_LOCAL("reading %s\n", sourceTimeRange.Print().c_str());
-                //std::vector<nabu::RecordVector> records(columns.size());
+
                 nabu::RecordMap records;
-                for (size_t i = 0; i < columns.size(); i++)
-                    records[columns[i]];
+                for (auto ii = columns.begin(); ii != columns.end(); ii++) {
+                    records[*ii];
+                }
 
                 // read from source
                 {

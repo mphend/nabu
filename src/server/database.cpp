@@ -27,10 +27,9 @@ Database::~Database()
 {}
 
 AccessPtr
-Database::CreateAccess(const MetaKey& branchPath,
-                       const cor::TimeRange& timeRange,
-                       AccessType type,
-                       const std::string& tagName)
+Database::CreateAccess(const std::string& branchName,
+                                   const cor::TimeRange& timeRange,
+                                   AccessType type)
 {
     // XXX this is mostly a copy of pkg/nabu/database_imp.cpp; not sure if
     // there is a way to factor this out
@@ -38,31 +37,22 @@ Database::CreateAccess(const MetaKey& branchPath,
     DEBUG_LOCAL("Database(server)::CreateAccess %s\n", timeRange.Print().c_str());
 
     // DEFENSIVE
-    if (!mMainBranch)
-        throw cor::Exception("DatabaseImp is not initialized");
+    VerifyInitialized();
 
     AccessPtr newAccess;
 
-    BranchImpPtr branch = GetBranchImp(branchPath);
+    BranchImpPtr branch = GetBranchImp(branchName);
     if (branch)
     {
-        // this will throw if tag does not exist
-        try {
-            newAccess.reset(new nabu::server::Access(branch, // XXX this is the only change
-                                          tagName,
+        newAccess.reset(new nabu::server::Access(branch, // XXX this is the only change
                                           muuid::uuid::random(),
-                                          timeRange,
-                                          mTimeScheme.Snap(timeRange),
                                           type,
+                                          timeRange,
                                           mAccessTimeoutSeconds));
-        } catch (const cor::Exception& err)
-        {
-            printf("Could not create access at tag '%s': tag not found\n", tagName.c_str());
-        }
     }
     else
     {
-        printf("Could not create access at branch '%s': branch not found\n", branchPath.GetLiteral().c_str());
+        printf("Could not create access at branch '%s': branch not found\n", branchName.c_str());
     }
 
     return newAccess;

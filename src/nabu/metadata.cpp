@@ -6,9 +6,9 @@
 //
 
 #include <fstream>
+#include <openssl/md5.h>
 
 #include <mcor/mfile.h>
-#include <openssl/md5.h>
 
 #include "filenamer.h"
 #include "garbage.h"
@@ -22,7 +22,7 @@
 namespace nabu
 {
 
-MetaData::MetaData(const TimePath& path, const muuid::uuid& version) :
+MetaData::MetaData(const TimePath& path, const Version& version) :
     mPath(path),
     mVersion(version)
 {}
@@ -34,12 +34,37 @@ MetaData::~MetaData()
 {
 }
 
+void
+MetaData::MD5Update(MD5_CTX& ctx) const
+{
+    for (size_t i = 0; i < mPath.size(); i++)
+    {
+        ::MD5_Update(&ctx, &(mPath[i]), sizeof(Chunk));
+    }
+
+    ::MD5_Update(&ctx, mVersion.Bytes(), mVersion.Length());
+}
+
 std::string
-MetaData::GetLiteral() const
+MetaData::Print() const
 {
     std::ostringstream oss;
-    oss << mVersion;
+    oss << "Path " << mPath  << ", Version " << mVersion;
     return oss.str();
+}
+
+void
+MetaData::ToJson(Json::Value& v) const
+{
+    mPath.ToJson(v["path"]);
+    mVersion.ToJson(v["version"]);
+}
+
+void
+MetaData::FromJson(const Json::Value& v)
+{
+    mPath.FromJson(v["path"]);
+    mVersion.FromJson(v["version"]);
 }
 
 bool

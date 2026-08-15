@@ -1,19 +1,20 @@
 //
-// Copyright notice:
-// Free use is permitted under the guidelines and in accordance with the most current
-// version of the MIT License.
-// https://www.opensource.org/licenses/MIT
+// handler.cpp
+//
 //
 
 #include <errno.h>
-
+#include <json/reader.h>
 #include <sstream>
 
+#include <interweb/base64url.h>
 #include <mcor/mexception.h>
 #include <mcor/strutil.h>
 
 #include "exception.h"
 #include "handler.h"
+
+#include "mcor/json_time.h"
 
 namespace fcgi {
 
@@ -103,45 +104,58 @@ ParameterMap::GetString(const std::string& key, const std::string& def) const
 }
 
 cor::Time
-ParameterMap::GetTime(const std::string& key) const
+ParameterMap::GetTime(const std::string &key) const
+{
+    Json::Value v = GetJson(key);
+
+    return Json::TimeFromJson(v);
+}
+
+cor::Time
+ParameterMap::GetTime(const std::string &key, const cor::Time& def) const
+{
+    Json::Value v = GetJson(key, Json::TimeToJson(def));
+
+    return Json::TimeFromJson(v);
+}
+
+cor::TimeRange
+ParameterMap::GetTimeRange(const std::string &key) const
+{
+    Json::Value v = GetJson(key);
+
+    return Json::TimeRangeFromJson(v);
+}
+
+cor::TimeRange
+ParameterMap::GetTimeRange(const std::string &key, const cor::TimeRange& def) const
+{
+    Json::Value v = GetJson(key, Json::TimeRangeToJson(def));
+
+    return Json::TimeRangeFromJson(v);
+}
+
+Json::Value
+ParameterMap::GetJson(const std::string& key) const
 {
     const_iterator i = find(key);
     if (i == end())
         throw Exception(400, "missing required parameter '%s'", key.c_str());
 
-    return GetTime(key, cor::Time(cor::Time::eInvalid)); // second arg will be unused
+    return GetJson(key, Json::Value()); // second arg will be unused
 }
 
 
-cor::Time
-ParameterMap::GetTime(const std::string& key, const cor::Time& def) const
+Json::Value
+ParameterMap::GetJson(const std::string& key, const Json::Value& def) const
 {
     const_iterator i = find(key);
     if (i == end())
         return def;
 
-    std::vector<std::string> v;
-    cor::Split(i->second, ",", v);
-    if (v.size() != 2)
-        throw Exception(400, "invalid <sec,nsec> value '%s' for required parameter '%s'", i->second.c_str(), key.c_str());
-
-    struct timespec ts;
-    {
-        std::istringstream iss(v[0]);
-        iss >> ts.tv_sec;
-        if (iss.fail() || iss.bad())
-            throw Exception(400, "invalid <sec,nsec> value '%s' for required parameter '%s'", i->second.c_str(), key.c_str());
-    }
-
-    long nsec;
-    {
-        std::istringstream iss(v[1]);
-        iss >> ts.tv_nsec;
-        if (iss.fail() || iss.bad())
-            throw Exception(400, "invalid <sec,nsec> value '%s' for required parameter '%s'", i->second.c_str(), key.c_str());
-    }
-
-    cor::Time r(ts);
+    Json::Value r;
+    if (!Json::Reader().parse(base64url_decode(i->second), r))
+        throw Exception(400, "invalid json in parameter '%s'", key.c_str());
     return r;
 }
 

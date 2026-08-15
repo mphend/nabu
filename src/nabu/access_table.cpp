@@ -4,6 +4,8 @@
 // version of the MIT License.
 // https://www.opensource.org/licenses/MIT
 //
+//
+
 #include "access_imp.h"
 #include "access_table.h"
 #include "database_imp.h"
@@ -14,8 +16,8 @@
             do { if (DEBUG) fprintf(stderr, fmt, __VA_ARGS__); } while (0)
 
 // these are mutually exclusive policies, but split out for readability
-#define READ_WRITE_POLICY
-//#define WRITE_MUTEX_POLICY
+//#define READ_WRITE_POLICY
+#define WRITE_MUTEX_POLICY
 
 namespace nabu {
 
@@ -199,7 +201,7 @@ AccessTable::AddAccess(AccessImp* newAccess)
     {
         if (mAccessPolicy == eWriteMutex)
         {
-            if (IntersectsAny(newAccess->mSnapped, mWrites))
+            if (IntersectsAny(newAccess->mTimeRange, mWrites))
             {
                 DEBUG_LOCAL("Enqueueing new Access %s on table %s due to conflict with a write\n",
                             newAccess->Print().c_str(),
@@ -210,7 +212,7 @@ AccessTable::AddAccess(AccessImp* newAccess)
         }
         else
         {
-            if (IntersectsAny(newAccess->mSnapped, mReads))
+            if (IntersectsAny(newAccess->mTimeRange, mReads))
             {
                 DEBUG_LOCAL("Enqueueing new write Access %s on table %s due to conflict with a read\n",
                             newAccess->Print().c_str(),
@@ -224,7 +226,7 @@ AccessTable::AddAccess(AccessImp* newAccess)
     if (mAccessPolicy == eReadWrite)
     {
         // all newAccesses must be exclusive of ongoing or pending writes
-        if (IntersectsAny(newAccess->mSnapped, mWrites))
+        if (IntersectsAny(newAccess->mTimeRange, mWrites))
         {
             DEBUG_LOCAL("Enqueueing new Access %s on table %s due to conflict with a write\n",
                         newAccess->Print().c_str(),
@@ -659,7 +661,7 @@ AccessTable::IntersectsActive(const cor::TimeRange& tr, const AccessStateMap& se
     {
         if (amci->second->IsActive())
         {
-            if (amci->second->mSnappedTimeRange.Intersects(tr))
+            if (amci->second->mTimeRange.Intersects(tr))
                 return true;
         }
     }
@@ -672,7 +674,7 @@ AccessTable::IntersectsAny(const cor::TimeRange& tr, const AccessStateMap& set)
     AccessStateMap::const_iterator amci = set.begin();
     for (; amci != set.end(); amci++)
     {
-        if (amci->second->mSnappedTimeRange.Intersects(tr))
+        if (amci->second->mTimeRange.Intersects(tr))
             return true;
     }
     return false;
@@ -686,7 +688,7 @@ AccessTable::IntersectsNewer(std::list<AccessState>::iterator& iter)
     {
         if ((*iter)->IsWrite() || (*cli)->IsWrite())
         {
-            if ((*cli)->mSnappedTimeRange.Intersects((*iter)->mSnappedTimeRange))
+            if ((*cli)->mTimeRange.Intersects((*iter)->mTimeRange))
             {
                 return true;
             }
@@ -701,7 +703,7 @@ AccessTable::AddPending(AccessImp* access)
     AccessState newState(new AccessStateImp(AccessStateImp::ePending,
                                             access->GetHandle(),
                                             access->mType,
-                                            access->mSnapped,
+                                            access->mTimeRange,
                                             access->mTimeRange));
     if (access->IsRead())
     {
@@ -734,7 +736,7 @@ AccessTable::AddActive(AccessImp* access)
     AccessState newState(new AccessStateImp(AccessStateImp::eActive,
                                             access->GetHandle(),
                                             access->mType,
-                                            access->mSnapped,
+                                            access->mTimeRange,
                                             access->mTimeRange));
     if (access->IsRead())
     {
@@ -776,7 +778,7 @@ AccessTable::Validate() const
             if (!j->second->IsActive())
                 continue;
 
-            if (j->second->mSnappedTimeRange.Intersects(i->second->mSnappedTimeRange))
+            if (j->second->mTimeRange.Intersects(i->second->mTimeRange))
                 throw cor::Exception("Write %s and %s intersect",
                                      i->second->Print().c_str(),
                                      j->second->Print().c_str());
@@ -788,7 +790,7 @@ AccessTable::Validate() const
             if (!j->second->IsActive())
                 continue;
 
-            if (j->second->mSnappedTimeRange.Intersects(i->second->mSnappedTimeRange))
+            if (j->second->mTimeRange.Intersects(i->second->mTimeRange))
                 throw cor::Exception("Write %s and read %s intersect",
                                      i->second->Print().c_str(),
                                      j->second->Print().c_str());

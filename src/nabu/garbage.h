@@ -4,6 +4,7 @@
 // version of the MIT License.
 // https://www.opensource.org/licenses/MIT
 //
+
 #ifndef GICM_NABU_GARBAGE_H
 #define GICM_NABU_GARBAGE_H
 

@@ -4,6 +4,7 @@
 // version of the MIT License.
 // https://www.opensource.org/licenses/MIT
 //
+
 #ifndef __PKG_NABU_RECORD__
 #define __PKG_NABU_RECORD__
 
@@ -72,6 +73,11 @@ struct Record
     void ToJson(Json::Value& v) const;
     // create payload from JSON
     void FromJson(const Json::Value& v);
+
+    // convert payload to double
+    double ToDouble() const;
+    // create payload from double
+    void FromDouble(const double& d);
 };
 
 bool operator==(const Record& r1, const Record& r2);
@@ -125,9 +131,9 @@ public:
     cor::TimeRange Extents() const;
 
     // print the entire contents
-    void Print() const;
+    std::string Print() const;
     // print the size and time range of each entry
-    void PrintSummary() const;
+    std::string PrintSummary() const;
 
     // returns true if this contains any records (that at least one
     // key exists that holds a non-empty RecordVector)

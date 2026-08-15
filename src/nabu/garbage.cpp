@@ -4,6 +4,7 @@
 // version of the MIT License.
 // https://www.opensource.org/licenses/MIT
 //
+
 #include <mcor/mfile.h>
 
 #include "context.h"
@@ -197,7 +198,7 @@ Garbage::Delete(size_t maxDelete)
 {
     size_t count = 0; // number of files deleted
 
-    cor::ObjectLocker ol(mMutex);
+    cor::ObjectLocker ol(mMutex, "Delete");
 
     if (!mCurrent.empty() || mCondition.Wait(1000))
     {
@@ -226,7 +227,7 @@ Garbage::Delete(size_t maxDelete)
                 count++;
 
             {
-                cor::ObjectLocker ol2(mMutex);
+                cor::ObjectLocker ol2(mMutex, "Delete2");
                 fsi = mCurrent.erase(fsi);
             }
 

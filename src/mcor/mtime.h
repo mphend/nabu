@@ -49,6 +49,7 @@ public:
     static Time PositiveInf();
     static Time NegativeInf();
     static Time Zero();
+    static Time Iota(); // smallest representable duration
 
     // duration equal to one second
     static Time OneSecond();

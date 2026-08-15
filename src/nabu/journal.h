@@ -41,8 +41,9 @@ public:
     ~JournalImp();
 
     // The first record to be returned will be the second after the beginning
-    // of timeRange
-    void Read(const cor::TimeRange& timeRange, RecordVector& records);
+    // of timeRange if exclusiveBeginning is true.  Some use-cases assume
+    // exclusive beginning of timeRange, because it was already read.
+    void Read(const cor::TimeRange& timeRange, RecordVector& records, bool exclusiveBeginning = true);
     bool Read(const cor::Time& time, Record& records);
     void Append(RecordVector& records);
 

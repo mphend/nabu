@@ -62,7 +62,8 @@ std::string Reduce(const std::string& str,
 //source: https://stackoverflow.com/questions/14265581/parse-split-a-string-in-c-using-string-delimiter-standard-c
 void Split(const std::string& str,
            const std::string& delimiter,
-           std::vector<std::string>& results)
+           std::vector<std::string>& results,
+           size_t maxSplits)
 {
     size_t pos = 0;
     std::string s = str;
@@ -70,6 +71,10 @@ void Split(const std::string& str,
     results.clear();
     while ((pos = s.find(d)) != std::string::npos)
     {
+        // if the number of splits has been found, do no more
+        if (maxSplits && (results.size() >= maxSplits))
+            break;
+
         // ignore adjacent delimiters without adding anything to 'results'
         if (pos != 0)
             results.push_back(s.substr(0, pos));

@@ -32,16 +32,16 @@ class IOOperation;
 class Tag : public nabu::Tag
 {
 public:
-    Tag(const cor::Url& url,
-        nabu::Branch& branch,
+    Tag(nabu::Database& database,
         const std::string& tagName,
         const Version& tagVersion);
     virtual ~Tag();
 
-    MetaDataTable GetHeadTable();
-
+    MetaDataTable GetHead();
+    void getColumns(ColumnTable& columns) override;
+    void Persist();
 protected:
-    const cor::Url mUrl;
+    nabu::Database& mDatabase;
 };
 
 typedef std::shared_ptr<Tag> TagPtr;

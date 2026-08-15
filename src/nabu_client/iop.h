@@ -53,9 +53,9 @@ public:
     // next record to read will be at or after whence
     bool ReadSeek(const MetaKey& column, const cor::Time& whence);
 
-    void Search(const MetaKey& column,
-                      const std::string& predicate,
-                      nabu::SearchResultVector& results);
+    //void Search(const MetaKey& column,
+    //                  const std::string& predicate,
+    //                  nabu::SearchResultVector& results);
 
     // ==== Write Operations
     void Commit();
@@ -66,7 +66,7 @@ public:
 
     const cor::TimeRange& TimeRange() const { return mTimeRange; }
 
-    void Render(Json::Value& v);
+    void ToJson(Json::Value& v) const;
 
     const cor::Url& GetURL()const { return mUrl; }
 

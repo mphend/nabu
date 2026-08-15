@@ -10,8 +10,7 @@
 
 #include <set>
 #include <string>
-#include <sstream>
-#include "jsoncpp/json/json.h"
+#include <json/json.h>
 
 #include "mexception.h"
 #include "mmutex.h"

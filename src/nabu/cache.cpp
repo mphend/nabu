@@ -225,7 +225,8 @@ Cache::CullOldest()
         // SANITY -- exception will be thrown below, but Print() would fault, so do it here
         if (mMap.find(oldest->GetTableAddress()) == mMap.end())
         {
-            printf("\n##### Cache coherency error ####\n\n");
+            printf("\n##### Cache error ####\n\n");
+            printf("oldest in list not found in map\n");
             printf("Cache dump:\n");
             Print();
         }
@@ -237,6 +238,8 @@ Cache::CullOldest()
         // DEFENSIVE
         if (mMap.erase(oldest->GetTableAddress()) != 1)
         {
+            printf("\n##### Cache error ####\n\n");
+            printf("erase failed\n");
             throw FatalException(cor::Url(), // no specific database
                                  "Cache::Put() -- erase of oldest element '%s' from List not found in Map",
                                  oldest->GetTableAddress().GetLiteral().c_str());

@@ -9,6 +9,7 @@
 #define __pkg_mcor_arg_map__
 
 #include <map>
+#include <sstream>
 #include <vector>
 
 #include "mtime.h"
@@ -52,6 +53,13 @@ public:
     int NextInteger();
     // return next sequential arg as double
     double NextDouble();
+
+    // returns if there is a next sequential string; if so, puts in value
+    bool IfNext(std::string& value);
+    // returns if there is a next sequential integer; if so, puts in value
+    bool IfNextInteger(int& value);
+    // returns if there is a next sequential double; if so, puts in value
+    bool IfNextDouble(double& value);
 
     // get next date in 2023-7-1 format
     cor::Time NextDate();

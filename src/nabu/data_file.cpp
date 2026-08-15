@@ -48,7 +48,7 @@ CompressionString(CompressionType c)
 
 DataFile::DataFile(const std::string& name) :
     mName(name),
-    mVersion(0),
+    mFormatVersion(0),
     mCount(0),
     mCompressionType(eZlibCompression),
     mUncompressedSize(0)
@@ -140,15 +140,15 @@ DataFile::ReadHeaderOnly(cor::File& file, void* md5CtxPtr)
     if (version > currentVersion)
         throw cor::Exception("Unsupported data file version %d", version);
 
-    mVersion = version;
+    mFormatVersion = version;
     //printf("Version = %d\n", mVersion);
 
     // versions 2 and greater have the first and final time in the header
     // for fast extent fetching
-    if (mVersion >= 2)
+    if (mFormatVersion >= 2)
     {
         // versions 4 and higher use 64-bit time instead of 32-bit
-        if (mVersion > 3)
+        if (mFormatVersion > 3)
         {
             n = file.Read((char*)buffer, 32);
             if (n != 32)
@@ -190,7 +190,7 @@ DataFile::ReadHeaderOnly(cor::File& file, void* md5CtxPtr)
     MD5_Update(md5Ctx, buffer, 4);
 
     // versions 3 and higher have compression information
-    if (mVersion >= 3)
+    if (mFormatVersion >= 3)
     {
         n = file.Read((char*)buffer, 6);
         if (n != 6)
@@ -207,7 +207,7 @@ DataFile::ReadHeaderOnly(cor::File& file, void* md5CtxPtr)
 
     // versions 2 and greater have a checksum for the 'header', which is
     // everything past version and up to here
-    if (mVersion >= 2)
+    if (mFormatVersion >= 2)
     {
         n = file.Read((char*)buffer, 16);
         if (n != 16)
@@ -225,7 +225,7 @@ DataFile::ReadHeaderOnly(cor::File& file, void* md5CtxPtr)
     mCount = numRecords;
 
     DEBUG_LOCAL("DataFile::ReadHeader from %s complete\n",  mName.c_str());
-    DEBUG_LOCAL("version           : %d\n", mVersion);
+    DEBUG_LOCAL("version           : %d\n", mFormatVersion);
     DEBUG_LOCAL("compression       : %s\n", CompressionString(mCompressionType).c_str());
     DEBUG_LOCAL("time range        : %s\n", mTimeRange.Print().c_str());
     DEBUG_LOCAL("count             : %ld\n", mCount);
@@ -463,7 +463,7 @@ DataFile::ReadCompressedRecords(cor::File &file,
 
     try
     {
-        const size_t recordHeaderSize = RecordHeaderSize(mVersion);
+        const size_t recordHeaderSize = RecordHeaderSize(mFormatVersion);
 
         // first data is intended for the header of the first record
         size_t headerRemainder = recordHeaderSize;
@@ -616,25 +616,9 @@ DataFile::ReadCompressedRecords(cor::File &file,
                         {
                             const unsigned char* headerPtr = headerBuffer;
                             // parse the header and set up the Record
-                            if (mVersion <= 3)
+                            if (mFormatVersion <= 3)
                             {
                                 throw cor::Exception("Obsolete data format encountered");
-                                /*struct timespec ts;
-                                ts.tv_sec = cor::Unpack32(&headerPtr);
-                                ts.tv_nsec = cor::Unpack32(&headerPtr);
-                                if (columnInfo.mRecordType == eTRR)
-                                {
-                                    struct timespec endTs;
-                                    endTs.tv_sec = cor::Unpack32(&headerPtr);
-                                    endTs.tv_nsec = cor::Unpack32(&headerPtr);
-                                    record.SetTimeRange(cor::TimeRange(ts, endTs));
-                                    //printf("Read time range %s\n", record.mTimeRange.Print().c_str());
-                                }
-                                else
-                                {
-                                    record.SetTime(ts);
-                                    //printf("Read time %s\n", record.GetTime().Print().c_str());
-                                }*/
                             }
                             else
                             {
@@ -648,7 +632,7 @@ DataFile::ReadCompressedRecords(cor::File &file,
                                 record.SetTimeRange(cor::TimeRange(bt1, bt2));
                             }
 
-                            if (mVersion > 3)
+                            if (mFormatVersion > 3)
                             {
                                 cor::Unpack32(&headerPtr); // This was previously demarcation. Keeping it here for consistency with write code  documentation.
                                 //printf("Read demarcation %d\n", record.mDemarcation);
@@ -790,7 +774,7 @@ DataFile::ReadUncompressedRecords(cor::File& file,
 
         // time of record (ePIT) or beginning of record (eTRR)
         cor::Time begin;
-        if (mVersion <= 3)
+        if (mFormatVersion <= 3)
         {
             size_t n = file.Read((char*)buffer, 8);
             if (n != 8)
@@ -817,14 +801,16 @@ DataFile::ReadUncompressedRecords(cor::File& file,
         //printf("begin = %s\n", begin.Print().c_str());
         
         // ending timestamp
-        if (mVersion <= 3)
+        if (mFormatVersion <= 3)
             throw cor::Exception("Obsolete data file format");
 
         //if ((mVersion > 3) || columnInfo.mRecordType == eTRR)
         {
             cor::Time end;
-            if (mVersion <= 3)
+            if (mFormatVersion <= 3)
             {
+                throw cor::Exception("Obsolete data file format");
+                /*
                 size_t n = file.Read((char*)buffer, 8);
                 if (n != 8)
                     throw cor::Exception("EOF encountered reading timestamp in record %d", i);
@@ -833,7 +819,7 @@ DataFile::ReadUncompressedRecords(cor::File& file,
                 endTs.tv_sec = cor::Unpack32(buffer);
                 endTs.tv_nsec = cor::Unpack32(buffer + 4);
                 end = endTs;
-                MD5_Update(&md5Ctx, buffer, 8);
+                MD5_Update(&md5Ctx, buffer, 8);*/
             }
             else
             {
@@ -976,7 +962,7 @@ CompressStreamToFile(cor::File& file, z_stream& strm, unsigned char* out, bool f
     return wrote;
 }
 
-void
+Version
 DataFile::Write(const RecordVector& records,
     IterationDirection direction,
     CompressionType compress
@@ -987,7 +973,10 @@ DataFile::Write(const RecordVector& records,
                 records.size(),
                 CompressionString(compress).c_str());
 
-    mVersion = currentVersion;
+    // this is version of the file format, not the metadata version
+    mFormatVersion = currentVersion;
+
+    nabu::Version r;
 
     cor::TimeRange tr;
     if (!records.empty())
@@ -1048,7 +1037,7 @@ DataFile::Write(const RecordVector& records,
             throw cor::Exception("EOF writing NUM RECORDS");
         MD5_Update(&md5Ctx, buffer, 4);
 
-        const size_t recordHeaderSize = RecordHeaderSize(mVersion);
+        const size_t recordHeaderSize = RecordHeaderSize(mFormatVersion);
 
         // compression info
         cor::Pack16(buffer, mCompressionType);
@@ -1090,6 +1079,8 @@ DataFile::Write(const RecordVector& records,
         if (n != MD5_DIGEST_LENGTH)
             throw cor::Exception("EOF writing file checksum");
 
+        r.FromHash(&md);
+
     } catch (cor::Exception& err)
     {
         err.SetWhat("DataFile::Write() -- %s : %s", Name().c_str(), err.what());
@@ -1102,6 +1093,7 @@ DataFile::Write(const RecordVector& records,
     }
 
     DEBUG_LOCAL("DataFile::Write of %ld records to %s complete\n", records.size(), mName.c_str());
+    return r;
 }
 
 void
@@ -1118,7 +1110,7 @@ DataFile::WriteCompressedRecords(cor::File &file,
 
     size_t compressedSize = 0;
 
-    const size_t recordHeaderSize = RecordHeaderSize(mVersion);
+    const size_t recordHeaderSize = RecordHeaderSize(mFormatVersion);
 
     try
     {
@@ -1278,6 +1270,14 @@ bool
 DataFile::Exists() const
 {
     return cor::File::Exists(mName);
+}
+
+void
+DataFile::Rename(const std::string& newName)
+{
+    // XXX check atomic safety of this
+    cor::File::Rename(mName, newName);
+    mName = newName;
 }
     
 }

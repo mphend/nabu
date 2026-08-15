@@ -8,7 +8,7 @@
 #ifndef PKG_INTERWEB_REQUEST_H_INCLUDED
 #define PKG_INTERWEB_REQUEST_H_INCLUDED
 
-#include <map>
+#include <memory>
 #include <string>
 #include <vector>
 
@@ -122,6 +122,8 @@ public:
 
     // throws an exception if Code() is not expectedCode
     void AssertReturnCode(int expectedCode) const;
+    // throws an exception if Code() is not < 300
+    void AssertNonErrorCode() const;
 
     HeaderMap GetHeaders() const;
     void GetHeaders(HeaderMap& headerMap) const;

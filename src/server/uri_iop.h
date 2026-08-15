@@ -18,40 +18,20 @@
 namespace nabu {
 
 
-/* NewIopHandler : returns new IO Operation handle
+
+
+
+/* IopClose : deletes IO Operation
  *
  */
-class NewIopHandler : public fcgi::DatabaseHandler
+class IopClose : public fcgi::Handler
 {
 public:
-    NewIopHandler(nabu::DatabaseMap& databases, IOPCache& iopCache, AccessCache& accessCache) :
-        fcgi::DatabaseHandler(databases, "CreateIOP"),
-        mIOPCache(iopCache),
-        mAccessCache(accessCache)
-        {}
-    virtual ~NewIopHandler() {}
-
-    void Process(fcgi::Request& request,
-                 const fcgi::KeyedFieldMap& keyedFields,
-                 const fcgi::ParameterMap& parameters);
-
-
-    IOPCache& mIOPCache;
-    AccessCache& mAccessCache;
-};
-
-
-/* CloseIopHandler : deletes IO Operation
- *
- */
-class CloseIopHandler : public fcgi::DatabaseHandler
-{
-public:
-    CloseIopHandler(nabu::DatabaseMap& databases, IOPCache& iopCache) :
-            fcgi::DatabaseHandler(databases, "DeleteIOP"),
+    IopClose(IOPCache& iopCache) :
+            fcgi::Handler( "IopClose"),
             mIOPCache(iopCache)
     {}
-    virtual ~CloseIopHandler() {}
+    virtual ~IopClose() {}
 
     void Process(fcgi::Request& request,
                  const fcgi::KeyedFieldMap& keyedFields,
@@ -62,17 +42,17 @@ public:
 };
 
 
-/* ReadIopHandler : performs a record read
+/* IopRead : performs a record read
 *
 */
-class ReadIopHandler : public fcgi::DatabaseHandler
+class IopRead : public fcgi::Handler
 {
 public:
-    ReadIopHandler(nabu::DatabaseMap& databases, IOPCache& iopCache) :
-            fcgi::DatabaseHandler(databases, "ReadData"),
+    IopRead(IOPCache& iopCache) :
+            fcgi::Handler( "IopRead"),
             mIOPCache(iopCache)
     {}
-    virtual ~ReadIopHandler() {}
+    virtual ~IopRead() {}
 
     void Process(fcgi::Request& request,
                  const fcgi::KeyedFieldMap& keyedFields,
@@ -83,17 +63,17 @@ public:
 };
 
 
-/* ReadSeekIopHandler : Read seek operation
+/* IopSeek : Read seek operation
  *
  */
-class ReadSeekIopHandler : public fcgi::DatabaseHandler
+class IopSeek : public fcgi::Handler
 {
 public:
-    ReadSeekIopHandler(nabu::DatabaseMap& databases, IOPCache& iopCache) :
-            fcgi::DatabaseHandler(databases, "ReadSeek"),
+    IopSeek(IOPCache& iopCache) :
+            fcgi::Handler( "IopSeek"),
             mIOPCache(iopCache)
     {}
-    virtual ~ReadSeekIopHandler() {}
+    virtual ~IopSeek() {}
 
     void Process(fcgi::Request& request,
                  const fcgi::KeyedFieldMap& keyedFields,
@@ -104,17 +84,17 @@ public:
 };
 
 
-/* WriteIopHandler : performs a record write
+/* IopWrite : performs a record write
 *
 */
-class WriteIopHandler : public fcgi::DatabaseHandler
+class IopWrite : public fcgi::Handler
 {
 public:
-    WriteIopHandler(nabu::DatabaseMap& databases, IOPCache& iopCache) :
-            fcgi::DatabaseHandler(databases, "WriteData"),
+    IopWrite(IOPCache& iopCache) :
+            fcgi::Handler( "IopWrite"),
             mIOPCache(iopCache)
     {}
-    virtual ~WriteIopHandler() {}
+    virtual ~IopWrite() {}
 
     void Process(fcgi::Request& request,
                  const fcgi::KeyedFieldMap& keyedFields,
@@ -125,40 +105,17 @@ public:
 };
 
 
-
-/* CommitIopHandler : commits a Write operation
+/* IopCommit : commits a Write operation
  *
  */
-class CommitIopHandler : public fcgi::DatabaseHandler
+class IopCommit : public fcgi::Handler
 {
 public:
-    CommitIopHandler(nabu::DatabaseMap& databases, IOPCache& iopCache) :
-            fcgi::DatabaseHandler(databases, "Commit"),
+    IopCommit(IOPCache& iopCache) :
+            fcgi::Handler( "IopCommit"),
             mIOPCache(iopCache)
     {}
-    virtual ~CommitIopHandler() {}
-
-    void Process(fcgi::Request& request,
-                 const fcgi::KeyedFieldMap& keyedFields,
-                 const fcgi::ParameterMap& parameters);
-
-
-    IOPCache& mIOPCache;
-};
-
-
-
-/* SearchIopHandler : search operation
- *
- */
-class SearchIopHandler : public fcgi::DatabaseHandler
-{
-public:
-    SearchIopHandler(nabu::DatabaseMap& databases, IOPCache& iopCache) :
-            fcgi::DatabaseHandler(databases, "Search"),
-            mIOPCache(iopCache)
-    {}
-    virtual ~SearchIopHandler() {}
+    virtual ~IopCommit() {}
 
     void Process(fcgi::Request& request,
                  const fcgi::KeyedFieldMap& keyedFields,

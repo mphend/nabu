@@ -19,9 +19,11 @@ namespace Json
 {
 
 void TimeToJson(const cor::Time& t, Json::Value& v);
+Json::Value TimeToJson(const cor::Time& t);
 cor::Time TimeFromJson(const Json::Value& v);
 
 void TimeRangeToJson(const cor::TimeRange& tr, Json::Value& v);
+Json::Value TimeRangeToJson(const cor::TimeRange& tr);
 cor::TimeRange TimeRangeFromJson(const Json::Value& v);
 
 }

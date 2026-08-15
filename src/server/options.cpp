@@ -32,6 +32,12 @@ ProgOptions::Prefix() const
     return ReadString("Prefix");
 }
 
+std::string
+ProgOptions::SimplifiedPrefix() const
+{
+    return ReadString("SimplifiedPrefix");
+}
+
 int
 ProgOptions::CacheSizeLimit() const
 {
@@ -63,12 +69,12 @@ ProgOptions::LogEcho() const
     return ReadBool("LogEcho");
 }
 
-std::vector<nabu::MetaKey>
-ProgOptions::SimulationColumns() const
+void
+ProgOptions::SimulationColumns(std::set<nabu::MetaKey>& columns) const
 {
-    std::vector<nabu::MetaKey> r;
+    columns.clear();
     if (!HasMember("SimulationColumns"))
-        return r;
+        return;
 
     const Json::Value& array = GetJson("SimulationColumns");
     if (!array.isArray())
@@ -77,10 +83,8 @@ ProgOptions::SimulationColumns() const
     Json::ValueConstIterator i = array.begin();
     for (; i != array.end(); i++)
     {
-        r.push_back(nabu::MetaKey((*i).asString()));
+        columns.insert(nabu::MetaKey((*i).asString()));
     }
-
-    return r;
 }
 
 int

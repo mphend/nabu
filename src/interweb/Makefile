@@ -12,6 +12,7 @@ endif
 
 LIBRARY = interweb
 
+OBJS += base64url.o
 OBJS += http_headers.o
 OBJS += http_parameters.o
 OBJS += javascript.o

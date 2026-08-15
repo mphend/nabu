@@ -58,8 +58,7 @@ AppendHandler::Process(fcgi::Request& request,
     MetaKey column(columnString, ':');
     size_t r = 0;
     {
-        nabu::BranchPtr master;
-        master = GetDatabase(keyedFields)->GetBranch(nabu::MetaKey::MainBranch());
+        auto [isNew, master] = GetDatabase(keyedFields)->getBranch(nabu::MetaKey::MainBranch());
         r = master->Append(column, records);
     }
 

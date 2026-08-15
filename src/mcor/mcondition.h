@@ -29,10 +29,10 @@ public:
     virtual ~MCondition();
 
     // returns false on timeout, true otherwise
-    bool Wait(int msec) throw();
-    bool Wait(const cor::Time& wallClockTime) throw();
+    bool Wait(int msec);
+    bool Wait(const cor::Time& wallClockTime);
 
-    static bool SleepUntil(const cor::Time& wallClockTime) throw();
+    static bool SleepUntil(const cor::Time& wallClockTime);
 
     void Wait(); // indefinite wait
 

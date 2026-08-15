@@ -157,7 +157,7 @@ WrittenColumnsMap::GetKeys(std::vector<nabu::MetaKey>& v) const
 }
 
 void
-WrittenColumnsMap::Parse(const Json::Value& v)
+WrittenColumnsMap::FromJson(const Json::Value& v)
 {
     // DEFENSIVE; check type
     if (!v.isObject())
@@ -186,7 +186,7 @@ WrittenColumnsMap::Parse(const Json::Value& v)
 }
 
 void
-WrittenColumnsMap::Render(Json::Value& v) const
+WrittenColumnsMap::ToJson(Json::Value& v) const
 {
     // iterate all columns and insert into JSON object
     const_iterator i = begin();

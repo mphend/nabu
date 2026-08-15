@@ -59,7 +59,7 @@ DatabaseMap::Deduce()
     for (size_t i = 0; i < v.size(); i++)
     {
         std::vector<std::string> path;
-        cor::File::CanonicalPath(v[0], path);
+        cor::File::CanonicalPath(v[i], path);
         path.pop_back(); // remove ".instance.cfg"
         path.pop_back(); // remove ".nabu"
         std::string rootPath = "/" + cor::Join(path, '/');
@@ -213,7 +213,7 @@ DatabaseMap::Print() const
     Imp::const_iterator i = mImp.begin();
     for (; i != mImp.end(); i++)
     {
-        r += i->first + " : " + std::string(i->second.mState == eOnline ? "(online)" : "OFFLINE");
+        r += i->first + " : " + std::string(i->second.mState == eOnline ? "(online)\n" : "OFFLINE\n");
     }
 
     return r;

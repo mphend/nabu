@@ -28,10 +28,6 @@
 void Usage()
 {
     std::cout << "Commands:" << std::endl;
-    std::cout << "--init <nabu directory>" << std::endl;
-    std::cout << "    create a skeleton database and exit" << std::endl;
-    std::cout << "--sync <url>" << std::endl;
-    std::cout << "    make distant server the same as this one" << std::endl;
     std::cout << "--config <path=/etc/nabu/local/nabu_overrides.conf>" << std::endl;
     std::cout << "    use the given overrides config file" << std::endl;
     std::cout << "--simulation <dest database> <source url> %Y-%m-%d %H:%M:%S" << std::endl;
@@ -84,23 +80,6 @@ int main(int argc, const char * argv[])
         if (argMap.Find("help"))
         {
             Usage();
-            return 0;
-        }
-
-        //  just create a skeleton database and exit
-        if (argMap.Find("init"))
-        {
-            std::vector<unsigned int> periods;
-            periods.push_back(86400);  //  layer 0:  address/X_Y_Z.dat files
-            periods.push_back(100);  //  layer 1:  address/X_Y.*.met files
-            periods.push_back(10);  //  layer 2:  address/X.*.met files
-
-            std::string root = argMap.Next(); // destination directory name
-            nabu::DatabaseImp brandNewDataBase(root);
-            brandNewDataBase.CreateNew(periods);
-
-            printf("Don't forget to change /etc/nabu.conf to refer to this directory if you want\n");
-            printf("the nabu server to start using it.\n");
             return 0;
         }
 
@@ -176,8 +155,10 @@ int main(int argc, const char * argv[])
                     dbe.mDatabase->FlushJournals();
 
                     // start journal flushing thread
-                    printf("Starting journaling\n");
-                    dbe.mDatabase->GetJournalThread().Start();
+                    // XXX journaling not implemented right now; after move to journal per
+                    // branch, need to decide who owns threads, how many threads, etc.
+                    //printf("Starting journaling\n");
+                    //dbe.mDatabase->GetJournalThread().Start();
 
                     // start garbage collection
                     printf("Starting garbage collection\n");
@@ -194,7 +175,10 @@ int main(int argc, const char * argv[])
         } // end lock scope on DatabaseMap
 
         // start a server
-        nabu::Server server(databases, Options().Prefix(), Options().WebPortNumber());
+        nabu::Server server(databases,
+            Options().Prefix(),
+            Options().SimplifiedPrefix(),
+            Options().WebPortNumber());
         server.Start();
 
         if (simulation)

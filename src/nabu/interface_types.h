@@ -7,21 +7,29 @@
 
 #ifndef GICM_NABU_INTERFACE_TYPES_H
 #define GICM_NABU_INTERFACE_TYPES_H
+#include <json/value.h>
 
 
 namespace nabu
 {
 
-// policy on how to add a tag
-enum TagPolicy { eMove, eNewOnly, eTemporary };
-TagPolicy StringToTagPolicy(const std::string& s);
-std::string TagPolicyToString(TagPolicy policy);
+// type of tag; a normal, public tag, or a temporary one for database internals
+enum TagType { ePublic, eTemporary };
+TagType StringToTagType(const std::string& s);
+std::string TagTypeToString(TagType type);
+
+// branch flags; assert that it already exist, or allow it to be created if missing
+enum BranchFlag { eExists, eCreate };
+BranchFlag StringToBranchFlag(const std::string& s);
+std::string BranchFlagToString(BranchFlag flag);
 
 // compression types
 enum CompressionType { eNoCompression = 0, eZlibCompression = 1 };
 
 // read vs write data access
 enum AccessType { eRead, eWrite, eInvalid };
+AccessType StringToAccessType(const std::string& s);
+std::string AccessTypeToString(AccessType flag);
 
 // access policy
 // read-write  : reads cannot be simultaneous with writes
@@ -52,15 +60,25 @@ std::string SelectResultToString(SelectResult r);
 
 struct CopyStats
 {
-    CopyStats() : mCopied(0), mCompared(0)
+    CopyStats() : mCopied(0), mCompared(0), mBranchesAdded(0), mBranchesRemoved(0), mTagsAdded(0), mTagsRemoved(0)
     {}
     size_t mCopied;
     size_t mCompared;
+    size_t mBranchesAdded;
+    size_t mBranchesRemoved;
+    size_t mTagsAdded;
+    size_t mTagsRemoved;
 
     void operator+=(const CopyStats& other);
 
     std::string Print() const;
+
+    void toJson(Json::Value& root) const;
+    void fromJson(const Json::Value& root);
 };
+
+// direction of synchronization
+enum SyncDirection { ePush, ePull };
 
 } // end namespace
 

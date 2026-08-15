@@ -23,6 +23,10 @@ TimeRange::TimeRange(const Time& first, const Time& final) :
     mFinal(final)
 {}
 
+TimeRange TimeRange::Infinity() {
+    return TimeRange(Time::NegativeInf(), Time::PositiveInf());
+}
+
 TimeRange::~TimeRange()
 {}
 

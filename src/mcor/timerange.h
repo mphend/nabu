@@ -4,6 +4,8 @@
 // version of the MIT License.
 // https://www.opensource.org/licenses/MIT
 //
+//
+
 #ifndef __mcor_timerange__
 #define __mcor_timerange__
 
@@ -31,6 +33,8 @@ class TimeRange
 public:
     TimeRange(); // is 'invalid'
     TimeRange(const Time& first, const Time& final);
+
+    static TimeRange Infinity();
 
     virtual ~TimeRange();
 

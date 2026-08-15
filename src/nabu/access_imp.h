@@ -22,14 +22,17 @@
 #include <nabu/access.h>
 #include <nabu/metadata_table.h>
 
+#include "column.h"
+
 namespace nabu
 {
 
 class AccessTable;
 class BranchImp;
+class TagImp;
 class DatabaseImp;
 class IOOperationImp;
-class Tag;
+
 
 
 /** class AccessImp : contains the information about an ongoing or requested access
@@ -41,8 +44,7 @@ class Tag;
  *  (AccessState), not in this object.
  *
  */
-class AccessImp : public Access
-{
+class AccessImp : public Access {
 public:
     virtual ~AccessImp();
 
@@ -52,7 +54,6 @@ public:
 
     muuid::uuid GetHandle() const { return mHandle; }
     const cor::TimeRange& GetTimeRange() const { return mTimeRange; }
-    const cor::TimeRange& GetSnappedTimeRange() const { return mSnapped; }
 
     void AddOperation(IOOperationImp* iop);
     void RemoveOperation(IOOperationImp* iop);
@@ -60,10 +61,9 @@ public:
     std::string Print() const;
 
     std::shared_ptr<BranchImp> GetBranchImp() { return mBranchImp; }
+    std::shared_ptr<TagImp> GetTagImp() { return mTagImp; }
 
     const WrittenColumnsMap& GetWrittenColumns(cor::TimeRange& extents) const;
-
-    cor::MMutexPtr GetColumnMutex(const MetaKey& column);
 
     // ---- Access methods
     std::shared_ptr<IOOperation> CreateIOOperation(const cor::TimeRange& timeRange,
@@ -74,11 +74,23 @@ public:
                         WrittenColumnsMap& writtenColumnsMap,
                         int waitSeconds = -1);
     bool AbortSelect();
+    void GetColumns(const MetaKey& column, std::vector<MetaKey>& columns);
+    bool HasColumn(const MetaKey& column);
     void Extents(const std::set<MetaKey>& selectColumns, WrittenColumnsMap& writtenColumnsMap);
     void Tick();
 
     void DisableGarbageCollection();
     void EnableGarbageCollection();
+
+    MetaDataTable GetHead() const;
+
+    bool HasColumn(const MetaKey& column) const;
+    DatabaseImp& GetDatabase() const;
+
+    virtual AccessImp& getImp() { return *this;}
+    virtual const AccessImp& getImp() const {return *this;}
+    ColumnPtr getColumn(const MetaKey& columnName);
+    ColumnPtr openColumn(const MetaKey& columnName);
 
     // this needs to be defined for template in proc/nabu_server/resource_cache.h
     void GetChildKeys(std::set<std::string>& keys);
@@ -87,22 +99,33 @@ protected:
     friend class AccessTable;
     friend class DatabaseImp;
 
-    AccessImp(std::shared_ptr<BranchImp> branch,
-              const std::string& tagName,
+    AccessImp(std::shared_ptr<BranchImp> branchImp,
               const muuid::uuid& handle,
-              const cor::TimeRange& timeRange,
-              const cor::TimeRange& snappedRange,
-              AccessType type);
+              AccessType type,
+              const cor::TimeRange& timeRange);
+
+    // form for internal database use
+    // XXX this is motivated for column deletion, specifically  to avoid taking
+    // out new smart pointers for columns while handling the deletion of a column
+    // itself; this causes a feedback which results in infinite recursion.
+    // Using an Access like this is useful for engage the deletion of data through
+    // the normal code paths, but it otherwise is not a user Access. --MPH July 2026
+    AccessImp(std::shared_ptr<BranchImp> branchImp,
+              const muuid::uuid& handle);
+
+    AccessImp(std::shared_ptr<TagImp> tag,
+              const muuid::uuid& handle,
+              const cor::TimeRange& timeRange);
 
     std::shared_ptr<BranchImp> mBranchImp;
+    // internal access, which:
+    //    does not participate in AccessTable R/W scheme
+    //    is of infinite TimeRange
+    //    does not hold copies of Column lifetime objects
+    bool mIsInternal;
 
-    MetaDataTable GetRoot();
-
-    // time range snapped to the time grid; the first moment of the first
-    // file to the last moment of the final file
-    cor::TimeRange mSnapped;
-
-    mutable cor::MMutex mMutex;
+    // column names and lifetime objects
+    ColumnTable mColumnTable;
 
     // the IOOperations that are using this access
     typedef std::map<muuid::uuid, IOOperationImp* > IOOperationMap;
@@ -111,17 +134,9 @@ protected:
     WrittenColumnsMap mWrittenColumnsMap;
     cor::TimeRange mWrittenTimeRange;
 
-    std::shared_ptr<Tag> mTag;
-
-    typedef std::map<MetaKey, cor::MMutexPtr> ColumnMutexMap;
-    ColumnMutexMap mColumnMutexMap;
+    std::shared_ptr<TagImp> mTagImp;
 };
 
-/*class AccessImpPtr : public AccessPtr
-{
-public:
-    std::shared_ptr<IOOperation> CreateIOOperation(const cor::TimeRange& timeRange);
-};*/
 typedef std::shared_ptr<AccessImp> AccessImpPtr;
 
 

@@ -4,18 +4,13 @@
 // version of the MIT License.
 // https://www.opensource.org/licenses/MIT
 //
-
-#include <iostream>
-#include <sstream>
+//
 
 #include <mcor/mexception.h>
 
-
 #include "arg_map.h"
 
-namespace cor
-{
-
+namespace cor {
 ArgMap::ArgMap()
 {
     mRow = mImp.end();
@@ -124,6 +119,57 @@ ArgMap::NextDouble()
         throw ArgException(cor::Exception("Expected a double"));
     }
     return d;
+}
+
+bool ArgMap::IfNext(std::string& value)
+{
+    if (mRow == mImp.end()) // DEFENSIVE
+        throw ArgException(cor::Exception("ArgMap: no valid --arg"));
+
+    if ((mNext + 1) > mRow->second.size())
+        return false;
+
+    value = mRow->second[mNext++];
+
+    return true;
+}
+
+bool ArgMap::IfNextInteger(int& value)
+{
+    std::string s;
+    if (!IfNext(s))
+        return false;
+
+    std::istringstream iss(s);
+    int i;
+    iss >> i;
+    if (iss.fail() || iss.bad())
+    {
+        mNext--;
+        throw ArgException(cor::Exception("Expected an integer"));
+    }
+    value = i;
+
+    return true;
+}
+
+bool ArgMap::IfNextDouble(double& value)
+{
+    std::string s;
+    if (!IfNext(s))
+        return false;
+
+    std::istringstream iss(s);
+    double d;
+    iss >> d;
+    if (iss.fail() || iss.bad())
+    {
+        mNext--;
+        throw ArgException(cor::Exception("Expected a double"));
+    }
+    value = d;
+
+    return true;
 }
 
 cor::Time

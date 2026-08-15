@@ -15,10 +15,9 @@
 
 
 namespace nabu {
-
-Branch::Branch(Database& database, const MetaKey& branchPath) :
+Branch::Branch(Database& database, const std::string& branchName) :
     mDatabase(database),
-    mBranchPath(branchPath)
+    mBranchName(branchName)
 {
 }
 
@@ -26,26 +25,10 @@ Branch::~Branch()
 {
 }
 
-const MetaKey& Branch::GetBranchPath() const
-{
-    return mBranchPath;
+bool Branch::hasColumn(const MetaKey& column) const {
+    std::set<MetaKey> columns;
+    getColumns(columns);
+    return columns.find(mBranchName) != columns.end();
 }
 
-std::string
-Branch::GetLiteral() const
-{
-    return mBranchPath.GetLiteral();
-}
-
-void
-Branch::TrimLabels(Database& source)
-{
-    BranchPtr otherBranch = source.GetBranch(mBranchPath);
-
-    std::set<std::string> tags;
-    otherBranch->GetTags(tags);
-
-    TrimTags(tags);
-}
-    
 }

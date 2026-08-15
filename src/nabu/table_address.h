@@ -27,8 +27,8 @@ public:
     std::string GetLiteral() const;
     bool IsRoot() const;
 
-    void RenderToJson(Json::Value& v) const;
-    void ParseFromJson(const Json::Value& v);
+    void ToJson(Json::Value& v) const;
+    void FromJson(const Json::Value& v);
 
     // returns whether this address is the root of a brand-new database
     //bool IsBrandNewRoot() const;

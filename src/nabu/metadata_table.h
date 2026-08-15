@@ -15,12 +15,10 @@
 #include <set>
 
 #include <mcor/mfile.h>
-#include <mcor/mmutex.h>
 #include <mcor/timerange.h>
 
 #include "async_status.h"
 #include "interface_types.h"
-#include "filenamer.h"
 #include "garbage.h"
 #include "metadata_map.h"
 #include "metakey.h"
@@ -35,7 +33,8 @@ namespace nabu
 
 class Database;
 
-/** class MetaDataTableImp
+/** class MetaDataTableImp : a MetaKey (time path or column name) keyed table of versions
+ *  of either other MetaDataTables or data files themselves.
  *
  */
 class MetaDataTableImp
@@ -49,10 +48,10 @@ public:
 
     bool Valid() const { return (bool)mMetaDataMap; }
 
-    // returns current version for path
+    // returns the version for entry at path
     // 'lookupKey' is for this object
     // 'fullPath' is the full time path of the data requested
-    Version GetCurrentVersion(const DatabaseImp& database, const MetaKey& lookupKey, const nabu::TimePath& fullPath);
+    Version LookupVersion(const DatabaseImp& database, const MetaKey& lookupKey, const nabu::TimePath& fullPath);
 
     // return the extents of data for the given version
     enum Side {eEarliest, eLatest, eBoth};
@@ -147,8 +146,8 @@ public:
     // not exist
     bool Load(const Database& database);
 
-    void LoadJson(const Json::Value& root);
-    void SaveJson(Json::Value& root) const;
+    void FromJson(const Json::Value& root);
+    void ToJson(Json::Value& root) const;
     void LoadDocument(const std::string& document);
     void SaveDocument(std::string& document) const;
 
@@ -184,20 +183,22 @@ public:
     void RootCountMissing(const DatabaseImp& database, AsyncStatus& stats);
     void CountMissing(const DatabaseImp& database, AsyncStatus& stats);
 
+    // compute the hash of the table
+    void Hash(Version& version) const;
+
+    // compute the hash of the table and set the version to it
+    void HashVersion();
+
 protected:
     // There is no mutex or other synchronization for the data of this
     // class. See .cpp file for details.
     UtcTimeScheme mTimeScheme;
     TableAddress mTableAddress;
 
-    // this is only used for defensive purposes, to guard that a table,
-    // once persisted, is never changed
-    bool mPersisted;
-
     // layer of this object itself
     size_t mLayer;
     bool mIsRoot; // is a root
-    size_t GetNumberOfLayers();
+    size_t GetNumberOfLayers() const;
 
     // some semantics on layers to avoid confusion
     size_t LayerOfThis() const { return mLayer; }

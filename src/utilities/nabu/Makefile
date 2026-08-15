@@ -19,6 +19,8 @@ LIBS += nabu
 LIBS += interweb
 LIBS += mcor
 
+OEM_INCLUDE_PATHS += /opt/cli11
+
 OEM_INCLUDE_PATHS += /opt/$(ARCH)-jsoncpp/include
 OEM_LIBRARY_PATHS += /opt/$(ARCH)-jsoncpp/lib
 OEM_LIBRARIES += jsoncpp
@@ -85,7 +87,7 @@ include ../../Makefile.dependencies
 endif
 
 ${OUTPUT_DIR}/%.o : %.cpp
-	${GCC} -c $(GDB) $(CFLAGS) -O2 $(foreach dir,$(OEM_INCLUDE_PATHS),-I $(dir)) -I ../../ -std=c++0x $(CPPFLAGS) $< -o $@
+	${GCC} -c $(GDB) $(CFLAGS) -O2 $(foreach dir,$(OEM_INCLUDE_PATHS),-I $(dir)) -I ../../ -std=c++17 $(CPPFLAGS) $< -o $@
 
 libs:
 	@echo building $@

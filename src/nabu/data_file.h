@@ -13,12 +13,12 @@
 
 #include <openssl/md5.h>
 
-#include <json/json.h>
 #include <mcor/mfile.h>
 #include <mcor/timerange.h>
 
 #include "interface_types.h"
 #include "record.h"
+#include "version.h"
 
 namespace nabu
 {
@@ -48,13 +48,13 @@ public:
     void ReadHeaderOnly();
     bool CheckIntegrity(std::string& problem);
     void Read(RecordVector& records, IterationDirection direction);
-    void Write(const RecordVector& records, IterationDirection direction, CompressionType compress = eZlibCompression);
+    Version Write(const RecordVector& records, IterationDirection direction, CompressionType compress = eZlibCompression);
 
     // does this file exist
     bool Exists() const;
 
     // return version of this file format
-    uint16_t Version() const { return mVersion; }
+    uint16_t FormatVersion() const { return mFormatVersion; }
     // return time range of records held
     const cor::TimeRange& TimeRange() const { return mTimeRange; }
     // return number of records held
@@ -67,8 +67,11 @@ public:
 
     const std::string& Name() const { return mName; }
 
+    // rename the file
+    void Rename(const std::string& newName);
+
 protected:
-    const std::string mName;
+    std::string mName;
 
     // read the header, and only the header, for speed
     // md5 context passed as void* to hide the type in this header file
@@ -95,7 +98,7 @@ protected:
     // ==== information from header
 
     // version of this file
-    uint16_t mVersion;
+    uint16_t mFormatVersion;
     // time range of Records held in this file
     cor::TimeRange mTimeRange;
     // number of records held in this file

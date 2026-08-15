@@ -4,6 +4,8 @@
 // version of the MIT License.
 // https://www.opensource.org/licenses/MIT
 //
+//
+
 #ifndef __mcor_random__
 #define __mcor_random__
 

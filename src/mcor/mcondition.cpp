@@ -31,7 +31,7 @@ MCondition::~MCondition()
 }
     
 bool
-MCondition::Wait(int msec) throw()
+MCondition::Wait(int msec)
 {
     timespec ts;
     struct timeval tv;
@@ -50,11 +50,10 @@ MCondition::Wait(int msec) throw()
     if (rc == ETIMEDOUT)
         return false;
     throw cor::Exception("MCondition %s: %s", mName.c_str(), strerror(rc));
-
 }
 
 bool
-MCondition::Wait(const cor::Time& wallClockTime) throw()
+MCondition::Wait(const cor::Time& wallClockTime)
 {
     timespec ts = wallClockTime.ToTimeSpec();
     int rc = pthread_cond_timedwait(&mCondition, &(mMutex.mMutex), &ts);
@@ -68,7 +67,7 @@ MCondition::Wait(const cor::Time& wallClockTime) throw()
 
 
 bool
-MCondition::SleepUntil(const cor::Time &wallClockTime) throw()
+MCondition::SleepUntil(const cor::Time &wallClockTime)
 {
     pthread_cond_t condition;
     pthread_mutex_t mutex;

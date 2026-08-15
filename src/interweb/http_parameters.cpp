@@ -12,7 +12,10 @@
 #include <json/writer.h>
 #include <mcor/strutil.h>
 
+#include "base64url.h"
 #include "http_parameters.h"
+
+#include "mcor/json_time.h"
 
 #define DEBUG 0
 #define DEBUG_LOCAL(fmt, ...) \
@@ -45,11 +48,23 @@ ParameterMap::SetString(const std::string& key, const std::string& value)
 void
 ParameterMap::SetTime(const std::string& key, const cor::Time& t)
 {
-    std::ostringstream oss;
-    struct timespec ts = t.ToTimeSpec();
-    oss << ts.tv_sec << "," << ts.tv_nsec;
+    Json::Value v = Json::TimeToJson(t);
+    SetJson(key, v);
+}
 
-    this->operator[](key) = oss.str();
+void
+ParameterMap::SetTimeRange(const std::string& key, const cor::TimeRange& tr)
+{
+    Json::Value v = Json::TimeRangeToJson(tr);
+    SetJson(key, v);
+}
+
+void
+ParameterMap::SetJson(const std::string& key, const Json::Value& v)
+{
+    std::string s = Json::FastWriter().write(v);
+    this->operator[](key) = base64url_encode(s);
+    //this->operator[](key) = s;
 }
 
 std::string

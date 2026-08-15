@@ -1,0 +1,112 @@
+//
+//  column.cpp
+//
+//
+//
+
+#include "branch_imp.h"
+#include "column.h"
+
+#include "database_imp.h"
+#include "mcor/json_safe_file.h"
+
+#define DEBUG 0
+#define DEBUG_LOCAL(fmt, ...) \
+do { if (DEBUG) fprintf(stderr, fmt, __VA_ARGS__); } while (0)
+
+namespace nabu {
+Column::Column(const ColumnId& id, BranchImp* branch) : mId(id), mBranchImp(branch)
+{}
+
+Column::~Column()
+{
+    DEBUG_LOCAL("Column::~Column() %s\n", mId.string().c_str());
+    if (mDelete && (mBranchImp != nullptr)) {
+        mBranchImp->deleteColumnImp(*this);
+    }
+}
+
+void Column::deleteOnDestruction() {
+    DEBUG_LOCAL("Column::deleteOnDestruction() %s\n", mId.string().c_str());
+    mDelete = true;
+}
+
+ColumnTable::ColumnTable(BranchImp* branch) : mBranchImp(branch)
+{}
+
+ColumnTable::~ColumnTable()
+{}
+
+void ColumnTable::load(const std::string& fileGlob) {
+    DEBUG_LOCAL("ColumnTable::load() %s\n", fileGlob.c_str());
+    // DEFENSIVE
+    if (!empty()) {
+        throw FatalException(cor::Url(), "ColumnTable::load() called on non-empty table");
+    }
+
+    Json::SafeJsonFile file(fileGlob);
+    if (!file.Load()) {
+        printf("No column file\n"); // expected for brand-new entity
+        return;
+    }
+
+    // DEFENSIVE
+    if (!file.mRoot.isObject()) {
+        throw FatalException(cor::Url(), "ColumnTable::load() has non-Object JSON");
+    }
+
+    for (auto it = file.mRoot.begin(); it != file.mRoot.end(); ++it) {
+        ColumnId value;
+        value.set(it->asString());
+        ColumnPtr newColumn = std::make_shared<Column>(value, mBranchImp);
+        MetaKey key = it.key().asString();
+        insert(std::make_pair(key, newColumn));
+    }
+}
+
+void ColumnTable::persist(const std::string& fileGlob) {
+    DEBUG_LOCAL("ColumnTable::persist() %s\n", fileGlob.c_str());
+    if (empty()) {
+        return;
+    }
+
+    Json::SafeJsonFile file(fileGlob);
+    for (auto it = begin(); it != end(); ++it) {
+        file.mRoot[it->first.GetLiteral()] = it->second->getId().string();
+    }
+    file.Save();
+}
+
+void ColumnTable::fromJson(const Json::Value &root) {
+    DEBUG_LOCAL("ColumnTable::fromJson()%s\n", "");
+
+    clear();
+    Json::Value::const_iterator it = root.begin();
+    for (; it != root.end(); ++it) {
+        MetaKey key = it.key().asString();
+        ColumnId id;
+        id.set(it->asString());
+        ColumnPtr column(new Column(id, mBranchImp));
+        insert(std::make_pair(key, column));
+    }
+}
+
+void ColumnTable::toJson(Json::Value &root) const {
+    DEBUG_LOCAL("ColumnTable::fromJson()%s\n", "");
+
+    Json::Value r;
+    for (auto it = begin(); it != end(); ++it) {
+        r[it->first.GetLiteral()] = it->second->getId().string();
+    }
+    root = r;
+}
+
+std::string ColumnTable::print() const {
+    std::string r;
+    for (auto it = begin(); it != end(); ++it) {
+        r += it->first.GetLiteral() + " " + it->second->getId().string() + "\n";
+    }
+    return r;
+}
+
+}

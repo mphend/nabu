@@ -35,6 +35,28 @@ Config::Exists() const
     return cor::File::Exists(GetConfigFileName());
 }
 
+bool
+Config::Exists(const std::string& directory)
+{
+    try
+    {
+        Config test(directory);
+        if (!test.Exists())
+        {
+            return false;
+        }
+        test.Parse();
+        test.GetFingerprint();
+        test.GetTimeScheme();
+
+        return true; // looks good
+    }
+    catch (const cor::Exception& e)
+    {
+        return false;
+    }
+}
+
 // locates and reads the configuration file, and sets up singletons
 // like FileNamer
 void

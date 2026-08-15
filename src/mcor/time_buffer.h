@@ -4,6 +4,8 @@
 // version of the MIT License.
 // https://www.opensource.org/licenses/MIT
 //
+//
+
 #ifndef GICM_TIME_BUFFER_H
 #define GICM_TIME_BUFFER_H
 

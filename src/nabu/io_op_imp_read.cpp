@@ -33,28 +33,23 @@ namespace nabu {
 IOOperationImp::IOOperationImp(DatabaseImp& database,
                                const cor::TimeRange& timeRange,
                                IterationDirection direction,
-                               const muuid::uuid& handle,
-                               AccessImp* accessImp,
-                               Nesting nesting) :
+                               const ColumnId& handle,
+                               AccessImp* accessImp) :
                                IOOperation(timeRange, direction, handle),
                                mDataBase(database),
                                mAccessImp(accessImp),
-                               mAddedToAccess(false),
-                               mNesting(nesting),
                                mReadImpMutex("ReadImpMap"),
                                mWriteImpMutex("WriteImpMap")
 {
     // enforce that access must be open before operations can
     // reference it
-    if (mNesting != eNested)
-    {
-        if (!mAccessImp->Open(0))
-            throw cor::Exception("IOOperation -- access is not open");
 
-        // this verifies the timerange is within that of the access
-        mAccessImp->AddOperation(this);
-        mAddedToAccess = true;
-    }
+    if (!mAccessImp->Open(0))
+        throw cor::Exception("IOOperation -- access is not open");
+
+    // this verifies the timerange is within that of the access
+    mAccessImp->AddOperation(this);
+
     LeakDetector::Get().Increment("IOOperationImp");
 }
 
@@ -64,15 +59,13 @@ IOOperationImp::~IOOperationImp()
     LeakDetector::Get().Decrement("IOOperationImp");
     Abort(); // discard anything not fully committed; normally empty
 
-    if (mAddedToAccess)
+    try {
+        mAccessImp->RemoveOperation(this);
+    } catch (const cor::Exception& err)
     {
-        try {
-            mAccessImp->RemoveOperation(this);
-        } catch (const cor::Exception& err)
-        {
-            printf("~IOOperation RemoveOperation() -- %s\n", err.what());
-        }
+        printf("~IOOperation RemoveOperation() -- %s\n", err.what());
     }
+
 }
 
 IOOperationImp::ReadImp::ReadImp() :
@@ -91,7 +84,7 @@ IOOperationImp::ReadImp::~ReadImp()
 }
 
 void
-IOOperationImp::Read(const MetaKey& column,
+IOOperationImp::Read(const MetaKey& columnName,
                        RecordVector& records,
                        size_t countIn,
                        cor::Time until)
@@ -106,93 +99,85 @@ IOOperationImp::Read(const MetaKey& column,
 
     size_t count = countIn;
 
-    cor::ObjectLocker ol(mReadImpMutex);
-    ReadImp* imp = &mReadImpMap[column];
+    // see if there is any such column
+    ColumnPtr columnPtr = mAccessImp->getColumn(columnName);
+    if (!columnPtr)
+        return;
+    std::string columnId = columnPtr->getId().string();
+
+    cor::ObjectLocker ol(mReadImpMutex, "Read");
+    ReadImp* imp = &mReadImpMap[columnPtr->getId()];
     cor::ObjectLocker iol(imp->mMutex);
     ol.Unlock();
 
-    // see if there is any such column
-    if (!GetBranchImp()->HasColumn(column))
-        return;
-
-    //const ColumnInfo& ci = mDataBase.GetColumnInfo(column);
-
-    //if (ci.mRecordType == eTRR)
+    Record r;
+    // find any TRR that starts before this range but still overlaps
+    // (first time only)
+    // FetchLastRecord is iteration-direction aware, so 'last' is really
+    // 'next' for a backwards-iterating IOP
+    if (imp->mReadBuffer.empty() &&
+        FetchLastRecord(columnPtr->getId(), mTimeRange.First(), r, eExclusive))
     {
-        Record r;
-        // find any TRR that starts before this range but still overlaps
-        // (first time only)
-        // FetchLastRecord is iteration-direction aware, so 'last' is really
-        // 'next' for a backwards-iterating IOP
-        if (imp->mReadBuffer.empty() &&
-            FetchLastRecord(column, mTimeRange.First(), r, eExclusive))
+        if (mDirection == eIterateForwards)
         {
-            if (mDirection == eIterateForwards)
+            if ((r.mTimeRange.First() < mTimeRange.First()) &&
+                (r.mTimeRange.Intersects(mTimeRange)))
             {
-                if ((r.mTimeRange.First() < mTimeRange.First()) &&
-                    (r.mTimeRange.Intersects(mTimeRange)))
-                {
-                    records.push_back(r);
+                records.push_back(r);
 
-                    if (count != 0)
-                    {
-                        if (count == 1)
-                            return; // done
-                        count--;
-                    }
-                    if (r.mTimeRange.Final() >= until)
-                        return; // done
-                }
-            }
-            else // backwards iteration
-            {
-                if ((r.mTimeRange.Final() > mTimeRange.Final()) &&
-                    (r.mTimeRange.Intersects(mTimeRange)))
+                if (count != 0)
                 {
-                    records.push_back(r);
-
-                    if (count != 0)
-                    {
-                        if (count == 1)
-                            return; // done
-                        count--;
-                    }
-                    if (r.mTimeRange.First() < until)
+                    if (count == 1)
                         return; // done
+                    count--;
                 }
+                if (r.mTimeRange.Final() >= until)
+                    return; // done
             }
         }
-        ReadImpl(column, records, count, until);
-    }
-    //else
-    //{
-    //    ReadImpl(column, records, count, until);
-    //}
+        else // backwards iteration
+        {
+            if ((r.mTimeRange.Final() > mTimeRange.Final()) &&
+                (r.mTimeRange.Intersects(mTimeRange)))
+            {
+                records.push_back(r);
 
+                if (count != 0)
+                {
+                    if (count == 1)
+                        return; // done
+                    count--;
+                }
+                if (r.mTimeRange.First() < until)
+                    return; // done
+            }
+        }
+    }
+    ReadImpl(columnPtr->getId(), records, count, until);
 }
 
 void
-IOOperationImp::ReadImpl(const MetaKey& column,
+IOOperationImp::ReadImpl(const ColumnId& columnId,
                        RecordVector& records,
                        size_t count,
                        cor::Time until)
 {
     DEBUG_LOCAL("IOOperationImp::ReadImpl() -- reading up to %ld from '%s' until %s\n",
            count,
-           column.GetLiteral().c_str(),
+           columnId.string().c_str(),
            until.Print().c_str());
 
     // imp mutex must be held during this function
 
-    ReadImp* imp = &mReadImpMap[column];
+    ReadImp* imp = &mReadImpMap[columnId];
 
     // Initialize path to point to beginning (or end, if iterating backwards) of time range,
     // first time only
     if (!imp->mReadPathValid)
     {
-        MetaDataTable root = GetRoot();
+        MetaDataTable root = GetHead();
         TimePath begin;
-        if (!root->RootFind(mDataBase, begin, column, mDirection,
+        if (!root->RootFind(mDataBase, begin, columnId.string(), mDirection,
             mDirection == eIterateForwards ? mTimeRange.First() : mTimeRange.Final()))
         {
             if (mDirection == eIterateForwards)
@@ -241,9 +226,9 @@ IOOperationImp::ReadImpl(const MetaKey& column,
         Record r;
         if (imp->DataRemaining() == 0)
         {
-            if (!FetchFromFile(column, imp))
+            if (!FetchFromFile(columnId, imp))
             {
-                if (IsBackward() || !FetchFromJournal(column, imp))
+                if (IsBackward() || !FetchFromJournal(columnId, imp))
                 {
                     break; // no more data
                 }
@@ -286,11 +271,11 @@ IOOperationImp::ReadImpl(const MetaKey& column,
 }
 
 bool
-IOOperationImp::ReadSeek(const MetaKey& column,
+IOOperationImp::ReadSeek(const MetaKey& columnName,
                          const cor::Time& whence)
 {
     DEBUG_LOCAL("IOOperationImp::ReadSeek() -- seeking %s to %s%s\n",
-                column.GetLiteral().c_str(),
+                columnName.GetLiteral().c_str(),
                 whence.Print().c_str(),
                 mDirection == eIterateBackwards ? " (backwards)" : "");
 
@@ -299,8 +284,14 @@ IOOperationImp::ReadSeek(const MetaKey& column,
         throw cor::Exception("IOOperationImp : ReadSeek attempted to seek out of range");
     }
 
-    cor::ObjectLocker ol(mReadImpMutex);
-    ReadImp* imp = &mReadImpMap[column];
+    // see if there is any such column
+    ColumnPtr columnPtr = mAccessImp->getColumn(columnName);
+    if (!columnPtr)
+        return false;
+    std::string columnId = columnPtr->getId().string();
+
+    cor::ObjectLocker ol(mReadImpMutex, "ReadSeek");
+    ReadImp* imp = &mReadImpMap[columnPtr->getId()];
     cor::ObjectLocker iol(imp->mMutex);
     ol.Unlock();
 
@@ -308,15 +299,15 @@ IOOperationImp::ReadSeek(const MetaKey& column,
     imp->mReadIndex = 0;
     imp->mReadTimePath = mDataBase.GetTimeScheme().GetPath(whence);
 
-    MetaDataTable root = GetRoot();
-    Version version = root->GetCurrentVersion(mDataBase, column, imp->mReadTimePath);
+    MetaDataTable root = GetHead();
+    Version version = root->LookupVersion(mDataBase, columnId, imp->mReadTimePath);
     bool b = false;
-    if (version.mNumber == Version().mNumber)
+    if (version.Invalid())
     {
         // no data at whence; look for next data
-        if (root->RootAdvance(mDataBase, imp->mReadTimePath, column, mDirection))
+        if (root->RootAdvance(mDataBase, imp->mReadTimePath, columnId, mDirection))
         {
-            b = FetchFromFile(column, imp);
+            b = FetchFromFile(columnPtr->getId(), imp);
         }
         else
         {
@@ -327,7 +318,7 @@ IOOperationImp::ReadSeek(const MetaKey& column,
     }
     else
     {
-        b = FetchFromFile(column, imp);
+        b = FetchFromFile(columnPtr->getId(), imp);
     }
 
     // depending on direction, either drop all data up to or after whence
@@ -383,15 +374,15 @@ IOOperationImp::Print() const
         s += " (backwards)\n";
 
     {
-        cor::ObjectLocker ol(mReadImpMutex);
+        cor::ObjectLocker ol(mReadImpMutex, "Print");
         if (mReadImpMap.empty())
             s += "  no reads\n";
         else
             s += "reads:\n";
-        std::map<MetaKey, ReadImp>::const_iterator i = mReadImpMap.begin();
+        std::map<ColumnId, ReadImp>::const_iterator i = mReadImpMap.begin();
         for (; i != mReadImpMap.end(); i++)
         {
-            s += "   " + i->first.GetLiteral() + "\n";
+            s += "   " + i->first.string() + "\n";
         }
     }
 
@@ -401,10 +392,10 @@ IOOperationImp::Print() const
             s += "  no writes\n";
         else
             s += "writes:\n";
-        std::map<MetaKey, WriteImp>::const_iterator i = mWriteImpMap.begin();
+        std::map<ColumnId, WriteImp>::const_iterator i = mWriteImpMap.begin();
         for (; i != mWriteImpMap.end(); i++)
         {
-            s += "   " + i->first.GetLiteral() + "\n";
+            s += "   " + i->first.string() + "\n";
         }
     }
 
@@ -412,10 +403,10 @@ IOOperationImp::Print() const
 }
 
 bool
-IOOperationImp::FetchFromFile(const MetaKey& column, ReadImp* imp)
+IOOperationImp::FetchFromFile(const ColumnId& columnId, ReadImp* imp)
 {
-    DEBUG_LOCAL("IOOperationImp::FetchFromFile() -- reading '%s'\n", column.GetLiteral().c_str());
-    Context ctx("FetchFromFile %s", column.GetLiteral().c_str());
+    DEBUG_LOCAL("IOOperationImp::FetchFromFile() -- reading '%s'\n", columnId.string().c_str());
+    Context ctx("FetchFromFile %s", columnId.string().c_str());
     // end of data
     if (imp->mReadTimePath.empty())
     {
@@ -439,21 +430,21 @@ IOOperationImp::FetchFromFile(const MetaKey& column, ReadImp* imp)
 
     //ColumnInfo columnInfo = mDataBase.GetColumnInfo(column);
 
-    MetaDataTable root = GetRoot();
+    MetaDataTable root = GetHead();
 
-    Version version = root->GetCurrentVersion(mDataBase, column, fetchTimePath);
+    Version version = root->LookupVersion(mDataBase, columnId.string(), fetchTimePath);
 
     // DEFENSIVE
     if (version.Invalid())
     {
-        throw FatalException(GetBranchImp()->GetLiteral(),
+        throw FatalException(mAccessImp->GetDatabase().GetUrl(),
                              "IOOperationImp::FetchFromFile() -- %s tried to read non-existent data at %s:%s",
                              mHandle.string().c_str(),
-                             column.GetLiteral().c_str(),
+                             columnId.string().c_str(),
                              fetchTimePath.GetLiteral().c_str());
     }
 
-    std::string fileName = mDataBase.GetFileNamer().NameOf(column, fetchTimePath, version, FileType::eData);
+    std::string fileName = mDataBase.GetFileNamer().NameOf(columnId.string(), fetchTimePath, version, FileType::eData);
 
     DEBUG_LOCAL("IOOperationImp::FetchFromFile() -- reading from file '%s'\n", fileName.c_str());
 
@@ -461,7 +452,7 @@ IOOperationImp::FetchFromFile(const MetaKey& column, ReadImp* imp)
     // DEFENSIVE
     if (imp->DataRemaining())
     {
-        throw FatalException(GetBranchImp()->GetLiteral(),
+        throw FatalException(mAccessImp->GetDatabase().GetUrl(),
                 "Read buffer is not empty (%ld of %ld) during FetchFromFile",
                 imp->mReadIndex,
                 imp->mReadBuffer.size());
@@ -481,7 +472,7 @@ IOOperationImp::FetchFromFile(const MetaKey& column, ReadImp* imp)
     }
 
     //printf("\n\nCalling Next...\n");
-    root->RootAdvance(mDataBase, imp->mReadTimePath, column, mDirection);
+    root->RootAdvance(mDataBase, imp->mReadTimePath, columnId.string(), mDirection);
 
     //printf("Timepath after advancing: %s\n", imp->mReadTimePath.GetLiteral().c_str());
 
@@ -489,43 +480,43 @@ IOOperationImp::FetchFromFile(const MetaKey& column, ReadImp* imp)
 }
 
 void
-IOOperationImp::FetchAllInFile(const nabu::MetaKey &column,
+IOOperationImp::FetchAllInFile(const ColumnId& columnId,
                                const TimePath& timePath,
                                RecordVector& records)
 {
     DEBUG_LOCAL("IOOperationImp::FetchAllInFile() -- '%s' %s\n",
-                column.GetLiteral().c_str(),
+                columnId.string().c_str(),
                 timePath.GetLiteral().c_str());
 
     records.clear();
 
-    MetaDataTable root = GetRoot();
-    Version version = root->GetCurrentVersion(mDataBase, column, timePath);
+    MetaDataTable root = GetHead();
+    Version version = root->LookupVersion(mDataBase, columnId.string(), timePath);
     if (!version.Valid())
     {
         //printf("No data file for %s:%s\n", column.GetLiteral().c_str(), timePath.GetLiteral().c_str());
         return; // no data file
     }
 
-    std::string fileName = mDataBase.GetFileNamer().NameOf(column, timePath, version, FileType::eData);
+    std::string fileName = mDataBase.GetFileNamer().NameOf(columnId.string(), timePath, version, FileType::eData);
     //printf("Reading all data from file %s\n", fileName.c_str());
     DataFile dataFile(fileName);
     dataFile.Read(records, mDirection);
 }
 
 bool
-IOOperationImp::FetchLastRecord(const nabu::MetaKey& column,
+IOOperationImp::FetchLastRecord(const ColumnId& columnId,
                                     const cor::Time& mark,
                                     nabu::Record& record,
                                     Inclusivity inclusivity)
 {
     DEBUG_LOCAL("IOOperationImp::FetchLastRecord -- column %s, before or at %s\n",
-                column.GetLiteral().c_str(),
+                columnId.string().c_str(),
                 mark.Print().c_str());
-    MetaDataTable root = GetRoot();
+    MetaDataTable root = GetHead();
 
     TimePath timePath;
-    if (!root->RootFind(mDataBase, timePath, column, OppositeIteration(), mark))
+    if (!root->RootFind(mDataBase, timePath, columnId.string(), OppositeIteration(), mark))
     {
         //printf("No TRRs in %s at %s\n", column.GetLiteral().c_str(), mark.Print().c_str());
         return false; // no TRRs within this time range
@@ -536,21 +527,21 @@ IOOperationImp::FetchLastRecord(const nabu::MetaKey& column,
     {
         if (mDataBase.GetTimeScheme().GetTime(timePath).First() == mark)
         {
-            if (!root->RootAdvance(mDataBase, timePath, column, OppositeIteration()))
+            if (!root->RootAdvance(mDataBase, timePath, columnId.string(), OppositeIteration()))
                 return false;
         }
     }
 
     // timePath points to final block of records in this time range
     RecordVector records;
-    FetchAllInFile(column, timePath, records);
+    FetchAllInFile(columnId, timePath, records);
 
     // SANITY
     if (records.empty())
     {
-        throw FatalException(GetBranchImp()->GetLiteral(),
+        throw FatalException(mAccessImp->GetDatabase().GetUrl(),
                              "IOOperationImp::FetchLastRecord -- records are empty at %s:%s",
-                             column.GetLiteral().c_str(),
+                             columnId.string().c_str(),
                              timePath.GetLiteral().c_str());
     }
 
@@ -625,11 +616,15 @@ IOOperationImp::FetchLastRecord(const nabu::MetaKey& column,
 }
 
 bool
-IOOperationImp::FetchFromJournal(const MetaKey& column, ReadImp* imp)
+IOOperationImp::FetchFromJournal(const ColumnId& columnId, ReadImp* imp)
 {
-    DEBUG_LOCAL("IOOperationImp::FetchFromJournal() -- reading '%s'\n", column.GetLiteral().c_str());
+    DEBUG_LOCAL("IOOperationImp::FetchFromJournal() -- reading '%s'\n", columnId.string().c_str());
 
-    Journal j = GetBranchImp()->GetJournal(column);
+    // DEFENSIVE!  No journals on a tag
+    if (!GetBranchImp())
+        return false;
+
+    Journal j = GetBranchImp()->GetJournal(columnId.string());
     if (!j)
         return false;
 
@@ -642,7 +637,7 @@ IOOperationImp::FetchFromJournal(const MetaKey& column, ReadImp* imp)
 
     if (imp->DataRemaining())
     {
-        throw FatalException(GetBranchImp()->GetLiteral(),
+        throw FatalException(mAccessImp->GetDatabase().GetUrl(),
                              "Read buffer is not empty (%ld of %ld) during FetchFromFile",
                              imp->mReadIndex,
                              imp->mReadBuffer.size());
@@ -669,17 +664,9 @@ IOOperationImp::FetchFromJournal(const MetaKey& column, ReadImp* imp)
 }
 
 MetaDataTable
-IOOperationImp::GetRoot()
+IOOperationImp::GetHead()
 {
-    // if working from a tag, use that root; otherwise, use head
-    if (!GetTagName().empty())
-    {
-        return GetBranchImp()->GetTagMetaData(GetTagName());
-    }
-    else
-    {
-        return GetBranchImp()->GetHead();
-    }
+    return mAccessImp->GetHead();
 }
 
     

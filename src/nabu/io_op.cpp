@@ -36,14 +36,14 @@ SearchResult::Print() const
 }
 
 void
-SearchResult::Parse(const Json::Value &v)
+SearchResult::FromJson(const Json::Value &v)
 {
     mTimeRange = Json::TimeRangeFromJson(v["timerange"]);
     mData = v["data"];
 }
 
 void
-SearchResult::Render(Json::Value &v) const
+SearchResult::ToJson(Json::Value &v) const
 {
     Json::TimeRangeToJson(mTimeRange, v["timerange"]);
     v["data"] = mData;
@@ -63,7 +63,7 @@ SearchResultVector::Print() const
 }
 
 void
-SearchResultVector::Parse(const Json::Value &v)
+SearchResultVector::FromJson(const Json::Value &v)
 {
     if (!v.isArray())
         throw cor::Exception("SearchResultVector::Parse() -- expected array");
@@ -72,12 +72,12 @@ SearchResultVector::Parse(const Json::Value &v)
     for (; i != v.end(); i++)
     {
         push_back(SearchResult());
-        back().Parse(*i);
+        back().FromJson(*i);
     }
 }
 
 void
-SearchResultVector::Render(Json::Value &v) const
+SearchResultVector::ToJson(Json::Value &v) const
 {
     if (empty())
     {
@@ -87,7 +87,7 @@ SearchResultVector::Render(Json::Value &v) const
 
     for (int i = 0; i < size(); i++)
     {
-        (*this)[i].Render(v[i]);
+        (*this)[i].ToJson(v[i]);
     }
 }
 

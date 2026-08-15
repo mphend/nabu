@@ -23,10 +23,10 @@ OBJS += simulation.o
 OBJS += uri_access.o
 OBJS += uri_append.o
 OBJS += uri_branch.o
-OBJS += uri_columns.o
 OBJS += uri_database.o
-OBJS += uri_extents.o
 OBJS += uri_iop.o
+OBJS += uri_simple.o
+OBJS += uri_tag.o
 
 LIBS += nabu_client
 LIBS += nabu
@@ -104,7 +104,7 @@ include ../Makefile.dependencies
 endif
 
 ${OUTPUT_DIR}/%.o : %.cpp
-	${GCC} -c $(GDB) $(CFLAGS) -O2 $(foreach dir,$(OEM_INCLUDE_PATHS),-I $(dir)) -I ../ -std=c++0x $(CPPFLAGS) $< -o $@
+	${GCC} -c $(GDB) $(CFLAGS) -O2 $(foreach dir,$(OEM_INCLUDE_PATHS),-I $(dir)) -I ../ -std=c++17 $(CPPFLAGS) $< -o $@
 
 libs:
 	@echo building $@

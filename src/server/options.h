@@ -4,6 +4,8 @@
 // version of the MIT License.
 // https://www.opensource.org/licenses/MIT
 //
+//
+
 #ifndef PROC_NABU_SERVER_OPTIONS_INCL
 #define PROC_NABU_SERVER_OPTIONS_INCL
 
@@ -43,6 +45,10 @@ public:
     // "nabu/v1" or similar
     std::string Prefix() const;
 
+    // URL prefix for simplified API
+    // "simplenabu/v1" or similar
+    std::string SimplifiedPrefix() const;
+
     // cache size limit (in entries)
     int CacheSizeLimit() const;
 
@@ -61,7 +67,7 @@ public:
     bool LogEcho() const;
 
     // simulation columns
-    std::vector<nabu::MetaKey> SimulationColumns() const;
+    void SimulationColumns(std::set<nabu::MetaKey>& columns) const;
 
     // simulation update period, in seconds
     int SimulationChunk() const;

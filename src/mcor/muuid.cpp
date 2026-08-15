@@ -72,7 +72,7 @@ uuid::set(const std::string& s)
 }
 
 void
-uuid::set(uuid_t n)
+uuid::set(const uuid_t n)
 {
     memcpy(mImp, n, 16);
 }

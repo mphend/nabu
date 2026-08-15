@@ -1,3 +1,4 @@
+//  bigtime.cpp : timespec-like representation of time, but 64 bits
 //
 // Copyright notice:
 // Free use is permitted under the guidelines and in accordance with the most current

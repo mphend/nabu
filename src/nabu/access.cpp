@@ -20,24 +20,39 @@
 namespace nabu {
 
 
-Access::Access() :
+/*Access::Access() :
     mType(eInvalid)
-{}
+{}*/
 
-Access::Access(/*const std::string& branchPath,*/
-               std::shared_ptr<Branch> branch,
+Access::Access(std::shared_ptr<Branch> branch,
                const muuid::uuid& handle,
                AccessType type,
-               const cor::TimeRange& timeRange,
-               const std::string& tagName) :
-               /*mBranchPath(branchPath),*/
+               const cor::TimeRange& timeRange) :
+               mDatabase(branch->GetDatabase()),
                mBranch(branch),
                mHandle(handle),
                mType(type),
                mTimeRange(timeRange),
-               mTagName(tagName)
+               mMutex("Access"),
+               mIsOpen(false)
 {
-    DEBUG_LOCAL("Access::Access() %s\n", mHandle.string().c_str());
+    DEBUG_LOCAL("Access::Access() branch %s id %s\n", branch->GetLiteral().c_str(),
+        mHandle.string().c_str());
+}
+
+Access::Access(TagPtr tag,
+               const muuid::uuid& handle,
+               const cor::TimeRange& timeRange) :
+               mDatabase(tag->GetDatabase()),
+               mTag(tag),
+               mType(eRead),
+               mHandle(handle),
+               mTimeRange(timeRange),
+               mMutex("Access"),
+               mIsOpen(false)
+{
+    DEBUG_LOCAL("Access::Access() tag %s id %s\n", tag->GetLiteral().c_str(),
+        mHandle.string().c_str());
 }
 
 Access::~Access()
@@ -64,18 +79,6 @@ Access::Valid() const
     return mType != eInvalid;
 }
 
-std::shared_ptr<Branch>
-Access::GetBranch()
-{
-    return mBranch;
-}
-
-const std::string
-Access::GetBranchPath() const
-{
-    return mBranch->GetLiteral();
-}
-
 muuid::uuid
 Access::GetHandle() const
 {
@@ -96,6 +99,28 @@ Access::Open(const char* format, ... )
     {
         printf("%s...\n", buffer);
     }
+}
+
+bool Access::IsOpen() const {
+    cor::ObjectLocker ol(mMutex, "IsOpen");
+    return mIsOpen;
+}
+
+std::string
+Access::GetLabelName() const
+{
+    if (IsBranch())
+        return mBranch->GetLiteral();
+    else
+        return mTag->GetLiteral();
+}
+
+Version
+Access::GetTagVersion() const
+{
+    if (!IsTag())
+        throw cor::Exception("Access::GetTagVersion() called on a non-tag object");
+    return mTag->GetVersion();
 }
 
 void

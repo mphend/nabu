@@ -12,6 +12,7 @@
 #include "branch.h"
 #include "database.h"
 #include "leak_detector.h"
+#include "tag.h"
 
 #define DEBUG 0
 #define DEBUG_LOCAL(fmt, ...) \
@@ -37,6 +38,76 @@ std::string
 Database::GetLiteral() const
 {
     return GetUrl().GetLiteral();
+}
+
+bool
+Database::DeleteTag(std::shared_ptr<Tag> tag)
+{
+    return DeleteTag(tag->GetLiteral());
+}
+
+CopyStats
+Database::trimTags(Database& source)
+{
+    // contents can change after call and before Trim, but this does not matter
+    std::set<std::string> tags;
+    source.GetTags(tags);
+
+    return trimTags(tags);
+}
+
+bool
+Database::DeleteBranch(std::shared_ptr<Branch> branch)
+{
+    return DeleteBranch(branch->GetLiteral());
+}
+
+CopyStats
+Database::trimBranches(Database& source)
+{
+    // contents can change after call and before Trim, but this does not matter
+    std::set<std::string> branches;
+    source.GetBranches(branches);
+
+    return trimBranches(branches);
+}
+
+void
+Database::PrintLabels(std::ostream& os)
+{
+    const size_t tabSpaces = 0;
+    std::string sindent(tabSpaces, ' ');
+
+    std::set<std::string> tags;
+    std::set<std::string> branches;
+
+    GetTags(tags);
+    GetBranches(branches);
+
+    if (!tags.empty())
+        os << sindent << "tags:" << std::endl;
+    {
+        std::string sindent(tabSpaces + 4, ' ');
+        std::set<std::string>::const_iterator i = tags.begin();
+        for (; i != tags.end(); i++)
+        {
+            TagPtr t = GetTag(*i);
+            if (t)
+                os << sindent << t->GetLiteral() << " = " << t->GetVersion() << std::endl;
+        }
+    }
+
+    if (!branches.empty())
+        os << sindent << "branches:" << std::endl;
+    {
+        std::string sindent(tabSpaces + 4, ' ');
+        std::set<std::string>::const_iterator i = branches.begin();
+        for (; i != branches.end(); i++)
+        {
+            auto [isNew, b] = getBranch(*i);
+            os << sindent << b->GetLiteral() << std::endl;
+        }
+    }
 }
 
 void
@@ -67,14 +138,13 @@ Database::CopyFileFrom(const Database& source,
     WriteFile(buffer, tableAddress, fileType);
 }
 
-void
-Database::TrimLabels(Database& source)
+CopyStats
+Database::trimLabels(Database& source)
 {
     DEBUG_LOCAL("Database::TrimLabels : this = %s, source = %s\n",
         GetDescriptiveLiteral().c_str(),
         source.GetDescriptiveLiteral().c_str());
-    nabu::BranchPtr main = GetBranch(nabu::MetaKey::MainBranch());
-    main->TrimLabels(source);
+    return trimLabels(source);
 }
 
 

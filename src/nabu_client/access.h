@@ -17,8 +17,6 @@
 
 #include <mcor/profiler.h>
 #include <mcor/mthread.h>
-#include <mcor/mtimer.h>
-#include <mcor/url.h>
 
 
 namespace nabu {
@@ -37,25 +35,27 @@ class Access : public nabu::Access
 {
 public:
 
-    Access(const cor::Url& url,
-           std::shared_ptr<Branch> branch,
+    Access(std::shared_ptr<Branch> branch,
            const muuid::uuid& handle,
            nabu::AccessType type,
-           const cor::TimeRange& timeRange,
-           const std::string& tagName);
+           const cor::TimeRange& timeRange);
+    Access(std::shared_ptr<Tag> tag,
+           const muuid::uuid& handle,
+           const cor::TimeRange& timeRange);
     virtual ~Access();
 
     std::shared_ptr<nabu::IOOperation> CreateIOOperation(const cor::TimeRange& timeRange,
                                                          IterationDirection direction);
 
     bool Open(int secWait);
-    bool IsOpen() const;
 
     // negative timeout value means wait forever
     SelectResult Select(const std::set<nabu::MetaKey>& columns,
                         nabu::WrittenColumnsMap& wcm,
                         int waitSeconds = -1);
     bool AbortSelect();
+    void GetColumns(const MetaKey& column, std::vector<MetaKey>& columns);
+    bool HasColumn(const MetaKey& column);
     void Extents(const std::set<MetaKey>& selectColumns, WrittenColumnsMap& wcm);
 
     void Tick();
@@ -69,19 +69,14 @@ public:
     const muuid::uuid& GetHandle() const;
     const cor::TimeRange& TimeRange() const { return mTimeRange; }
 
-    void Render(Json::Value& v);
-
-    const cor::Url& GetURL()const { return mUrl; }
+    void ToJson(Json::Value& v) const;
 
     std::shared_ptr<Branch> GetBranch() { return mBranch; }
 
-    void Borrow() { mBorrowed = true; mOpen = true; }
+    void Borrow();
 
 protected:
-    cor::Url mUrl;
-    std::shared_ptr<Branch> mBranch;
 
-    bool mOpen;
     bool mBorrowed;
     cor::Thread* mTickThread;
 

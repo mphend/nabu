@@ -1,4 +1,6 @@
 //
+// time_path.h
+//
 // Copyright notice:
 // Free use is permitted under the guidelines and in accordance with the most current
 // version of the MIT License.
@@ -32,8 +34,8 @@ public:
     bool Valid() const { return !empty(); }
     operator bool() const { return Valid(); }
 
-    void RenderToJson(Json::Value& v) const;
-    void ParseFromJson(const Json::Value& v);
+    void ToJson(Json::Value& v) const;
+    void FromJson(const Json::Value& v);
 
     uint32_t mRemainder;
 

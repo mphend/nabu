@@ -8,7 +8,6 @@
 #ifndef __threader__mfile__
 #define __threader__mfile__
 
-#include <iostream>
 #include <string>
 #include <vector>
 
@@ -88,6 +87,8 @@ public:
 
     // create a symlink at 'name' pointing to 'path'
     static void CreateSymlink(const std::string& name, const std::string& path);
+    // return if a broken symlink; does not check for existence or is-a-symlink-at-all
+    static bool IsBrokenSymlink(const std::string& path);
 
     // get the target of a symlink
     static std::string FollowSymlink(const std::string& path);

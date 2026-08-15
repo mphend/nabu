@@ -309,7 +309,7 @@ std::string
 Request::GetText() const
 {
     if (mType != eText)
-        throw cor::Exception("Content is not text");
+        throw cor::Exception("GetTest() -- Content is not text");
 
     if (!mBinary)
         return std::string();
@@ -321,7 +321,7 @@ void
 Request::GetText(std::string& s) const
 {
     if (mType != eText)
-        throw cor::Exception("Content is not text");
+        throw cor::Exception("GetText() -- Content is not text");
 
     s.clear();
     if (mBinary)
@@ -389,6 +389,29 @@ Request::AssertReturnCode(int expectedCode) const
     }
     
     if (Code() != expectedCode)
+        throw cor::Exception("%ld %s %s",
+                             Code(),
+                             CodeString().c_str(),
+                             errStr.c_str());
+}
+
+void
+Request::AssertNonErrorCode() const
+{
+    std::string errStr = "";
+    if (mBinary)
+    {
+        try {
+            errStr = std::string(mBinary->begin(), mBinary->end());
+        } catch (...)
+        {
+            printf("not a valid string\n");
+            // not a valid string
+        }
+    }
+
+    // Any 2XX error code is valid; all others are errors
+    if (Code() >= 300)
         throw cor::Exception("%ld %s %s",
                              Code(),
                              CodeString().c_str(),
@@ -493,7 +516,7 @@ Request::SetType(const std::string& contentType)
         mType = eBinary;
     else if (contentType == "application/json")
         mType = eJson;
-    else if (contentType == "text/html")
+    else if ((contentType == "text/html") || (contentType == "text/plain"))
         mType = eText;
     else
         mType = eBinary; // anything else

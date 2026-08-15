@@ -8,7 +8,10 @@
 #ifndef __PKG_NABU_METAKEY__
 #define __PKG_NABU_METAKEY__
 
-#include <stdint.h>
+#include <cstdint>
+
+#include <list>
+#include <map>
 #include <string>
 #include <vector>
 
@@ -43,7 +46,7 @@ public:
     //    path[2] = "raw";
     MetaKey(const std::vector<std::string>& path);
 
-    static MetaKey MainBranch();
+    static std::string MainBranch();
     // an empty, but address-typed value used for comparison with other
     // addresses
     static MetaKey EmptyAddress();
@@ -55,6 +58,7 @@ public:
 
     enum Type { eNone, eAddress, eChunk};
     std::string TypeName() const;
+    Type FromName(const std::string& name) const;
 
     bool IsAddress() const { return mType == eAddress; }
     bool IsChunk() const { return mType == eChunk; }
@@ -93,6 +97,9 @@ public:
     void Parse(std::istream& is, Type expected);
     void Parse(const std::string& s, char delimiter);
     void Parse(const std::vector<std::string>& path);
+
+    void ToJson(Json::Value& json) const;
+    void FromJson(const Json::Value& json);
 
     // mPath comparisons
     bool gt(const MetaKey& other) const;

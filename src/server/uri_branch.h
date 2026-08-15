@@ -17,14 +17,11 @@
 namespace nabu {
 
 
-/* GetBranchHandler : returns if branch exists
- *
- */
-class GetBranchHandler : public fcgi::DatabaseHandler
+class BranchExtents : public fcgi::DatabaseHandler
 {
 public:
-    GetBranchHandler(nabu::DatabaseMap& databases) :
-        fcgi::DatabaseHandler(databases, "GetBranch") {}
+    BranchExtents(nabu::DatabaseMap& databases) :
+        fcgi::DatabaseHandler(databases, "BranchExtents") {}
 
     void Process(fcgi::Request& request,
                  const fcgi::KeyedFieldMap& keyedFields,
@@ -32,14 +29,11 @@ public:
 };
 
 
-/* CreateBranchHandler : creates a branch
- *
- */
-class CreateBranchHandler : public fcgi::DatabaseHandler
+class BranchAppend : public fcgi::DatabaseHandler
 {
 public:
-    CreateBranchHandler(nabu::DatabaseMap& databases) :
-        fcgi::DatabaseHandler(databases, "CreateBranch") {}
+    BranchAppend(nabu::DatabaseMap& databases) :
+        fcgi::DatabaseHandler(databases, "BranchAppend") {}
 
     void Process(fcgi::Request& request,
                  const fcgi::KeyedFieldMap& keyedFields,
@@ -47,30 +41,11 @@ public:
 };
 
 
-/* MoveHeadHandler : moves head of branch
- *
- */
-class MoveHeadHandler : public fcgi::DatabaseHandler
+class BranchMoveHead : public fcgi::DatabaseHandler
 {
 public:
-    MoveHeadHandler(nabu::DatabaseMap& databases) :
-        fcgi::DatabaseHandler(databases, "MoveHead") {}
-
-    void Process(fcgi::Request& request,
-                 const fcgi::KeyedFieldMap& keyedFields,
-                 const fcgi::ParameterMap& parameters);
-
-};
-
-
-/* CreateTagHandler : creates a tag
- *
- */
-class CreateTagHandler : public fcgi::DatabaseHandler
-{
-public:
-    CreateTagHandler(nabu::DatabaseMap& databases) :
-        fcgi::DatabaseHandler(databases, "CreateTag") {}
+    BranchMoveHead(nabu::DatabaseMap& databases) :
+        fcgi::DatabaseHandler(databases, "BranchMoveHead") {}
 
     void Process(fcgi::Request& request,
                  const fcgi::KeyedFieldMap& keyedFields,
@@ -78,14 +53,11 @@ public:
 };
 
 
-/* GetHeadOfTagHandler : returns root MetaDataTable of tag
- *
- */
-class GetHeadOfTagHandler : public fcgi::DatabaseHandler
+class BranchPersist : public fcgi::DatabaseHandler
 {
 public:
-    GetHeadOfTagHandler(nabu::DatabaseMap& databases) :
-        fcgi::DatabaseHandler(databases, "GetHeadOfTag") {}
+    BranchPersist(nabu::DatabaseMap& databases) :
+        fcgi::DatabaseHandler(databases, "BranchPersist") {}
 
     void Process(fcgi::Request& request,
                  const fcgi::KeyedFieldMap& keyedFields,
@@ -93,14 +65,10 @@ public:
 };
 
 
-/* DeleteTagHandler : delete tag
- *
- */
-
-class DeleteTagHandler : public fcgi::DatabaseHandler
-{
+class BranchGetColumns : public fcgi::DatabaseHandler {
 public:
-    DeleteTagHandler(nabu::DatabaseMap& databases) : fcgi::DatabaseHandler(databases, "DeleteTag") {}
+    BranchGetColumns(nabu::DatabaseMap& databases) :
+        fcgi::DatabaseHandler(databases, "BranchGetColumns") {}
 
     void Process(fcgi::Request& request,
                  const fcgi::KeyedFieldMap& keyedFields,
@@ -108,78 +76,28 @@ public:
 };
 
 
-/* GetTagHandler : returns version information of tag
- *
- */
-class GetTagHandler : public fcgi::DatabaseHandler
+class BranchDeleteColumn : public fcgi::DatabaseHandler
 {
 public:
-    GetTagHandler(nabu::DatabaseMap& databases) :
-        fcgi::DatabaseHandler(databases, "GetTag") {}
+    BranchDeleteColumn(nabu::DatabaseMap& databases) :
+        fcgi::DatabaseHandler(databases, "BranchDeleteColumn") {}
 
     void Process(fcgi::Request& request,
                  const fcgi::KeyedFieldMap& keyedFields,
                  const fcgi::ParameterMap& parameters);
 };
 
-
-/* ListTagsHandler : returns tags on branch
- *
- */
-class ListTagsHandler : public fcgi::DatabaseHandler
+class BranchTotalSize : public fcgi::DatabaseHandler
 {
 public:
-    ListTagsHandler(nabu::DatabaseMap& databases) :
-            fcgi::DatabaseHandler(databases, "GetTags") {}
+    BranchTotalSize(nabu::DatabaseMap& databases) :
+        fcgi::DatabaseHandler(databases, "BranchTotalSize") {}
 
     void Process(fcgi::Request& request,
                  const fcgi::KeyedFieldMap& keyedFields,
                  const fcgi::ParameterMap& parameters);
 };
 
-
-/* VersionInUseHandler : determines if version of file is in use
- *
- */
-class VersionInUseHandler : public fcgi::DatabaseHandler
-{
-public:
-    VersionInUseHandler(nabu::DatabaseMap& databases) :
-        fcgi::DatabaseHandler(databases, "VersionInUse") {}
-
-    void Process(fcgi::Request& request,
-                 const fcgi::KeyedFieldMap& keyedFields,
-                 const fcgi::ParameterMap& parameters);
-};
-
-
-/* GetUnusedVersionsHandler : determines if version of file is in use
- *
- */
-class GetUnusedVersionsHandler : public fcgi::DatabaseHandler
-{
-public:
-    GetUnusedVersionsHandler(nabu::DatabaseMap& databases) :
-        fcgi::DatabaseHandler(databases, "GetUnusedVersions") {}
-
-    void Process(fcgi::Request& request,
-                 const fcgi::KeyedFieldMap& keyedFields,
-                 const fcgi::ParameterMap& parameters);
-};
-
-/* TrimTagsHandler : remove tags from database not named in payload
- *
- */
-class TrimTagsHandler : public fcgi::DatabaseHandler
-{
-public:
-    TrimTagsHandler(nabu::DatabaseMap& databases) :
-        fcgi::DatabaseHandler(databases, "TrimTags") {}
-
-    void Process(fcgi::Request& request,
-                 const fcgi::KeyedFieldMap& keyedFields,
-                 const fcgi::ParameterMap& parameters);
-};
 }
 
 #endif

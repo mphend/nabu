@@ -179,6 +179,11 @@ Url::Set(const std::string& sIn)
     if (doubleSlash == std::string::npos)
         throw cor::Exception("Could not find at least one '//' separator in URL '%s'", sIn.c_str());
 
+    // detect triple-slash (absolute path) before collapsing // -> /
+    bool absolutePath = false;
+    if (sIn.length() > doubleSlash + 1)
+        absolutePath = sIn[doubleSlash + 1] == '/';
+
     // replace all subsequent '//' with '/'
     std::string s = sIn.substr(doubleSlash + 2);
     while(cor::ReplaceSubstring(s, "//", "/"));
@@ -206,9 +211,28 @@ Url::Set(const std::string& sIn)
     r.mProtocolLiteral = cor::ToLower(r.mProtocolLiteral);
     r.mProtocol = protocolMap.Get(r.mProtocolLiteral);
 
-    //printf("remainder: %s\n", v[1].c_str());
-    cor::Split(v[1], "/", v);
-    r.mHost = v[0];
+    // if protocol is file, then there is no host field
+    if (r.mProtocol != eFile)
+    {
+        //printf("remainder: %s\n", v[1].c_str());
+        cor::Split(v[1], "/", v);
+        r.mHost = v[0];
+
+        std::vector<std::string> hostV;
+        cor::Split(r.mHost, ":", hostV);
+        if (hostV.size() == 2)
+        {
+            r.mHost = hostV[0];
+            std::istringstream iss(hostV[1]);
+            iss >> r.mPort;
+            if (iss.fail())
+                throw cor::Exception("Invalid port number, '%s' in URL '%s'", hostV[1].c_str(), s.c_str());
+        }
+        else
+            r.mPort = 80;
+    }
+
+    // remainder of URL is slash-delimited resource
     if (v.size() > 1)
     {
         for (size_t i = 1; i < v.size(); i++)
@@ -220,23 +244,11 @@ Url::Set(const std::string& sIn)
         r.mResource.erase(r.mResource.size() - 1);
     }
 
-    cor::Split(r.mHost, ":", v);
-    if (v.size() == 2)
-    {
-        r.mHost = v[0];
-        std::istringstream iss(v[1]);
-        iss >> r.mPort;
-        if (iss.fail())
-            throw cor::Exception("Invalid port number, '%s' in URL '%s'", v[1].c_str(), s.c_str());
-    }
-    else
-        r.mPort = 80;
-
     if (!cor::IsAlphaNumericPlus(r.mHost, ".-"))
         throw cor::Exception("Invalid host '%s'", r.mHost.c_str());
     // C++98
     //if (!isalnum(r.mHost.front()) || !isalnum(r.mHost.back()))
-    if (!isalnum(*r.mHost.begin()) || !isalnum(*r.mHost.rbegin()))
+    if (!r.mHost.empty() && (!isalnum(*r.mHost.begin()) || !isalnum(*r.mHost.rbegin())))
         throw cor::Exception("Invalid host '%s'", r.mHost.c_str());
 
     *this = r;

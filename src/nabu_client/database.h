@@ -10,14 +10,13 @@
 
 #include <nabu/database.h>
 #include <nabu/interface_types.h>
-#include <nabu_client/iop.h>
+#include <nabu/branch.h>
+#include <nabu/tag.h>
 
 #include <mcor/url.h>
 
 namespace nabu {
 namespace client {
-
-class Branch;
 
 /** Function GetDatabases
  *
@@ -47,19 +46,58 @@ public:
         return mUrl.GetLiteral() + "/"  + GetInstanceName();
     }
 
-    nabu::BranchPtr GetBranch(const MetaKey& branchPath);
-    nabu::BranchPtr GetMain();
-    nabu::BranchPtr CreateBranch(const MetaKey& branchPath);
-    void DeleteBranch(const MetaKey& branchPath);
+    // ---- Tags
+    void GetTags(std::set<std::string>& tags);
+    std::pair<bool, std::shared_ptr<nabu::Tag>> createTagAtVersion(const std::string& tagName,
+        const Version& version,
+        bool internal,
+        const cor::TimeRange& limits = cor::TimeRange(cor::Time::NegativeInf(), cor::Time::PositiveInf()));
+    std::pair<bool, std::shared_ptr<nabu::Tag>> createTagFromTag(const std::string& tagName,
+        const std::string& sourceTagName,
+        bool internal,
+        const cor::TimeRange& limits = cor::TimeRange(cor::Time::NegativeInf(), cor::Time::PositiveInf()));
+    // create the tag at head of given branch; if tag already exists, then
+    // it is returned without change.
+    std::pair<bool, std::shared_ptr<nabu::Tag>> createTagOfBranchHead(const std::string& tagName,
+       const std::string& branchName,
+       bool internal,
+       const cor::TimeRange& limits = cor::TimeRange(cor::Time::NegativeInf(), cor::Time::PositiveInf()));
+    // return the given Tag; if no such tag exists, object will be false
+    std::shared_ptr<nabu::Tag> GetTag(const std::string& tagName);
+    // delete the tag of the given name; returns whether tag was found.
+    // This puts the root of the tag in the garbage, which will result
+    // in all files unique to the tag being deleted.
+    bool DeleteTag(const std::string& tagName);
+    // remove all tags from this that are not in tagSet
+    CopyStats trimTags(const std::set<std::string>& tagSet);
 
 
-    nabu::AccessPtr CreateAccess(const MetaKey& branchPath,
+    // ---- Branches
+    std::pair<bool, std::shared_ptr<nabu::Branch>> getBranch(const std::string& branchName, BranchFlag flag = eExists);
+    std::shared_ptr<nabu::Branch> GetMain();
+    void GetBranches(std::set<std::string>& branches);
+    std::shared_ptr<nabu::Branch> CreateBranch(const std::string& newBranchName,
+        const std::string& originBranch = MetaKey::MainBranch());
+    std::shared_ptr<nabu::Branch> CreateBranchFromTag(const std::string& newBranchName,
+        const std::string& tagName);
+    bool DeleteBranch(const std::string& branchName);
+    // remove all branches from this that are not in branchSet
+    CopyStats trimBranches(const std::set<std::string>& branchSet);
+
+
+    nabu::AccessPtr CreateAccess(const std::string& branchName,
                                    const cor::TimeRange& timeRange,
-                                   AccessType type,
-                                   const std::string tagName = "");
+                                   AccessType type);
+    nabu::AccessPtr CreateTagAccess(const std::string& branchName,
+                                   const cor::TimeRange& timeRange);
 
     bool VersionInUse(const TableAddress& nodeAddress);
 
+    void WaitForGarbageEmpty();
+
+    // remove from diffs every entry that exists there but not in the
+    // MetaDataMap addressed at ta; used for synchronizing two database
+    // instances
     void GetUnusedVersions(const TableAddress& ta, MetaDataMap diffs);
 
     void WriteFile(const std::vector<unsigned char>& data,

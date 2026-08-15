@@ -15,11 +15,13 @@ LIBRARY = mfcgi
 OBJS += exception.o
 OBJS += handler.o
 OBJS += header.o
+OBJS += json_parameters.o
 OBJS += request.o
 OBJS += server.o
 OBJS += stream.o
 OBJS += url_matcher.o
 
+OEM_INCLUDE_PATHS += /opt/$(ARCH)-jsoncpp/include
 OEM_INCLUDE_PATHS += /opt/$(ARCH)-fcgi/include
 
 GITROOT=$(shell git rev-parse --show-toplevel)

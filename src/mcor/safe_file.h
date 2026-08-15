@@ -1,8 +1,10 @@
 //
 //  safe_file.h
 //
-//  Copyright Sun Dog Scientific LLC. All rights reserved.
-//
+// Copyright notice:
+// Free use is permitted under the guidelines and in accordance with the most current
+// version of the MIT License.
+// https://www.opensource.org/licenses/MIT
 
 #ifndef __PKG_MCOR_SAFE_FILE__
 #define __PKG_MCOR_SAFE_FILE__

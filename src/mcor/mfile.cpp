@@ -290,12 +290,26 @@ File::CreateSymlink(const std::string& name, const std::string& path)
         throw cor::ErrException("Could not create symlink '%s' to '%s'", name.c_str(), path.c_str());
 }
 
+bool
+File::IsBrokenSymlink(const std::string& path)
+{
+    struct stat st;
+    if (stat(path.c_str(), &st) != 0) // failed
+    {
+        return (errno == ENOENT);
+    }
+    return false;
+}
+
 std::string
 File::FollowSymlink(const std::string& path)
 {
-    char buffer[PATH_MAX];
-    if (readlink(path.c_str(), buffer, sizeof(buffer)) == -1)
+    char buffer[PATH_MAX + 1];
+    size_t n;
+    // readlink does not null-terminate!
+    if ((n = readlink(path.c_str(), buffer, PATH_MAX)) == -1)
         throw cor::ErrException("Could not read symlink target '%s'", path.c_str());
+    buffer[n] = 0;
     return buffer;
 }
 
@@ -417,10 +431,14 @@ File::ReadAll(char* buffer, size_t count, double timeoutSeconds)
     while (read < count)
     {
         if (Select(timeoutSeconds, eSelectRead) == 0)
+        {
             return read;
+        }
         size_t n = Read(p, count - read);
         if (n == 0) // EOF
+        {
             return read;
+        }
         p += n;
         read += n;
     }

@@ -13,7 +13,6 @@
 
 #include <mcor/binary.h>
 #include <mcor/mexception.h>
-#include <mcor/strutil.h>
 #include <mcor/muuid.h>
 
 #include "version.h"
@@ -29,7 +28,7 @@ uint64_t
 Version::ToNumber() const
 {
     // XXX uuid's are 128 bits (16 bytes), not 64
-    uint64_t r = cor::Unpack64(mNumber.data().data());
+    uint64_t r = cor::Unpack64(mUuid.data().data());
     return r;
 }
 
@@ -41,25 +40,25 @@ Version::AsNumber(uint64_t n)
     // XXX 128 bits
     cor::Pack64(raw, n);
 
-    mNumber.set(raw);
+    mUuid.set(raw);
 }
 
 void
-Version::RenderToJson(Json::Value& v) const
+Version::ToJson(Json::Value& v) const
 {
-    v["number"] = mNumber.string();
+    v = mUuid.string();
 }
 
 void
-Version::ParseFromJson(const Json::Value& v)
+Version::FromJson(const Json::Value& v)
 {
-    mNumber.set(v["number"].asString());
+    mUuid.set(v.asString());
 }
 
 void
 Version::MD5_Update(MD5_CTX& ctx) const
 {
-    ::MD5_Update(&ctx, mNumber.data().data(), mNumber.data().size());
+    ::MD5_Update(&ctx, mUuid.data().data(), mUuid.data().size());
 }
 
 Version
@@ -74,7 +73,7 @@ Version
 Version::New() const
 {
     Version v = *this;
-    v.mNumber = muuid::uuid::random();
+    v.mUuid = muuid::uuid::random();
     return v;
 }
 
@@ -82,45 +81,50 @@ std::string
 Version::GetLiteral() const
 {
     std::ostringstream oss;
-    oss << mNumber.string();
+    oss << mUuid.string();
     return oss.str();
 }
 
 void
 Version::Parse(const std::string& s)
 {
-    mNumber.set(s);
+    mUuid.set(s);
 }
 
+void
+Version::FromHash(const unsigned char (*hash)[16])
+{
+    mUuid.set(*hash);
+}
 
 bool
 Version::gt(const Version& other) const
 {
-    return mNumber > other.mNumber;
+    return mUuid > other.mUuid;
 }
 
 bool
 Version::ge(const Version& other) const
 {
-    return mNumber >= other.mNumber;
+    return mUuid >= other.mUuid;
 }
 
 bool
 Version::lt(const Version& other) const
 {
-    return mNumber < other.mNumber;
+    return mUuid < other.mUuid;
 }
 
 bool
 Version::le(const Version& other) const
 {
-    return mNumber <= other.mNumber;
+    return mUuid <= other.mUuid;
 }
 
 bool
 Version::eq(const Version& other) const
 {
-    return mNumber == other.mNumber;
+    return mUuid == other.mUuid;
     return false;
 }
 

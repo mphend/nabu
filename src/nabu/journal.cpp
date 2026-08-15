@@ -10,6 +10,7 @@
 #include <openssl/md5.h>
 
 #include <mcor/binary.h>
+#include <nabu/record.h>
 
 #include "branch.h"
 #include "data_file.h"
@@ -55,9 +56,17 @@ JournalImp::~JournalImp()
 }
 
 void
-JournalImp::Read(const cor::TimeRange& timeRange, RecordVector& records)
-{
+JournalImp::Read(const cor::TimeRange& timeRange, RecordVector& records, bool exclusiveBeginning) {
     cor::ObjectLocker ol(mMutex);
+
+    DEBUG_LOCAL("[JournalImp::Read] Printing all records...%s\n", "");
+    if (DEBUG) {
+        RecordMap::const_iterator rr = mRecords.cbegin();
+        for(; rr != mRecords.cend(); rr++) {
+            DEBUG_LOCAL("[JournalImp::Read] Record [%s]: [%s]\n", rr->first.Print().c_str(), rr->second.ToString().c_str());
+        }
+    }
+    DEBUG_LOCAL("[JournalImp::Read] Printing all records: Done.%s\n", "");
 
     // DEFENSIVE
     if (!timeRange.Valid())
@@ -68,7 +77,8 @@ JournalImp::Read(const cor::TimeRange& timeRange, RecordVector& records)
     RecordMap::const_iterator i = mRecords.lower_bound(timeRange.First());
     if (i == mRecords.end())
         return;
-    i++; // assumes exclusive beginning of timeRange, because it was already read
+    if (exclusiveBeginning)
+        i++;
 
     RecordMap::const_iterator end = mRecords.upper_bound(timeRange.Final());
 
@@ -172,7 +182,7 @@ JournalImp::Load()
 {
     GetProfiler().Count("JournalImp::Load");
 
-    std::string glob = mBranch->GetDatabaseImp().GetFileNamer().JournalGlob(mBranch->GetBranchPath(), mColumnAddress);
+    std::string glob = mBranch->GetDatabaseImp().GetFileNamer().JournalGlob(mBranch->GetLiteral(), mColumnAddress);
 
     std::vector<std::string> fileNames;
     cor::File::FindFilenames(glob, fileNames);

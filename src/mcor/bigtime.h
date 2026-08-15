@@ -1,8 +1,5 @@
+//  bigtime.h : timespec-like representation of time, but 64 bits
 //
-// Copyright notice:
-// Free use is permitted under the guidelines and in accordance with the most current
-// version of the MIT License.
-// https://www.opensource.org/licenses/MIT
 //
 
 #ifndef MCOR_BIGTIME_H_INCLUDED

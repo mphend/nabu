@@ -101,13 +101,13 @@ public:
     void GetAll(std::vector<ResourceAccessor<Resource>>& resources);
 
     // resets the age of the item; throws if it does not exist
-    void Reset(const std::string& key) override;
+    void Reset(const std::string& key);
 
     // remove an item; throws if it does not exist
     void Remove(const std::string& key);
 
     // remove multiple items, ignoring those that do not exist
-    void Remove(const std::set<std::string>& keys) override;
+    void Remove(const std::set<std::string>& keys);
 
     // print cache to standard out, for debugging
     void Print();

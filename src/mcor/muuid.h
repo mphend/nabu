@@ -34,9 +34,12 @@ public:
 
     std::string string() const;
     void set(const std::string& s);
-    void set(uuid_t n);
+    void set(const uuid_t n);
 
     std::vector<unsigned char> data() const;
+
+    const unsigned char* Bytes() const { return mImp;}
+    size_t Size() const { return sizeof(uuid_t); }
 
     bool less_than(const uuid& other) const;
     bool equal(const uuid& other) const;

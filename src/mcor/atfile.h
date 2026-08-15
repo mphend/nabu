@@ -1,8 +1,7 @@
 //
-// Copyright notice:
-// Free use is permitted under the guidelines and in accordance with the most current
-// version of the MIT License.
-// https://www.opensource.org/licenses/MIT
+//  rv50.h
+//
+//
 //
 
 #ifndef __pkg_mcor_atfile__

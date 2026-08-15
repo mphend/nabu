@@ -16,16 +16,17 @@
 
 namespace nabu {
 
-TagImp::TagImp(BranchImp& branch,
+TagImp::TagImp(DatabaseImp* databaseImp,
                const std::string& tagName,
                const Version& tagVersion,
                MetaDataTable root,
-               bool temporary) :
-    Tag(branch, tagName, tagVersion),
-    mBranch(branch),
+               TagType type) :
+    Tag(*databaseImp, tagName, tagVersion),
+    mDatabaseImp(databaseImp),
     mRoot(root),
-    mAccessTable(branch.GetLiteral() + "/" + tagName),
-    mTemporary(temporary),
+    mAccessTable(tagName),
+    mType(type),
+    mColumnTable(nullptr),
     mDeleted(false),
     mMutex(std::string("tag_") + tagName + "_mutex")
 {
@@ -39,13 +40,43 @@ TagImp::~TagImp()
     // During the period when "Delete" was called and this moment,
     // the tag is no longer available to open new Accesses, but
     // the data is still around.
+    //printf("0x%x: TagImp::~TagImp() %s\n", cor::Thread::Self(), GetLiteral().c_str());
 
-    TableAddress ta(MetaKey(), TimePath(), GetVersion());
-    mBranch.GetDatabaseImp().GetGarbage().Insert(Garbage::Entry(ta, FileType::eRoot));
+    if (IsDeleted())
+    {
+        mDatabaseImp->RemoveTagInternal(this);
+        TableAddress ta(MetaKey(), TimePath(), GetVersion());
+        mDatabaseImp->GetGarbage().Insert(Garbage::Entry(ta, FileType::eRoot));
+
+        std::string symlinkName(mDatabaseImp->GetFileNamer().GetRoot() + "/snapshots/" + GetLiteral() + ".head");
+        if (!cor::File::Delete(symlinkName))
+        {
+            printf("WARNING: Could not delete %s\n", symlinkName.c_str());
+        }
+    }
+}
+
+void TagImp::initialize() {
+    DEBUG_LOCAL("TagImp::Initialize() %s\n", GetLiteral().c_str());
+
+    try {
+        mColumnTable.load(columnAliasGlob());
+    }
+    catch (cor::Exception& err)
+    {
+        err.SetWhat("TagImp::Initialize() -- %s", err.what());
+        throw err;
+    }
+
+    DEBUG_LOCAL("TagImp::Initialize() -- %s complete\n", GetLiteral().c_str());
+}
+
+std::string TagImp::columnAliasGlob() const {
+    return GetDatabaseImp()->GetFileNamer().GetRoot() + "/tags/" + mTagName + "_columns.*.json";
 }
 
 MetaDataTable
-TagImp::GetRoot()
+TagImp::GetHead()
 {
     return mRoot;
 }
@@ -60,17 +91,30 @@ TagImp::IsDeleted() const
 void TagImp::Delete()
 {
     cor::ObjectLocker ol(mMutex);
+    //printf("Tag %s marked for Delete\n", GetLiteral().c_str());
     mDeleted = true;
 }
 
+void TagImp::getColumns(ColumnTable &columns) {
+    cor::ObjectLocker ol(mMutex, "getColumns");
+    columns = mColumnTable;
+}
 
-MetaDataTable
-TagImp::GetHeadTable()
+void
+TagImp::Persist()
 {
-    MetaData metaData;
-    metaData.mVersion = GetRoot()->GetCurrentVersion(mBranch.GetDatabaseImp(), MetaKey(), TimePath());
+    DEBUG_LOCAL("TagImp::Persist %s %s\n", GetLiteral().c_str(), mVersion.GetLiteral().c_str());
 
-    return GetRoot()->GetTable(mBranch.GetDatabaseImp(), MetaKey(), metaData);
+    std::string symlinkName(mDatabaseImp->GetFileNamer().GetRoot() + "/snapshots/" + GetLiteral() + ".head");
+    //printf("symlinkName: %s\n", symlinkName.c_str());
+    std::string tempSymlinkName(mDatabaseImp->GetFileNamer().GetRoot() + "/snapshots/" + mVersion.GetLiteral() + ".head");
+    //printf("tempSymlinkName: %s\n", tempSymlinkName.c_str());
+    //std::string newRootPath = mDatabase.GetFileNamer().NameOf(newHead->GetTableAddress(), eMetaData);
+    std::string newRootPath = "../root." + mVersion.GetLiteral() + ".met";
+    //printf("newRootPath: %s\n", newRootPath.c_str());
+    cor::File::CreateSymlink(tempSymlinkName, newRootPath);
+    cor::File::Rename(tempSymlinkName, symlinkName);
+    //printf("renamed %s to %s\n", tempSymlinkName.c_str(), symlinkName.c_str());
 }
 
 }

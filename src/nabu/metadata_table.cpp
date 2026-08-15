@@ -17,15 +17,26 @@
 #include "leak_detector.h"
 #include "metadata_table.h"
 #include "profiler.h"
-#include "mcor/json_config.h"
 
 
 #define DEBUG 0
 #define DEBUG_LOCAL(fmt, ...) \
             do { if (DEBUG) fprintf(stderr, fmt, __VA_ARGS__); } while (0)
 
+
+
+
 namespace nabu
 {
+
+void Print(const MetaDataTableImp::TouchedMetaDataMap& map)
+{
+    for (MetaDataTableImp::TouchedMetaDataMap::const_iterator i = map.begin(); i != map.end(); ++i)
+    {
+        printf("%s  (%s -> %s)\n", i->first.GetLiteral().c_str(),
+            i->second.mOld.GetLiteral().c_str(), i->second.mNew.GetLiteral().c_str());
+    }
+}
 
 // Note about lack of a Mutex or ReadWrite lock:
 //
@@ -47,8 +58,7 @@ namespace nabu
 
 MetaDataTableImp::MetaDataTableImp() :
     mLayer(0),
-    mIsRoot(true),
-    mPersisted(false)
+    mIsRoot(true)
 {
 }
 
@@ -57,7 +67,6 @@ MetaDataTableImp::MetaDataTableImp(const UtcTimeScheme& timeScheme, const TableA
         mLayer(layer),
         mIsRoot(mTimeScheme.RootLayer() == mLayer),
         mTableAddress(address),
-        mPersisted(false),
         mMetaDataMap(new MetaDataMapImp(address.IsRoot() ? MetaKey::eAddress : MetaKey::eChunk))
 {
     LeakDetector::Get().Increment("MetaDataTableImp");
@@ -73,13 +82,13 @@ MetaDataTableImp::~MetaDataTableImp()
 
 
 Version
-MetaDataTableImp::GetCurrentVersion(const DatabaseImp& database,
+MetaDataTableImp::LookupVersion(const DatabaseImp& database,
                                     const MetaKey& lookupKey,
                                     const nabu::TimePath& fullPath)
 {
     try {
 
-        DEBUG_LOCAL("MetaDataTableImp::GetCurrentVersion -- %s (layer %ld), resolving %s:%s\n",
+        DEBUG_LOCAL("MetaDataTableImp::LookupVersion -- %s (layer %ld), resolving %s:%s\n",
                     GetLiteral().c_str(),
                     mLayer,
                     lookupKey.GetLiteral().c_str(),
@@ -94,7 +103,7 @@ MetaDataTableImp::GetCurrentVersion(const DatabaseImp& database,
     {
         // DEFENSIVE
         if (!IsRoot()) // but 'this' is not root
-            throw cor::Exception("MetaDataTableImp::GetCurrentVersion -- arguments request root, but this is a non-root (%s) table\n",
+            throw cor::Exception("MetaDataTableImp::LookupVersion -- arguments request root, but this is a non-root (%s) table\n",
                 GetLiteral().c_str());
         return mTableAddress.GetVersion();
     }
@@ -103,7 +112,7 @@ MetaDataTableImp::GetCurrentVersion(const DatabaseImp& database,
 
     if (i == mMetaDataMap->end())
     {
-        //printf("MetaDataTableImp::GetCurrentVersion -- no data at key %s\n", lookupKey.GetLiteral().c_str());
+        //printf("MetaDataTableImp::LookupVersion -- no data at key %s\n", lookupKey.GetLiteral().c_str());
         return Version(); // miss
     }
 
@@ -125,18 +134,18 @@ MetaDataTableImp::GetCurrentVersion(const DatabaseImp& database,
         if (sub.get() == this)
         {
             throw FatalException(database.GetUrl(),
-                                 "MetaDataTableImp::GetCurrentVersion -- breaking infinite loop");
+                                 "MetaDataTableImp::LookupVersion -- breaking infinite loop");
         }
 
         size_t pathIndex = LayerAddressed() - 1; // next layer down's time chunk
         pathIndex -= GetNumberOfLayers() - fullPath.size(); // if partial time address for non-leaf is requested
         Chunk subordinateKey = fullPath.at(pathIndex);
-        return sub->GetCurrentVersion(database, subordinateKey, fullPath);
+        return sub->LookupVersion(database, subordinateKey, fullPath);
     }
 
     } catch (cor::Exception& err)
     {
-        err.SetWhat("MetaDataTableImp::GetCurrentVersion() -- %s", err.what());
+        err.SetWhat("MetaDataTableImp::LookupVersion() -- %s", err.what());
         throw err;
     }
 }
@@ -390,45 +399,129 @@ MetaDataTableImp::RootCommit(DatabaseImp& database,
         // make sure all data is on disk before touching metadata
         cor::File::SyncAll();
 
-        // persist touched metadata
+        // visit all touched metadata, starting with the deepest (closest to the data leaves) layer,
+        // and working upward.
+        // Compute the hash of the table contents and rename it
+        //    The cache will need to be refreshed because the table will have changed names (versions)
+        //    The parent table which referenced the new child table, by UUID version, will need its
+        //    entry for that table changed to the hash version
+        // By working from the leaves up, the hash can be completed at each level
+        // Once hashed, the table is persisted
+        // The overall root table (the one containing columns), has the updates of its entries
+        // done below, but it is hashed, renamed, and persisted in BranchImp::Commit()
+        std::map<size_t, TouchedMetaDataMap>::const_iterator i = touchedMetaData.begin();
+        size_t layer = 0;
+        for (; i != touchedMetaData.end(); i++, layer++)
         {
-            std::map<size_t, TouchedMetaDataMap>::const_iterator i = touchedMetaData.begin();
-            for (; i != touchedMetaData.end(); i++)
+            //printf("Committing layer %ld\n", i->first);
+            TouchedMetaDataMap::const_iterator j = i->second.begin();
+            for (; j != i->second.end(); j++)
             {
-                //printf("Committing layer %ld\n", i->first);
-                TouchedMetaDataMap::const_iterator j = i->second.begin();
-                for (; j != i->second.end(); j++)
+                MetaDataTable table;
                 {
                     TableAddress ta = j->first;
                     ta.SetVersion(j->second.mNew);
-                    MetaDataTable table = Cache::Get().Find(database, ta);
+                    table = Cache::Get().Find(database, ta);
+                }
 
-                    // DEFENSIVE
-                    if (!table)
-                        throw cor::Exception("Empty table in commit");
-                    if (table->mMetaDataMap->empty())
+                // DEFENSIVE
+                if (table->mMetaDataMap->empty())
+                {
+                    throw cor::Exception("Persisting a table (%s: %s) with no entries",
+                                         table->mTableAddress.GetLiteral().c_str(),
+                                         database.GetTimeScheme().GetTime(table->GetPath()).Print().c_str());
+                }
+
+                Version newVersion;
+                table->Hash(newVersion);
+
+                // put old version in garbage
+                TableAddress garbageTA = table->GetTableAddress();
+                garbageTA.SetVersion(j->second.mOld);
+                Garbage::Entry ge(garbageTA, FileType::eMetaData);
+                garbage.insert(ge);
+                //printf("Putting old address %s in garbage\n", garbageTA.GetLiteral().c_str());
+                //printf("New version is %s\n", newVersion.GetLiteral().c_str());
+
+                // update table and clear it from cache (its name is being changed)
+                Cache::Get().Remove(table);
+                table->mTableAddress.SetVersion(newVersion);
+                Cache::Get().Put(table);
+
+                // persist the table
+                table->Persist(database);
+
+                // find portion of 'table's time path that will the key for 'table' in its parent
+                TableAddress addressOnly = table->GetTableAddress();
+                addressOnly.Zero(); // zero out version, leaving just MetaKey
+
+                // -3 is for root, column root, and data leaf
+                int downTo = database.GetTimeScheme().RootLayer() - layer - 3;
+
+                TimePath parentTimePath;
+                if (downTo < 0)
+                {
+                    // global root; altering this table itself
+                    MetaData entry;
+                    entry.mVersion = newVersion;
+                    (*mMetaDataMap)[table->GetColumn()] = entry;
+                    break;
+                }
+
+                if (downTo == 0)
+                {
+                    // column root
+                    parentTimePath = TimePath();
+                }
+                else
+                {
+                    // ordinary non-root table
+                    parentTimePath = addressOnly.GetTimePath().RootDownTo(downTo);
+                }
+
+                // inext points to parent level of touched metadata entries, relative to 'table'
+                std::map<size_t, TouchedMetaDataMap>::const_iterator inext = i;
+                inext++;
+                if (inext != touchedMetaData.end())
+                {
+                    TableAddress parentTa= addressOnly;
+                    parentTa.SetTimePath(parentTimePath);
+
+                    TouchedMetaDataMap::const_iterator it = inext->second.find(parentTa);
+                    // DEFENSIVE; should be impossible
+                    if (it == inext->second.end())
                     {
-                        throw cor::Exception("Persisting a table (%s: %s) with no entries",
-                                             table->mTableAddress.GetLiteral().c_str(),
-                                             database.GetTimeScheme().GetTime(table->GetPath()).Print().c_str());
+                        throw FatalException(database.GetUrl(),
+                            "MetaDataTable::RootCommit() -- missing parent entry in TouchedMetaData");
                     }
-                    table->Persist(database);
-                    TableAddress garbageTA = table->GetTableAddress();
-                    garbageTA.SetVersion(j->second.mOld);
-                    Garbage::Entry ge(garbageTA, FileType::eMetaData);
 
-                    garbage.insert(ge);
+                    // adjustedTa is the new table address; the UUID, not the data hash
+                    TableAddress adjustedTa(it->first);
+                    adjustedTa.SetVersion(it->second.mNew);
+
+                    // adjustedTable is the parent table which needs the entry updated to the hash
+                    MetaDataTable adjustedTable = Cache::Get().Find(database, adjustedTa);
+
+                    // entryKey is the metakey in the parent table that refers to the child whose version
+                    // is being changed from UUID to data hash
+                    MetaKey entryKey = table->GetTableAddress().GetTimePath().front();
+                    MetaDataMapImp::iterator entryI = adjustedTable->mMetaDataMap->find(entryKey);
+                    // DEFENSIVE; should be impossible
+                    if (entryI == adjustedTable->mMetaDataMap->end())
+                    {
+                        throw FatalException(database.GetUrl(),
+                            "MetaDataTable::RootCommit() -- missing child entry in parent table");
+                    }
+
+                    // finally, change the entry in the parent table; this changes the contents of the
+                    // table, which will be rehashed in the next layer up, in the outer loop
+                    entryI->second.mVersion = newVersion;
                 }
             }
         }
 
-        // persist this root itself
-        Persist(database);
-
-        // the old version of this root is now potential garbage
-        garbage.insert(Garbage::Entry(garbageAddress, FileType::eMetaData));
-
         // safe to delete garbage created by this commit
+        // XXX is this safe? the root has not been updated yet...
         database.GetGarbage().Insert(garbage);
 
     } catch (cor::Exception& err)
@@ -511,7 +604,6 @@ MetaDataTableImp::RootAdvance(const DatabaseImp& database,
         if (!columnRoot)
             throw cor::Exception("MetaDataTableImp::RootNext() -- subordinate table is NULL");
 
-
         //printf("MetaDataTableImp -- descending\n");
         bool r = columnRoot->Advance(database, timePath, 0, direction);
         std::reverse(timePath.begin(), timePath.end());
@@ -584,10 +676,6 @@ MetaDataTableImp::Commit(const DatabaseImp& database,
 
         MetaKey localKey;
 
-        // DEFENSIVE
-        if (mPersisted)
-            throw cor::Exception("Commit called on persisted table\n");
-
         if (IsRoot())
             localKey = column;
         else
@@ -604,16 +692,16 @@ MetaDataTableImp::Commit(const DatabaseImp& database,
             {
                 newNodeTimePath = writtenLeaf.RootDownTo(LayerAddressed());
             }
-            if (!IsLeaf())
+            /*if (!IsLeaf())
             {
                 TableAddress ta(column, newNodeTimePath, Version());
                 MetaDataTable newTable(new MetaDataTableImp(mTimeScheme,
                                                             ta,
                                                             LayerAddressed()));
                 Cache::Get().Put(newTable);
-            }
+            }*/
 
-            (*mMetaDataMap)[localKey] = MetaData(newNodeTimePath, Version().mNumber);
+            (*mMetaDataMap)[localKey] = MetaData(newNodeTimePath, Version());
             i = mMetaDataMap->find(localKey);
         }
 
@@ -766,7 +854,6 @@ MetaDataTableImp::Remove(const DatabaseImp& database,
                     Version version = i->second.mVersion;
                     mMetaDataMap->erase(localKey); // i is now invalid
 
-                    //TableAddress ta(column, IsRoot() ? TimePath() : erasedLeaf.RootDownTo(LayerAddressed()), version);
                     TableAddress ta = sub->GetTableAddress();
                     //printf("Putting metadata %s in garbage\n", ta.GetLiteral().c_str());
                     removedFiles.insert(Garbage::Entry(ta, FileType::eMetaData));
@@ -963,7 +1050,7 @@ CopyStats
 MetaDataTableImp::PushUniqueNodes(const DatabaseImp& source,
                                   Database& destination)
 {
-    DEBUG_LOCAL("MetaDataTableImp::PushUniqueNodes() layer %ld\n", mLayer);
+    DEBUG_LOCAL("MetaDataTableImp::PushUniqueNodes() layer %ld, table %s\n", mLayer, GetLiteral().c_str());
 
     CopyStats copied;
 
@@ -988,7 +1075,7 @@ MetaDataTableImp::PushUniqueNodes(const DatabaseImp& source,
         else
         {
             TableAddress ta(mTableAddress.GetColumn(), i->second.mPath, i->second.mVersion);
-            destination.CopyFileFrom(source, ta, FileType::eData);
+            source.CopyFileTo(destination, ta, FileType::eData);
         }
     }
 
@@ -1070,6 +1157,22 @@ MetaDataTableImp::CountMissing(const DatabaseImp& database, AsyncStatus& stats)
     }
 }
 
+void
+MetaDataTableImp::Hash(Version &version) const
+{
+    unsigned char hash[16];
+    mMetaDataMap->Hash(&hash);
+    version.FromHash(&hash);
+}
+
+void
+MetaDataTableImp::HashVersion()
+{
+    Version version;
+    Hash(version);
+    mTableAddress.SetVersion(version);
+}
+
 bool
 MetaDataTableImp::Find(const DatabaseImp& database,
                        TimePath& timePathReversed,
@@ -1135,7 +1238,6 @@ MetaDataTableImp::Find(const DatabaseImp& database,
         if (first > chunk)
         {
             start[LayerAddressed()] = first;
-            // XXX use ZeroOut here
             for (size_t i = 0; i < LayerAddressed(); i++)
                 start[i] = 0;
         }
@@ -1216,7 +1318,7 @@ MetaDataTableImp::Find(const DatabaseImp& database,
 
     // DEFENSIVE
 #ifndef USE_INCREMENTING_NUMBERS
-    if (i->second.mVersion == Version().mNumber)
+    if (i->second.mVersion.Invalid())
     {
         throw cor::Exception("MetaDataTableImp::Find() -- returning entry (%s) with no version", timePathReversed.GetLiteral().c_str());
     }
@@ -1281,7 +1383,6 @@ MetaDataTableImp::Advance(const DatabaseImp& database,
     {
         //printf("Advance -- this is a non-leaf (timePath size is %ld)\n", timePath.size());
 
-        //while (i != mMetaDataMap->end()) // backwards iteration end condition handled in loop
         while(true)
         {
             timePath[index] = i->first.GetChunk();
@@ -1362,7 +1463,7 @@ MetaDataTableImp::Advance(const DatabaseImp& database,
     timePath[index] = i->first.GetChunk();
     // DEFENSIVE
 #ifndef USE_INCREMENTING_NUMBERS
-    if (i->second.mVersion == Version().mNumber)
+    if (i->second.mVersion.Invalid())
     {
         throw cor::Exception("MetaDataTableImp::Advance() -- returning entry (%s) with no version", timePath.GetLiteral().c_str());
     }
@@ -1381,18 +1482,16 @@ MetaDataTableImp::PrintAll(const DatabaseImp& database, std::ostream& os, unsign
 
     os << sindent << "Table " << GetTableAddress().GetLiteral() << std::endl;
 
-    //os << sindent << "Contents:";
     if (mMetaDataMap->empty())
         os << std::endl << sindent << "    empty" << std::endl;
     else
         os << std::endl;
     for (MetaDataMapImp::const_iterator i = mMetaDataMap->begin(); i != mMetaDataMap->end(); i++)
     {
-        os << sindent << i->first.GetLiteral() << " is at version " << i->second.GetLiteral() << std::endl;
+        os << sindent << i->first.GetLiteral() << " is at version " << i->second.mVersion.GetLiteral() << std::endl;
         if (!IsLeaf())
         {
             MetaDataTable sub = GetTable(database, IsRoot() ? i->first : mTableAddress.GetColumn(), i->second);
-            //os << sindent << "Entry " << i->second.GetLiteral() << std::endl;
 
             // DEFENSIVE: avoid infinite recursion
             if (sub.get() == this)
@@ -1402,8 +1501,6 @@ MetaDataTableImp::PrintAll(const DatabaseImp& database, std::ostream& os, unsign
             }
             sub->PrintAll(database, os, indent + 4);
         }
-        //else
-        //    os << sindent << "    " << i->first.GetLiteral() << std::endl;
     }
 }
 
@@ -1443,17 +1540,8 @@ MetaDataTableImp::Persist(const Database& database)
 {
     DEBUG_LOCAL("MetaDataTableImp::Persist() -- %s\n", GetLiteral().c_str());
     Context ctx("MetaDataTable::Persist");
-    // DEFENSIVE
-    if (mPersisted)
-        throw cor::Exception("Persist called on persisted table '%s'\n", GetLiteral().c_str());
 
     database.PersistMetadata(mMetaDataMap, mTableAddress);
-    /*
-    std::string fn = database.GetFileNamer().NameOf(mTableAddress, FileType::eMetaData);
-    mMetaDataMap->Persist(fn);
-    */
-
-    mPersisted = true;
 }
 
 MetaDataTableImp*
@@ -1467,7 +1555,7 @@ MetaDataTableImp::Replicate()
 }
 
 size_t
-MetaDataTableImp::GetNumberOfLayers()
+MetaDataTableImp::GetNumberOfLayers() const
 {
     return mTimeScheme.Size();
 }
@@ -1494,28 +1582,15 @@ MetaDataTableImp::Load(const Database& database)
             return false;
         }
 
-        /*
-        std::string fn = database.GetFileNamer().NameOf(mTableAddress, FileType::eMetaData);
-
-        if (!cor::File::IsFile(fn))
-        {
-            DEBUG_LOCAL("-------------------- Metadata %s : no file '%s'\n", mTableAddress.GetTimePath().GetLiteral().c_str(), fn.c_str());
-            return false;
-        }
-
-        mMetaDataMap->Load(fn);
-         */
-
         // create the metadata table objects, as necessary
         MetaDataMapImp::iterator ci = mMetaDataMap->begin();
 
         for (; ci != mMetaDataMap->end(); ci++)
         {
-            MetaKey newAddress = IsRoot() ? ci->first : mTableAddress.GetColumn();
             TimePath newPath = ci->first + mTableAddress.GetTimePath();
 
-            DEBUG_LOCAL("MetaDataTableImp::Load -- creating new sub-table for column '%s' at key '%s', timepath '%s'\n",
-                        newAddress.GetLiteral().c_str(), ci->first.GetLiteral().c_str(), newPath.GetLiteral().c_str());
+            DEBUG_LOCAL("MetaDataTableImp::Load -- creating new sub-table at key '%s', timepath '%s'\n",
+                        ci->first.GetLiteral().c_str(), newPath.GetLiteral().c_str());
 
             if (!IsRoot())
                 ci->second.mPath = newPath;
@@ -1534,12 +1609,6 @@ MetaDataTableImp::Load(const Database& database)
         throw err;
     }
 
-    // SANITY
-    if ((mTableAddress.GetVersion().Valid()) && (version.mNumber < mTableAddress.GetVersion().mNumber))
-    {
-        throw cor::Exception("version regression from %s to %s\n", mTableAddress.GetVersion().GetLiteral().c_str(), version.GetLiteral().c_str());
-    }
-
     DEBUG_LOCAL("MetaDataTableImp::Load -- complete for %s\n", GetLiteral().c_str());
     return true;
 }
@@ -1556,14 +1625,14 @@ MetaDataTableImp::LoadDocument(const std::string& document)
     if (!reader.parse(document, v))
         throw cor::Exception("MetaDataTableImp::LoadDocument() -- document is not JSON");
 
-    LoadJson(v);
+    FromJson(v);
 }
 
 void
-MetaDataTableImp::LoadJson(const Json::Value &root)
+MetaDataTableImp::FromJson(const Json::Value &root)
 {
     mLayer = cor::ReadInt("layer", root);
-    mTableAddress.ParseFromJson(root["table"]);
+    mTableAddress.FromJson(root["table"]);
     mTimeScheme.FromJson(root["periods"]);
 
     mMetaDataMap.reset(new MetaDataMapImp(mTableAddress.IsRoot() ? MetaKey::eAddress : MetaKey::eChunk));
@@ -1571,11 +1640,10 @@ MetaDataTableImp::LoadJson(const Json::Value &root)
 }
 
 void
-MetaDataTableImp::SaveJson(Json::Value &root) const
+MetaDataTableImp::ToJson(Json::Value &root) const
 {
-
     root["layer"] = (unsigned int)mLayer;
-    mTableAddress.RenderToJson(root["table"]);
+    mTableAddress.ToJson(root["table"]);
     mTimeScheme.ToJson(root["periods"]);
     std::string s;
     mMetaDataMap->PersistDocument(s);
@@ -1586,7 +1654,7 @@ void
 MetaDataTableImp::SaveDocument(std::string& document) const
 {
     Json::Value v;
-    SaveJson(v);
+    ToJson(v);
     Json::FastWriter writer;
     document = writer.write(v);
 }

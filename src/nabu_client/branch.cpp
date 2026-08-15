@@ -50,16 +50,15 @@ Branch::Extents(const MetaKey& column, ExtentsType extentsType)
 
         http::RequestPtr response = rq.Get(mDatabase.GetUrl() +
                 "/database/" + mDatabase.GetInstanceName() +
-                "/branch/" + mBranchPath.GetLiteral(':') +
+                "/branch/" + GetLiteral() +
                 "/extents/" + column.GetLiteral(':'), p);
-        response->AssertReturnCode(200);
+        response->AssertNonErrorCode();
 
         return Json::TimeRangeFromJson(response->GetJson());
     }
-    catch (cor::Exception& err)
+    catch (const std::exception& err)
     {
-        err.SetWhat("Branch::Extents() -- %s", err.what());
-        throw err;
+        throw cor::Exception("Branch::Extents() -- %s", err.what());
     }
 }
 
@@ -74,7 +73,7 @@ Branch::Append(const MetaKey& column, const RecordVector& data)
         http::BinaryPtr body(new http::Binary);
         // 4 bytes for size
         // 20 bytes for record header, per record
-        // record data itself
+        // data itself
         body->resize(4 + (20 * data.size()) + data.TotalSize());
         unsigned char* d = body->data();
 
@@ -93,50 +92,15 @@ Branch::Append(const MetaKey& column, const RecordVector& data)
         rq.SetBinary(body);
         http::RequestPtr response = rq.Post(mDatabase.GetUrl() +
                                               "/database/" + mDatabase.GetInstanceName() +
-                                              "/branch/" + mBranchPath.GetLiteral(':') +
+                                              "/branch/" + GetLiteral() +
                                               "/append/" + column.GetLiteral(':'), p);
-        response->AssertReturnCode(200);
+        response->AssertNonErrorCode();
 
         return response->GetJson().asUInt();
     }
-    catch (cor::Exception& err)
+    catch (const std::exception& err)
     {
-        err.SetWhat("Branch::Append() -- %s", err.what());
-        throw err;
-    }
-}
-
-void
-Branch::GetTags(std::set<std::string>& tags)
-{
-    DEBUG_LOCAL("Branch(client)::GetTags%s\n", "");
-    try {
-        http::ParameterMap p;
-        http::Request rq;
-
-        http::RequestPtr response = rq.Get(mDatabase.GetUrl() +
-                                           "/database/" + mDatabase.GetInstanceName() +
-                                           "/branch/" + mBranchPath.GetLiteral(':') +
-                                           "/tags", p);
-        response->AssertReturnCode(200);
-
-        // convert JSON into strings
-
-        // DEFENSIVE!
-        if (!response->GetJsonPtr()->isArray())
-            throw cor::Exception("expected Array response");
-
-        Json::ValueIterator i = response->GetJsonPtr()->begin();
-        for (; i != response->GetJsonPtr()->end(); i++)
-        {
-            std::string s = (*i).asString();
-            tags.insert(s);
-        }
-    }
-    catch (cor::Exception& err)
-    {
-        err.SetWhat("Branch::GetTags() -- %s", err.what());
-        throw err;
+        throw cor::Exception("Branch::Append() -- %s", err.what());
     }
 }
 
@@ -147,167 +111,84 @@ Branch::MoveHead(const Version& newHeadVersion)
     try {
         http::ParameterMap p;
         http::Request rq;
+        p.SetString("version", newHeadVersion.GetLiteral());
 
         http::RequestPtr response = rq.Post(mDatabase.GetUrl() +
                                            "/database/" + mDatabase.GetInstanceName() +
-                                           "/branch/" + mBranchPath.GetLiteral(':') +
-                                           "/movehead", p);
-        response->AssertReturnCode(200);
+                                           "/branch/" + GetLiteral() +
+                                           "/move_head", p);
+        response->AssertNonErrorCode();
     }
-    catch (cor::Exception& err)
+    catch (const std::exception& err)
     {
-        err.SetWhat("Branch::MoveHead() -- %s", err.what());
-        throw err;
+        throw cor::Exception("Branch::MoveHead() -- %s", err.what());
     }
 }
 
-nabu::TagPtr
-Branch::CreateTag(const std::string& tagName, TagPolicy policy, const Version& version)
-{
-    DEBUG_LOCAL("Branch(client)::CreateTag %s\n", tagName.c_str());
+void Branch::setColumns(const ColumnTable &columns) {
+    DEBUG_LOCAL("Branch(client)::setColumns%s\n", "");
     try {
+        http::ParameterMap p;
         http::Request rq;
 
-        // encode version as JSON in body
-        Json::Value v;
-        version.RenderToJson(v);
-        rq.SetJson(v);
-
-        http::ParameterMap p;
-        p.SetString("name", tagName);
-        p.SetString("policy", TagPolicyToString(policy));
+        Json::Value columnTableV;
+        columns.toJson(columnTableV);
+        rq.SetJson(columnTableV);
 
         http::RequestPtr response = rq.Post(mDatabase.GetUrl() +
-                                            "/database/" + mDatabase.GetInstanceName() +
-                                            "/branch/" + mBranchPath.GetLiteral(':') +
-                                            "/tag", p);
-        response->AssertReturnCode(200);
-
-        Version returnedVersion;
-        returnedVersion.ParseFromJson(response->GetJson());
-
-        nabu::TagPtr tag(new nabu::client::Tag(mDatabase.GetUrl(), *this, tagName, returnedVersion));
-        return tag;
+                                           "/database/" + mDatabase.GetInstanceName() +
+                                           "/branch/" + GetLiteral() +
+                                           "/columns", p);
+        response->AssertNonErrorCode();
     }
-    catch (cor::Exception& err)
+    catch (const std::exception& err)
     {
-        err.SetWhat("Branch::CreateTag() -- %s", err.what());
-        throw err;
+        throw cor::Exception("Branch::MoveHead() -- %s", err.what());
     }
 }
 
-nabu::TagPtr
-Branch::GetTag(const std::string& tagName)
+void
+Branch::Persist()
 {
-    DEBUG_LOCAL("Branch(client)::GetTag %s\n", tagName.c_str());
+    DEBUG_LOCAL("Branch(client)::Persist%s\n", "");
+    try {
+        http::ParameterMap p;
+        http::Request rq;
+
+        http::RequestPtr response = rq.Post(mDatabase.GetUrl() +
+                                           "/database/" + mDatabase.GetInstanceName() +
+                                           "/branch/" + GetLiteral() +
+                                           "/persist", p);
+        response->AssertNonErrorCode();
+    }
+    catch (const std::exception& err)
+    {
+        throw cor::Exception("Branch::Persist() -- %s", err.what());
+    }
+}
+
+void Branch::getColumns(std::set<MetaKey> &columns) const {
+    DEBUG_LOCAL("Branch(client)::getColumns%s\n", "");
     try {
         http::Request rq;
 
         http::ParameterMap p;
         http::RequestPtr response = rq.Get(mDatabase.GetUrl() +
-                                           "/database/" + mDatabase.GetInstanceName() +
-                                           "/branch/" + mBranchPath.GetLiteral(':') +
-                                           "/tag/" + tagName, p);
-        response->AssertReturnCode(200);
+                                              "/database/" + mDatabase.GetInstanceName() +
+                                              "/branch/" + GetLiteral() +
+                                              "/columns", p);
+        response->AssertNonErrorCode();
 
-        std::cout << response->GetJson() << std::endl;
+        columns.clear();
+        http::JsonPtr columnSetV = response->GetJsonPtr();
+        for (auto it = columnSetV->begin(); it != columnSetV->end(); it++) {
+            columns.insert(it.key().asString());
+        }
 
-        Version version;
-        version.ParseFromJson(response->GetJson());
-
-        nabu::TagPtr tag(new nabu::client::Tag(mDatabase.GetUrl(), *this, tagName, version));
-        return tag;
     }
-    catch (cor::Exception& err)
+    catch (const std::exception& err)
     {
-        err.SetWhat("Branch::GetTag() -- %s", err.what());
-        throw err;
-    }
-}
-
-bool
-Branch::VersionInUse(const TableAddress& tableAddress)
-{
-    DEBUG_LOCAL("Branch(client)::VersionInUse%s\n", "");
-    try {
-        http::Request rq;
-
-        // encode tableAddress as JSON in body
-        Json::Value v;
-        tableAddress.RenderToJson(v);
-        rq.SetJson(v);
-
-        http::ParameterMap p;
-        http::RequestPtr response = rq.Post(mDatabase.GetUrl() +
-                                            "/database/" + mDatabase.GetInstanceName() +
-                                            "/branch/" + mBranchPath.GetLiteral(':') +
-                                            "/versioninuse", p);
-        response->AssertReturnCode(200);
-
-        Version version;
-        version.ParseFromJson(response->GetJson()["version"]);
-
-        return response->GetJson().asBool();
-    }
-    catch (cor::Exception& err)
-    {
-        err.SetWhat("Branch::VersionInUse() -- %s", err.what());
-        throw err;
-    }
-}
-
-void
-Branch::GetUnusedVersions(const TableAddress& ta, MetaDataMap diffs)
-{
-}
-
-bool
-Branch::DeleteTag(const std::string& tagName)
-{
-    DEBUG_LOCAL("Branch(client)::DeleteTag %s\n", tagName.c_str());
-    try {
-        http::Request rq;
-
-        http::ParameterMap p;
-        http::RequestPtr response = rq.Delete(mDatabase.GetUrl() +
-                                            "/database/" + mDatabase.GetInstanceName() +
-                                            "/branch/" + mBranchPath.GetLiteral(':') +
-                                            "/tag/" + tagName, p);
-        response->AssertReturnCode(200);
-
-        return response->GetJson().asBool();
-    }
-    catch (cor::Exception& err)
-    {
-        err.SetWhat("Branch::DeleteTag() -- %s", err.what());
-        throw err;
-    }
-}
-
-void
-Branch::TrimTags(const std::set<std::string>& tagSet)
-{
-    DEBUG_LOCAL("Branch(client)::TrimTags%s\n", "");
-    try {
-        http::Request rq;
-
-        // convert set of strings into JSON object
-        http::JsonPtr send = rq.GetJsonPtr();
-        std::set<std::string>::const_iterator i = tagSet.begin();
-        for (; i != tagSet.end(); i++)
-            (*send)[*i];
-
-        http::ParameterMap p;
-        http::RequestPtr response = rq.Post(mDatabase.GetUrl() +
-                                            "/database/" + mDatabase.GetInstanceName() +
-                                            "/branch/" + mBranchPath.GetLiteral(':') +
-                                            "/trimtags", p);
-        response->AssertReturnCode(200);
-    }
-    catch (cor::Exception& err)
-    {
-        err.SetWhat("Branch::TrimTags() -- %s", err.what());
-        throw err;
+        throw cor::Exception("Branch::getColumns() -- %s", err.what());
     }
 }
 
@@ -321,70 +202,13 @@ Branch::DeleteColumn(const MetaKey& column)
         http::ParameterMap p;
         http::RequestPtr response = rq.Delete(mDatabase.GetUrl() +
                                               "/database/" + mDatabase.GetInstanceName() +
-                                              "/branch/" + mBranchPath.GetLiteral(':') +
+                                              "/branch/" + GetLiteral() +
                                               "/column/" + column.GetLiteral(':'), p);
-        response->AssertReturnCode(200);
+        response->AssertNonErrorCode();
     }
-    catch (cor::Exception& err)
+    catch (const std::exception& err)
     {
-        err.SetWhat("Branch::DeleteColumn() -- %s", err.what());
-        throw err;
-    }
-}
-
-void
-Branch::GetColumns(const MetaKey& column, std::vector<MetaKey>& columns)
-{
-    DEBUG_LOCAL("Branch(client)::GetColumns%s\n", "");
-    try {
-        http::Request rq;
-
-        http::ParameterMap p;
-        http::RequestPtr response = rq.Get(mDatabase.GetUrl() +
-                                              "/database/" + mDatabase.GetInstanceName() +
-                                              "/branch/" + mBranchPath.GetLiteral(':') +
-                                              "/columns", p);
-        response->AssertReturnCode(200);
-
-        // convert JSON into Metakeys
-        http::JsonPtr v = response->GetJsonPtr();
-        // DEFENSIVE!
-        if (!v->isArray())
-            throw cor::Exception("expected Array response");
-        Json::ValueIterator i = v->begin();
-        for (; i != v->end(); i++)
-        {
-            std::string s = (*i).asString();
-            columns.push_back(nabu::MetaKey(s)); // constructor parses slash-delimited string
-        }
-    }
-    catch (cor::Exception& err)
-    {
-        err.SetWhat("Branch::GetColumns() -- %s", err.what());
-        throw err;
-    }
-}
-
-bool
-Branch::HasColumn(const nabu::MetaKey &column)
-{
-    DEBUG_LOCAL("Branch(client)::HasColumn %s\n", column.GetLiteral().c_str());
-    try {
-        http::Request rq;
-
-        http::ParameterMap p;
-        http::RequestPtr response = rq.Get(mDatabase.GetUrl() +
-                                           "/database/" + mDatabase.GetInstanceName() +
-                                           "/branch/" + mBranchPath.GetLiteral(':') +
-                                           "/column/" + column.GetLiteral(':'), p);
-        response->AssertReturnCode(200);
-
-        return response->GetJson().asBool();
-    }
-    catch (cor::Exception& err)
-    {
-        err.SetWhat("Branch::HasColumn() -- %s", err.what());
-        throw err;
+        throw cor::Exception("Branch::DeleteColumn() -- %s", err.what());
     }
 }
 
@@ -398,16 +222,15 @@ Branch::TotalSize()
         http::ParameterMap p;
         http::RequestPtr response = rq.Get(mDatabase.GetUrl() +
                                            "/database/" + mDatabase.GetInstanceName() +
-                                           "/branch/" + mBranchPath.GetLiteral(':') +
+                                           "/branch/" + GetLiteral() +
                                            "/size", p);
-        response->AssertReturnCode(200);
+        response->AssertNonErrorCode();
 
         return response->GetJson().asUInt();
     }
-    catch (cor::Exception& err)
+    catch (const std::exception& err)
     {
-        err.SetWhat("Branch::TotalSize() -- %s", err.what());
-        throw err;
+        throw cor::Exception("Branch::TotalSize() -- %s", err.what());
     }
 }
 

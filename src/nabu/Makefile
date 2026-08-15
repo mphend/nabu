@@ -20,6 +20,7 @@ OBJS += async_status.o
 OBJS += branch.o
 OBJS += branch_imp.o
 OBJS += cache.o
+OBJS += column.o
 OBJS += column_name.o
 OBJS += config.o
 OBJS += context.o
@@ -35,7 +36,6 @@ OBJS += io_op_imp_read.o
 OBJS += io_op_imp_write.o
 OBJS += journal.o
 OBJS += journal_thread.o
-OBJS += label_file.o
 OBJS += leak_detector.o
 OBJS += metadata.o
 OBJS += metadata_map.o
@@ -53,6 +53,7 @@ OBJS += trace.o
 OBJS += version.o
 OBJS += wcm.o
 
+OEM_INCLUDE_PATHS += /opt/$(ARCH)-jsoncpp/include
 OEM_INCLUDE_PATHS += /opt/$(ARCH)-libuuid/include
 #OEM_INCLUDE_PATHS += /opt/$(ARCH)-openssl/include
 OEM_INCLUDE_PATHS += /opt/$(ARCH)-xxhash/include
@@ -104,7 +105,7 @@ endif
 
 ${OUTPUT_DIR}/%.o : %.cpp
 	@echo $@
-	${GCC} $(GDB) -std=c++0x -c $(CFLAGS) $(foreach dir,$(OEM_INCLUDE_PATHS),-I $(dir)) -I ../ $(CPPFLAGS) $< -o $@
+	${GCC} $(GDB) -std=c++17 -c $(CFLAGS) $(foreach dir,$(OEM_INCLUDE_PATHS),-I $(dir)) -I ../ $(CPPFLAGS) $< -o $@
 
 ${OUTPUT_DIR}/%.o : %.c
 	@echo $@

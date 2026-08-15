@@ -20,47 +20,11 @@ namespace nabu {
 #define JSON_SIZE_LIMIT 1e5
 #define RECORD_SIZE_LIMIT 100e6
 
-void
-NewIopHandler::Process(fcgi::Request& request,
-                        const fcgi::KeyedFieldMap& keyedFields,
-                        const fcgi::ParameterMap& parameters)
-{
-    std::vector<nabu::MetaKey> columns;
-    cor::TimeRange tr;
-    tr.First() = parameters.GetTime("start", cor::Time::NegativeInf());
-    tr.Final() = parameters.GetTime("end", cor::Time::PositiveInf());
-    IterationDirection direction = parameters.GetBool("backwards_iteration") ? eIterateBackwards : eIterateForwards;
 
-    std::string accessUuid;
-    try {
-        accessUuid = keyedFields.at("access_id");
-    } catch (const cor::Exception&)
-    {
-        throw fcgi::Exception(400, "missing operation ID");
-    }
-
-    IOAccess ac;
-    try {
-        ac = mAccessCache.Get(accessUuid);
-    } catch (...)
-    {
-        throw fcgi::Exception(404, "unknown or expired access '%s'", accessUuid.c_str());
-    }
-
-    //printf("IOP: access %s, %s\n", accessUuid.c_str(), tr.Print().c_str());
-
-    IOOperationPtr iop = (*ac).CreateIOOperation(tr, direction);
-    mIOPCache.Put(iop->GetHandle().string(), iop, ac->GetHandle().string(), &mAccessCache);
-
-    Json::Value newUuid = iop->GetHandle().string();
-
-    fcgi::Header responseHeader;
-    request.Reply(200, responseHeader, newUuid);
-}
 
 
 void
-ReadIopHandler::Process(fcgi::Request& request,
+IopRead::Process(fcgi::Request& request,
              const fcgi::KeyedFieldMap& keyedFields,
              const fcgi::ParameterMap& parameters)
 {
@@ -68,7 +32,7 @@ ReadIopHandler::Process(fcgi::Request& request,
     std::string columnString;
 
     try {
-        iopUuid = keyedFields.at("operation_id");
+        iopUuid = keyedFields.at("iop_handle");
         columnString = keyedFields.at("column");
     } catch (const cor::Exception&)
     {
@@ -145,14 +109,14 @@ ReadIopHandler::Process(fcgi::Request& request,
 
 
 void
-ReadSeekIopHandler::Process(fcgi::Request& request,
+IopSeek::Process(fcgi::Request& request,
                              const fcgi::KeyedFieldMap& keyedFields,
                              const fcgi::ParameterMap& parameters)
 {
     std::string iopUuid;
     std::string columnString;
     try {
-        iopUuid = keyedFields.at("operation_id");
+        iopUuid = keyedFields.at("iop_handle");
         columnString = keyedFields.at("column");
     } catch (const cor::Exception&)
     {
@@ -184,7 +148,7 @@ ReadSeekIopHandler::Process(fcgi::Request& request,
 }
 
 void
-WriteIopHandler::Process(fcgi::Request& request,
+IopWrite::Process(fcgi::Request& request,
                         const fcgi::KeyedFieldMap& keyedFields,
                         const fcgi::ParameterMap& parameters)
 {
@@ -192,7 +156,7 @@ WriteIopHandler::Process(fcgi::Request& request,
     std::string columnString;
 
     try {
-        iopUuid = keyedFields.at("operation_id");
+        iopUuid = keyedFields.at("iop_handle");
         columnString = keyedFields.at("column");
     } catch (const cor::Exception&)
     {
@@ -277,14 +241,14 @@ WriteIopHandler::Process(fcgi::Request& request,
 
 
 void
-CloseIopHandler::Process(fcgi::Request& request,
+IopClose::Process(fcgi::Request& request,
                          const fcgi::KeyedFieldMap& keyedFields,
                          const fcgi::ParameterMap& parameters)
 {
     std::string iopUuid;
 
     try {
-        iopUuid = keyedFields.at("operation_id");
+        iopUuid = keyedFields.at("iop_handle");
     } catch (...)
     {
         throw fcgi::Exception(400, "missing operation ID");
@@ -303,14 +267,14 @@ CloseIopHandler::Process(fcgi::Request& request,
 
 
 void
-CommitIopHandler::Process(fcgi::Request& request,
+IopCommit::Process(fcgi::Request& request,
                          const fcgi::KeyedFieldMap& keyedFields,
                          const fcgi::ParameterMap& parameters)
 {
     std::string iopUuid;
 
     try {
-        iopUuid = keyedFields.at("operation_id");
+        iopUuid = keyedFields.at("iop_handle");
     } catch (...)
     {
         throw fcgi::Exception(400, "missing operation ID");

@@ -63,9 +63,9 @@ public:
     void GetKeys(std::vector<nabu::MetaKey>&) const;
 
     // construct from JSON
-    void Parse(const Json::Value& v);
+    void FromJson(const Json::Value& v);
     // render to JSON
-    void Render(Json::Value& v) const;
+    void ToJson(Json::Value& v) const;
 };
 
 

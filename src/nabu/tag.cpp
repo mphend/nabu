@@ -4,6 +4,8 @@
 // version of the MIT License.
 // https://www.opensource.org/licenses/MIT
 //
+//
+
 #include "branch_imp.h"
 #include "tag.h"
 
@@ -14,10 +16,10 @@
 
 namespace nabu {
 
-Tag::Tag(Branch& branch, const std::string& tagName, const Version& tagVersion) :
+Tag::Tag(Database& database, const std::string& tagName, const Version& tagVersion) :
+    mDatabase(database),
     mTagName(tagName),
-    mVersion(tagVersion),
-    mBranch(branch)
+    mVersion(tagVersion)
 {
 }
 
@@ -26,9 +28,9 @@ Tag::~Tag()
 }
 
 void
-Tag::RenderToJson(Json::Value& v)
+Tag::ToJson(Json::Value& v)
 {
-    mVersion.RenderToJson(v);
+    mVersion.ToJson(v);
 }
 
 

@@ -34,6 +34,7 @@ public:
 
     // returns whether a config appears to exist or not
     bool Exists() const;
+    static bool Exists(const std::string& rootDirectory);
 
     // locates and reads the configuration file
     void Parse();

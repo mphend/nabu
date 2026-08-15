@@ -21,24 +21,23 @@ class MD5state_st;
 namespace nabu
 {
 
-struct Version
+class Version
 {
+public:
     Version() {}
-    Version(muuid::uuid v) : mNumber(v) {}
+    Version(muuid::uuid v) : mUuid(v) {}
 
     ~Version();
-
-    muuid::uuid mNumber;
 
     uint64_t ToNumber() const;
     void AsNumber(uint64_t n);
 
-    void RenderToJson(Json::Value& v) const;
-    void ParseFromJson(const Json::Value& v);
+    void ToJson(Json::Value& v) const;
+    void FromJson(const Json::Value& v);
 
     void MD5_Update(struct MD5state_st& ctx) const;
 
-    bool Valid() const { return !mNumber.is_nil(); }
+    bool Valid() const { return !mUuid.is_nil(); }
     bool Invalid() const { return !Valid(); }
 
     // return the next version
@@ -51,12 +50,21 @@ struct Version
     std::string GetLiteral() const;
     void Parse(const std::string& s);
 
+    // data hash interface
+    void FromHash(const unsigned char (*hash)[16]);
+    const unsigned char* Bytes() const { return mUuid.Bytes(); }
+    size_t Length() const { return mUuid.Size(); }
+
     bool gt(const Version& other) const;
     bool ge(const Version& other) const;
     bool lt(const Version& other) const;
     bool le(const Version& other) const;
     bool eq(const Version& other) const;
     bool ne(const Version& other) const;
+
+protected:
+    // this is used to store a data hash as well as a random UUID
+    muuid::uuid mUuid;
 };
 
 bool operator>(const Version& v1, const Version& v2);

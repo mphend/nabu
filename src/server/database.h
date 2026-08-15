@@ -24,10 +24,9 @@ public:
 
     ~Database();
 
-    AccessPtr CreateAccess(const MetaKey& branchPath,
-                           const cor::TimeRange& timeRange,
-                           AccessType type,
-                           const std::string& tagName = "");
+    AccessPtr CreateAccess(const std::string& branchName,
+                                   const cor::TimeRange& timeRange,
+                                   AccessType type);
 protected:
     int mAccessTimeoutSeconds;
 };

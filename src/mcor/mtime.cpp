@@ -14,8 +14,6 @@
 #include <mcor/strutil.h>
 #include <ctime>
 
-#include "timespec.h" // note this is a local file
-
 #include "mtime.h"
 
 // an attosecond is 1e-18 seconds
@@ -137,6 +135,11 @@ Time
 Time::Zero()
 {
     return Time((time_t)0);
+}
+
+Time Time::Iota()
+{
+    return Time(0, 1);
 }
 
 Time
@@ -1373,7 +1376,7 @@ operator +(const Time& t1, const Time& t2)
         return t2;
 
     // both ordinary
-    return timespec_add(t1.ToTimeSpec(), t2.ToTimeSpec());
+    return t1.ToBigTime() + t2.ToBigTime();
 }
 
 Time
@@ -1438,7 +1441,7 @@ operator -(const Time& t1, const Time& t2)
         return t2;
 
     // both ordinary
-    return timespec_sub(t1.ToTimeSpec(), t2.ToTimeSpec());
+    return t1.ToBigTime() - t2.ToBigTime();
 }
 
 bool
@@ -1460,7 +1463,7 @@ operator >(const Time& t1, const Time& t2)
         return false;
 
     // both ordinary
-    return timespec_gt(t1.ToTimeSpec(), t2.ToTimeSpec());
+    return t1.ToBigTime() > t2.ToBigTime();
 }
 
 bool
@@ -1482,7 +1485,7 @@ operator >=(const Time& t1, const Time& t2)
         return false;
 
     // both ordinary
-    return timespec_ge(t1.ToTimeSpec(), t2.ToTimeSpec());
+    return t1.ToBigTime() >= t2.ToBigTime();
 }
 
 bool
@@ -1504,7 +1507,7 @@ operator <(const Time& t1, const Time& t2)
         return true;
 
     // both ordinary
-    return timespec_lt(t1.ToTimeSpec(), t2.ToTimeSpec());
+    return t1.ToBigTime() < t2.ToBigTime();
 }
 
 bool
@@ -1526,7 +1529,7 @@ operator <=(const Time& t1, const Time& t2)
         return true;
 
     // both ordinary
-    return timespec_le(t1.ToTimeSpec(), t2.ToTimeSpec());
+    return t1.ToBigTime() <= t2.ToBigTime();
 }
 
 bool
@@ -1550,7 +1553,6 @@ operator ==(const Time& t1, const Time& t2)
         return false;
 
     // both ordinary
-    //return timespec_eq((struct timespec)t1, (struct timespec)t2);
     return t1.ToBigTime() == t2.ToBigTime();
 }
 

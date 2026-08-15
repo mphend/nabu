@@ -35,11 +35,19 @@ public:
     MetaDataMapImp(MetaKey::Type type);
     virtual ~MetaDataMapImp();
 
+    // used for persisting on local filesystem
     void Persist(const std::string& filename) const;
     void PersistDocument(std::string& document) const;
     void Load(const std::string& filename) { LoadImp(filename, false); }
     void LoadDocument(const std::string& document);
     MetaKey::Type GetType() const { return mType; }
+
+    // compute the hash of the contents
+    void Hash(unsigned char (*hash)[16]) const;
+
+    // serialization over network
+    void ToJson(Json::Value& json) const;
+    void FromJson(const Json::Value& json);
 
     // used for metadata file repair; infers key type from file,
     // and ignores the MD5

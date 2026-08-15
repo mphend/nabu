@@ -57,39 +57,31 @@ IOOperationImp::WriteImp::UpdateWriteExtents(const Record& r)
 void
 IOOperationImp::GetWrittenColumns(WrittenColumnsMap& writtenColumnsMap, cor::TimeRange& extents)
 {
-    cor::ObjectLocker ol(mWriteImpMutex);
+    cor::ObjectLocker ol(mWriteImpMutex, "GetWrittenColumns");
     writtenColumnsMap = mSelectMap;
     extents = mSelectTimeRange;
 }
 
+
 void
-IOOperationImp::Write(const MetaKey& column, const RecordVector& records)
+IOOperationImp::Write(const MetaKey& columnName, const RecordVector& records) {
+    DEBUG_LOCAL("IOOperation::Write %s %zu records\n", columnName.GetLiteral().c_str(), records.size());
+
+    // see if there is any such column
+    ColumnPtr columnPtr = mAccessImp->openColumn(columnName);
+    Write(*(columnPtr.get()), records);
+}
+
+void
+IOOperationImp::Write(Column& column, const RecordVector& records)
 {
-    DEBUG_LOCAL("IOOperation::Write %s %zu records\n", column.GetLiteral().c_str(), records.size());
+    ColumnId columnId = column.getId();
 
-    //if (ci.mRecordType == ePITR)
-    /*{
-        // check for out-of-range (in time) data
-        cor::TimeRange tr;
-        if (!records.empty())
-        {
-            if (mDirection == eIterateForwards)
-                tr = cor::TimeRange(records.front().mTimeRange.First(), records.back().mTimeRange.Final());
-            else
-                tr = cor::TimeRange(records.back().mTimeRange.First(), records.front().mTimeRange.Final());
-        }
+    DEBUG_LOCAL("IOOperation::Write %s %zu records\n", columnId.string().c_str(), records.size());
 
-        // Note that this assumes extents of time are at extremes; out-of-order data could defeat
-        // this, but is checked later and throws its own exception.
-        if (!tr.Within(mTimeRange))
-            throw cor::Exception("Time range of data to be written (%s) exceeds that of IOOperation (%s)",
-                tr.Print().c_str(),
-                mTimeRange.Print().c_str());
+    // see if there is any such column
 
-        // do the write
-        WriteImpl(column, records);
-    }
-    else if (ci.mRecordType == eTRR)*/
+
     {
         // overlap and out-of-bounds testing done in WriteImpl
 
@@ -98,7 +90,7 @@ IOOperationImp::Write(const MetaKey& column, const RecordVector& records)
         // This is illegal because it would violate coherency by changing
         // the state of data outside the time range of the IO operation
         Record firstExistingTRR;
-        if (FetchLastRecord(column, mTimeRange.First(), firstExistingTRR, eInclusive))
+        if (FetchLastRecord(columnId, mTimeRange.First(), firstExistingTRR, eInclusive))
         {
             // XXX alternative policy is to do nothing with this first TRR
             if (mTimeRange.Intersects(firstExistingTRR.mTimeRange) &&
@@ -106,7 +98,7 @@ IOOperationImp::Write(const MetaKey& column, const RecordVector& records)
             {
                 throw cor::Exception("IOOperation::Write() -- existing TRR record in %s ending at %s has start time %s "
                                      "which preceeds that of the IO operation (%s), but would be interfered by this write",
-                                     column.GetLiteral().c_str(),
+                                     columnId.string().c_str(),
                                      firstExistingTRR.mTimeRange.Final().Print().c_str(),
                                      firstExistingTRR.mTimeRange.First().Print().c_str(),
                                      mTimeRange.Print().c_str());
@@ -118,7 +110,7 @@ IOOperationImp::Write(const MetaKey& column, const RecordVector& records)
         // This is illegal because it would violate coherency by changing
         // the state of data outside the time range of the IO operation
         Record lastExistingTRR;
-        if (FetchLastRecord(column, mTimeRange.Final(), lastExistingTRR, eInclusive))
+        if (FetchLastRecord(columnId, mTimeRange.Final(), lastExistingTRR, eInclusive))
         {
             // XXX alternative policy is to do nothing with this final TRR
             if (mTimeRange.Intersects(lastExistingTRR.mTimeRange) &&
@@ -126,28 +118,28 @@ IOOperationImp::Write(const MetaKey& column, const RecordVector& records)
             {
                 throw cor::Exception("IOOperation::Write() -- existing TRR record in %s at %s has end time %s "
                                      "which exceeds that of the IO operation (%s), but would be cleared by this write",
-                                     column.GetLiteral().c_str(),
+                                     columnId.string().c_str(),
                                      lastExistingTRR.mTimeRange.First().Print().c_str(),
                                      lastExistingTRR.mTimeRange.Final().Print().c_str(),
                                      mTimeRange.Print().c_str());
             }
         }
 
-        IOOperationImp::WriteImpl(column, records);
+        IOOperationImp::WriteImpl(columnId, records);
     }
 }
 
 void
-IOOperationImp::WriteImpl(const MetaKey& column, const RecordVector& recordsIn)
+IOOperationImp::WriteImpl(const ColumnId& columnId, const RecordVector& recordsIn)
 {
     DEBUG_LOCAL("IOOperationImp::Write -- %s %ld records\n",
-                column.GetLiteral().c_str(), recordsIn.size());
+                columnId.string().c_str(), recordsIn.size());
     cor::TimeRange tr; // used only for Context statement below
     if (!recordsIn.empty())
         tr = cor::TimeRange(recordsIn.front().mTimeRange.First(), recordsIn.back().mTimeRange.Final());
     Context ctx("IOOperation::Write %s : %s, %ld records over timeRange %s",
                 mHandle.string().c_str(),
-                column.GetLiteral().c_str(),
+                columnId.string().c_str(),
                 recordsIn.size(),
                 tr.Print().c_str());
 
@@ -155,12 +147,12 @@ IOOperationImp::WriteImpl(const MetaKey& column, const RecordVector& recordsIn)
         throw cor::Exception("Write() -- Access for operation does not allow writes");
     
     // do not allow write to tag
-    if (!GetTagName().empty())
-        throw cor::Exception("IOOperation -- cannot write data to a tag ('%s')", GetTagName().c_str());
+    //if (!GetTagName().empty())
+    //    throw cor::Exception("IOOperation -- cannot write data to a tag ('%s')", GetTagName().c_str());
 
     try {
-        cor::ObjectLocker ol(mWriteImpMutex);
-        WriteImp* imp = &mWriteImpMap[column];
+        cor::ObjectLocker ol(mWriteImpMutex, "WriteImpl");
+        WriteImp* imp = &mWriteImpMap[columnId];
         cor::ObjectLocker iol(imp->mMutex);
         ol.Unlock();
 
@@ -182,14 +174,14 @@ IOOperationImp::WriteImpl(const MetaKey& column, const RecordVector& recordsIn)
         {
             if (!records->front().GetTime().Valid() || records->front().GetTime().IsInfinite())
                 throw cor::Exception("IOOperation::Write() -- column %s, Invalid time value (%s) in records\n",
-                                     column.GetLiteral().c_str(),
+                                     columnId.string().c_str(),
                                      records->front().GetTime().Print().c_str());
 
             // cannot write backwards
             if (imp->mLastTime.Valid() && (records->front().GetTime() <= imp->mLastTime))
             {
                 throw cor::Exception("IOOperation::Write() -- attempted to write backwards in time in column %s (%s after %s)",
-                    column.GetLiteral().c_str(),
+                    columnId.string().c_str(),
                     records->front().GetTime().Print().c_str(),
                     imp->mLastTime.Print().c_str());
             }
@@ -247,7 +239,7 @@ IOOperationImp::WriteImpl(const MetaKey& column, const RecordVector& recordsIn)
                     {
                         throw cor::Exception("%s: %s -- time in record (%s) is outside of write access range (%s)",
                                              mHandle.string().c_str(),
-                                             column.GetLiteral().c_str(),
+                                             columnId.string().c_str(),
                                              r.GetTime().Print().c_str(),
                                              mTimeRange.Print().c_str());
                     }
@@ -268,7 +260,7 @@ IOOperationImp::WriteImpl(const MetaKey& column, const RecordVector& recordsIn)
             // the loop below looks for crossing the file boundary, and it had not)
             if (imp->mLastTime.Valid() && (imp->mLastTime < firstInFile))
             {
-                FlushToFile(column, imp, imp->mWriteBuffer.front().GetTime());
+                FlushToFile(columnId, imp, imp->mWriteBuffer.front().GetTime());
             }
         }
 
@@ -282,7 +274,7 @@ IOOperationImp::WriteImpl(const MetaKey& column, const RecordVector& recordsIn)
             {
                 throw cor::Exception("%s: %s -- Non-increasing time value in write (current = %s, last = %s)",
                                      mHandle.string().c_str(),
-                                     column.GetLiteral().c_str(),
+                                     columnId.string().c_str(),
                                      r.GetTime().Print().c_str(),
                                      imp->mLastTime.Print().c_str());
             }
@@ -291,7 +283,7 @@ IOOperationImp::WriteImpl(const MetaKey& column, const RecordVector& recordsIn)
             {
                 throw cor::Exception("%s: %s -- time in record (%s) is outside of write access range (%s)",
                                      mHandle.string().c_str(),
-                                     column.GetLiteral().c_str(),
+                                     columnId.string().c_str(),
                                      r.GetTime().Print().c_str(),
                                      mTimeRange.Print().c_str());
             }
@@ -299,7 +291,7 @@ IOOperationImp::WriteImpl(const MetaKey& column, const RecordVector& recordsIn)
             {
                 if (!imp->mWriteBuffer.empty())
                 {
-                    FlushToFile(column, imp, imp->mWriteBuffer.front().GetTime());
+                    FlushToFile(columnId, imp, imp->mWriteBuffer.front().GetTime());
                 }
                 finalInFile = mDataBase.GetTimeScheme().SnapFinal(r.GetTime());
             }
@@ -333,23 +325,23 @@ IOOperationImp::Commit()
     if (!mAccessImp->IsWrite())
         throw cor::Exception("Commit() -- Access for operation does not allow writes");
     
-    if (!GetTagName().empty())
-    {
+    //if (!GetTagName().empty())
+    //{
         // do not allow ordinary commit to tag
-        throw cor::Exception("IOOperation -- cannot commit to a tag ('%s')", GetTagName().c_str());
-    }
+    //    throw cor::Exception("IOOperation -- cannot commit to a tag ('%s')", GetTagName().c_str());
+    //}
 
     size_t total = 0;
-    cor::ObjectLocker ol(mWriteImpMutex);
+    cor::ObjectLocker ol(mWriteImpMutex, "Commit");
 
     WriteImpMap::iterator i = mWriteImpMap.begin();
     while (i != mWriteImpMap.end())
     {
         // writes to a single column within an Access need FlushToFile,
         // FlushEdges, and Branch->Commit to be atomic
-        cor::ObjectLocker columnLock(mAccessImp->GetColumnMutex(i->first));
+        //cor::ObjectLocker columnLock(mAccessImp->GetColumnMutex(i->first));
 
-        DEBUG_LOCAL("   > Commiting %s\n", i->first.GetLiteral().c_str());
+        DEBUG_LOCAL("   > Commiting %s\n", i->first.string().c_str());
         WriteImp& imp = i->second;
         {
             cor::ObjectLocker iol(imp.mMutex);
@@ -357,7 +349,7 @@ IOOperationImp::Commit()
             // note the range written to this column, if anything was
             if (i->second.mWrittenRange.Valid())
             {
-                mSelectMap[i->first].insert(i->second.mWrittenRange);
+                mSelectMap[i->first.string()].insert(i->second.mWrittenRange);
                 mSelectTimeRange = mSelectTimeRange.SuperUnion(i->second.mWrittenRange);
                 /*printf("Commit() -- adding written range %s into %s\n",
                        i->second.mWrittenRange.Print().c_str(),
@@ -377,15 +369,15 @@ IOOperationImp::Commit()
 }
 
 void
-IOOperationImp::CommitColumn(const MetaKey& column)
+IOOperationImp::CommitColumn(const ColumnId& columnId)
 {
     // both map mutex and column mutex should be held during this call
-    DEBUG_LOCAL("IOOperation::CommitColumn() -- %s\n", mHandle.string().c_str());
+    DEBUG_LOCAL("IOOperation::CommitColumn() -- %s column %s\n", mHandle.string().c_str(), columnId.string().c_str());
     Context ctx("IOOperation::CommitColumn %s %s",
                 mHandle.string().c_str(),
-                column.GetLiteral().c_str());
+                columnId.string().c_str());
 
-    WriteImp& imp = mWriteImpMap[column];
+    WriteImp& imp = mWriteImpMap[columnId];
 
     size_t total = 0;
     if (!imp.mWriteBuffer.empty())
@@ -393,16 +385,16 @@ IOOperationImp::CommitColumn(const MetaKey& column)
         DEBUG_LOCAL("IOOperation::CommitColumn() -- Committing final data: %s to %s\n",
                     imp.mWriteBuffer.front().GetTime().Print().c_str(),
                     imp.mWriteBuffer.back().GetTime().Print().c_str());
-        FlushToFile(column, &imp, imp.mWriteBuffer.front().GetTime());
+        FlushToFile(columnId, &imp, imp.mWriteBuffer.front().GetTime());
     }
 
     try
     {
-        FlushEdges(column);
-        GetBranchImp()->Commit(column, imp.mNewFiles, mTimeRange);
+        FlushEdges(columnId);
+        GetBranchImp()->commit(columnId, imp.mNewFiles, mTimeRange);
     } catch (const cor::Exception& err)
     {
-        printf("Exception committing column %s\n", column.GetLiteral().c_str());
+        printf("Exception committing column %s\n", columnId.string().c_str());
         printf("IO handle %s\n", mHandle.string().c_str());
         printf("Access handle %s\n", mAccessImp->GetHandle().string().c_str());
         printf("written range %s\n", imp.mWrittenRange.Print().c_str());
@@ -426,12 +418,12 @@ IOOperationImp::Abort()
 {
     DEBUG_LOCAL("IOOperation::Abort() -- %s\n", mHandle.string().c_str());
     Context ctx("IOOperation::Abort %s", mHandle.string().c_str());
-    // do nothing if this was opened on a tag; there was no data written anyway
-    if (!GetTagName().empty())
+    // do nothing if this was opened as a read; there was no data written anyway
+    if (!mAccessImp->IsWrite())
         return;
 
     size_t total = 0;
-    cor::ObjectLocker ol(mWriteImpMutex);
+    cor::ObjectLocker ol(mWriteImpMutex, "Abort");
 
     WriteImpMap::iterator i = mWriteImpMap.begin();
     while (i != mWriteImpMap.end())
@@ -456,7 +448,7 @@ IOOperationImp::Abort()
 }
 
 void
-IOOperationImp::FlushEdges(const MetaKey& column)
+IOOperationImp::FlushEdges(const ColumnId& columnId)
 {
     TimePath first = mDataBase.GetTimeScheme().GetPath(mTimeRange.First());
     TimePath final = mDataBase.GetTimeScheme().GetPath(mTimeRange.Final());
@@ -465,13 +457,13 @@ IOOperationImp::FlushEdges(const MetaKey& column)
                 first.GetLiteral().c_str(),
                 final.GetLiteral().c_str());
 
-    cor::ObjectLocker ol(mWriteImpMutex);
+    cor::ObjectLocker ol(mWriteImpMutex, "FlushEdges");
 
     // the first and final file are always written in order to deal with
     // edges. If they are not already in the writtenLeaves collection,
     // explicitly write them now.
 
-    WriteImpMap::iterator i = mWriteImpMap.find(column);
+    WriteImpMap::iterator i = mWriteImpMap.find(columnId);
     if (i != mWriteImpMap.end())
     {
         //cor::ObjectLocker iol(i->second.mMutex);
@@ -496,12 +488,12 @@ IOOperationImp::FlushEdges(const MetaKey& column)
 
 void
 IOOperationImp::WriteAllToFile(WriteImp* imp,
-                               const nabu::MetaKey& column,
+                               const ColumnId& columnId,
                                const TimePath& timePath,
                                RecordVector& records)
 {
     DEBUG_LOCAL("WriteAllToFile %s length = %ld\n",
-                column.GetLiteral().c_str(),
+                columnId.string().c_str(),
                 records.size());
 
     // DEFENSIVE
@@ -514,27 +506,25 @@ IOOperationImp::WriteAllToFile(WriteImp* imp,
         tr = cor::TimeRange(records.front().mTimeRange.First(), records.back().mTimeRange.Final());
 
     Context ctx("IOOperation::WriteAllToFile %s timepath %s records span %s",
-                column.GetLiteral().c_str(),
+                columnId.string().c_str(),
                 timePath.GetLiteral().c_str(),
                 tr.Print().c_str());
 
-    MetaDataTable root = GetRoot();
-    Version version = root->GetCurrentVersion(mDataBase, column, timePath);
+    MetaDataTable root = GetHead();
+    Version version = root->LookupVersion(mDataBase, columnId.string(), timePath);
 
-    TableAddress taNew(column, timePath, version.New());
-    TableAddress taOld(column, timePath, version);
+    // taNew is a temporary name at this point, to be changed to the hash of the data file just below
+    TableAddress taNew(columnId.string(), timePath, version.New());
+    TableAddress taOld(columnId.string(), timePath, version);
     std::string newFileName = mDataBase.GetFileNamer().NameOf(taNew, FileType::eData);
     std::string oldFileName = mDataBase.GetFileNamer().NameOf(taOld, FileType::eData);
 
-    // this will cause erasure of the old file, so long as the IOOperation is
-    // Committed later.
+    // add the old file to potential garbage collection
     imp->mOldFiles[taOld.GetTimePath()] = Garbage::Entry(taOld, FileType::eData);
 
+    Version v;
     if (!records.empty())
     {
-        // if there are records, create a new file with them
-        imp->mNewFiles[taNew.GetTimePath()] = Garbage::Entry(taNew, FileType::eData);
-
         DEBUG_LOCAL("WriteAllToFile : file = '%s', %ld records from %s to %s\n",
                     newFileName.c_str(),
                     records.size(),
@@ -542,18 +532,23 @@ IOOperationImp::WriteAllToFile(WriteImp* imp,
                     records.back().GetTime().Print().c_str());
 
         DataFile dataFile(newFileName);
-        dataFile.Write(records, mDirection);
+        v = dataFile.Write(records, mDirection);
+
+        taNew = TableAddress(columnId.string(), timePath, v);
+        dataFile.Rename( mDataBase.GetFileNamer().NameOf(taNew, FileType::eData));
+
+        imp->mNewFiles[taNew.GetTimePath()] = Garbage::Entry(taNew, FileType::eData);
     }
 }
 
 void
-IOOperationImp::FlushToFile(const MetaKey& column,
+IOOperationImp::FlushToFile(const ColumnId& columnId,
                             WriteImp* imp,
                             const cor::Time& timeOfData)
 {
-    Context ctx("IOOperation::FlushToFile %s", column.GetLiteral().c_str());
+    Context ctx("IOOperation::FlushToFile %s", columnId.string().c_str());
     DEBUG_LOCAL("IOOperationImp::FlushToFile() -- column %s, %ld records, time %s\n",
-                column.GetLiteral().c_str(),
+                columnId.string().c_str(),
                 imp->mWriteBuffer.size(),
                 timeOfData.Print().c_str());
 
@@ -571,11 +566,12 @@ IOOperationImp::FlushToFile(const MetaKey& column,
 
     TimePath path = mDataBase.GetPath(timeOfData);
 
-    MetaDataTable root = GetRoot();
-    Version version = root->GetCurrentVersion(mDataBase, column, path);
+    MetaDataTable root = GetHead();
+    Version version = root->LookupVersion(mDataBase, columnId.string(), path);
 
-    TableAddress taNew(column, path, version.New());
-    TableAddress taOld(column, path, version);
+    // taNew is a temporary name at this point, to be changed to the hash of the data file just below
+    TableAddress taNew(columnId.string(), path, version.New());
+    TableAddress taOld(columnId.string(), path, version);
     std::string newFileName = mDataBase.GetFileNamer().NameOf(taNew, FileType::eData);
     std::string oldFileName = mDataBase.GetFileNamer().NameOf(taOld, FileType::eData);
 
@@ -632,13 +628,18 @@ IOOperationImp::FlushToFile(const MetaKey& column,
                 imp->mWriteBuffer.front().GetTime().Print().c_str(),
                 imp->mWriteBuffer.back().GetTime().Print().c_str());
     DataFile dataFile(newFileName);
-    dataFile.Write(imp->mWriteBuffer,eIterateForwards);
+    Version v = dataFile.Write(imp->mWriteBuffer,eIterateForwards);
+
+    taNew = TableAddress(columnId.string(), path, v);
+    dataFile.Rename(mDataBase.GetFileNamer().NameOf(taNew, FileType::eData));
+
+    imp->mNewFiles[taNew.GetTimePath()] = Garbage::Entry(taNew, FileType::eData);
+
     imp->mWriteBuffer.clear();
 }
 
 void
 IOOperationImp::FillBefore(const::std::string& oldFileName,
-                              //const ColumnInfo& columnInfo,
                               RecordVector& records,
                               const cor::Time& first,
                               const cor::Time& start)
@@ -676,7 +677,6 @@ IOOperationImp::FillBefore(const::std::string& oldFileName,
 
 void
 IOOperationImp::FillAfter(const::std::string& oldFileName,
-                          //const ColumnInfo& columnInfo,
                           RecordVector& records,
                           const cor::Time& final,
                           const cor::Time& stop)

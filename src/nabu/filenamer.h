@@ -86,9 +86,9 @@ public:
     // return the root directory
     std::string GetRoot() const;
 
-    // returns the integer version expressed in the filename at path, or throws if
+    // returns the version expressed in the filename at path, or throws if
     // the path does not contain such a version
-    static muuid::uuid ExtractVersion(const std::string& path);
+    static Version ExtractVersion(const std::string& path);
 
 
 private:

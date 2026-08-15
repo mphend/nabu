@@ -38,20 +38,15 @@ class BranchImp;
 class IOOperationImp : public nabu::IOOperation
 {
 public:
-    enum Nesting { eNormal, eNested};
-
     IOOperationImp(DatabaseImp& database,
                    const cor::TimeRange& timeRange,
                    IterationDirection direction,
-                   const muuid::uuid& handle,
-                   AccessImp* accessImp,
-                   Nesting nested = eNormal);
+                   const ColumnId& handle,
+                   AccessImp* accessImp);
 
     virtual ~IOOperationImp();
 
     BranchImpPtr GetBranchImp() const { return mAccessImp->GetBranchImp(); }
-
-    const std::string GetTagName() const { return mAccessImp->GetTagName(); }
 
     // ---- Read operations
 
@@ -80,6 +75,9 @@ public:
     // data write
     void Write(const MetaKey& column, const RecordVector& records);
 
+    // imp use only
+    void Write(Column& column, const RecordVector& records);
+
     void Commit();
     void Abort();
 
@@ -87,14 +85,18 @@ public:
     // returns the time extents of the map
     void GetWrittenColumns(WrittenColumnsMap& writtenColumnsMap, cor::TimeRange& extents);
 
-    // if necessary, write the edges of the column if they have not been
-    // already written with new data.
-    // This handles the case where part of the edge file should be deleted,
-    // but not the part which is outside the IO time range.
-    void FlushEdges(const MetaKey& column);
-
     // this needs to be defined for template in proc/nabu_server/resource_cache.h
     void GetChildKeys(std::set<std::string>& keys) {}
+
+    virtual IOOperationImp& getImp()
+    {
+        return *this;
+    }
+
+    virtual const IOOperationImp& getImp() const
+    {
+        return *this;
+    }
 
     std::string Print() const;
 
@@ -102,8 +104,6 @@ protected:
     DatabaseImp& mDataBase;
 
     AccessImp* mAccessImp;
-    bool mAddedToAccess;
-    Nesting mNesting;
 
     // The time-based access table
     AccessTable* mAccessTable;
@@ -134,7 +134,7 @@ protected:
 
     // this must be held to access mReadImpMap
     mutable cor::MMutex mReadImpMutex;
-    typedef std::map<MetaKey, ReadImp> ReadImpMap;
+    typedef std::map<ColumnId, ReadImp> ReadImpMap;
     ReadImpMap mReadImpMap;
 
     // data for write state of each column
@@ -174,7 +174,7 @@ protected:
     // of its contents; it must be Unlocked immediately
     // after acquiring the node lock
     mutable cor::MMutex mWriteImpMutex;
-    typedef std::map<MetaKey, WriteImp> WriteImpMap;
+    typedef std::map<ColumnId, WriteImp> WriteImpMap;
     WriteImpMap mWriteImpMap;
 
     // this is used for Select, to keep track of what has been written;
@@ -184,17 +184,17 @@ protected:
 
     // ---- Read implementation functions
 
-    void ReadImpl(const MetaKey& column,
+    void ReadImpl(const ColumnId& columnId,
               RecordVector& records,
               size_t count,
               cor::Time until);
 
     // Reads next file from disk into mReadBuffer
     // returns true if successful, false if end of data was reached
-    bool FetchFromFile(const MetaKey& column, ReadImp* imp);
+    bool FetchFromFile(const ColumnId& columnId, ReadImp* imp);
 
     // Reads all records in file described by column and timepath
-    void FetchAllInFile(const nabu::MetaKey& column,
+    void FetchAllInFile(const ColumnId& columnId,
                    const TimePath& timePath,
                    RecordVector& records);
 
@@ -202,32 +202,36 @@ protected:
     // respective of the direction of iteration for the IOOperation;
     // returns true if any such record exists, false otherwise
     enum Inclusivity { eInclusive, eExclusive };
-    bool FetchLastRecord(const nabu::MetaKey& column,
+    bool FetchLastRecord(const ColumnId& columnId,
                         const cor::Time& mark,
                         nabu::Record& record,
                         Inclusivity inclusivity);
 
     // Read from journal into mReadBuffer
     // returns true if successful, false if no records were found
-    bool FetchFromJournal(const MetaKey& column, ReadImp* imp);
+    bool FetchFromJournal(const ColumnId& columnId, ReadImp* imp);
 
     // ---- Write implementation functions
 
-    void WriteImpl(const MetaKey& column, const RecordVector& records);
+    void WriteImpl(const ColumnId& columnId, const RecordVector& records);
 
-    void CommitRegion(const MetaKey& column);
+    void CommitColumn(const ColumnId& columnId);
 
-    void CommitColumn(const MetaKey& column);
+    // if necessary, write the edges of the column if they have not been
+    // already written with new data.
+    // This handles the case where part of the edge file should be deleted,
+    // but not the part which is outside the IO time range.
+    void FlushEdges(const ColumnId& columnId);
 
     // Writes all records described by column and timepath, and updates
     // newFiles/oldFiles for persistence
     void WriteAllToFile(WriteImp* imp,
-                        const nabu::MetaKey& column,
+                        const ColumnId& columnId,
                         const TimePath& timePath,
                         RecordVector& records);
 
     // Write everything in mWriteBuffer to disk
-    void FlushToFile(const MetaKey& mAddress, WriteImp* imp, const cor::Time& timeOfData);
+    void FlushToFile(const ColumnId& columnId, WriteImp* imp, const cor::Time& timeOfData);
 
     // put all records up to but excluding 'first' that exist in file into 'records'
     // if 'start' is Valid, records earlier than it from the file are ignored
@@ -244,22 +248,10 @@ protected:
                    const cor::Time& final,
                    const cor::Time& stop);
 
-    // convert the regions in 'records' into PIT representation
-    // Returns the final time of the last record, which is not
-    // encoded into records (because it cannot yet be closed); if
-    // records is empty, this time is eInvalid
-    cor::Time ConvertRegionsToDeltas(RecordVector& records, const cor::Time& lastRegionEnd);
-
-    // convert records, which should be start/end demarcations, into regions. The
-    // preceding open (started) region should be provided as lastRegion, and if
-    // an un-matched 'start' remains at the end of records it will be returned, or else
-    // NULL
-    Record* ConvertDeltasToRegions(RecordVector& records, Record* lastRegion);
-
     friend class DatabaseImp;
 
-    // return either branch head or, if a mRootTag is valid, the root table for the tag
-    MetaDataTable GetRoot();
+    // return head table
+    MetaDataTable GetHead();
 };
 
 typedef std::shared_ptr<IOOperationImp> IOOperationImpPtr;

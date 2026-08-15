@@ -6,7 +6,6 @@
 //
 
 
-
 #include <mcor/mexception.h>
 #include <mcor/strutil.h>
 

@@ -14,6 +14,7 @@
 #include <mcor/url.h>
 
 #include "access.h"
+#include "exception.h"
 #include "metadata_map.h"
 #include "metakey.h"
 #include "private_types.h"
@@ -22,7 +23,9 @@
 namespace nabu
 {
 
+class Tag;
 class Branch;
+class DatabaseImp;
 
 /** class Database
  *
@@ -45,17 +48,64 @@ public:
     // This has no formal use, it is for logging, etc.
     virtual std::string GetDescriptiveLiteral() const = 0;
 
-    // returns null pointer if no such branch exists
-    virtual std::shared_ptr<Branch> GetBranch(const MetaKey& branchPath) = 0;
+    // ---- Tags
+    virtual void GetTags(std::set<std::string>& tags) = 0;
+    // create the tag at given version; returns tag, and if new tag was created or existing tag
+    // (with no change) if not
+    virtual std::pair<bool, std::shared_ptr<Tag>> createTagAtVersion(const std::string& tagName,
+        const Version& version,
+        bool internal,
+        const cor::TimeRange& limits = cor::TimeRange(cor::Time::NegativeInf(), cor::Time::PositiveInf())) = 0;
+    // create the tag from source tag; returns tag, and if new tag was created or existing tag
+    // (with no change) if not
+    virtual std::pair<bool, std::shared_ptr<Tag>> createTagFromTag(const std::string& tagName,
+        const std::string& sourceTagName,
+        bool internal,
+        const cor::TimeRange& limits = cor::TimeRange(cor::Time::NegativeInf(), cor::Time::PositiveInf())) = 0;
+    // create the tag at head of branch; returns tag, and if new tag was created or existing tag
+    // (with no change) if not
+    virtual std::pair<bool, std::shared_ptr<Tag>> createTagOfBranchHead(const std::string& tagName,
+       const std::string& branchName,
+       bool internal,
+       const cor::TimeRange& limits = cor::TimeRange(cor::Time::NegativeInf(), cor::Time::PositiveInf())) = 0;
+    // return the given Tag; if no such tag exists, object will be false
+    virtual std::shared_ptr<Tag> GetTag(const std::string& tagName) = 0;
+    // delete the tag of the given name; returns whether tag was found.
+    // This puts the root of the tag in the garbage, which will result
+    // in all files unique to the tag being deleted.
+    virtual bool DeleteTag(const std::string& tagName) = 0;
+    bool DeleteTag(std::shared_ptr<Tag> tag);
+    // remove all tags from this that are not in tagSet
+    virtual CopyStats trimTags(const std::set<std::string>& tagSet) = 0;
+    // remove all tags found in this that are not in source
+    CopyStats trimTags(Database& source);
+
+    // ---- Branches
+    // returns null pointer if no such branch exists, unless flag is eCreate; returns true if new branch was created
+    virtual std::pair<bool, std::shared_ptr<Branch>> getBranch(const std::string& branchName, BranchFlag flag = eExists) = 0;
     virtual std::shared_ptr<Branch> GetMain() = 0;
-    virtual std::shared_ptr<Branch> CreateBranch(const MetaKey& branchPath) = 0;
-    virtual void DeleteBranch(const MetaKey& branchPath) = 0;
+    virtual void GetBranches(std::set<std::string>& branches) = 0;
+    // create a new branch; if a branch already exists by this name, it is returned
+    virtual std::shared_ptr<Branch> CreateBranch(const std::string& newBranchName,
+        const std::string& originBranch = MetaKey::MainBranch()) = 0;
+    // create a new branch from a tag; if a branch already exists by this name, it is returned
+    virtual std::shared_ptr<Branch> CreateBranchFromTag(const std::string& newBranchName,
+        const std::string& tagName) = 0;
+    virtual bool DeleteBranch(const std::string& branchName) = 0;
+    bool DeleteBranch(std::shared_ptr<Branch> branch);
+    // remove all branches from this that are not in branchSet
+    virtual CopyStats trimBranches(const std::set<std::string>& branchSet) = 0;
+    // remove all branches found in this that are not in source
+    CopyStats trimBranches(Database& source);
 
     virtual bool VersionInUse(const TableAddress& nodeAddress) = 0;
 
     // filter out the versions in 'diffs' that are in use in this database,
     // returning only those that are missing.
     virtual void GetUnusedVersions(const TableAddress& ta, MetaDataMap diffs) = 0;
+
+    // print the tree of branches and labels
+    void PrintLabels(std::ostream& os);
 
     virtual void CopyFileTo(Database& destination,
                             const TableAddress& tableAddress,
@@ -78,26 +128,28 @@ public:
     virtual muuid::uuid GetFingerprint() const = 0;
 
     // remove any labels that exist in this but not in source
-    void TrimLabels(Database& source);
+    CopyStats trimLabels(Database& source);
 
-    // Create an access of the given type on the branch; a tag can be provided
-    // to allow creation of IO Operations for a particular tag.
-    // Although data for tags can't be written, the tag itself can be moved or
-    // deleted, which is a write operation and follows read/write access rules.
-    // If the branch or tag does not exist, then a NULL object is returned
-    virtual AccessPtr CreateAccess(const MetaKey& branchPath,
+    // Create an access of the given type on the branch
+    virtual AccessPtr CreateAccess(const std::string& branchName,
                                    const cor::TimeRange& timeRange,
-                                   AccessType type,
-                                   const std::string tagName = "") = 0;
+                                   AccessType type) = 0;
+    // Create read access of a tag
+    virtual AccessPtr CreateTagAccess(const std::string& tagName,
+                               const cor::TimeRange& timeRange) = 0;
 
-    // Get information about a column
-    //virtual ColumnInfo GetColumnInfo(const MetaKey& column) const = 0;
+    virtual DatabaseImp& GetImp()
+    {
+        throw nabu::FatalException(GetUrl(), "GetImp() called on a non-concrete Database instance");
+    }
 
-    // Ensure a column with the given column info exists. If a column already
-    // exists with different information, an error is thrown
-    //virtual void AddColumn(const MetaKey& column, const ColumnInfo& columnInfo) = 0;
+    virtual const DatabaseImp& GetImp() const
+    {
+        throw nabu::FatalException(GetUrl(), "GetImp() called on a non-concrete Database instance");
+    }
 
-    //virtual void DeleteColumn(const MetaKey& column) = 0;
+    // used for testing only; wait for garbage to empty
+    virtual void WaitForGarbageEmpty() = 0;
 
 protected:
     // note this is URL proper: it can be 'file://' as well as 'http://'

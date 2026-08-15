@@ -4,6 +4,8 @@
 // version of the MIT License.
 // https://www.opensource.org/licenses/MIT
 //
+//
+
 #include <limits>
 #include <sstream>
 
@@ -57,11 +59,10 @@ MetaKey::MetaKey(const MetaKey& other)
     mWildcard = other.mWildcard;
 }
 
-MetaKey
+std::string
 MetaKey::MainBranch()
 {
-    MetaKey r("main");
-    return r;
+    return "main";
 }
 
 MetaKey
@@ -100,6 +101,15 @@ MetaKey::TypeName() const
         return "chunk";
     else
         return "none";
+}
+
+MetaKey::Type MetaKey::FromName(const std::string &name) const
+{
+    if (name == "address")
+        return eAddress;
+    if (name == "chunk")
+        return eChunk;
+    return eNone;
 }
 
 size_t
@@ -302,6 +312,35 @@ MetaKey::GetLiteral(char delimeter) const
         s = "null";
     }
     return s;
+}
+
+void
+MetaKey::ToJson(Json::Value& v) const
+{
+    v["type"] = TypeName();
+    v["wildcard"] = mWildcard;
+    if (IsChunk())
+        v["chunk"] = mChunk;
+    else if (IsAddress())
+    {
+        for (size_t i = 0; i < mPath.size(); i++)
+            v["address"].append(mPath[i]);
+    }
+}
+
+void
+MetaKey::FromJson(const Json::Value& v)
+{
+    mType = FromName(v["type"].asString());
+    mWildcard = v["wildcard"].asBool();
+    if (IsChunk())
+        mChunk = v["chunk"].asInt();
+    if (IsAddress())
+    {
+        Json::ValueConstIterator it = v["address"].begin();
+        for (; it != v["address"].end(); ++it)
+            mPath.push_back((*it).asString());
+    }
 }
 
 // When a MetaKey is a wildcard (*), it is greater than any other MetaKey

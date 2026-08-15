@@ -4,6 +4,8 @@
 // version of the MIT License.
 // https://www.opensource.org/licenses/MIT
 //
+//
+
 #ifndef GICM_MCOR_STRING_MAP_H
 #define GICM_MCOR_STRING_MAP_H
 

@@ -15,17 +15,22 @@
 #include <string>
 #include <vector>
 
+#include <mcor/mmutex.h>
 #include <mcor/timerange.h>
 #include <mcor/muuid.h>
 
+#include "exception.h"
 #include "interface_types.h"
 #include "metakey.h"
+#include "version.h"
 #include "wcm.h"
 
 
 namespace nabu
 {
 
+class AccessImp;
+class Database;
 class IOOperation;
 class Branch;
 class Tag;
@@ -43,22 +48,21 @@ class Tag;
 class Access
 {
 public:
-    Access();
-    Access(/*const std::string& branchPath,*/
-           std::shared_ptr<Branch> branch,
+    //Access();
+    Access(std::shared_ptr<Branch> branch,
            const muuid::uuid& handle,
            AccessType type,
-           const cor::TimeRange& timeRange,
-           const std::string& tagName);
+           const cor::TimeRange& timeRange);
+    Access(std::shared_ptr<Tag> tag,
+           const muuid::uuid& handle,
+           const cor::TimeRange& timeRange);
     virtual ~Access();
 
     bool IsRead() const;
     bool IsWrite() const;
     bool Valid() const;
-    std::shared_ptr<Branch> GetBranch();
-    const std::string GetBranchPath() const;
+
     muuid::uuid GetHandle() const;
-    const std::string GetTagName() const { return mTagName; }
     const cor::TimeRange& GetTimeRange() const { return mTimeRange; }
 
     // waits up to waitSeconds seconds for access to be ready, and returns
@@ -68,6 +72,8 @@ public:
     // convenience method to loop forever on Open while printing a string
     // every few seconds
     void Open(const char* format, ... );
+    // returns if the access is open
+    bool IsOpen() const;
     virtual void Close() = 0;
 
     // A Read or Write Access can Select after it is Opened on a set of column
@@ -89,6 +95,10 @@ public:
     // Select was actually aborted, false otherwise
     virtual bool AbortSelect() = 0;
 
+    // return the columns under 'column'
+    virtual void GetColumns(const MetaKey& column, std::vector<MetaKey>& columns) = 0;
+    virtual bool HasColumn(const MetaKey& column) = 0;
+
     // returns the extents of data available in the columns indicated; if selectColumns
     // is empty, return extents of all columns
     virtual void Extents(const std::set<MetaKey>& selectColumns,
@@ -105,13 +115,39 @@ public:
     // this needs to be defined for template in proc/nabu_server/resource_cache.h
     virtual void GetChildKeys(std::set<std::string>& keys) = 0;
 
+    virtual AccessImp& getImp()
+    {
+        // this is a programming error
+        throw nabu::FatalException(cor::Url(), "AccessImp::getImp() called on a non-concrete instance");
+    }
+
+    virtual const AccessImp& getImp() const
+    {
+        // this is a programming error
+        throw nabu::FatalException(cor::Url(), "AccessImp::getImp() called on a non-concrete instance");
+    }
+
+    bool IsBranch() const { return (bool)mBranch; }
+    bool IsTag() const { return (bool)mTag; }
+
+    // return name of either branch or tag, as applicable
+    std::string GetLabelName() const;
+
+    // return version of tag; throws if this is not a tag access
+    Version GetTagVersion() const;
+
 protected:
-    //std::string mBranchPath;
+    Database& mDatabase;
+    // exactly one of the following is non-null
     std::shared_ptr<Branch> mBranch;
+    std::shared_ptr<Tag> mTag;
+
     muuid::uuid mHandle;
     AccessType mType;
     cor::TimeRange mTimeRange;
-    std::string mTagName;
+
+    mutable cor::MMutex mMutex;
+    bool mIsOpen;
 
     friend class AccessPtr;
     virtual std::shared_ptr<IOOperation> CreateIOOperation(const cor::TimeRange& timeRange,
@@ -124,7 +160,7 @@ protected:
 class AccessPtr : public std::shared_ptr<Access>
 {
 public:
-    AccessPtr() : std::shared_ptr<Access>() {}
+    AccessPtr() {}
     AccessPtr(Access* ptr) : std::shared_ptr<Access>(ptr) {}
     AccessPtr(const std::shared_ptr<Access>& other) : std::shared_ptr<Access>(other) {}
 

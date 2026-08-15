@@ -1,12 +1,6 @@
-//
-// Copyright notice:
-// Free use is permitted under the guidelines and in accordance with the most current
-// version of the MIT License.
-// https://www.opensource.org/licenses/MIT
-//
 
-#ifndef GICM_RING_BUFFER_H
-#define GICM_RING_BUFFER_H
+#pragma once
+
 
 #include <algorithm>
 #include <vector>
@@ -57,22 +51,24 @@ public:
     // returns false if overruns (not enough capacity to write in): the
     // write will succeed, but some of the oldest data will be clobbered
     bool Write(const std::vector<T>& in);
+    bool Write(const T* const in, size_t count);
     bool Write(const T& in); // single write
 
-private:
-    RingBuffer();
-    RingBuffer(const RingBuffer& other);
-
+protected:
     // returns amount of data in buffer
-    size_t LengthPrivate() const;
-    bool EmptyPrivate() const { return LengthPrivate() == 0; }
-    size_t CopyPrivate(std::vector<T>& out, size_t n, int msecWait) const;
+    size_t LengthProtected() const;
+    bool EmptyProtected() const { return LengthProtected() == 0; }
+    size_t CopyProtected(std::vector<T>& out, size_t n, int msecWait) const;
 
     mutable cor::MMutex mMutex;
     mutable MCondition mCondition;
     std::vector<T> mImp;
     size_t mRead;
     size_t mWrite;
+
+private:
+    RingBuffer();
+    RingBuffer(const RingBuffer& other);
 };
 
 
@@ -103,12 +99,12 @@ size_t
 RingBuffer<T>::Length() const
 {
     cor::ObjectLocker ol(mMutex);
-    return LengthPrivate();
+    return LengthProtected();
 }
 
 template<class T>
 size_t
-RingBuffer<T>::LengthPrivate() const
+RingBuffer<T>::LengthProtected() const
 {
     if (mWrite >= mRead)
         return mWrite - mRead;
@@ -120,19 +116,19 @@ size_t
 RingBuffer<T>::Copy(std::vector<T>& out, size_t n, int msecWait) const
 {
     cor::ObjectLocker ol(mMutex);
-    return CopyPrivate(out, n, msecWait);
+    return CopyProtected(out, n, msecWait);
 }
 
 template<class T>
 size_t
-RingBuffer<T>::CopyPrivate(std::vector<T>& out, size_t n, int msecWait) const
+RingBuffer<T>::CopyProtected(std::vector<T>& out, size_t n, int msecWait) const
 {
-    size_t l = LengthPrivate();
+    size_t l = LengthProtected();
     if (l == 0)
     {
         mCondition.Wait(msecWait);
     }
-    l = LengthPrivate();
+    l = LengthProtected();
     if (l == 0)
         return 0;
 
@@ -169,7 +165,7 @@ T&
 RingBuffer<T>::Newest()
 {
     cor::ObjectLocker ol(mMutex);
-    if (EmptyPrivate())
+    if (EmptyProtected())
         throw cor::Exception("ring buffer: Newest() called on empty container");
 
     // return data just behind the write pointer
@@ -183,7 +179,7 @@ T&
 RingBuffer<T>::Oldest()
 {
     cor::ObjectLocker ol(mMutex);
-    if (EmptyPrivate())
+    if (EmptyProtected())
         throw cor::Exception("ring buffer: Oldest() called on empty container");
 
     // return data at read pointer
@@ -195,7 +191,7 @@ bool
 RingBuffer<T>::Read(std::vector<T>& out, size_t n, int msecWait)
 {
     cor::ObjectLocker ol(mMutex);
-    n = CopyPrivate(out, n, msecWait);
+    n = CopyProtected(out, n, msecWait);
 
     // advance read
     if (n != 0)
@@ -224,10 +220,10 @@ bool
 RingBuffer<T>::Write(const std::vector<T>& in)
 {
     cor::ObjectLocker ol(mMutex);
-    size_t l = LengthPrivate();
+    size_t l = LengthProtected();
 
     if (in.size() >= mImp.size())
-        throw cor::Exception("ring buffer: single write (%d) exceeded size (%d)", in.size(), mImp.size());
+        throw cor::Exception("ring buffer: single write (%d) must be less than size (%d)", in.size(), mImp.size());
 
     if ((mWrite + in.size()) > mImp.size())
     {
@@ -259,6 +255,45 @@ RingBuffer<T>::Write(const std::vector<T>& in)
     return (ra <= 0);
 }
 
+template<class T>
+bool
+RingBuffer<T>::Write(const T* const in, size_t count)
+{
+    cor::ObjectLocker ol(mMutex);
+    size_t l = LengthProtected();
+
+    if (count >= mImp.size())
+        throw cor::Exception("ring buffer: single write (%d) must be less than size (%d)", count, mImp.size());
+
+    if ((mWrite + count) > mImp.size())
+    {
+        size_t top = mImp.size() - mWrite;
+        std::copy_n(in, top, mImp.begin() + mWrite);
+        std::copy_n(in + top, count - top, mImp.begin());
+    }
+    else
+    {
+        std::copy_n(in, count, mImp.begin() + mWrite);
+    }
+
+    // advance write
+    mWrite += count;
+    mWrite = mWrite % mImp.size();
+
+    // advance read, if necessary
+    int ra = count - (mImp.size() - l) + 1;
+
+    if (ra > 0)
+    {
+
+        mRead += ra;
+        mRead = mRead % mImp.size();
+    }
+
+    mCondition.Signal();
+
+    return (ra <= 0);
+}
 
 template<class T>
 bool
@@ -271,4 +306,3 @@ RingBuffer<T>::Write(const T& in)
 
 
 } // end namespace
-#endif

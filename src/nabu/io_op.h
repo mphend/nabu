@@ -29,8 +29,8 @@ struct SearchResult
     Json::Value mData;
     std::string Print() const;
 
-    void Parse(const Json::Value& v);
-    void Render(Json::Value& v) const;
+    void FromJson(const Json::Value& v);
+    void ToJson(Json::Value& v) const;
 };
 
 class SearchResultVector : public std::vector<SearchResult>
@@ -38,8 +38,8 @@ class SearchResultVector : public std::vector<SearchResult>
 public:
     std::string Print() const;
 
-    void Parse(const Json::Value& v);
-    void Render(Json::Value& v) const;
+    void FromJson(const Json::Value& v);
+    void ToJson(Json::Value& v) const;
 };
 
 
@@ -107,8 +107,6 @@ public:
     virtual bool ReadSeek(const MetaKey& column,
                           const cor::Time& whence) = 0;
 
-    //virtual void Search(const MetaKey& column, const std::string& predicate, SearchResultVector& results) = 0;
-
     // ---- Write operations
 
     // data write
@@ -140,25 +138,17 @@ public:
     // this needs to be defined for template in proc/nabu_server/resource_cache.h
     void GetChildKeys(std::set<std::string>& keys) {}
 
-    // return the map of all columns, and the time range within, written
-    // returns the time extents of the map
-    //virtual void GetWrittenColumns(WrittenColumnsMap& writtenColumnsMap, cor::TimeRange& extents) = 0;
 
-    // ---- tag operations
-    // Creates a new tag or moves a tag depending on policy.
-    // This is only valid for operations created on a writable Access. If the
-    // policy is to move a tag, then the Access must have been created on the
-    // source tag.
-    //virtual void CreateTag(const std::string& newTagName, TagPolicy tagPolicy) = 0;
-    // Marks tag for deletion, after a Commit, and upon destruction,
-    // deferred to make Read operation safe until the object is gone.
-    // This is only possible for IOOperations whose Access was created on a
-    // tag. That tag is the target of DeleteTag.
-    //virtual void DeleteTag() = 0;
-    // Duplicates a tag.
-    // This is only possible for IOOperations whose Access was created on a
-    // tag. That tag is the source for DuplicateTag.
-    //virtual void DuplicateTag(const std::string& newTagName) = 0;
+    virtual IOOperationImp& getImp()
+    {
+        throw nabu::FatalException(cor::Url(), "GetImp() called on a non-concrete IOOperation instance");
+    }
+
+    virtual const IOOperationImp& getImp() const
+    {
+        throw nabu::FatalException(cor::Url(), "GetImp() called on a non-concrete IOOperation instance");
+    }
+
 
 protected:
     const cor::TimeRange mTimeRange;

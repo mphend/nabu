@@ -39,32 +39,20 @@ public:
            const std::string& branchName);
     virtual ~Branch();
 
-
     cor::TimeRange Extents(const MetaKey& column, ExtentsType extentsType);
 
+    // append newData to column, ignoring data that is already present (has
+    // identical or later time)
+    // Returns number of items appended.
     size_t Append(const MetaKey& column, const RecordVector& newData);
 
-    void GetTags(std::set<std::string>& tags);
-
     void MoveHead(const Version& newHeadVersion);
-    TagPtr CreateTag(const std::string& tagName, TagPolicy policy, const Version& version);
+    void setColumns(const ColumnTable& columns) override;
+    void Persist();
 
-    TagPtr GetTag(const std::string& tagName);
-
-    bool VersionInUse(const TableAddress& nodeAddress);
-
-    void GetUnusedVersions(const TableAddress& ta, MetaDataMap diffs);
-
-    bool DeleteTag(const std::string& tagName);
-
-    void TrimTags(const std::set<std::string>& tagSet);
-
-    // remove the given column from the database
+    void getColumns(std::set<MetaKey>& columns) const override;
+    // remove the given column from the branch
     void DeleteColumn(const MetaKey& column);
-
-    // return the columns
-    void GetColumns(const MetaKey& column, std::vector<MetaKey>& columns);
-    bool HasColumn(const MetaKey& column);
 
     // iterates head, tags, and child branches to return the total node
     // count

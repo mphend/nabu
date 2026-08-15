@@ -7,12 +7,8 @@
 
 #include <interweb/request.h>
 #include <json/reader.h>
-#include <mcor/json_time.h>
 #include <json/writer.h>
-#include <json/value.h>
 
-#include <mcor/binary.h>
-#include <mcor/strutil.h>
 
 #include <nabu/tag.h>
 #include <nabu/database.h>
@@ -26,12 +22,11 @@
 namespace nabu {
 namespace client {
 
-Tag::Tag(const cor::Url& url,
-         nabu::Branch& branch,
+Tag::Tag(nabu::Database& database,
          const std::string& tagName,
          const Version& tagVersion) :
-         nabu::Tag(branch, tagName, tagVersion),
-         mUrl(url)
+         nabu::Tag(database, tagName, tagVersion),
+         mDatabase(database)
 {
 }
 
@@ -40,31 +35,76 @@ Tag::~Tag()
 }
 
 MetaDataTable
-Tag::GetHeadTable()
+Tag::GetHead()
 {
-    DEBUG_LOCAL("Tag(client)::GetHeadTable tag=%s\n", GetLiteral().c_str());
+    DEBUG_LOCAL("Tag(client)::GetHead() tag=%s\n", GetLiteral().c_str());
     try {
 
         http::ParameterMap p;
-         http::Request rq;
+        http::Request rq;
 
-        http::RequestPtr response = rq.Post(mUrl +
-                                            "/database/" + GetBranch().GetDatabase().GetInstanceName() +
-                                            "/branch/" + GetBranch().GetLiteral() +
+        http::RequestPtr response = rq.Get(mDatabase.GetUrl() +
+                                            "/database/" + mDatabase.GetInstanceName() +
                                             "/tag/" + mTagName +
                                             "/head", p);
-        response->AssertReturnCode(200);
+        response->AssertNonErrorCode();
 
         MetaDataTable r(new MetaDataTableImp);
-        r->LoadJson(*(response->GetJsonPtr()));
+        r->FromJson(*(response->GetJsonPtr()));
         return r;
     }
-    catch(cor::Exception& err)
+    catch(const std::exception& err)
     {
-        err.SetWhat("Tag::GetHeadTable() -- %s", err.what());
+        throw cor::Exception("Tag::GetHead() -- %s", err.what());
         throw err;
     }
 }
 
-} // end namespace
+void
+Tag::getColumns(ColumnTable& columns)
+{
+    DEBUG_LOCAL("Tag(client)::getColumns() tag=%s\n", GetLiteral().c_str());
+    try {
+
+        http::ParameterMap p;
+        http::Request rq;
+
+        http::RequestPtr response = rq.Get(mDatabase.GetUrl() +
+                                            "/database/" + mDatabase.GetInstanceName() +
+                                            "/tag/" + mTagName +
+                                            "/columns", p);
+        response->AssertNonErrorCode();
+
+        columns.fromJson(*(response->GetJsonPtr()));
+    }
+    catch(const std::exception& err)
+    {
+        throw cor::Exception("Tag::getColumns() -- %s", err.what());
+        throw err;
+    }
+}
+
+void
+Tag::Persist()
+{
+    DEBUG_LOCAL("Tag(client)::Persist tag=%s\n", GetLiteral().c_str());
+    try {
+
+        http::ParameterMap p;
+        http::Request rq;
+
+        http::RequestPtr response = rq.Post(mDatabase.GetUrl() +
+                                            "/database/" + mDatabase.GetInstanceName() +
+                                            "/tag/" + mTagName +
+                                            "/persist", p);
+        response->AssertNonErrorCode();
+    }
+    catch(const std::exception& err)
+    {
+        throw cor::Exception("Tag::Persist() -- %s", err.what());
+        throw err;
+    }
+}
+
+}
 }

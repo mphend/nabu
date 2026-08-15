@@ -171,6 +171,19 @@ Record::FromJson(const Json::Value &v)
     FromString(writer.write(v));
 }
 
+double
+Record::ToDouble() const
+{
+    return cor::UnpackDouble(mData->data());
+}
+
+void
+Record::FromDouble(const double &d)
+{
+    mData->resize(sizeof(double));
+    cor::PackDouble(mData->data(), d);
+}
+
 bool
 operator==(const Record& r1, const Record& r2)
 {
@@ -363,33 +376,41 @@ RecordMap::Extents() const
     return tr;
 }
 
-void
+std::string
 RecordMap::Print() const
 {
+    std::ostringstream oss;
     const_iterator i = begin();
     for (; i != end(); i++)
     {
-        printf("%s\n", i->first.GetLiteral().c_str());
-        i->second.Print();
+        //printf("%s\n", i->first.GetLiteral().c_str());
+        oss << i->first.GetLiteral() << std::endl;
+        oss << i->second.Print() << std::endl;;
     }
+    return oss.str();
 }
 
-void
+std::string
 RecordMap::PrintSummary() const
 {
+    std::ostringstream oss;
+
     const_iterator i = begin();
     for (; i != end(); i++)
     {
-        printf("%s ", i->first.GetLiteral().c_str());
+        //printf("%s ", i->first.GetLiteral().c_str());
+        oss << i->first.GetLiteral() << " ";
         if (i->second.empty())
-            printf("(empty)\n");
+           oss << "(empty)" << std::endl;
         else
         {
             cor::TimeRange tr(i->second.front().mTimeRange.First(),
                               i->second.back().mTimeRange.Final());
             printf(" [%ld] - %s\n", i->second.size(), tr.Print().c_str());
+            oss << " [" << i->second.size() << "] - " << tr.Print() << std::endl;
         }
     }
+    return oss.str();
 }
 
 bool

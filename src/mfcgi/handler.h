@@ -1,8 +1,7 @@
 //
-// Copyright notice:
-// Free use is permitted under the guidelines and in accordance with the most current
-// version of the MIT License.
-// https://www.opensource.org/licenses/MIT
+// handler.h : wrapper for FastCGI interface to web server
+//
+//
 //
 #ifndef GICM_FCGI_HANDLER_H
 #define GICM_FCGI_HANDLER_H
@@ -52,6 +51,16 @@ public:
     cor::Time GetTime(const std::string& key) const;
     // return time; if missing, use default
     cor::Time GetTime(const std::string& key, const cor::Time& def) const;
+
+    // return timerange; if missing, throw 400
+    cor::TimeRange GetTimeRange(const std::string& key) const;
+    // return timerange; if missing, use default
+    cor::TimeRange GetTimeRange(const std::string& key, const cor::TimeRange& def) const;
+
+    // return Json; if missing, throw 400
+    Json::Value GetJson(const std::string& key) const;
+    // return Json; if missing, use default
+    Json::Value GetJson(const std::string& key, const Json::Value& def) const;
 };
 
 

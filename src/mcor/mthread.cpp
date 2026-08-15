@@ -11,6 +11,7 @@
 
 #include <pthread.h>
 #include <stdio.h>
+#include <string>
 
 namespace cor {
 
@@ -62,20 +63,36 @@ Thread::Start()
 void
 Thread::Stop()
 {
+    // static const std::string c = "[Thread::Stop] ";
+    static const char* c = "[Thread::Stop] ";
+    fprintf(stderr, "%s[%s]\n", c, mThreadName.c_str());
+
+    fprintf(stderr, "%s[%s][AskStop()]\n", c, mThreadName.c_str());
     AskStop();
 
     if (!mDetached && (mThreadId != 0))
     {
+        fprintf(stderr, "%s[%s] [!mDetached && (mThreadId != 0)]\n", c, mThreadName.c_str());
         int n = pthread_join(mThreadId, NULL);
         if (n != 0)
         {
+            fprintf(stderr, "%s[%s] [n != 0]; printing error and throwing.\n", c, mThreadName.c_str());
             printf("Stop error: this = %lu, thread = %lu\n",
                    (unsigned long) pthread_self(),
                    (unsigned long) mThreadId);
 
             throw cor::ErrException(n, "Thread '%s' Stop", mThreadName.c_str());
         }
+        else
+        {
+            fprintf(stderr, "%s[%s] [n == 0]\n", c, mThreadName.c_str());
+        }
+        fprintf(stderr, "%s[%s] [mRunning = false]\n", c, mThreadName.c_str());
         mRunning = false;
+    }
+    else
+    {
+        fprintf(stderr, "%s[%s] [ !( !mDetached && (mThreadId != 0) ) ]\n", c, mThreadName.c_str());
     }
 }
 
@@ -112,9 +129,14 @@ Thread::StartDetached()
 void
 Thread::AskStop()
 {
+    static const char* c = "[Thread::AskStop] ";
+    fprintf(stderr, "%s[%s] Locking mutex.\n", c, mThreadName.c_str());
     cor::ObjectLocker ol(mStopMutex);
+    fprintf(stderr, "%s[%s] [mStopNow = true]\n", c, mThreadName.c_str());
     mStopNow = true;
+    fprintf(stderr, "%s[%s] [mStopCondition.Signal()]\n", c, mThreadName.c_str());
     mStopCondition.Signal();
+    fprintf(stderr, "%s[%s] End.\n", c, mThreadName.c_str());
 }
 
 bool
@@ -153,7 +175,8 @@ void* Thread::ThreadStart(void* thisPtr)
     }
     // ThreadFunction should handle all exceptions...but just in case...
     catch (const std::exception& err) {
-        std::cout << "Thread '" << thread->GetName() << "' error backstop: " << err.what() << std::endl;
+        // std::cout << "Thread '" << thread->GetName() << "' error backstop: " << err.what() << std::endl;
+        printf("Thread '%s' error backstop: %s\n", thread->GetName().c_str(), err.what());
     }
     pthread_cleanup_pop(0);
     
@@ -175,7 +198,8 @@ void Thread::ThreadDelete(void* thisPtr)
         delete thread;
     }
     catch (const std::exception& err) {
-        std::cout << "Thread cleanup backstop: " << err.what() << std::endl;
+        // std::cout << "Thread cleanup backstop: " << err.what() << std::endl;
+        printf("Thread cleanup backstop: %s\n", err.what());
     }
 }
     

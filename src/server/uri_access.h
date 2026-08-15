@@ -18,33 +18,33 @@
 namespace nabu {
 
 
-/* NewAccessHandler : returns new IO Operation handle
+/* AccessCreateIop : returns new IO Operation handle
  *
  */
-class NewAccessHandler : public fcgi::DatabaseHandler
+class AccessCreateIop : public fcgi::Handler
 {
 public:
-    NewAccessHandler(nabu::DatabaseMap& databaseMap, AccessCache& accessCache, IOPCache& iopCache) :
-            fcgi::DatabaseHandler(databaseMap, "CreateAccess"),
-            mAccessCache(accessCache),
-            mIopCache(iopCache)
+    AccessCreateIop(IOPCache& iopCache, AccessCache& accessCache) :
+        fcgi::Handler("AccessCreateIop"),
+        mIOPCache(iopCache),
+        mAccessCache(accessCache)
     {}
-    virtual ~NewAccessHandler() {}
+    virtual ~AccessCreateIop() {}
 
     void Process(fcgi::Request& request,
                  const fcgi::KeyedFieldMap& keyedFields,
                  const fcgi::ParameterMap& parameters);
 
-protected:
+
+    IOPCache& mIOPCache;
     AccessCache& mAccessCache;
-    IOPCache& mIopCache;
 };
 
 
-/* QueryAccessHandler : returns if Access handle is Open (has access to its timerange)
+/* AccessQuery : returns if Access handle is Open (has access to its timerange)
  *
  */
-class QueryAccessHandler : public fcgi::DatabaseHandler
+class AccessQuery : public fcgi::Handler
 {
 public:
     // maxTimeoutSeconds is the amount of time that the Open will
@@ -63,14 +63,13 @@ public:
     //
     // Any length timeout, including infinite, can be implemented, but this is
     // the maximum period between polls during such a wait.
-    QueryAccessHandler(nabu::DatabaseMap& databaseMap,
-                       AccessCache& accessCache,
+    AccessQuery(       AccessCache& accessCache,
                        int maxTimeoutSeconds) :
-            DatabaseHandler(databaseMap, "QueryAccess"),
+            Handler("AccessQuery"),
             mAccessCache(accessCache),
             mMaxTimeoutSeconds(maxTimeoutSeconds)
     {}
-    virtual ~QueryAccessHandler() {}
+    virtual ~AccessQuery() {}
 
     void Process(fcgi::Request& request,
                  const fcgi::KeyedFieldMap& keyedFields,
@@ -82,10 +81,10 @@ protected:
 };
 
 
-/* SelectAccessHandler : performs Select on an Access
+/* AccessSelect : performs Select on an Access
  *
  */
-class SelectAccessHandler : public fcgi::DatabaseHandler
+class AccessSelect : public fcgi::Handler
 {
 public:
     // maxTimeoutSeconds is the amount of time that the Select will
@@ -97,14 +96,13 @@ public:
     // Any length timeout, including infinite, can be implemented, but this is
     // the maximum period between polls during such a wait. So if in doubt, make
     // it shorter and live with a little chatty overhead.
-    SelectAccessHandler(nabu::DatabaseMap& databases,
-                        AccessCache& accessCache,
+    AccessSelect(       AccessCache& accessCache,
                         int maxTimeoutSeconds) :
-            fcgi::DatabaseHandler(databases, "Select"),
+            fcgi::Handler("AccessSelect"),
             mAccessCache(accessCache),
             mMaxTimeoutSeconds(maxTimeoutSeconds)
     {}
-    virtual ~SelectAccessHandler() {}
+    virtual ~AccessSelect() {}
 
     void Process(fcgi::Request& request,
                  const fcgi::KeyedFieldMap& keyedFields,
@@ -116,19 +114,18 @@ protected:
 };
 
 
-/* SelectAbortHandler : aborts a Select on an Access
+/* AccessAbortSelect : aborts a Select on an Access
  *
  */
-class SelectAbortHandler : public fcgi::DatabaseHandler
+class AccessAbortSelect : public fcgi::Handler
 {
 public:
 
-    SelectAbortHandler(nabu::DatabaseMap& databases,
-                        AccessCache& accessCache) :
-            fcgi::DatabaseHandler(databases, "Select"),
+    AccessAbortSelect(AccessCache& accessCache) :
+            fcgi::Handler("AccessAbortSelect"),
             mAccessCache(accessCache)
     {}
-    virtual ~SelectAbortHandler() {}
+    virtual ~AccessAbortSelect() {}
 
     void Process(fcgi::Request& request,
                  const fcgi::KeyedFieldMap& keyedFields,
@@ -138,17 +135,14 @@ protected:
     AccessCache& mAccessCache;
 };
 
-/* ExtentsAccessHandler : performs Extents on an Access
- *
- */
-class ExtentsAccessHandler : public fcgi::DatabaseHandler
+
+class AccessGetColumns : public fcgi::Handler
 {
 public:
-    ExtentsAccessHandler(nabu::DatabaseMap& databases, AccessCache& accessCache) :
-            fcgi::DatabaseHandler(databases, "GetAccessExtents"),
-            mAccessCache(accessCache)
+    AccessGetColumns(AccessCache& accessCache) :
+        Handler("AccessGetColumns"),
+        mAccessCache(accessCache)
     {}
-    virtual ~ExtentsAccessHandler() {}
 
     void Process(fcgi::Request& request,
                  const fcgi::KeyedFieldMap& keyedFields,
@@ -158,17 +152,14 @@ protected:
     AccessCache& mAccessCache;
 };
 
-/* TickHandler : keeps access open
- *
- */
-class TickHandler : public fcgi::DatabaseHandler
+
+class AccessHasColumn : public fcgi::Handler
 {
 public:
-    TickHandler(nabu::DatabaseMap& databases, AccessCache& accessCache) :
-            fcgi::DatabaseHandler(databases, "Tick"),
-            mAccessCache(accessCache)
+    AccessHasColumn(AccessCache& accessCache) :
+        Handler("AccessHasColumn"),
+        mAccessCache(accessCache)
     {}
-    virtual ~TickHandler() {}
 
     void Process(fcgi::Request& request,
                  const fcgi::KeyedFieldMap& keyedFields,
@@ -178,17 +169,18 @@ protected:
     AccessCache& mAccessCache;
 };
 
-/* EnableGCHandler : enables or disables garbage collection
+
+/* AccessExtents : performs Extents on an Access
  *
  */
-class EnableGCHandler : public fcgi::DatabaseHandler
+class AccessExtents : public fcgi::Handler
 {
 public:
-    EnableGCHandler(nabu::DatabaseMap& databases, AccessCache& accessCache) :
-            fcgi::DatabaseHandler(databases, "EnableGarbageCollection"),
+    AccessExtents(AccessCache& accessCache) :
+            fcgi::Handler("AccessExtents"),
             mAccessCache(accessCache)
     {}
-    virtual ~EnableGCHandler() {}
+    virtual ~AccessExtents() {}
 
     void Process(fcgi::Request& request,
                  const fcgi::KeyedFieldMap& keyedFields,
@@ -198,17 +190,59 @@ protected:
     AccessCache& mAccessCache;
 };
 
-/* CloseAccessHandler : deletes Access
+/* AccessTick : keeps access open
  *
  */
-class CloseAccessHandler : public fcgi::DatabaseHandler
+class AccessTick : public fcgi::Handler
 {
 public:
-    CloseAccessHandler(nabu::DatabaseMap& databases, AccessCache& accessCache) :
-            fcgi::DatabaseHandler(databases, "DeleteAccess"),
+    AccessTick(AccessCache& accessCache) :
+            fcgi::Handler("AccessTick"),
             mAccessCache(accessCache)
     {}
-    virtual ~CloseAccessHandler() {}
+    virtual ~AccessTick() {}
+
+    void Process(fcgi::Request& request,
+                 const fcgi::KeyedFieldMap& keyedFields,
+                 const fcgi::ParameterMap& parameters);
+
+protected:
+    AccessCache& mAccessCache;
+};
+
+
+/* AccessEnableGC : enables or disables garbage collection
+ *
+ */
+class AccessEnableGC : public fcgi::Handler
+{
+public:
+    AccessEnableGC(AccessCache& accessCache) :
+            fcgi::Handler("AccessEnableGC"),
+            mAccessCache(accessCache)
+    {}
+    virtual ~AccessEnableGC() {}
+
+    void Process(fcgi::Request& request,
+                 const fcgi::KeyedFieldMap& keyedFields,
+                 const fcgi::ParameterMap& parameters);
+
+protected:
+    AccessCache& mAccessCache;
+};
+
+
+/* AccessClose : deletes Access
+ *
+ */
+class AccessClose : public fcgi::Handler
+{
+public:
+    AccessClose(AccessCache& accessCache) :
+            fcgi::Handler("AccessClose"),
+            mAccessCache(accessCache)
+    {}
+    virtual ~AccessClose() {}
 
     void Process(fcgi::Request& request,
                  const fcgi::KeyedFieldMap& keyedFields,

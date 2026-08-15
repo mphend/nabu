@@ -108,7 +108,7 @@ SafeFile::Load()
 
     if (candidateFiles.empty())
     {
-        printf("SafeFile::Load() -- No valid files found\n");
+        //printf("SafeFile::Load() -- No valid files found\n");
         return false;
     }
 
@@ -250,7 +250,7 @@ SafeFile::ProduceVersion(uint64_t version)
     cor::Split(mPathGlob, "*", vs);
 
     if (vs.size() != 2)
-        throw cor::Exception("Search path '%s' does not have exactly one wildcard for version field");
+        throw cor::Exception("Search path '%s' does not have exactly one wildcard for version field", mPathGlob.c_str());
 
     std::ostringstream oss;
     oss << vs[0] << version << vs[1];

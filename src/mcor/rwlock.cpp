@@ -34,8 +34,11 @@ void
 RWLock::ReadLock()
 {
     int r = pthread_rwlock_rdlock(&mRWLock);
-    if (r == EDEADLK) // OS X only?
-        throw Exception("Deadlock in ReadLock");
+    if (r == EDEADLK)
+    {
+        cor::ThreadAnalysis::Get().Dump();
+        throw Exception("Deadlock in ReadLock '%s'", mName.c_str());
+    }
     if (r == EINVAL)
         throw Exception("Invalid pthread object in RWLock"); // defensive!
 }
@@ -44,8 +47,11 @@ void
 RWLock::WriteLock()
 {
     int r = pthread_rwlock_wrlock(&mRWLock);
-    if (r == EDEADLK) // OS X only?
-        throw Exception("Deadlock in WriteLock");
+    if (r == EDEADLK)
+    {
+        cor::ThreadAnalysis::Get().Dump();
+        throw Exception("Deadlock in WriteLock '%s'", mName.c_str());
+    }
     if (r == EINVAL)
         throw Exception("Invalid pthread object in RWLock"); // defensive!
 }

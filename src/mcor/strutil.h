@@ -27,10 +27,13 @@ std::string Reduce(const std::string& str,
                    const std::string& fill = " ",
                    const std::string& whitespace = " \t\n\r");
 
-// Split, ignoring adjacent delimiters like foo,,bar or foo//bar
+// Split, ignoring adjacent delimiters like foo,,bar or foo//bar.
+// If maxSplits is positive, splitting is stopped after that count
+// has been reached.
 void Split(const std::string& str,
            const std::string& delimiter,
-           std::vector<std::string>& results);
+           std::vector<std::string>& results,
+           size_t maxSplits = 0);
 
 // Join
 std::string Join(const std::vector<std::string>& v, char delimiter);

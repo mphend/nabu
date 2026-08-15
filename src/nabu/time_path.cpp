@@ -1,4 +1,6 @@
 //
+// time_path.cpp
+//
 // Copyright notice:
 // Free use is permitted under the guidelines and in accordance with the most current
 // version of the MIT License.
@@ -18,20 +20,34 @@ namespace nabu
 {
 
 void
-TimePath::RenderToJson(Json::Value& v) const
+TimePath::ToJson(Json::Value& v) const
 {
-    for (size_t i = 0; i < size(); i++)
-        v[(int)i] = (*this)[i];
+    if (empty())
+    {
+        v = Json::Value(); // null
+    }
+    else
+    {
+        for (size_t i = 0; i < size(); i++)
+            v[(int)i] = (*this)[i];
+    }
 }
 
 void
-TimePath::ParseFromJson(const Json::Value& v)
+TimePath::FromJson(const Json::Value& v)
 {
-    if (!v.isArray())
-        throw cor::Exception("TimePath::ParseFromJson -- JSON is not an array");
-    resize(v.size());
-    for (size_t i = 0; i < size(); i++)
-        (*this)[i] = v[(int)i].asUInt();
+    if (v.isNull())
+    {
+        clear();
+    }
+    else
+    {
+        if (!v.isArray())
+            throw cor::Exception("TimePath::FromJson -- JSON is not an array");
+        resize(v.size());
+        for (size_t i = 0; i < size(); i++)
+            (*this)[i] = v[(int)i].asUInt();
+    }
 }
 
 std::string

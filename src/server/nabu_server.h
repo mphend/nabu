@@ -37,7 +37,10 @@ class Server : public fcgi::Server
 {
 public:
     // 'port' is the port number with which the web server will talk to this
-    Server(DatabaseMap& databases, const std::string& prefix, unsigned int port);
+    Server(DatabaseMap& databases,
+        const std::string& prefix,
+        const std::string& simplePrefix,
+        unsigned int port);
     ~Server();
 
     void Start();
@@ -49,14 +52,13 @@ public:
                         fcgi::ParameterMap& parameters);
 
 protected:
-    //nabu::DatabaseImp& mDataBase;
     DatabaseMap mDatabases;
     const std::string mPrefix;
+    const std::string mSimplePrefix;
 
     AccessCache mAccessCache;
 
     IOPCache mIOPCache;
-    //TagCache mTagCache;
 
     // instantiate and attach handlers
     void CreateHandlers();

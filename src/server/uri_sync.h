@@ -1,8 +1,9 @@
 //
-// Copyright notice:
+// uri_sync.h :
 // Free use is permitted under the guidelines and in accordance with the most current
 // version of the MIT License.
 // https://www.opensource.org/licenses/MIT
+//
 //
 #ifndef GICM_NABU_SERVER_URI_SYNC_H
 #define GICM_NABU_SERVER_URI_SYNC_H

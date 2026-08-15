@@ -8,7 +8,7 @@
 
 #include "access.h"
 
-#define DEBUG 1
+#define DEBUG 0
 #define DEBUG_LOCAL(fmt, ...) \
             do { if (DEBUG) fprintf(stderr, fmt, __VA_ARGS__); } while (0)
 
@@ -39,13 +39,9 @@ SelectProxyThread::~SelectProxyThread()
     DEBUG_LOCAL("~SelectProxyThread%s\n", "");
     mAbort = true;
 
-    DEBUG_LOCAL("~SelectProxyThread 1%s\n", "");
     mCondition.Signal();
-    DEBUG_LOCAL("~SelectProxyThread 2%s\n", "");
     mAccess->AbortSelect();
-    DEBUG_LOCAL("~SelectProxyThread 3%s\n", "");
     Stop(); // joins
-    DEBUG_LOCAL("~SelectProxyThread 4%s\n", "");
 }
 
 
@@ -111,16 +107,14 @@ SelectProxyThread::ThreadFunction()
 
 
 Access::Access(std::shared_ptr<BranchImp> branch,
-                 const std::string& tagName,
-                 const muuid::uuid& handle,
-                 const cor::TimeRange& timeRange,
-                 const cor::TimeRange& snappedRange,
-                 AccessType type,
-                 int selectTimeoutSec) :
-        AccessImp(branch, tagName, handle, timeRange, snappedRange, type),
+            const muuid::uuid& handle,
+            AccessType type,
+            const cor::TimeRange& timeRange,
+            int selectTimeoutSec) :
+        AccessImp(branch, handle, type, timeRange),
         mSelectTimeoutSeconds(selectTimeoutSec)
 {
-    DEBUG_LOCAL("Creating server Access without select timeout of %d seconds\n", selectTimeoutSec);
+    DEBUG_LOCAL("Creating server Access on branch %s\n", branch->GetLiteral().c_str());
 }
 
 Access::~Access()

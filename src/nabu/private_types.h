@@ -1,5 +1,8 @@
 //
-// Copyright notice:
+// private_types.h : types used in the interface to nabu, but in
+//      a private way, like synchronization between database
+//      instances
+//
 // Free use is permitted under the guidelines and in accordance with the most current
 // version of the MIT License.
 // https://www.opensource.org/licenses/MIT

@@ -10,13 +10,10 @@
 
 #include <map>
 #include <string>
-#include <vector>
 
-#include <curl/curl.h>
 #include <json/value.h>
-#include <mcor/mmutex.h>
-#include <mcor/mthread.h>
 #include <mcor/mtime.h>
+#include <mcor/timerange.h>
 
 
 namespace http {
@@ -31,7 +28,12 @@ public:
     void SetBool(const std::string& key, bool b);
     void SetInteger(const std::string& key, int i);
     void SetString(const std::string& key, const std::string& value);
+    // encodes using SetJson
     void SetTime(const std::string& key, const cor::Time& t);
+    // encodes using SetJson
+    void SetTimeRange(const std::string& key, const cor::TimeRange& tr);
+    // this base64 encodes the JSON into a string
+    void SetJson(const std::string& key, const Json::Value& v);
 
     std::string Print() const;
 

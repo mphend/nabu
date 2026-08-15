@@ -57,11 +57,9 @@ class Access : public AccessImp
 {
 public:
     Access(std::shared_ptr<BranchImp> branch,
-    const std::string& tagName,
-    const muuid::uuid& handle,
-    const cor::TimeRange& timeRange,
-    const cor::TimeRange& snappedRange,
+            const muuid::uuid& handle,
             AccessType type,
+            const cor::TimeRange& timeRange,
             int selectTimeoutSec);
 
     ~Access();
