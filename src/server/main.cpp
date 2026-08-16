@@ -11,28 +11,16 @@
 #include <unistd.h>
 
 #include <mcor/url.h>
-#include <mcor/arg_map.h>
 #include <mcor/mexception.h>
 #include <mcor/thread_analysis.h>
 #include <nabu/context.h>
 #include <nabu/database.h>
 #include <nabu/exception.h>
 
-#include <nabu_client/database.h>
-
 #include "nabu_server.h"
 #include "options.h"
 #include "simulation.h"
 
-
-void Usage()
-{
-    std::cout << "Commands:" << std::endl;
-    std::cout << "--config <path=/etc/nabu/local/nabu_overrides.conf>" << std::endl;
-    std::cout << "    use the given overrides config file" << std::endl;
-    std::cout << "--simulation <dest database> <source url> %Y-%m-%d %H:%M:%S" << std::endl;
-    std::cout << "    simulate an active database by reading from another at given time" << std::endl;
-}
 
 void sig_int_handler(int signum)
 {
@@ -61,44 +49,12 @@ int main(int argc, const char * argv[])
 
     try {
 
-        cor::ArgMap argMap;
-        argMap.Parse(argv, argc);
-
         // load the config for this program
         std::string overridesConfigFile = "/etc/nabu/local/nabu_overrides.conf";
-        if (argMap.Find("config"))
-        {
-            overridesConfigFile = argMap.Next();
-        }
-
         Options().Merge(std::string("/etc/nabu/nabu.conf"));
         if (!Options().MergeIfExists(std::string("/etc/nabu/local/nabu_installation.conf")))
             printf("Warning: no installation file found (/etc/nabu/local/nabu_installation.conf)\n");
         Options().MergeIfExists(overridesConfigFile);
-
-        bool init = false;
-        if (argMap.Find("help"))
-        {
-            Usage();
-            return 0;
-        }
-
-        // simulation
-        bool simulation = argMap.Find("simulation");
-        std::string simulationDestinationDatabase;
-        std::string simUrl;
-        std::string simInstance;
-        cor::Time simTime;
-        if (simulation)
-        {
-            simulationDestinationDatabase = argMap.Next();
-            simUrl = argMap.Next();
-            simInstance = argMap.Next();
-
-            std::string dateclump = argMap.Next();
-            std::string hourclump = argMap.Next();
-            simTime = cor::Time(dateclump + " " + hourclump, "%Y-%m-%d %H:%M:%S");
-        }
 
         nabu::DatabaseMap databases(Options().NabuDirectory(), Options().SelectBlockPeriodSeconds());
         try {
@@ -180,22 +136,7 @@ int main(int argc, const char * argv[])
             Options().SimplifiedPrefix(),
             Options().WebPortNumber());
         server.Start();
-
-        if (simulation)
-        {
-            nabu::DatabaseImpPtr dest;
-            if (databases.Get(simulationDestinationDatabase, dest) == nabu::eOffline)
-                throw cor::Exception("Simulation destination database '%s' is offline",
-                                     simulationDestinationDatabase.c_str());
-            // reads from database at simUrl:simPort from time simStart and fills
-            // data in destination database
-            SimulationThread sim(*dest, simUrl, simInstance, simTime);
-            sim.Start();
-            while (true)
-                sleep(1);
-        }
-
-
+        
         while (!server.IsStopped())
         {
             sleep(1);

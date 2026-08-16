@@ -9,7 +9,6 @@
 #include <ftw.h>
 #include <unistd.h>
 
-#include <mcor/directory.h>
 #include <mcor/mfile.h>
 #include <mcor/mmutex.h>
 #include <mcor/strutil.h>

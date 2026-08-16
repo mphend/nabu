@@ -12,13 +12,8 @@ endif
 
 LIBRARY = mcor
 
-OBJS += arg_map.o
-OBJS += atfile.o
 OBJS += bigtime.o
 OBJS += binary.o
-OBJS += detrend.o
-OBJS += directory.o
-OBJS += extrema.o
 OBJS += field_matcher.o
 OBJS += hash_md5.o
 OBJS += istring_map.o
@@ -27,30 +22,22 @@ OBJS += json_safe_file.o
 OBJS += json_strutil.o
 OBJS += json_time.o
 OBJS += mcondition.o
-OBJS += mcounter.o
-OBJS += menvironment.o
 OBJS += mexception.o
 OBJS += mfile.o
-OBJS += mlinux.o
-OBJS += mpipe.o
-OBJS += mpopen.o
 OBJS += mtimer.o
 OBJS += mmutex.o
 OBJS += mthread.o
 OBJS += muuid.o
-OBJS += poller.o
 OBJS += profiler.o
 OBJS += random.o
 OBJS += rwlock.o
 OBJS += safe_file.o
-OBJS += serial.o
 OBJS += string_file.o
 OBJS += string_map.o
 OBJS += strutil.o
 OBJS += thread_analysis.o
 OBJS += mtime.o
 OBJS += timerange.o
-OBJS += timespec.o
 OBJS += url.o
 
 # for MD5 support used in safe_file

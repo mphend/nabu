@@ -11,7 +11,6 @@
 
 #include <memory>
 
-#include <mcor/locking_accessor.h>
 #include <mcor/mmutex.h>
 
 #include "access_table.h"
