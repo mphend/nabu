@@ -135,7 +135,7 @@ public:
     void WriteRegions(const std::map<MetaKey, RecordVector>& recordMap);
 
     // this needs to be defined for template in proc/nabu_server/resource_cache.h
-    void GetChildKeys(std::set<std::string>& keys) {}
+    void getChildKeys(std::set<std::string>& keys) {}
 
 
     virtual IOOperationImp& getImp()

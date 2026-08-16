@@ -168,7 +168,7 @@ public:
         {
             //printf("Deleting child items from child cache\n");
             std::set<std::string> childKeys;
-            mResource->GetChildKeys(childKeys);
+            mResource->getChildKeys(childKeys);
 
             /*printf("%ld children\n", childKeys.size());
             std::set<std::string>::const_iterator i = childKeys.begin();

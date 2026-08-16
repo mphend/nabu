@@ -67,7 +67,7 @@ protected:
 
     int mSelectTimeoutSeconds;
 
-    SelectResult Select(const std::set<MetaKey>& selectColumns, WrittenColumnsMap& writtenColumnsMap, int msecWait = -1);
+    SelectResult select(const std::set<MetaKey>& selectColumns, WrittenColumnsMap& writtenColumnsMap, int msecWait = -1);
 
     // this object must be accessed while holding AccessImp mMutex
     std::shared_ptr<SelectProxyThread> mSelectProxyThread;

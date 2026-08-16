@@ -153,7 +153,7 @@ IOOperation::ToJson(Json::Value& v) const
 {
     v["url"] = mUrl.GetLiteral();
     v["uuid"] = mHandle.string();
-    v["access_uuid"] = mAccess->GetHandle().string();
+    v["access_uuid"] = mAccess->getHandle().string();
     Json::TimeRangeToJson(mTimeRange, v["timerange"]);
 }
 

@@ -289,7 +289,7 @@ BranchImp::deleteColumnImp(Column& column)
         cor::TimeRange tr(cor::Time::NegativeInf(), cor::Time::PositiveInf());
         AccessPtr ac = mDatabase.CreateInternalAccess(mBranchName);
 
-        IOOperationPtr op = ac.CreateIOOperation(tr, eIterateForwards);
+        IOOperationPtr op = ac.createIOOperation(tr, eIterateForwards);
         if (!op)
             return; // should be impossible
 
@@ -458,7 +458,7 @@ BranchImp::FlushJournals()
             }
 
             AccessPtr ac = mDatabase.CreateAccess(mBranchName, tr, eWrite);
-            ac->Open();
+            ac->open();
 
             DEBUG_LOCAL("[BranchImp::FlushJournals] [%s] flushing [%ld] to [%ld].\n",
                         jmi->first.GetLiteral().c_str(),
@@ -488,7 +488,7 @@ BranchImp::FlushJournals()
                                      tr.Print().c_str(),  jmi->first.GetLiteral().c_str());
             }
 
-            IOOperationPtr op = ac.CreateIOOperation(tr, eIterateForwards);
+            IOOperationPtr op = ac.createIOOperation(tr, eIterateForwards);
             if (!op)
                 return; // branch no longer exists!
 

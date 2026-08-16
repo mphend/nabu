@@ -133,12 +133,12 @@ DatabaseImp::createTagAtVersion(const std::string& tagName,
         {
             cor::TimeRange deleteTr(cor::Time::NegativeInf(), limits.First());
             AccessPtr access = CreateAccess(tempBranchName, deleteTr, eWrite);
-            access->Open();
-            IOOperationPtr op = access.CreateIOOperation(deleteTr, eIterateForwards);
+            access->open();
+            IOOperationPtr op = access.createIOOperation(deleteTr, eIterateForwards);
             if (op)
             {
                 std::vector<MetaKey> columns;
-                access->GetColumns(MetaKey(), columns);
+                access->getColumns(MetaKey(), columns);
                 for (size_t i = 0; i < columns.size(); i++)
                 {
                     const MetaKey& column = columns[i];
@@ -151,12 +151,12 @@ DatabaseImp::createTagAtVersion(const std::string& tagName,
         {
             cor::TimeRange deleteTr(limits.Final(), cor::Time::PositiveInf());
             AccessPtr access = CreateAccess(tempBranchName, deleteTr, eWrite);
-            access->Open();
-            IOOperationPtr op = access.CreateIOOperation(deleteTr, eIterateForwards);
+            access->open();
+            IOOperationPtr op = access.createIOOperation(deleteTr, eIterateForwards);
             if (op)
             {
                 std::vector<MetaKey> columns;
-                access->GetColumns(MetaKey(), columns);
+                access->getColumns(MetaKey(), columns);
                 for (size_t i = 0; i < columns.size(); i++)
                 {
                     const MetaKey& column = columns[i];
@@ -250,12 +250,12 @@ DatabaseImp::createTagFromTag(const std::string& tagName,
         {
             cor::TimeRange deleteTr(cor::Time::NegativeInf(), limits.First() - cor::Time::Iota());
             AccessPtr access = CreateAccess(tempBranchName, deleteTr, eWrite);
-            access->Open();
-            IOOperationPtr op = access.CreateIOOperation(deleteTr, eIterateForwards);
+            access->open();
+            IOOperationPtr op = access.createIOOperation(deleteTr, eIterateForwards);
             if (op)
             {
                 std::vector<MetaKey> columns;
-                access->GetColumns(MetaKey(), columns);
+                access->getColumns(MetaKey(), columns);
                 for (size_t i = 0; i < columns.size(); i++)
                 {
                     const MetaKey& column = columns[i];
@@ -268,12 +268,12 @@ DatabaseImp::createTagFromTag(const std::string& tagName,
         {
             cor::TimeRange deleteTr(limits.Final() + cor::Time::Iota(), cor::Time::PositiveInf());
             AccessPtr access = CreateAccess(tempBranchName, deleteTr, eWrite);
-            access->Open();
-            IOOperationPtr op = access.CreateIOOperation(deleteTr, eIterateForwards);
+            access->open();
+            IOOperationPtr op = access.createIOOperation(deleteTr, eIterateForwards);
             if (op)
             {
                 std::vector<MetaKey> columns;
-                access->GetColumns(MetaKey(), columns);
+                access->getColumns(MetaKey(), columns);
                 for (size_t i = 0; i < columns.size(); i++)
                 {
                     const MetaKey& column = columns[i];
@@ -359,12 +359,12 @@ DatabaseImp::createTagOfBranchHead(const std::string& tagName,
         {
             cor::TimeRange deleteTr(cor::Time::NegativeInf(), limits.First());
             AccessPtr access = CreateAccess(tempBranchName, deleteTr, eWrite);
-            access->Open();
-            IOOperationPtr op = access.CreateIOOperation(deleteTr, eIterateForwards);
+            access->open();
+            IOOperationPtr op = access.createIOOperation(deleteTr, eIterateForwards);
             if (op)
             {
                 std::vector<MetaKey> columns;
-                access->GetColumns(MetaKey(), columns);
+                access->getColumns(MetaKey(), columns);
                 for (size_t i = 0; i < columns.size(); i++)
                 {
                     const MetaKey& column = columns[i];
@@ -377,12 +377,12 @@ DatabaseImp::createTagOfBranchHead(const std::string& tagName,
         {
             cor::TimeRange deleteTr(limits.Final(), cor::Time::PositiveInf());
             AccessPtr access = CreateAccess(tempBranchName, deleteTr, eWrite);
-            access->Open();
-            IOOperationPtr op = access.CreateIOOperation(deleteTr, eIterateForwards);
+            access->open();
+            IOOperationPtr op = access.createIOOperation(deleteTr, eIterateForwards);
             if (op)
             {
                 std::vector<MetaKey> columns;
-                access->GetColumns(MetaKey(), columns);
+                access->getColumns(MetaKey(), columns);
                 for (size_t i = 0; i < columns.size(); i++)
                 {
                     const MetaKey& column = columns[i];
@@ -1525,7 +1525,7 @@ CopyStats DatabaseImp::pull(const DatabasePtr remote, const std::string& label)
         cor::TimeRange(cor::Time::NegativeInf(), cor::Time::NegativeInf()),
         eWrite
         );
-    destinationAccess->DisableGarbageCollection();
+    destinationAccess->disableGarbageCollection();
 
     CopyStats n;
     {
@@ -1605,7 +1605,7 @@ CopyStats DatabaseImp::pullAll(const DatabasePtr remote, bool trim)
         cor::TimeRange(cor::Time::NegativeInf(), cor::Time::NegativeInf()),
         eWrite
         );
-    destinationAccess->DisableGarbageCollection();
+    destinationAccess->disableGarbageCollection();
 
     CopyStats n;
     {
@@ -1710,7 +1710,7 @@ CopyStats DatabaseImp::push(const DatabasePtr remote, const std::string& label)
         cor::TimeRange(cor::Time::NegativeInf(), cor::Time::NegativeInf()),
         eWrite
         );
-    destinationAccess->DisableGarbageCollection();
+    destinationAccess->disableGarbageCollection();
 
     CopyStats n;
 
@@ -1780,7 +1780,7 @@ CopyStats DatabaseImp::pushAll(const DatabasePtr remote, bool trim)
         cor::TimeRange(cor::Time::NegativeInf(), cor::Time::NegativeInf()),
         eWrite
         );
-    destinationAccess->DisableGarbageCollection();
+    destinationAccess->disableGarbageCollection();
 
     CopyStats n;
 

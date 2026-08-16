@@ -40,7 +40,7 @@ SelectProxyThread::~SelectProxyThread()
     mAbort = true;
 
     mCondition.Signal();
-    mAccess->AbortSelect();
+    mAccess->abortSelect();
     Stop(); // joins
 }
 
@@ -83,7 +83,7 @@ SelectProxyThread::ThreadFunction()
     {
         // note the use of the base-class (AccessImp) specification, to
         // prevent calling the child class 'Select' recursively here.
-        SelectResult b = mAccess->AccessImp::Select(mSelectColumns,
+        SelectResult b = mAccess->AccessImp::select(mSelectColumns,
                                  mWcm,
                                  mTimeout.IsInfinite() ? -1 : mTimeout.Seconds());
         DEBUG_LOCAL("SelectProxyThread 0x%lx select has completed\n", cor::Thread::Self());
@@ -123,7 +123,7 @@ Access::~Access()
 }
 
 SelectResult
-Access::Select(const std::set<MetaKey>& selectColumns,
+Access::select(const std::set<MetaKey>& selectColumns,
                           WrittenColumnsMap& writtenColumnsMap,
                           int waitSeconds)
 {

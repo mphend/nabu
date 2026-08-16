@@ -43,36 +43,36 @@ public:
            const cor::TimeRange& timeRange);
     virtual ~Access();
 
-    std::shared_ptr<nabu::IOOperation> CreateIOOperation(const cor::TimeRange& timeRange,
+    std::shared_ptr<nabu::IOOperation> createIOOperation(const cor::TimeRange& timeRange,
                                                          IterationDirection direction);
 
-    bool Open(int secWait);
+    bool open(int secWait) override;
 
     // negative timeout value means wait forever
-    SelectResult Select(const std::set<nabu::MetaKey>& columns,
+    SelectResult select(const std::set<nabu::MetaKey>& columns,
                         nabu::WrittenColumnsMap& wcm,
                         int waitSeconds = -1);
-    bool AbortSelect();
-    void GetColumns(const MetaKey& column, std::vector<MetaKey>& columns);
-    bool HasColumn(const MetaKey& column);
-    void Extents(const std::set<MetaKey>& selectColumns, WrittenColumnsMap& wcm);
+    bool abortSelect();
+    void getColumns(const MetaKey& column, std::vector<MetaKey>& columns);
+    bool hasColumn(const MetaKey& column);
+    void extents(const std::set<MetaKey>& selectColumns, WrittenColumnsMap& wcm) override;
 
-    void Tick();
+    void tick();
 
-    void DisableGarbageCollection();
-    void EnableGarbageCollection();
+    void disableGarbageCollection();
+    void enableGarbageCollection();
 
     // this needs to be defined for template in proc/nabu_server/resource_cache.h
-    void GetChildKeys(std::set<std::string>& keys) {}
+    void getChildKeys(std::set<std::string>& keys) {}
 
-    const muuid::uuid& GetHandle() const;
-    const cor::TimeRange& TimeRange() const { return mTimeRange; }
+    const muuid::uuid& getHandle() const;
+    const cor::TimeRange& getTimeRange() const { return mTimeRange; }
 
-    void ToJson(Json::Value& v) const;
+    void toJson(Json::Value& v) const;
 
-    std::shared_ptr<Branch> GetBranch() { return mBranch; }
+    std::shared_ptr<Branch> getBranch() { return mBranch; }
 
-    void Borrow();
+    void borrow();
 
 protected:
 
@@ -80,7 +80,7 @@ protected:
     cor::Thread* mTickThread;
 
     // deletes the proxy on the far end
-    void Close();
+    void close();
 
 };
 

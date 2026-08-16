@@ -65,21 +65,21 @@ public:
     const WrittenColumnsMap& GetWrittenColumns(cor::TimeRange& extents) const;
 
     // ---- Access methods
-    std::shared_ptr<IOOperation> CreateIOOperation(const cor::TimeRange& timeRange,
+    std::shared_ptr<IOOperation> createIOOperation(const cor::TimeRange& timeRange,
                                                    IterationDirection direction);
-    bool Open(int waitSeconds = -1);
-    void Close();
-    SelectResult Select(const std::set<MetaKey>& selectColumns,
+    bool open(int waitSeconds = -1) override;
+    void close();
+    SelectResult select(const std::set<MetaKey>& selectColumns,
                         WrittenColumnsMap& writtenColumnsMap,
                         int waitSeconds = -1);
-    bool AbortSelect();
-    void GetColumns(const MetaKey& column, std::vector<MetaKey>& columns);
-    bool HasColumn(const MetaKey& column);
-    void Extents(const std::set<MetaKey>& selectColumns, WrittenColumnsMap& writtenColumnsMap);
-    void Tick();
+    bool abortSelect();
+    void getColumns(const MetaKey& column, std::vector<MetaKey>& columns);
+    bool hasColumn(const MetaKey& column);
+    void extents(const std::set<MetaKey>& selectColumns, WrittenColumnsMap& writtenColumnsMap) override;
+    void tick();
 
-    void DisableGarbageCollection();
-    void EnableGarbageCollection();
+    void disableGarbageCollection();
+    void enableGarbageCollection();
 
     MetaDataTable GetHead() const;
 
@@ -92,7 +92,7 @@ public:
     ColumnPtr openColumn(const MetaKey& columnName);
 
     // this needs to be defined for template in proc/nabu_server/resource_cache.h
-    void GetChildKeys(std::set<std::string>& keys);
+    void getChildKeys(std::set<std::string>& keys);
 
 protected:
     friend class AccessTable;

@@ -36,9 +36,9 @@ public:
     const cor::TimeRange mSnappedTimeRange;
     const cor::TimeRange mTimeRange;
 
-    bool IsRead() const { return mType == eRead; }
-    bool IsWrite() const { return mType == eWrite; }
-    muuid::uuid GetHandle() const { return mHandle; }
+    bool isRead() const { return mType == eRead; }
+    bool isWrite() const { return mType == eWrite; }
+    muuid::uuid getHandle() const { return mHandle; }
 
     //AccessStateImp();
     AccessStateImp(State state,
@@ -48,19 +48,19 @@ public:
                    const cor::TimeRange& timeRange);
     ~AccessStateImp();
 
-    bool IsActive() const;
-    bool IsPending() const;
-    bool IsInSelect() const;
+    bool isActive() const;
+    bool isPending() const;
+    bool isInSelect() const;
 
-    void SetState(State);
-    void SetInSelect(bool b);
+    void setState(State);
+    void setInSelect(bool b);
 
-    std::string Print() const;
+    std::string print() const;
 
     // negative value => wait indefinitely
-    SelectResult Wait(int waitSeconds);
-    void Signal();
-    void Abort();
+    SelectResult qait(int waitSeconds);
+    void signal();
+    void abort();
 
 private:
     mutable cor::MMutex mMutex;
@@ -100,28 +100,28 @@ AccessStateImp::~AccessStateImp()
 }
 
 bool
-AccessStateImp::IsActive() const { cor::ObjectLocker ol(mMutex, "IsActive"); return mState == eActive; }
+AccessStateImp::isActive() const { cor::ObjectLocker ol(mMutex, "IsActive"); return mState == eActive; }
 bool
-AccessStateImp::IsPending() const {  cor::ObjectLocker ol(mMutex, "IsPending"); return mState == ePending; }
+AccessStateImp::isPending() const {  cor::ObjectLocker ol(mMutex, "IsPending"); return mState == ePending; }
 bool
-AccessStateImp::IsInSelect() const {  cor::ObjectLocker ol(mMutex, "IsInSelect"); return mInSelect; }
+AccessStateImp::isInSelect() const {  cor::ObjectLocker ol(mMutex, "IsInSelect"); return mInSelect; }
 
 void
-AccessStateImp::SetState(State s)
+AccessStateImp::setState(State s)
 {
     cor::ObjectLocker ol(mMutex, "SetState");
     mState = s;
 }
 
 void
-AccessStateImp::SetInSelect(bool b)
+AccessStateImp::setInSelect(bool b)
 {
     cor::ObjectLocker ol(mMutex, "SetInSelect");
     mInSelect = b;
 }
 
 std::string
-AccessStateImp::Print() const
+AccessStateImp::print() const
 {
     std::string type = mType == eRead ? "Read" : mType == eWrite ? "Write" : "Invalid";
     std::string s = mHandle.string() + " : " + type + " " + mSnappedTimeRange.Print();
@@ -130,7 +130,7 @@ AccessStateImp::Print() const
 }
 
 SelectResult
-AccessStateImp::Wait(int waitSeconds)
+AccessStateImp::qait(int waitSeconds)
 {
     DEBUG_LOCAL("AccessStateImp::Wait() %d seconds\n", waitSeconds);
     cor::ObjectLocker ol(mMutex, "Wait");
@@ -151,14 +151,14 @@ AccessStateImp::Wait(int waitSeconds)
 }
 
 void
-AccessStateImp::Signal()
+AccessStateImp::signal()
 {
     DEBUG_LOCAL("AccessStateImp::Signal()%s\n", "");
     mCondition.Signal();
 }
 
 void
-AccessStateImp::Abort()
+AccessStateImp::abort()
 {
     DEBUG_LOCAL("AccessStateImp::Abort()%s\n", "");
     mAbort = true;
@@ -176,7 +176,7 @@ AccessTable::~AccessTable()
 {}
 
 void
-AccessTable::AddAccess(AccessImp* newAccess)
+AccessTable::addAccess(AccessImp* newAccess)
 {
     cor::ObjectLocker ol(mMutex);
 
@@ -201,23 +201,23 @@ AccessTable::AddAccess(AccessImp* newAccess)
     {
         if (mAccessPolicy == eWriteMutex)
         {
-            if (IntersectsAny(newAccess->mTimeRange, mWrites))
+            if (intersectsAny(newAccess->mTimeRange, mWrites))
             {
                 DEBUG_LOCAL("Enqueueing new Access %s on table %s due to conflict with a write\n",
                             newAccess->Print().c_str(),
                             mName.c_str());
-                AddPending(newAccess);
+                addPending(newAccess);
                 return;
             }
         }
         else
         {
-            if (IntersectsAny(newAccess->mTimeRange, mReads))
+            if (intersectsAny(newAccess->mTimeRange, mReads))
             {
                 DEBUG_LOCAL("Enqueueing new write Access %s on table %s due to conflict with a read\n",
                             newAccess->Print().c_str(),
                             mName.c_str());
-                AddPending(newAccess);
+                addPending(newAccess);
                 return;
             }
         }
@@ -226,35 +226,35 @@ AccessTable::AddAccess(AccessImp* newAccess)
     if (mAccessPolicy == eReadWrite)
     {
         // all newAccesses must be exclusive of ongoing or pending writes
-        if (IntersectsAny(newAccess->mTimeRange, mWrites))
+        if (intersectsAny(newAccess->mTimeRange, mWrites))
         {
             DEBUG_LOCAL("Enqueueing new Access %s on table %s due to conflict with a write\n",
                         newAccess->Print().c_str(),
                         mName.c_str());
-            AddPending(newAccess);
+            addPending(newAccess);
             return;
         }
     }
 
     // no conflict; add this to appropriate
     DEBUG_LOCAL("Activating access %s on table %s\n", newAccess->Print().c_str(), mName.c_str());
-    AddActive(newAccess);
+    addActive(newAccess);
 }
 
 void
-AccessTable::RemoveAccess(AccessImp* accessImp)
+AccessTable::removeAccess(AccessImp* accessImp)
 {
     DEBUG_LOCAL("AccessTable::RemoveAccess%s\n", "");
     cor::ObjectLocker ol(mMutex);
 
     // find in one of the tables (read, write, or select)
-    AccessState as = RemoveAccessFromMaps(accessImp->GetHandle());
+    AccessState as = removeAccessFromMaps(accessImp->GetHandle());
 
-    DEBUG_LOCAL("Removing access %s from table %s\n", as->Print().c_str(), mName.c_str());
+    DEBUG_LOCAL("Removing access %s from table %s\n", as->print().c_str(), mName.c_str());
 
-    if (as->IsPending())
+    if (as->isPending())
     {
-        ClearPending(as);
+        clearPending(as);
     }
     else if (accessImp->IsWrite())
     {
@@ -268,34 +268,34 @@ AccessTable::RemoveAccess(AccessImp* accessImp)
         {
             // move any access in the select state that have intersection
             // with the writes that occurred into Pending
-            ConsumeSelected(wcm, extents);
+            consumeSelected(wcm, extents);
         }
     }
 
-    ConsumePending();
+    consumePending();
 }
 
 bool
-AccessTable::Ready(AccessImp* accessImp, unsigned int waitSeconds)
+AccessTable::ready(AccessImp* accessImp, unsigned int waitSeconds)
 {
     DEBUG_LOCAL("AccessTable::Ready%s\n", "");
     AccessState state;
     {
         cor::ObjectLocker ol(mMutex);
 
-        if (!Query(accessImp, state))
+        if (!query(accessImp, state))
             throw cor::Exception("AccessTable::Ready() -- Could not find access '%s'", accessImp->Print().c_str());
 
         // DEFENSIVE -- don't allow an access already in select to be opened
-        if (state->IsInSelect())
+        if (state->isInSelect())
             throw cor::Exception("Access is in Select and cannot be Opened");
     }
 
-    SelectResult r = state->Wait(waitSeconds);
+    SelectResult r = state->qait(waitSeconds);
 
     cor::ObjectLocker ol(mMutex);
     // SANITY
-    if (r == eComplete && state->IsPending())
+    if (r == eComplete && state->isPending())
         throw FatalException(accessImp->GetBranchImp()->GetLiteral(),
                              "AccessTable::Ready() -- Wait returned true while Pending on table %s", mName.c_str());
 
@@ -309,7 +309,7 @@ AccessTable::Ready(AccessImp* accessImp, unsigned int waitSeconds)
 }
 
 SelectResult
-AccessTable::Select(AccessImp* accessImp,
+AccessTable::select(AccessImp* accessImp,
                     const std::set<MetaKey>& selectColumns,
                     WrittenColumnsMap& writtenColumnsMap,
                     unsigned int waitSeconds)
@@ -319,16 +319,16 @@ AccessTable::Select(AccessImp* accessImp,
     {
         cor::ObjectLocker ol(mMutex);
         {
-            if (!Query(accessImp, state))
+            if (!query(accessImp, state))
             {
                 accessImp->Print();
                 throw cor::Exception("AccessTable::Select() -- Could not find access '%s'", accessImp->Print().c_str());
             }
         }
         //printf("Select %s\n", accessImp->GetHandle().string().c_str());
-        if (!state->IsInSelect()) // a new select?
+        if (!state->isInSelect()) // a new select?
         {
-            if (!state->IsActive())
+            if (!state->isActive())
                 throw cor::Exception("AccessTable::Select() -- access is not yet open");
 
             // move from Read/Write to Select
@@ -348,20 +348,20 @@ AccessTable::Select(AccessImp* accessImp,
             }
 
             // state is active; make it 'pending' (even though it is in select queue)
-            state->SetState(AccessStateImp::ePending);
+            state->setState(AccessStateImp::ePending);
             state->mSelectColumns = selectColumns;
-            state->SetInSelect(true);
+            state->setInSelect(true);
             //printf("%s mInSelect is true\n", accessImp->GetHandle().string().c_str());
             // this removes the access from the read/write tables, and lets other accesses
             // that may be waiting enter the active state
             // RemoveAccess(accessImp);
-            ConsumePending();
+            consumePending();
         }
     }
 
     //printf("Selecting ... %d sec wait\n", waitSeconds);
     // wait to see if this state becomes active
-    SelectResult result = state->Wait(waitSeconds);
+    SelectResult result = state->qait(waitSeconds);
     if (result == eAbort)
         return result;
     //printf("Select: %s %s\n", accessImp->GetHandle().string().c_str(), SelectResultToString(result).c_str());
@@ -370,11 +370,11 @@ AccessTable::Select(AccessImp* accessImp,
     if (result == eComplete)
     {
         writtenColumnsMap = state->mWrittenColumnMap;
-        state->SetInSelect(false);
+        state->setInSelect(false);
     }
 
     // SANITY
-    if ((result == eComplete) && state->IsPending())
+    if ((result == eComplete) && state->isPending())
         throw FatalException(accessImp->GetBranchImp()->GetLiteral(),
                              "AccessTable::Select() -- Wait returned eComplete while Pending");
 
@@ -382,32 +382,32 @@ AccessTable::Select(AccessImp* accessImp,
 }
 
 bool
-AccessTable::AbortSelect(AccessImp* accessImp)
+AccessTable::abortSelect(AccessImp* accessImp)
 {
     DEBUG_LOCAL("AccessTable::AbortSelect()  %s\n", accessImp->Print().c_str());
     AccessState state;
     {
         cor::ObjectLocker ol(mMutex);
         {
-            if (!Query(accessImp, state))
+            if (!query(accessImp, state))
             {
                 accessImp->Print();
                 throw cor::Exception("AccessTable::AbortSelect() -- Could not find access '%s'", accessImp->Print().c_str());
             }
         }
-        if (!state->IsInSelect())
+        if (!state->isInSelect())
         {
             return false;
         }
     }
 
-    state->Abort();
+    state->abort();
 
     return true;
 }
 
 AccessState
-AccessTable::RemoveAccessFromMaps(const muuid::uuid accessHandle)
+AccessTable::removeAccessFromMaps(const muuid::uuid accessHandle)
 {
     DEBUG_LOCAL("AccessTable::RemoveAccessFromMaps%s\n", "");
     // mutex should already be held
@@ -443,7 +443,7 @@ AccessTable::RemoveAccessFromMaps(const muuid::uuid accessHandle)
 
 // attempt to advance the next pending access
 void
-AccessTable::ConsumePending()
+AccessTable::consumePending()
 {
     cor::ObjectLocker ol(mMutex);
 
@@ -466,14 +466,14 @@ AccessTable::ConsumePending()
             state = mReads.at(next->GetHandle());
         }*/
 
-        DEBUG_LOCAL("   top item: %s\n", next->Print().c_str());
+        DEBUG_LOCAL("   top item: %s\n", next->print().c_str());
 
         // if write, see if it overlaps an ongoing access
-        if (next->IsWrite())
+        if (next->isWrite())
         {
             if (mAccessPolicy == eWriteMutex)
             {
-                if (IntersectsActive(next->mSnappedTimeRange, mWrites))
+                if (intersectsActive(next->mSnappedTimeRange, mWrites))
                 {
                     ali++;
                     continue;
@@ -481,7 +481,7 @@ AccessTable::ConsumePending()
             }
             else // read-write
             {
-                if (IntersectsActive(next->mSnappedTimeRange, mReads))
+                if (intersectsActive(next->mSnappedTimeRange, mReads))
                 {
                     ali++;
                     continue;
@@ -492,31 +492,31 @@ AccessTable::ConsumePending()
         if (mAccessPolicy == eReadWrite)
         {
             // all accesses must be exclusive of ongoing writes
-            if (IntersectsActive(next->mSnappedTimeRange, mWrites))
+            if (intersectsActive(next->mSnappedTimeRange, mWrites))
             {
                 ali++;
                 continue;
             }
 
             // test for write exclusion for all newer items than it
-            if (IntersectsNewer(ali))
+            if (intersectsNewer(ali))
             {
                 ali++;
                 continue;
             }
         }
 
-        DEBUG_LOCAL("   Activating %s\n", next->Print().c_str());
+        DEBUG_LOCAL("   Activating %s\n", next->print().c_str());
         DEBUG_LOCAL("   which has %ld written columns\n", next->mWrittenColumnMap.size());
-        next->SetState(AccessStateImp::eActive);
+        next->setState(AccessStateImp::eActive);
         ali = mPendingQueue.erase(ali);
-        next->Signal();
+        next->signal();
 
     }
 }
 
 void
-AccessTable::ConsumeSelected(const WrittenColumnsMap& wcm, const cor::TimeRange& extents)
+AccessTable::consumeSelected(const WrittenColumnsMap& wcm, const cor::TimeRange& extents)
 {
     DEBUG_LOCAL("AccessTable::ConsumeSelected%s\n", "");
     cor::ObjectLocker ol(mMutex);
@@ -560,14 +560,14 @@ AccessTable::ConsumeSelected(const WrittenColumnsMap& wcm, const cor::TimeRange&
 
         if (!item->mWrittenColumnMap.empty())
         {
-            DEBUG_LOCAL("   Selecting %s\n", item->Print().c_str());
+            DEBUG_LOCAL("   Selecting %s\n", item->print().c_str());
             // careful with the order here...make sure new reference is made
             // before removing the old one, so that smart pointer doesn't
             // delete the underlying object
             mPendingQueue.push_back(item);
 
             // transfer from Select collection back to Read or Write
-            if (ami->second->IsWrite())
+            if (ami->second->isWrite())
                 mWrites[ami->first] = ami->second;
             else
                 mReads[ami->first] = ami->second;
@@ -592,7 +592,7 @@ AccessTable::ConsumeSelected(const WrittenColumnsMap& wcm, const cor::TimeRange&
 }
 
 void
-AccessTable::Print(std::ostream& os)
+AccessTable::print(std::ostream& os)
 {
     cor::ObjectLocker ol(mMutex);
 
@@ -604,7 +604,7 @@ AccessTable::Print(std::ostream& os)
     AccessStateMap::const_iterator amci = mWrites.begin();
     for (; amci != mWrites.end(); amci++)
     {
-        os << amci->second->Print() << std::endl;
+        os << amci->second->print() << std::endl;
     }
 
     os << "Reads:" << std::endl;
@@ -613,7 +613,7 @@ AccessTable::Print(std::ostream& os)
     amci = mReads.begin();
     for (; amci != mReads.end(); amci++)
     {
-        os << amci->second->Print() << std::endl;
+        os << amci->second->print() << std::endl;
     }
 
     os << "Pending:" << std::endl;
@@ -622,29 +622,29 @@ AccessTable::Print(std::ostream& os)
     std::list<AccessState>::const_iterator alci = mPendingQueue.begin();
     for (; alci != mPendingQueue.end(); alci++)
     {
-        os << "   " << (*alci)->Print() << std::endl;
+        os << "   " << (*alci)->print() << std::endl;
     }
 }
 
 bool
-AccessTable::Query(AccessImp* access, AccessState& state)
+AccessTable::query(AccessImp* access, AccessState& state)
 {
     DEBUG_LOCAL("AccessTable::Query%s\n", "");
     // mutex should already be held
 
     // check select first, as one of IsRead() or IsWrite() will return true
-    bool r = Find(mSelects, access->GetHandle(), state);
+    bool r = find(mSelects, access->GetHandle(), state);
     if (r)
     {
         return r;
     }
     else if (access->IsRead())
     {
-        return Find(mReads, access->GetHandle(), state);
+        return find(mReads, access->GetHandle(), state);
     }
     else if (access->IsWrite())
     {
-        return Find(mWrites, access->GetHandle(), state);
+        return find(mWrites, access->GetHandle(), state);
     }
     else
     {
@@ -654,12 +654,12 @@ AccessTable::Query(AccessImp* access, AccessState& state)
 }
 
 bool
-AccessTable::IntersectsActive(const cor::TimeRange& tr, const AccessStateMap& set)
+AccessTable::intersectsActive(const cor::TimeRange& tr, const AccessStateMap& set)
 {
     AccessStateMap::const_iterator amci = set.begin();
     for (; amci != set.end(); amci++)
     {
-        if (amci->second->IsActive())
+        if (amci->second->isActive())
         {
             if (amci->second->mTimeRange.Intersects(tr))
                 return true;
@@ -669,7 +669,7 @@ AccessTable::IntersectsActive(const cor::TimeRange& tr, const AccessStateMap& se
 }
 
 bool
-AccessTable::IntersectsAny(const cor::TimeRange& tr, const AccessStateMap& set)
+AccessTable::intersectsAny(const cor::TimeRange& tr, const AccessStateMap& set)
 {
     AccessStateMap::const_iterator amci = set.begin();
     for (; amci != set.end(); amci++)
@@ -681,12 +681,12 @@ AccessTable::IntersectsAny(const cor::TimeRange& tr, const AccessStateMap& set)
 }
 
 bool
-AccessTable::IntersectsNewer(std::list<AccessState>::iterator& iter)
+AccessTable::intersectsNewer(std::list<AccessState>::iterator& iter)
 {
     std::list<AccessState>::const_iterator cli = mPendingQueue.begin();
     for (; cli != iter; cli++)
     {
-        if ((*iter)->IsWrite() || (*cli)->IsWrite())
+        if ((*iter)->isWrite() || (*cli)->isWrite())
         {
             if ((*cli)->mTimeRange.Intersects((*iter)->mTimeRange))
             {
@@ -698,7 +698,7 @@ AccessTable::IntersectsNewer(std::list<AccessState>::iterator& iter)
 }
 
 void
-AccessTable::AddPending(AccessImp* access)
+AccessTable::addPending(AccessImp* access)
 {
     AccessState newState(new AccessStateImp(AccessStateImp::ePending,
                                             access->GetHandle(),
@@ -717,7 +717,7 @@ AccessTable::AddPending(AccessImp* access)
 }
 
 void
-AccessTable::ClearPending(AccessState as)
+AccessTable::clearPending(AccessState as)
 {
     std::list<AccessState>::iterator i = mPendingQueue.begin();
     for (;i != mPendingQueue.end(); i++)
@@ -731,7 +731,7 @@ AccessTable::ClearPending(AccessState as)
 }
 
 void
-AccessTable::AddActive(AccessImp* access)
+AccessTable::addActive(AccessImp* access)
 {
     AccessState newState(new AccessStateImp(AccessStateImp::eActive,
                                             access->GetHandle(),
@@ -749,7 +749,7 @@ AccessTable::AddActive(AccessImp* access)
 }
 
 bool
-AccessTable::Find(AccessStateMap& set, const muuid::uuid& handle, AccessState& state)
+AccessTable::find(AccessStateMap& set, const muuid::uuid& handle, AccessState& state)
 {
     AccessStateMap::iterator i = set.find(handle);
     if (i != set.end())
@@ -761,39 +761,39 @@ AccessTable::Find(AccessStateMap& set, const muuid::uuid& handle, AccessState& s
 }
 
 void
-AccessTable::Validate() const
+AccessTable::validate() const
 {
     cor::ObjectLocker ol(mMutex);
 
     AccessStateMap::const_iterator i = mWrites.begin();
     for (; i != mWrites.end(); i++)
     {
-        if (!i->second->IsActive())
+        if (!i->second->isActive())
             continue;
 
         AccessStateMap::const_iterator j = i;
         j++;
         for (; j != mWrites.end(); j++)
         {
-            if (!j->second->IsActive())
+            if (!j->second->isActive())
                 continue;
 
             if (j->second->mTimeRange.Intersects(i->second->mTimeRange))
                 throw cor::Exception("Write %s and %s intersect",
-                                     i->second->Print().c_str(),
-                                     j->second->Print().c_str());
+                                     i->second->print().c_str(),
+                                     j->second->print().c_str());
         }
 
         j = mReads.begin();
         for (; j != mReads.end(); j++)
         {
-            if (!j->second->IsActive())
+            if (!j->second->isActive())
                 continue;
 
             if (j->second->mTimeRange.Intersects(i->second->mTimeRange))
                 throw cor::Exception("Write %s and read %s intersect",
-                                     i->second->Print().c_str(),
-                                     j->second->Print().c_str());
+                                     i->second->print().c_str(),
+                                     j->second->print().c_str());
         }
     }
 }

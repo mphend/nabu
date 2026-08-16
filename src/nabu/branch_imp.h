@@ -138,7 +138,7 @@ public:
     // exist, updating stats
     void CountMissing(AsyncStatus& stats);
 
-    void ValidateAccess() { mAccessTable.Validate(); }
+    void ValidateAccess() { mAccessTable.validate(); }
 
     // create a new tag on the head of this branch
     TagImpPtr TagHead(const std::string& tagName, bool temporary);

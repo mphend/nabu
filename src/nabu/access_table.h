@@ -41,19 +41,19 @@ public:
     AccessTable(const std::string& name, AccessPolicy policy = eReadWrite);
     ~AccessTable();
 
-    const std::string& GetName() const { return mName; }
+    const std::string& getName() const { return mName; }
 
     // add the given access
-    void AddAccess(AccessImp* access);
+    void addAccess(AccessImp* access);
 
     // remove the given access (because, for instance, it is done and
     // no longer needed). This is invoked only by Access objects.
-    void RemoveAccess(AccessImp* access);
+    void removeAccess(AccessImp* access);
 
     // waits up to waitSeconds seconds for access to be ready, and returns
     // true if it is ready or false if it timed out; if waitSeconds is negative,
     // waits indefinitely
-    bool Ready(AccessImp* access, unsigned int waitSeconds);
+    bool ready(AccessImp* access, unsigned int waitSeconds);
 
     // waits up to waitSeconds seconds for access to be selected, and returns
     // whether it is ready, timed out, or aborted; if msecWait is negative,
@@ -62,16 +62,16 @@ public:
     // operations (Reads and Writes, etc.) can be performed;
     // Select must be called until eComplete, or the
     // Access abandoned.
-    SelectResult Select(AccessImp* access,
+    SelectResult select(AccessImp* access,
                 const std::set<MetaKey>& selectColumns,
                 WrittenColumnsMap& writtenColumnsMap,
                 unsigned int waitSeconds);
     // aborts any Select; returns true if a Select was aborted, false otherwise
-    bool AbortSelect(AccessImp* access);
+    bool abortSelect(AccessImp* access);
 
-    void Print(std::ostream& os);
+    void print(std::ostream& os);
 
-    void Validate() const;
+    void validate() const;
 
 protected:
     const std::string mName;
@@ -85,35 +85,35 @@ protected:
     // removes access from read, write, or select container and returns it;
     // throws if not found
     // mMutex should be held during this call
-    AccessState RemoveAccessFromMaps(const muuid::uuid accessHandle);
+    AccessState removeAccessFromMaps(const muuid::uuid accessHandle);
 
     // this container is non-owning and keeps track of order only
     std::list<AccessState> mPendingQueue;
 
     // Advance all pending accesses possible
-    void ConsumePending();
+    void consumePending();
 
     // Put all selected accesses that have intersection with the given
     // timeranges into pending. The extents of the wcm are provided so
     // that non-intersecting accesses can void the check.
-    void ConsumeSelected(const WrittenColumnsMap& wcm, const cor::TimeRange& extents);
+    void consumeSelected(const WrittenColumnsMap& wcm, const cor::TimeRange& extents);
 
     // query the access; returns true if access was found and state is
     // valid, false otherwise
-    bool Query(AccessImp* access, AccessState& state);
+    bool query(AccessImp* access, AccessState& state);
 
-    static bool IntersectsActive(const cor::TimeRange& tr, const AccessStateMap& set);
-    static bool IntersectsAny(const cor::TimeRange& tr, const AccessStateMap& set);
-    bool IntersectsNewer(std::list<AccessState>::iterator& item);
+    static bool intersectsActive(const cor::TimeRange& tr, const AccessStateMap& set);
+    static bool intersectsAny(const cor::TimeRange& tr, const AccessStateMap& set);
+    bool intersectsNewer(std::list<AccessState>::iterator& item);
 
-    void AddPending(AccessImp* access);
+    void addPending(AccessImp* access);
     // warning: linear time operation to remove pending but aborted IO
-    void ClearPending(AccessState access);
-    void AddActive(AccessImp* access);
+    void clearPending(AccessState access);
+    void addActive(AccessImp* access);
 
     // finds access and sets state if found.
     // Returns true if found, false otherwise.
-    static bool Find(AccessStateMap& set, const muuid::uuid& handle, AccessState& state);
+    static bool find(AccessStateMap& set, const muuid::uuid& handle, AccessState& state);
 
 private:
     // prohibit

@@ -43,7 +43,7 @@ public:
         while (!StopNow())
         {
             try {
-                mAccess->Tick();
+                mAccess->tick();
             } catch (const cor::Exception& err)
             {
                 printf("tick error: %s\n", err.what());
@@ -95,13 +95,13 @@ Access::~Access()
 
     // must eat exceptions that Close() could throw
     try {
-        Close();
+        close();
     } catch (...)
     {}
 }
 
 nabu::IOOperationPtr
-Access::CreateIOOperation(const cor::TimeRange& timeRange, IterationDirection direction)
+Access::createIOOperation(const cor::TimeRange& timeRange, IterationDirection direction)
 {
     DEBUG_LOCAL("Access(client)::CreateIOOperation %s%s\n",
                 timeRange.Print().c_str(),
@@ -115,7 +115,7 @@ Access::CreateIOOperation(const cor::TimeRange& timeRange, IterationDirection di
         p.SetTimeRange("timerange", timeRange);
         p.SetBool("backwards_iteration", direction == eIterateBackwards);
 
-        http::RequestPtr response = rq.Post(mBranch->GetDatabase().GetUrl() + "/access/" + GetHandle().string() + "/iop", p);
+        http::RequestPtr response = rq.Post(mBranch->GetDatabase().GetUrl() + "/access/" + getHandle().string() + "/iop", p);
 
         response->AssertNonErrorCode();
         muuid::uuid handle;
@@ -133,7 +133,7 @@ Access::CreateIOOperation(const cor::TimeRange& timeRange, IterationDirection di
 }
 
 bool
-Access::Open(int secWait)
+Access::open(int secWait)
 {
     DEBUG_LOCAL("Access(client)::Open%s\n", "");
     try
@@ -143,7 +143,7 @@ Access::Open(int secWait)
             throw cor::Exception("Access has not yet been created");
 
         // don't make call if already open
-        if (IsOpen())
+        if (isOpen())
             return true;
 
         // this keeps track of the total time waited, since the server may
@@ -207,12 +207,12 @@ Access::Open(int secWait)
 }
 
 SelectResult
-Access::Select(const std::set<nabu::MetaKey>& columns,
+Access::select(const std::set<nabu::MetaKey>& columns,
                nabu::WrittenColumnsMap& wcm,
                int timeoutSecIn)
 {
     DEBUG_LOCAL("Access(client)::Select() -- timeout = %d\n", timeoutSecIn);
-    if (!IsOpen())
+    if (!isOpen())
         throw cor::Exception("Cannot Select() when Access is not yet Open");
 
     try {
@@ -274,10 +274,10 @@ Access::Select(const std::set<nabu::MetaKey>& columns,
 }
 
 bool
-Access::AbortSelect()
+Access::abortSelect()
 {
     DEBUG_LOCAL("Access(client)::AbortSelect%s\n", "");
-    if (!IsOpen())
+    if (!isOpen())
         throw cor::Exception("Cannot call AbortSelect() when Access is not yet Open");
 
     try {
@@ -297,7 +297,7 @@ Access::AbortSelect()
 }
 
 void
-Access::GetColumns(const MetaKey& column, std::vector<MetaKey>& columns)
+Access::getColumns(const MetaKey& column, std::vector<MetaKey>& columns)
 {
     DEBUG_LOCAL("Access(client)::GetColumns%s\n", "");
     try {
@@ -306,7 +306,7 @@ Access::GetColumns(const MetaKey& column, std::vector<MetaKey>& columns)
         http::ParameterMap p;
         http::RequestPtr response = rq.Get(mDatabase.GetUrl() +
                                               "/database/" + mDatabase.GetInstanceName() +
-                                              "/access/" + GetHandle().string() +
+                                              "/access/" + getHandle().string() +
                                               "/columns", p);
         response->AssertNonErrorCode();
 
@@ -329,7 +329,7 @@ Access::GetColumns(const MetaKey& column, std::vector<MetaKey>& columns)
 }
 
 bool
-Access::HasColumn(const nabu::MetaKey &column)
+Access::hasColumn(const nabu::MetaKey &column)
 {
     DEBUG_LOCAL("Access(client)::HasColumn %s\n", column.GetLiteral().c_str());
     try {
@@ -338,7 +338,7 @@ Access::HasColumn(const nabu::MetaKey &column)
         http::ParameterMap p;
         http::RequestPtr response = rq.Get(mDatabase.GetUrl() +
                                            "/database/" + mDatabase.GetInstanceName() +
-                                           "/access/" + GetHandle().string() +
+                                           "/access/" + getHandle().string() +
                                            "/column/" + column.GetLiteral(':'), p);
         response->AssertNonErrorCode();
 
@@ -351,10 +351,10 @@ Access::HasColumn(const nabu::MetaKey &column)
 }
 
 void
-Access::Extents(const std::set<MetaKey>& columns, WrittenColumnsMap& wcm)
+Access::extents(const std::set<MetaKey>& columns, WrittenColumnsMap& wcm)
 {
     DEBUG_LOCAL("Access(client)::Extents%s\n", "");
-    if (!IsOpen())
+    if (!isOpen())
         throw cor::Exception("Cannot call Extents() when Access is not yet Open");
 
     try {
@@ -383,7 +383,7 @@ Access::Extents(const std::set<MetaKey>& columns, WrittenColumnsMap& wcm)
 }
 
 void
-Access::Tick()
+Access::tick()
 {
     try {
         http::ParameterMap p;
@@ -400,7 +400,7 @@ Access::Tick()
 }
 
 void
-Access::DisableGarbageCollection()
+Access::disableGarbageCollection()
 {
     try {
         http::ParameterMap p;
@@ -419,7 +419,7 @@ Access::DisableGarbageCollection()
 }
 
 void
-Access::EnableGarbageCollection()
+Access::enableGarbageCollection()
 {
     try {
         http::ParameterMap p;
@@ -438,7 +438,7 @@ Access::EnableGarbageCollection()
 }
 
 const muuid::uuid&
-Access::GetHandle() const
+Access::getHandle() const
 {
     // Don't allow stringification of an invalid handle
     if (mHandle.is_nil())
@@ -450,7 +450,7 @@ Access::GetHandle() const
 }
 
 void
-Access::ToJson(Json::Value& v) const
+Access::toJson(Json::Value& v) const
 {
     v["url"] = mBranch->GetDatabase().GetUrl().GetLiteral();
     v["uuid"] = mHandle.string();
@@ -458,14 +458,14 @@ Access::ToJson(Json::Value& v) const
     Json::TimeRangeToJson(mTimeRange, v["timerange"]);
 }
 
-void Access::Borrow() {
+void Access::borrow() {
     cor::ObjectLocker lock(mMutex);
     mBorrowed = true;
     mIsOpen = true;
 }
 
 void
-Access::Close()
+Access::close()
 {
     DEBUG_LOCAL("Access(client)::Close%s\n", "");
     // SANITY

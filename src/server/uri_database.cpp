@@ -595,10 +595,10 @@ DatabaseCreateAccess::Process(fcgi::Request& request,
     if (!newAccess)
         throw fcgi::Exception(404, "no such branch or tag");
 
-    mAccessCache.Put(newAccess->GetHandle().string(), newAccess, "", NULL, &mIopCache);
-    Json::Value newUuid = newAccess->GetHandle().string();
+    mAccessCache.Put(newAccess->getHandle().string(), newAccess, "", NULL, &mIopCache);
+    Json::Value newUuid = newAccess->getHandle().string();
 
-    bool ready = newAccess->Open(0);
+    bool ready = newAccess->open(0);
 
     fcgi::Header responseHeader;
     request.Reply(ready ? 200 : 202, responseHeader, newUuid);
@@ -624,10 +624,10 @@ DatabaseCreateTagAccess::Process(fcgi::Request& request,
     if (!newAccess)
         throw fcgi::Exception(404, "no such tag '%s'", tagName.c_str());
 
-    mAccessCache.Put(newAccess->GetHandle().string(), newAccess, "", NULL, &mIopCache);
-    Json::Value newUuid = newAccess->GetHandle().string();
+    mAccessCache.Put(newAccess->getHandle().string(), newAccess, "", NULL, &mIopCache);
+    Json::Value newUuid = newAccess->getHandle().string();
 
-    bool ready = newAccess->Open(0);
+    bool ready = newAccess->open(0);
 
     fcgi::Header responseHeader;
     request.Reply(ready ? 200 : 202, responseHeader, newUuid);

@@ -78,14 +78,14 @@ SimpleAPIRead::Process(Request& request,
     }
 
     const int timeoutSeconds = 15;
-    if (!access->Open(timeoutSeconds)) {
+    if (!access->open(timeoutSeconds)) {
         // access could not open in time; client must try again
         Header responseHeader;
         request.Reply(202, responseHeader);
         return;
     }
 
-    IOOperationPtr iop = access.CreateIOOperation(whence);
+    IOOperationPtr iop = access.createIOOperation(whence);
 
     RecordVector records;
     bool b = iop->ReadSeek(column, whence.First());
@@ -177,14 +177,14 @@ SimpleAPIReadLatest::Process(Request& request,
     }
 
     const int timeoutSeconds = 15;
-    if (!access->Open(timeoutSeconds)) {
+    if (!access->open(timeoutSeconds)) {
         // access could not open in time; client must try again
         Header responseHeader;
         request.Reply(202, responseHeader);
         return;
     }
 
-    IOOperationPtr iop = access.CreateIOOperation(whence);
+    IOOperationPtr iop = access.createIOOperation(whence);
 
     RecordVector records;
     bool b = iop->ReadSeek(column, whence.Final());

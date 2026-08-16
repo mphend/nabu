@@ -62,31 +62,31 @@ Access::~Access()
 
 
 bool
-Access::IsRead() const
+Access::isRead() const
 {
     return mType == eRead;
 }
 
 bool
-Access::IsWrite() const
+Access::isWrite() const
 {
     return mType == eWrite;
 }
 
 bool
-Access::Valid() const
+Access::valid() const
 {
     return mType != eInvalid;
 }
 
 muuid::uuid
-Access::GetHandle() const
+Access::getHandle() const
 {
     return mHandle;
 }
 
 void
-Access::Open(const char* format, ... )
+Access::open(const char* format, ... )
 {
     char buffer[4056]; // lame length assumption
 
@@ -95,42 +95,42 @@ Access::Open(const char* format, ... )
     vsnprintf(buffer, sizeof(buffer), format, args);
     va_end (args);
 
-    while (!Open(1))
+    while (!open(1))
     {
         printf("%s...\n", buffer);
     }
 }
 
-bool Access::IsOpen() const {
+bool Access::isOpen() const {
     cor::ObjectLocker ol(mMutex, "IsOpen");
     return mIsOpen;
 }
 
 std::string
-Access::GetLabelName() const
+Access::getLabelName() const
 {
-    if (IsBranch())
+    if (isBranch())
         return mBranch->GetLiteral();
     else
         return mTag->GetLiteral();
 }
 
 Version
-Access::GetTagVersion() const
+Access::getTagVersion() const
 {
-    if (!IsTag())
+    if (!isTag())
         throw cor::Exception("Access::GetTagVersion() called on a non-tag object");
     return mTag->GetVersion();
 }
 
 void
-Access::Extents(const MetaKey& column, cor::TimeRange& timeRange)
+Access::extents(const MetaKey& column, cor::TimeRange& timeRange)
 {
     std::set<MetaKey> columnSet;
     columnSet.insert(column);
 
     WrittenColumnsMap wcm;
-    Extents(columnSet, wcm);
+    extents(columnSet, wcm);
 
     timeRange = cor::TimeRange(); // invalid
 
@@ -144,16 +144,16 @@ Access::Extents(const MetaKey& column, cor::TimeRange& timeRange)
 }
 
 SelectResult
-Access::Select(WrittenColumnsMap& writtenColumnsMap, int waitSeconds)
+Access::select(WrittenColumnsMap& writtenColumnsMap, int waitSeconds)
 {
-    return Select(std::set<MetaKey>(), writtenColumnsMap, waitSeconds);
+    return select(std::set<MetaKey>(), writtenColumnsMap, waitSeconds);
 }
 
 IOOperationPtr
-AccessPtr::CreateIOOperation(const cor::TimeRange& timeRange,
+AccessPtr::createIOOperation(const cor::TimeRange& timeRange,
                              IterationDirection direction)
 {
-    IOOperationPtr iop = operator->()->CreateIOOperation(timeRange, direction);
+    IOOperationPtr iop = operator->()->createIOOperation(timeRange, direction);
     iop->SetAccessLifetime(*this);
 
     return iop;

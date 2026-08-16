@@ -12,8 +12,6 @@
 #include "exception.h"
 #include "io_op_imp.h"
 #include "leak_detector.h"
-#include "profiler.h"
-#include "trace.h"
 
 #include <mcor/profiler.h>
 
@@ -44,7 +42,7 @@ IOOperationImp::IOOperationImp(DatabaseImp& database,
     // enforce that access must be open before operations can
     // reference it
 
-    if (!mAccessImp->Open(0))
+    if (!mAccessImp->open(0))
         throw cor::Exception("IOOperation -- access is not open");
 
     // this verifies the timerange is within that of the access

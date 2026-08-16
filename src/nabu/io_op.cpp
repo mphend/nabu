@@ -218,7 +218,7 @@ IOOperation::Read(nabu::AccessPtr access,
 
     for (size_t i = 0; i < columns.size(); i++)
     {
-        threads[i].reset(new ReadIOPThread(access.CreateIOOperation(timeRange, direction),
+        threads[i].reset(new ReadIOPThread(access.createIOOperation(timeRange, direction),
                                            columns[i],
                                            records[i]));
         threads[i]->Start();
@@ -263,7 +263,7 @@ IOOperation::Read(nabu::AccessPtr access,
     nabu::RecordMap::iterator rmi = recordMap.begin();
     for (size_t i = 0; rmi != recordMap.end(); rmi++, i++)
     {
-        threads[i].reset(new ReadIOPThread(access.CreateIOOperation(timeRange, direction),
+        threads[i].reset(new ReadIOPThread(access.createIOOperation(timeRange, direction),
                                            rmi->first,
                                            rmi->second));
         threads[i]->Start();
@@ -311,7 +311,7 @@ IOOperation::Read(nabu::AccessPtr access,
         if (rmi->second.empty())
             continue;
 
-        threads.Add(new ReadIOPThread(access.CreateIOOperation(access->GetTimeRange(), direction),
+        threads.Add(new ReadIOPThread(access.createIOOperation(access->getTimeRange(), direction),
                                            rmi->first,
                                            records[rmi->first]));
     }
@@ -488,7 +488,7 @@ IOOperation::Write(nabu::AccessPtr access,
             }
             cor::TimeRange tr(records[i].front().GetTime(), records[i].back().GetTime());
             //printf("%s %ld records\n", columns[i].GetLiteral().c_str(), tr.IntegerSecondCount());
-            iops[i] = access.CreateIOOperation(tr, direction);
+            iops[i] = access.createIOOperation(tr, direction);
 
             threads[i].reset(new WriteIOPThread(*(iops[i].get()), columns[i], records[i]));
             threads[i]->Start();
@@ -594,7 +594,7 @@ IOOperation::Write(nabu::AccessPtr access,
     std::vector<IOOperationPtr> iops(recordMap.size());
     for (auto i = recordMap.begin(); i != recordMap.end(); i++, t++)
     {
-        iops[t] = access.CreateIOOperation(rangeMap.at(i->first), direction);
+        iops[t] = access.createIOOperation(rangeMap.at(i->first), direction);
         threads[t].reset(new WriteIOPThread(*iops[t], i->first, i->second));
         threads[t]->Start();
     }

@@ -37,7 +37,7 @@ AccessImp::AccessImp(std::shared_ptr<BranchImp> branchImp,
     if (!mBranchImp)
         throw cor::Exception("AccessImp::AccessImp() -- BranchImp is null");
 
-    mBranchImp->GetAccessTable().AddAccess(this);
+    mBranchImp->GetAccessTable().addAccess(this);
     mBranchImp->getColumnTable(mColumnTable);
     LeakDetector::Get().Increment("Access");
 }
@@ -79,10 +79,10 @@ AccessImp::~AccessImp()
         mBranchImp ? ("Branch " + mBranchImp->GetLiteral()).c_str() :
         ("Tag " + mTagImp->GetLiteral()).c_str());
 
-    Close();
+    close();
 
     // this does not actually enable GC unless it is the final access out
-    EnableGarbageCollection();
+    enableGarbageCollection();
     LeakDetector::Get().Decrement("Access");
 }
 
@@ -165,11 +165,11 @@ AccessImp::GetWrittenColumns(cor::TimeRange& extents) const
 }
 
 IOOperationPtr
-AccessImp::CreateIOOperation(const cor::TimeRange& timeRange, IterationDirection direction)
+AccessImp::createIOOperation(const cor::TimeRange& timeRange, IterationDirection direction)
 {
     DEBUG_LOCAL("AccessImp::CreateIOOperation %s\n", timeRange.Print().c_str());
 
-    if (!IsOpen())
+    if (!isOpen())
         throw cor::Exception("CreateIOOperation -- access is not open");
 
     IOOperationImpPtr iop(new IOOperationImp(mDatabase.GetImp(),
@@ -182,14 +182,14 @@ AccessImp::CreateIOOperation(const cor::TimeRange& timeRange, IterationDirection
 }
 
 bool
-AccessImp::Open(int waitSeconds)
+AccessImp::open(int waitSeconds)
 {
-    DEBUG_LOCAL("AccessImp::Open  %ld second timeout\n", waitSeconds);
+    DEBUG_LOCAL("AccessImp::open  %ld second timeout\n", waitSeconds);
     cor::ObjectLocker ol(mMutex);
 
     if (mBranchImp) {
         if (!mIsOpen) {
-            mIsOpen = mBranchImp->GetAccessTable().Ready(this, waitSeconds);
+            mIsOpen = mBranchImp->GetAccessTable().ready(this, waitSeconds);
         }
     }
     else {
@@ -200,7 +200,7 @@ AccessImp::Open(int waitSeconds)
 }
 
 void
-AccessImp::Close()
+AccessImp::close()
 {
     DEBUG_LOCAL("AccessImp::Close%s\n", "");
     cor::ObjectLocker ol(mMutex);
@@ -221,14 +221,14 @@ AccessImp::Close()
     }
 
     if (mBranchImp && !mIsInternal) {
-        mBranchImp->GetAccessTable().RemoveAccess(this);
+        mBranchImp->GetAccessTable().removeAccess(this);
     }
 
     mIsOpen = false;
 }
 
 SelectResult
-AccessImp::Select(const std::set<MetaKey>& selectColumns,
+AccessImp::select(const std::set<MetaKey>& selectColumns,
                   WrittenColumnsMap& writtenColumnsMap,
                   int waitSeconds)
 {
@@ -238,17 +238,17 @@ AccessImp::Select(const std::set<MetaKey>& selectColumns,
     if (mTagImp)
         throw cor::Exception("AccessImp::Select() : cannot Select on a tag");
 
-    if (!IsOpen()) {
+    if (!isOpen()) {
         throw cor::Exception("AccessImp::Select() - access is not open");
     }
 
     AccessTable& at = mBranchImp->GetAccessTable();
-    SelectResult r = at.Select(this, selectColumns, writtenColumnsMap, waitSeconds);
+    SelectResult r = at.select(this, selectColumns, writtenColumnsMap, waitSeconds);
     return r;
 }
 
 bool
-AccessImp::AbortSelect()
+AccessImp::abortSelect()
 {
     DEBUG_LOCAL("AccessImp::AbortSelect()%s\n", "");
 
@@ -256,11 +256,11 @@ AccessImp::AbortSelect()
         return false; // no Select aborted
 
     AccessTable& at = mBranchImp->GetAccessTable();
-    return at.AbortSelect(this);
+    return at.abortSelect(this);
 }
 
 void
-AccessImp::GetColumns(const MetaKey &column, std::vector<MetaKey> &columns)
+AccessImp::getColumns(const MetaKey &column, std::vector<MetaKey> &columns)
 {
     try {
         DEBUG_LOCAL("AccessImp::GetColumns %s\n", column.GetLiteral().c_str());
@@ -282,7 +282,7 @@ AccessImp::GetColumns(const MetaKey &column, std::vector<MetaKey> &columns)
 }
 
 bool
-AccessImp::HasColumn(const nabu::MetaKey &column)
+AccessImp::hasColumn(const nabu::MetaKey &column)
 {
     try {
         DEBUG_LOCAL("AccessImp::HasColumn %s\n", column.GetLiteral().c_str());
@@ -297,7 +297,7 @@ AccessImp::HasColumn(const nabu::MetaKey &column)
 }
 
 void
-AccessImp::Extents(const std::set<MetaKey>& selectColumns, WrittenColumnsMap& wcm)
+AccessImp::extents(const std::set<MetaKey>& selectColumns, WrittenColumnsMap& wcm)
 {
     DEBUG_LOCAL("AccessImp::Extents()%s\n", "");
     cor::ObjectLocker ol(mMutex);
@@ -313,7 +313,7 @@ AccessImp::Extents(const std::set<MetaKey>& selectColumns, WrittenColumnsMap& wc
     if (selectColumns.empty())
     {
         std::vector<nabu::MetaKey> allColumns;
-        GetColumns(nabu::MetaKey(), allColumns);
+        getColumns(nabu::MetaKey(), allColumns);
 
         std::map<nabu::MetaKey, cor::TimeRange> extentsMap;
         for (size_t i = 0; i < allColumns.size(); i++)
@@ -340,23 +340,23 @@ AccessImp::Extents(const std::set<MetaKey>& selectColumns, WrittenColumnsMap& wc
 }
 
 void
-AccessImp::Tick()
+AccessImp::tick()
 {}
 
 void
-AccessImp::DisableGarbageCollection()
+AccessImp::disableGarbageCollection()
 {
     mDatabase.GetImp().GetGarbage().Lock(mHandle.string());
 }
 
 void
-AccessImp::EnableGarbageCollection()
+AccessImp::enableGarbageCollection()
 {
     mDatabase.GetImp().GetGarbage().Unlock(mHandle.string());
 }
 
 void
-AccessImp::GetChildKeys(std::set<std::string>& keys)
+AccessImp::getChildKeys(std::set<std::string>& keys)
 {
     cor::ObjectLocker ol(mMutex);
     IOOperationMap::const_iterator i = mIOOperations.begin();

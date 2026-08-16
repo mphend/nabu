@@ -41,8 +41,8 @@ AccessCreateIop::Process(fcgi::Request& request,
         throw fcgi::Exception(404, "unknown or expired access '%s'", accessUuid.c_str());
     }
 
-    IOOperationPtr iop = (*ac).CreateIOOperation(tr, direction);
-    mIOPCache.Put(iop->GetHandle().string(), iop, ac->GetHandle().string(), &mAccessCache);
+    IOOperationPtr iop = (*ac).createIOOperation(tr, direction);
+    mIOPCache.Put(iop->GetHandle().string(), iop, ac->getHandle().string(), &mAccessCache);
 
     Json::Value newUuid = iop->GetHandle().string();
 
@@ -76,7 +76,7 @@ AccessQuery::Process(fcgi::Request& request,
     {
         throw fcgi::Exception(404, "unknown or expired access ID");
     }
-    bool ready = (*ac)->Open(timeout);
+    bool ready = (*ac)->open(timeout);
 
     Json::Value v;
     if (timeoutRequested < 0) // infinite
@@ -130,7 +130,7 @@ AccessSelect::Process(fcgi::Request& request,
 
     int timeoutRequested = parameters.GetInteger("timeout", -1);
 
-    SelectResult r = (*ac)->Select(selectColumns, wcm, timeoutRequested);
+    SelectResult r = (*ac)->select(selectColumns, wcm, timeoutRequested);
 
     Json::Value v;
     if (r == eComplete)
@@ -170,7 +170,7 @@ AccessAbortSelect::Process(fcgi::Request& request,
         throw fcgi::Exception(404, "unknown or expired access ID");
     }
 
-    bool aborted = (*ac)->AbortSelect();
+    bool aborted = (*ac)->abortSelect();
 
     Json::Value v = aborted;
 
@@ -200,7 +200,7 @@ AccessGetColumns::Process(fcgi::Request& request,
     }
     
     std::vector<nabu::MetaKey> columns;
-    ac->GetColumns(nabu::MetaKey(), columns);
+    ac->getColumns(nabu::MetaKey(), columns);
 
     Json::Value v;
     v[(int)0]; // force to empty array type
@@ -245,7 +245,7 @@ AccessHasColumn::Process(fcgi::Request& request,
 
     bool r;
     {
-        r = ac->HasColumn(columnString);
+        r = ac->hasColumn(columnString);
     }
 
     fcgi::Header responseHeader;
@@ -293,7 +293,7 @@ AccessExtents::Process(fcgi::Request& request,
     }
 
     std::set<MetaKey>::const_iterator j = selectColumns.begin();
-    (*ac)->Extents(selectColumns, wcm);
+    (*ac)->extents(selectColumns, wcm);
 
     Json::Value v;
     wcm.ToJson(v);
@@ -351,9 +351,9 @@ AccessEnableGC::Process(fcgi::Request& request,
     }
     bool disable = parameters.GetBool("disable");
     if (disable)
-        ac->DisableGarbageCollection();
+        ac->disableGarbageCollection();
     else
-        ac->EnableGarbageCollection();
+        ac->enableGarbageCollection();
 
     fcgi::Header responseHeader;
     request.Reply(200, responseHeader);
