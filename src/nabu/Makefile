@@ -60,7 +60,6 @@ OEM_INCLUDE_PATHS += /opt/$(ARCH)-xxhash/include
 OEM_INCLUDE_PATHS += /opt/$(ARCH)-zlib/include
 
 GITROOT=$(shell git rev-parse --show-toplevel)
-GICMDIR=$(GITROOT)/common/gicm
 
 CFLAGS += -Wno-deprecated-declarations
 
@@ -90,7 +89,6 @@ GCC = ${PREFIX}gcc
 AR = ${PREFIX}ar
 
 GITROOT=$(shell git rev-parse --show-toplevel)
-GICMDIR=$(GITROOT)/common/gicm
 
 ${OUTPUT_DIR}:
 	@mkdir ${OUTPUT_DIR}

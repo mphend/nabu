@@ -25,7 +25,6 @@ OEM_INCLUDE_PATHS += /opt/$(ARCH)-jsoncpp/include
 OEM_INCLUDE_PATHS += /opt/$(ARCH)-fcgi/include
 
 GITROOT=$(shell git rev-parse --show-toplevel)
-GICMDIR=$(GITROOT)/common/gicm
 
 CFLAGS += -Wno-deprecated-declarations
 
@@ -55,7 +54,6 @@ GCC = ${PREFIX}gcc
 AR = ${PREFIX}ar
 
 GITROOT=$(shell git rev-parse --show-toplevel)
-GICMDIR=$(GITROOT)/common/gicm
 
 ${OUTPUT_DIR}:
 	@mkdir ${OUTPUT_DIR}
