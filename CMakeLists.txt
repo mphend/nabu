@@ -1,0 +1,273 @@
+cmake_minimum_required(VERSION 3.16)
+set(CMAKE_CXX_COMPILER /usr/bin/gcc)
+set (CMAKE_C_FLAGS "${CMAKE_C_FLAGS} -std=c++98") # enable C99 standard
+project(gur)
+
+set(CMAKE_CXX_STANDARD 14)
+
+# Set GUR_ROOT to CMAKE_CURRENT_SOURCE_DIR or error out:
+if(DEFINED CMAKE_CURRENT_SOURCE_DIR)
+        set(GUR_ROOT ${CMAKE_CURRENT_SOURCE_DIR})
+else()
+        message(FATAL_ERROR "CMAKE_CURRENT_SOURCE_DIR is not set!")
+endif()
+
+# Set GICM_ROOT to ${GUR_ROOT}/common/gicm or error out:
+if(DEFINED GUR_ROOT)
+        set(GICM_ROOT ${GUR_ROOT}/common/gicm)
+else()
+        message(FATAL_ERROR "GUR_ROOT is not set!")
+endif()
+
+# Set HOME_DIR to ENV{HOME} or error out:
+if(DEFINED ENV{HOME})
+        set(HOME_DIR $ENV{HOME})
+else()
+        message(FATAL_ERROR "HOME environment variable is not set!")
+endif()
+
+include_directories(/usr/include)
+include_directories(src)
+include_directories(/opt/x86-jsoncpp/include)
+
+add_executable(
+        gur
+        src/mcor/arg_map.cpp
+        src/mcor/arg_map.h
+        src/mcor/atfile.cpp
+        src/mcor/atfile.h
+        src/mcor/bigtime.cpp
+        src/mcor/bigtime.h
+        src/mcor/binary.cpp
+        src/mcor/binary.h
+        src/mcor/cache_map.h
+        src/mcor/condition_queue.h
+        src/mcor/cooldown_theadqueue.h
+        src/mcor/detrend.cpp
+        src/mcor/detrend.h
+        src/mcor/directory.cpp
+        src/mcor/directory.h
+        src/mcor/extrema.cpp
+        src/mcor/extrema.h
+        src/mcor/field_matcher.cpp
+        src/mcor/field_matcher.h
+        src/mcor/gate.h
+        src/mcor/hash_md5.cpp
+        src/mcor/hash_md5.h
+        src/mcor/int_wrapper.h
+        src/mcor/istring_map.cpp
+        src/mcor/istring_map.h
+        src/mcor/locking_accessor.h
+        src/mcor/lockout.h
+        src/mcor/mcondition.cpp
+        src/mcor/mcondition.h
+        src/mcor/mcounter.cpp
+        src/mcor/mcounter.h
+        src/mcor/menvironment.cpp
+        src/mcor/menvironment.h
+        src/mcor/mexception.cpp
+        src/mcor/mexception.h
+        src/mcor/mfile.cpp
+        src/mcor/mfile.h
+        src/mcor/mlinux.cpp
+        src/mcor/mlinux.h
+        src/mcor/mmutex.cpp
+        src/mcor/mmutex.h
+        src/mcor/mpipe.cpp
+        src/mcor/mpipe.h
+        src/mcor/mpopen.cpp
+        src/mcor/mpopen.h
+        src/mcor/mru_cache.cpp
+        src/mcor/mru_cache.h
+        src/mcor/mthread.cpp
+        src/mcor/mthread.h
+        src/mcor/mtimer.cpp
+        src/mcor/mtimer.h
+        src/mcor/poller.cpp
+        src/mcor/poller.h
+        src/mcor/producer.h
+        src/mcor/profiler.cpp
+        src/mcor/profiler.h
+        src/mcor/queue_thread.h
+        src/mcor/random.cpp
+        src/mcor/random.h
+        src/mcor/resource_cache.h
+        src/mcor/ring_buffer.h
+        src/mcor/rwlock.cpp
+        src/mcor/rwlock.h
+        src/mcor/safe_file.cpp
+        src/mcor/safe_file.h
+        src/mcor/serial.cpp
+        src/mcor/serial.h
+        src/mcor/string_file.cpp
+        src/mcor/string_file.h
+        src/mcor/strutil.cpp
+        src/mcor/strutil.h
+        src/mcor/thread_analysis.cpp
+        src/mcor/thread_analysis.h
+        src/mcor/thread_set.h
+        src/mcor/mtime.h
+        src/mcor/mtime.cpp
+        src/mcor/time_buffer.h
+        src/mcor/timerange.cpp
+        src/mcor/timerange.h
+        src/mcor/timespec.cpp
+        src/mcor/timespec.h
+        src/mcor/url.cpp
+        src/mcor/url.h
+        src/mcor/wall_clock_thread.h
+        src/nabu/access.cpp
+        src/nabu/access_imp.cpp
+        src/nabu/access.h
+        src/nabu/access_table.cpp
+        src/nabu/access_table.h
+        src/nabu/address.cpp
+        src/nabu/address.h
+        src/nabu/async_status.cpp
+        src/nabu/async_status.h
+        src/nabu/branch.cpp
+        src/nabu/branch.h
+        src/nabu/branch_imp.cpp
+        src/nabu/branch_imp.h
+        src/nabu/cache.cpp
+        src/nabu/cache.h
+        src/nabu/column_name.cpp
+        src/nabu/column_name.h
+        src/nabu/config.cpp
+        src/nabu/config.h
+        src/nabu/context.cpp
+        src/nabu/context.h
+        src/nabu/data_file.cpp
+        src/nabu/data_file.h
+        src/nabu/database.cpp
+        src/nabu/database.h
+        src/nabu/database_imp.cpp
+        src/nabu/database_imp.h
+        src/nabu/exception.cpp
+        src/nabu/exception.h
+        src/nabu/filenamer.cpp
+        src/nabu/filenamer.h
+        src/nabu/garbage.cpp
+        src/nabu/garbage.h
+        src/nabu/interface_types.h
+        src/nabu/io_op.cpp
+        src/nabu/io_op.h
+        src/nabu/io_op_imp_read.cpp
+        src/nabu/io_op_imp_write.cpp
+        src/nabu/io_op_imp.h
+        src/nabu/journal.cpp
+        src/nabu/journal.h
+        src/nabu/journal_thread.cpp
+        src/nabu/journal_thread.h
+        src/nabu/leak_detector.cpp
+        src/nabu/leak_detector.h
+        src/nabu/metadata.h
+        src/nabu/metadata.cpp
+        src/nabu/metadata_map.cpp
+        src/nabu/metadata_map.h
+        src/nabu/metadata_table.cpp
+        src/nabu/metadata_table.h
+        src/nabu/metakey.cpp
+        src/nabu/metakey.h
+        src/nabu/private_types.cpp
+        src/nabu/private_types.h
+        src/nabu/profiler.cpp
+        src/nabu/profiler.h
+        src/nabu/record.cpp
+        src/nabu/record.h
+        src/nabu/table_address.h
+        src/nabu/table_address.cpp
+        src/nabu/tag.cpp
+        src/nabu/tag.h
+        src/nabu/tag_imp.cpp
+        src/nabu/tag_imp.h
+        src/nabu/time_path.cpp
+        src/nabu/time_path.h
+        src/nabu/time_scheme.cpp
+        src/nabu/time_scheme.h
+        src/nabu/trace.cpp
+        src/nabu/trace.h
+        src/nabu/version.cpp
+        src/nabu/version.h
+        src/nabu/wcm.cpp
+        src/nabu/wcm.h
+        src/server/access.cpp
+        src/server/access.h
+        src/server/backup.cpp
+        src/server/backup.h
+        src/server/database.cpp
+        src/server/database.h
+        src/server/database_handler.cpp
+        src/server/database_handler.h
+        src/server/database_map.cpp
+        src/server/database_map.h
+        src/server/main.cpp
+        src/server/Makefile
+        src/server/nabu_server.cpp
+        src/server/nabu_server.h
+        src/server/options.cpp
+        src/server/options.h
+        src/server/simulation.cpp
+        src/server/simulation.h
+        src/server/uri_access.cpp
+        src/server/uri_access.h
+        src/server/uri_append.cpp
+        src/server/uri_append.h
+        src/server/uri_branch.cpp
+        src/server/uri_branch.h
+        src/server/uri_columns.cpp
+        src/server/uri_columns.h
+        src/server/uri_database.cpp
+        src/server/uri_database.h
+        src/server/uri_extents.cpp
+        src/server/uri_extents.h
+        src/server/uri_iop.cpp
+        src/server/uri_iop.h
+        src/server/uri_simple.cpp
+        src/server/uri_simple.h
+        src/server/uri_sync.cpp
+        src/server/uri_sync.h
+        src/server/uri_tag.cpp
+        src/server/uri_tag.h
+        src/nabu_client/simple.h
+        src/nabu_client/simple.cpp
+        src/nabu_client/branch.cpp
+        src/nabu_client/access.cpp
+        src/nabu_client/iop.h
+        src/nabu_client/database.cpp
+        src/nabu_client/access.h
+        src/nabu_client/tag.cpp
+        src/nabu_client/iop.cpp
+        src/nabu_client/database.h
+        src/nabu_client/branch.h
+        src/nabu_client/tag.h
+        src/interweb/http_parameters.h
+        src/interweb/base64url.h
+        src/interweb/javascript.cpp
+        src/interweb/http.cpp
+        src/interweb/http_parameters.cpp
+        src/interweb/http.h
+        src/interweb/http_headers.cpp
+        src/interweb/request.h
+        src/interweb/request.cpp
+        src/interweb/javascript.h
+        src/interweb/base64url.cpp
+        src/interweb/http_headers.h
+        src/mfcgi/header.cpp
+        src/mfcgi/stream.h
+        src/mfcgi/server.cpp
+        src/mfcgi/header.h
+        src/mfcgi/json_parameters.cpp
+        src/mfcgi/stream.cpp
+        src/mfcgi/url_matcher.cpp
+        src/mfcgi/url_matcher.h
+        src/mfcgi/json_parameters.h
+        src/mfcgi/handler.cpp
+        src/mfcgi/request.h
+        src/mfcgi/handler.h
+        src/mfcgi/exception.cpp
+        src/mfcgi/exception.h
+        src/mfcgi/server.h
+        src/mfcgi/request.cpp
+        src/utilities/nabu/main.cpp
+)

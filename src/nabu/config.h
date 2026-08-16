@@ -5,23 +5,23 @@
 // https://www.opensource.org/licenses/MIT
 //
 
-#ifndef GICM_NABU_CONFIG_H
-#define GICM_NABU_CONFIG_H
+#pragma once
 
 #include <string>
-#include <map>
-#include <set>
-#include <vector>
+
+#include <json/value.h>
 
 #include <mcor/muuid.h>
-#include <mcor/mexception.h>
 
 #include "time_scheme.h"
 
 namespace nabu {
 
 /** Class Config
- *      The configuration of the database
+ *      The configuration of the database data. This is only things like the radix scheme
+ *      and the fingerprint to relate two instances, stuff that is part of how Nabu works.
+ *      Most things are either part of the data store itself (like column names), or part
+ *      of the server (like timeout policies).
  *
  */
 
@@ -64,4 +64,3 @@ private:
 
 }
 
-#endif
