@@ -5,8 +5,7 @@
 // https://www.opensource.org/licenses/MIT
 //
 
-#ifndef GICM_MCOR_THREAD_SET_H
-#define GICM_MCOR_THREAD_SET_H
+#pragma once
 
 #include <set>
 #include <unistd.h>
@@ -98,6 +97,4 @@ ThreadSet<ThreadType>::WaitUntilDone()
 }
 
 }
-
-#endif
 

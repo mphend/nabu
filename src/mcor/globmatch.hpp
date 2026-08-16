@@ -15,10 +15,8 @@
 */
 
 
-#ifndef INCLUDE_GLOBMATCH_HPP
-#define INCLUDE_GLOBMATCH_HPP
+#pragma once
 
-// TS7680 does not have C++11 compliant compiler yet
 #if __cplusplus == 201103L
 #define CBEGIN cbegin
 #define CEND cend
@@ -144,5 +142,3 @@ namespace glob
    }
 
 } // namespace glob
-
-#endif

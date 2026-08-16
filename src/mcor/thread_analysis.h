@@ -5,8 +5,7 @@
 // https://www.opensource.org/licenses/MIT
 //
 
-#ifndef GICM_MCOR_THREAD_ANALYSIS_INCLUDED
-#define GICM_MCOR_THREAD_ANALYSIS_INCLUDED
+#pragma once
 
 #include <map>
 #include <vector>
@@ -128,4 +127,3 @@ private:
 
 } // end namespace
 
-#endif

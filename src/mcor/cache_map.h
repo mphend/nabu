@@ -5,8 +5,7 @@
 // https://www.opensource.org/licenses/MIT
 //
 
-#ifndef __kriger__cache_map__
-#define __kriger__cache_map__
+#pragma once
 
 #include <mcor/mexception.h>
 
@@ -86,5 +85,3 @@ CacheMap<T>::Get(size_t x, size_t y)
 
 
 } // end namespace
-
-#endif

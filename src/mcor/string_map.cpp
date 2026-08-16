@@ -12,7 +12,6 @@
 #include <mcor/strutil.h>
 
 #include "string_map.h"
-#include "mexception.h"
 
 namespace cor {
 

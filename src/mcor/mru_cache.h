@@ -5,12 +5,10 @@
 // https://www.opensource.org/licenses/MIT
 //
 
-#ifndef PKG_MCOR_MRU_CACHE_INCLUDED
-#define PKG_MCOR_MRU_CACHE_INCLUDED
+#pragma once
 
 #include <list>
 #include <map>
-#include <set>
 
 #include <mcor/mcondition.h>
 
@@ -136,5 +134,3 @@ private:
 
 
 }
-
-#endif

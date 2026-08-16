@@ -5,10 +5,8 @@
 // https://www.opensource.org/licenses/MIT
 //
 
-#ifndef __threader__mthread__
-#define __threader__mthread__
+#pragma once
 
-#include <iostream>
 #include <pthread.h>
 #include <string>
 
@@ -79,4 +77,3 @@ protected:
 };
     
 } // end namespace
-#endif /* defined(__threader__mthread__) */

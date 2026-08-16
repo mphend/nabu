@@ -19,7 +19,6 @@
 
 #include "nabu_server.h"
 #include "options.h"
-#include "simulation.h"
 
 
 void sig_int_handler(int signum)
@@ -136,7 +135,7 @@ int main(int argc, const char * argv[])
             Options().SimplifiedPrefix(),
             Options().WebPortNumber());
         server.Start();
-        
+
         while (!server.IsStopped())
         {
             sleep(1);

@@ -4,8 +4,8 @@
 // version of the MIT License.
 // https://www.opensource.org/licenses/MIT
 //
-#ifndef __threader__mexception__
-#define __threader__mexception__
+
+#pragma once
 
 #include <string>
 
@@ -55,5 +55,3 @@ protected:
     
     
 }
-
-#endif

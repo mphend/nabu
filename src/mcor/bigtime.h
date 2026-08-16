@@ -2,8 +2,8 @@
 //
 //
 
-#ifndef MCOR_BIGTIME_H_INCLUDED
-#define MCOR_BIGTIME_H_INCLUDED
+#pragma once
+
 
 #include <cstdint>
 #include <string>
@@ -11,9 +11,10 @@
 
 /** High definition time value
  *
- *  Can represent attosecond accuracy over +/- 29 billion years
+ *  Can represent attosecond accuracy over +/- 29 billion years; an attosecond is 1e-18 seconds.
  *
- *  An attosecond is 1e-18 seconds
+ *  This value is large enough to get away with assumptions like that the max value represents
+ *  infinite, and that there are no accidental collisions.
  */
 struct BigTime
 {
@@ -53,5 +54,3 @@ bool operator>=(BigTime t1, BigTime t2);
 bool operator<(BigTime t1, BigTime t2);
 bool operator<=(BigTime t1, BigTime t2);
 
-
-#endif

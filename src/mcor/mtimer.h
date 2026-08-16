@@ -5,8 +5,7 @@
 // https://www.opensource.org/licenses/MIT
 //
 
-#ifndef __mcor_mtimer__
-#define __mcor_mtimer__
+#pragma once
 
 #include <sys/time.h>
 #include <signal.h>
@@ -45,7 +44,7 @@ public:
 private:
     mutable cor::MMutex mMutex;
     double mTimeoutSec;
-    struct timespec mResetTime;
+	timespec mResetTime;
 };
 
 
@@ -104,5 +103,3 @@ private:
 #endif
     
 }
-
-#endif

@@ -8,6 +8,7 @@
 #include <set>
 #include <sstream>
 
+#include "mexception.h"
 #include "timerange.h"
 
 

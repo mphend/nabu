@@ -6,15 +6,12 @@
 //
 //
 
-#ifndef __mcor_timerange__
-#define __mcor_timerange__
-
+#pragma once
 
 #include <set>
 #include <string>
 #include <vector>
 
-#include <mcor/mexception.h>
 #include <mcor/mtime.h>
 
 
@@ -172,5 +169,3 @@ void Projection(const TimeRangeSet& source,
 std::string Print(const TimeRangeSet& trs);
     
 }
-
-#endif

@@ -4,6 +4,7 @@
 // version of the MIT License.
 // https://www.opensource.org/licenses/MIT
 //
+#include <unistd.h>
 
 #include <mcor/mfile.h>
 

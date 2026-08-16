@@ -5,8 +5,7 @@
 // https://www.opensource.org/licenses/MIT
 //
 
-#ifndef GICM_MUUID_MUUID_H
-#define GICM_MUUID_MUUID_H
+#pragma once
 
 #include <string>
 #include <vector>
@@ -53,5 +52,3 @@ bool operator==(const uuid& u1, const uuid& u2);
 
 
 }
-
-#endif

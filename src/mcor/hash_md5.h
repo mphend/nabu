@@ -5,8 +5,7 @@
 // https://www.opensource.org/licenses/MIT
 //
 
-#ifndef PKG_MCOR_HASH_MD5_INCLUDED
-#define PKG_MCOR_HASH_MD5_INCLUDED
+#pragma once
 
 #include <openssl/md5.h>
 #include <openssl/evp.h>
@@ -78,4 +77,3 @@ protected:
     
 }
 
-#endif

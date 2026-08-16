@@ -6,8 +6,7 @@
 // version of the MIT License.
 // https://www.opensource.org/licenses/MIT
 
-#ifndef __PKG_MCOR_SAFE_FILE__
-#define __PKG_MCOR_SAFE_FILE__
+#pragma once
 
 
 #include <stdint.h>
@@ -48,5 +47,3 @@ private:
 };
 
 }
-
-#endif

@@ -5,8 +5,7 @@
 // https://www.opensource.org/licenses/MIT
 //
 
-#ifndef __threader__condition_queue__
-#define __threader__condition_queue__
+#pragma once
 
 #include <iostream>
 #include <list>
@@ -144,4 +143,3 @@ ConditionQueue<T>::Clear()
     
 } // end namespace
 
-#endif /* defined(__threader__condition_queue__) */

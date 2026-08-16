@@ -5,8 +5,7 @@
 // https://www.opensource.org/licenses/MIT
 //
 
-#ifndef __mcor_lockout_included__
-#define __mcor_lockout_included__
+#pragma once
 
 
 #include <set>
@@ -92,5 +91,3 @@ Lockout<KeyType>::IsLocked() const
 
 
 }
-
-#endif

@@ -5,15 +5,12 @@
 // https://www.opensource.org/licenses/MIT
 //
 
-#ifndef __threader__mmutex__
-#define __threader__mmutex__
+#pragma once
 
-#include <iostream>
 #include <memory>
+#include <pthread.h>
 #include <string>
 #include <sstream>
-
-#include <pthread.h>
 
 #include "mexception.h"
 
@@ -137,5 +134,3 @@ private:
     
     
 }
-
-#endif /* defined(__threader__mmutex__) */

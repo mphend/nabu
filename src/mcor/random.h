@@ -6,16 +6,13 @@
 //
 //
 
-#ifndef __mcor_random__
-#define __mcor_random__
-
-
+#pragma once
 
 namespace cor
 {
 
+// produce a number in [min, max)
 double Random(double min, double max);
     
 }
 
-#endif

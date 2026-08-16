@@ -5,8 +5,7 @@
 // https://www.opensource.org/licenses/MIT
 //
 
-#ifndef GICM_MCOR_BINARY_H
-#define GICM_MCOR_BINARY_H
+#pragma once
 
 #include <stdint.h>
 
@@ -35,6 +34,6 @@ void Pack16(unsigned char** buffer, uint16_t n);
 void Pack32(unsigned char** buffer, uint32_t n);
 void Pack64(unsigned char** buffer, uint64_t n);
 void PackDouble(unsigned char** buffer, double n);
+
 }
-#endif
 

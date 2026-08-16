@@ -5,18 +5,15 @@
 // https://www.opensource.org/licenses/MIT
 //
 
-#ifndef __threader__mfile__
-#define __threader__mfile__
+#pragma once
 
 #include <string>
 #include <vector>
 
 #include <fcntl.h>
 #include <sys/ioctl.h>
-#include <sys/types.h>
 #include <sys/uio.h>
 #include <typeinfo>
-#include <unistd.h>
 
 #include "mexception.h"
 
@@ -184,5 +181,3 @@ File::Ioctl(unsigned long request, T argp)
 }
     
 }
-
-#endif /* defined(__threader__mfile__) */

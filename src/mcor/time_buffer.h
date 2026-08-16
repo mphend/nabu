@@ -6,8 +6,7 @@
 //
 //
 
-#ifndef GICM_TIME_BUFFER_H
-#define GICM_TIME_BUFFER_H
+#pragma once
 
 #include <map>
 #include <vector>
@@ -152,6 +151,4 @@ TimeBuffer<T>::Print() const
     }
 }
 
-
 } // end namespace
-#endif

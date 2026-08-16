@@ -5,6 +5,7 @@
 // https://www.opensource.org/licenses/MIT
 //
 
+#include <map>
 #include <sstream>
 
 #include <mcor/mfile.h>

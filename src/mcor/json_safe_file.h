@@ -5,8 +5,7 @@
 // https://www.opensource.org/licenses/MIT
 //
 
-#ifndef __PKG_JSONCPP_JSON_SAFE_FILE_
-#define __PKG_JSONCPP_JSON_SAFE_FILE_
+#pragma once
 
 #include <json/value.h>
 
@@ -29,5 +28,3 @@ public:
 };
 
 }
-
-#endif

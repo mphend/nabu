@@ -40,7 +40,7 @@ WrittenColumnsMap::Print() const
     for (; i != end(); i++)
     {
         cor::TimeRangeSet::const_iterator j = i->second.begin();
-        std::cout << i->first.GetLiteral() << " :" << std::endl;
+        ss << i->first.GetLiteral() << " :" << std::endl;
         for (; j != i->second.end(); j++)
         {
             ss << "    " << j->Print() << std::endl;

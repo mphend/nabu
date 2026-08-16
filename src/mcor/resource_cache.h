@@ -6,8 +6,7 @@
 //
 
 
-#ifndef GICM_RESOURCE_CACHE_H
-#define GICM_RESOURCE_CACHE_H
+#pragma once
 
 #include <list>
 #include <map>
@@ -16,7 +15,6 @@
 #include <unistd.h>
 #include <vector>
 
-#include <mcor/mcondition.h>
 #include <mcor/mmutex.h>
 #include <mcor/mtimer.h>
 #include <mcor/mthread.h>
@@ -525,5 +523,3 @@ ResourceCache<Resource>::Print()
 
 
 }
-
-#endif

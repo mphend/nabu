@@ -6,8 +6,7 @@
 //
 //
 
-#ifndef GICM_MCOR_STRING_MAP_H
-#define GICM_MCOR_STRING_MAP_H
+#pragma once
 
 #include <map>
 #include <string>
@@ -51,4 +50,3 @@ public:
 
 }
 
-#endif

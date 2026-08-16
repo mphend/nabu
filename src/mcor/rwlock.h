@@ -6,16 +6,11 @@
 //
 
 
-#ifndef __mcor_rwlock_h__
-#define __mcor_rwlock_h__
-
-#include <iostream>
-#include <string>
-#include <sstream>
+#pragma once
 
 #include <pthread.h>
+#include <string>
 
-#include "mexception.h"
 
 namespace cor {
 
@@ -85,5 +80,3 @@ private:
     
     
 }
-
-#endif

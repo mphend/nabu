@@ -5,10 +5,8 @@
 // https://www.opensource.org/licenses/MIT
 //
 
-#ifndef __mcor_profiler__
-#define __mcor_profiler__
+#pragma once
 
-#include <iostream>
 #include <map>
 #include <time.h>
 #include <string>
@@ -73,11 +71,11 @@ private:
 
     // bookkeeping
     struct imp {
-        struct timespec mStart;    // when we started last
-        struct timespec mDuration; // total so far
+        timespec mStart;    // when we started last
+        timespec mDuration; // total so far
     };
 
-    mutable cor::MMutex mMutex;
+    mutable MMutex mMutex;
     typedef std::map<std::string, imp> BaseMap;
     BaseMap mTally;
 
@@ -89,4 +87,3 @@ std::ostream& operator<<(std::ostream&, const Profiler& p);
 
 }
 
-#endif

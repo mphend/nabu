@@ -5,24 +5,12 @@
 // https://www.opensource.org/licenses/MIT
 //
 
-#ifndef __mcor_time__
-#define __mcor_time__
-
+#pragma once
 
 #include <string>
 #include <time.h>
 
 #include <mcor/bigtime.h>
-#include <mcor/mexception.h>
-
-
-// TS7680 does not have C++11 compliant compiler yet
-#if __cplusplus == 201103L
-#define EXPLICIT explicit
-#else
-#define EXPLICIT
-#endif
-
 
 namespace cor
 {
@@ -277,5 +265,3 @@ std::ostream& operator<<(std::ostream& os, const Time& t);
 double operator-(struct timespec& x, struct timespec& y);
     
 }
-
-#endif

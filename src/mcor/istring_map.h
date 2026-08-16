@@ -5,8 +5,7 @@
 // https://www.opensource.org/licenses/MIT
 //
 
-#ifndef GICM_MCOR_ISTRING_MAP_H
-#define GICM_MCOR_ISTRING_MAP_H
+#pragma once
 
 #include <map>
 #include <string>
@@ -48,4 +47,3 @@ private:
 
 }
 
-#endif

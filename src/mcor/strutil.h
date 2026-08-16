@@ -5,8 +5,7 @@
 // https://www.opensource.org/licenses/MIT
 //
 
-#ifndef GICM_STRUTIL_H
-#define GICM_STRUTIL_H
+#pragma once
 
 #include <string>
 #include <vector>
@@ -131,5 +130,4 @@ void ToVector(const std::string& s, std::vector<unsigned char>& v);
 void ToVector(const std::string& s, std::vector<char>& v);
 
 }
-#endif
 

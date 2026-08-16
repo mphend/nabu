@@ -5,12 +5,8 @@
 // https://www.opensource.org/licenses/MIT
 //
 
-#ifndef __threader__mcondition__
-#define __threader__mcondition__
+#pragma once
 
-#include <iostream>
-
-#include <pthread.h>
 #include <string>
 
 #include "mmutex.h"
@@ -44,7 +40,4 @@ private:
     MMutex& mMutex;
 };
 
-    
 }
-
-#endif /* defined(__threader__mcondition__) */

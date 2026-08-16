@@ -8,6 +8,8 @@
 #include <stdio.h>
 #include <sstream>
 
+#include <mcor/mexception.h>
+
 #include "time_scheme.h"
 
 #define MAX_ATTOSECONDS_PER_SECOND  (1000000000000000000ll - 1)

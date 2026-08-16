@@ -5,8 +5,7 @@
 // https://www.opensource.org/licenses/MIT
 //
 
-#ifndef GICM_JOPT_JCONFIG_H
-#define GICM_JOPT_JCONFIG_H
+#pragma once
 
 #include <json/json.h>
 
@@ -70,5 +69,3 @@ cor::Time ReadDate(const std::string& key, const Json::Value& v);
 
 
 } // end namespace
-
-#endif

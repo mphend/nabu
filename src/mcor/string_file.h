@@ -5,8 +5,7 @@
 // https://www.opensource.org/licenses/MIT
 //
 
-#ifndef __PKG_MCOR_SAFE_FILE__
-#define __PKG_MCOR_SAFE_FILE__
+#pragma once
 
 #include <string>
 
@@ -16,10 +15,10 @@ namespace cor
 {
 
 
-/** class StringFile
+/** class StringFile : File interface of a std::string
  *
  */
-class StringFile : public cor::File
+class StringFile : public File
 {
 public:
     StringFile() : mReadIndex(0) {}
@@ -44,4 +43,3 @@ private:
 
 }
 
-#endif

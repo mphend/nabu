@@ -6,15 +6,10 @@
 //
 //
 
-#ifndef GICM_PKG_MCOR_URL
-#define GICM_PKG_MCOR_URL
+#pragma once
 
-#include <arpa/inet.h>
 #include <iostream>
-#include <map>
 #include <string>
-
-#include <mcor/mexception.h>
 
 namespace cor
 {
@@ -95,4 +90,3 @@ Url operator+(const Url& u1, const std::string& u2);
 
 }
 
-#endif

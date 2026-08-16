@@ -19,7 +19,6 @@ OBJS += main.o
 OBJS += nabu_server.o
 OBJS += options.o
 OBJS += access.o
-OBJS += simulation.o
 OBJS += uri_access.o
 OBJS += uri_append.o
 OBJS += uri_branch.o

@@ -5,8 +5,7 @@
 // https://www.opensource.org/licenses/MIT
 //
 
-#ifndef __PKG_JSONCPP_JSON_TIME_
-#define __PKG_JSONCPP_JSON_TIME_
+#pragma once
 
 
 #include <mcor/mtime.h>
@@ -28,4 +27,3 @@ cor::TimeRange TimeRangeFromJson(const Json::Value& v);
 
 }
 
-#endif

@@ -5,8 +5,7 @@
 // https://www.opensource.org/licenses/MIT
 //
 
-#ifndef PKG_MCOR_FIELD_MATCHER_INCLUDED
-#define PKG_MCOR_FIELD_MATCHER_INCLUDED
+#pragma once
 
 #include <map>
 #include <string>
@@ -113,4 +112,3 @@ protected:
     
 }
 
-#endif
