@@ -5,10 +5,7 @@
 // https://www.opensource.org/licenses/MIT
 //
 
-#ifndef GICM_NABU_TRACE_H
-#define GICM_NABU_TRACE_H
-
-
+#pragma once
 
 namespace nabu
 {
@@ -22,5 +19,3 @@ public:
 };
 
 } // end namespace
-
-#endif

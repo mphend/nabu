@@ -5,18 +5,15 @@
 // https://www.opensource.org/licenses/MIT
 //
 
-#ifndef __PKG_NABU_IO_OP_IMP__
-#define __PKG_NABU_IO_OP_IMP__
+#pragma once
 
 #include <memory>
 #include <vector>
 
-#include <mcor/mfile.h>
 #include <mcor/mmutex.h>
 #include <mcor/timerange.h>
 
 #include "access_imp.h"
-#include "access_table.h"
 #include "branch_imp.h"
 #include "data_file.h"
 #include "io_op.h"
@@ -257,5 +254,3 @@ protected:
 typedef std::shared_ptr<IOOperationImp> IOOperationImpPtr;
 
 }
-
-#endif

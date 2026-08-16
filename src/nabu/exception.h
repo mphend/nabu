@@ -5,8 +5,7 @@
 // https://www.opensource.org/licenses/MIT
 //
 
-#ifndef __gicm_nabu_exception__
-#define __gicm_nabu_exception__
+#pragma once
 
 #include <mcor/mexception.h>
 #include <mcor/url.h>
@@ -41,5 +40,3 @@ public:
     
     
 }
-
-#endif

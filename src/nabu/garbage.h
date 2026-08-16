@@ -5,8 +5,7 @@
 // https://www.opensource.org/licenses/MIT
 //
 
-#ifndef GICM_NABU_GARBAGE_H
-#define GICM_NABU_GARBAGE_H
+#pragma once
 
 #include <list>
 #include <string>
@@ -106,5 +105,3 @@ bool operator!=(const Garbage::Entry& e1, const Garbage::Entry& e2);
 std::ostream& operator<<(std::ostream& os, const Garbage::Entry& e);
 
 } // end namespace
-
-#endif

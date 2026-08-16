@@ -5,9 +5,7 @@
 // https://www.opensource.org/licenses/MIT
 //
 
-#ifndef __PKG_NABU_ACCESS_TABLE__
-#define __PKG_NABU_ACCESS_TABLE__
-
+#pragma once
 
 #include <map>
 #include <memory>
@@ -19,7 +17,6 @@
 #include <mcor/muuid.h>
 
 #include "access_imp.h"
-#include "time_scheme.h"
 
 namespace nabu
 {
@@ -124,9 +121,4 @@ private:
     AccessTable(AccessTable& other);
 };
 
-
-
-
 }
-
-#endif

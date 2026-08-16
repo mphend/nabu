@@ -5,13 +5,10 @@
 // https://www.opensource.org/licenses/MIT
 //
 
-#ifndef __PKG_NABU_METAKEY__
-#define __PKG_NABU_METAKEY__
+#pragma once
 
 #include <cstdint>
 
-#include <list>
-#include <map>
 #include <string>
 #include <vector>
 
@@ -141,5 +138,3 @@ std::ostream& operator<<(std::ostream& os, const MetaKey& a);
 
 
 }
-
-#endif

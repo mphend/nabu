@@ -5,9 +5,7 @@
 // https://www.opensource.org/licenses/MIT
 //
 
-#ifndef __PKG_NABU_TABLE_ADDRESS__
-#define __PKG_NABU_TABLE_ADDRESS__
-
+#pragma once
 
 #include "metakey.h"
 #include "time_path.h"
@@ -70,8 +68,4 @@ bool operator ==(const TableAddress& t1, const TableAddress& t2);
 bool operator !=(const TableAddress& t1, const TableAddress& t2);
 std::ostream& operator<<(std::ostream& os, const TableAddress& g);
 
-
-
 }
-
-#endif

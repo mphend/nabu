@@ -4,9 +4,8 @@
 // version of the MIT License.
 // https://www.opensource.org/licenses/MIT
 //
+#pragma once
 
-#ifndef GICM_NABU_DATABASE_IMP_H
-#define GICM_NABU_DATABASE_IMP_H
 #include "branch_imp.h"
 #include <mcor/muuid.h>
 
@@ -15,7 +14,6 @@
 #include "database.h"
 #include "garbage.h"
 #include "io_op_imp.h"
-#include "journal.h"
 #include "journal_thread.h"
 #include "time_path.h"
 #include "time_scheme.h"
@@ -276,4 +274,3 @@ typedef std::shared_ptr<DatabaseImp> DatabaseImpPtr;
 
 } // end namespace
 
-#endif

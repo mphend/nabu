@@ -5,12 +5,10 @@
 // https://www.opensource.org/licenses/MIT
 //
 
-#ifndef __PKG_NABU_JOURNAL__
-#define __PKG_NABU_JOURNAL__
+#pragma once
 
 #include <map>
 #include <memory>
-#include <vector>
 
 #include <mcor/mmutex.h>
 #include <mcor/timerange.h>
@@ -76,5 +74,3 @@ typedef std::shared_ptr<JournalImp> Journal;
 typedef std::map<MetaKey, Journal> JournalMap;
 
 }
-
-#endif

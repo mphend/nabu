@@ -5,11 +5,7 @@
 // https://www.opensource.org/licenses/MIT
 //
 
-#ifndef __PKG_NABU_DATA_FILE__
-#define __PKG_NABU_DATA_FILE__
-
-#include <memory>
-#include <vector>
+#pragma once
 
 #include <openssl/md5.h>
 
@@ -111,5 +107,3 @@ protected:
 
 
 }
-
-#endif

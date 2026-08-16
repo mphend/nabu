@@ -5,11 +5,9 @@
 // https://www.opensource.org/licenses/MIT
 //
 
-#ifndef __PKG_NABU_ACCESS__
-#define __PKG_NABU_ACCESS__
+#pragma once
 
 
-#include <map>
 #include <memory>
 #include <set>
 #include <string>
@@ -173,4 +171,3 @@ public:
 
 }
 
-#endif

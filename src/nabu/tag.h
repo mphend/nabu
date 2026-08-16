@@ -12,7 +12,6 @@
 #include "access_table.h"
 #include "database.h"
 #include "exception.h"
-#include "journal.h"
 #include "metadata_table.h"
 #include "version.h"
 

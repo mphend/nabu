@@ -5,8 +5,7 @@
 // https://www.opensource.org/licenses/MIT
 //
 
-#ifndef GICM_NABU_DATABASE_H
-#define GICM_NABU_DATABASE_H
+#pragma once
 
 #include <memory>
 #include <string>
@@ -163,5 +162,3 @@ private:
 typedef std::shared_ptr<Database> DatabasePtr;
 
 } // end namespace
-
-#endif

@@ -5,8 +5,7 @@
 // https://www.opensource.org/licenses/MIT
 //
 
-#ifndef __PKG_NABU_RECORD__
-#define __PKG_NABU_RECORD__
+#pragma once
 
 #include <memory>
 #include <vector>
@@ -14,8 +13,6 @@
 #include <json/json.h>
 #include <mcor/mfile.h>
 #include <mcor/timerange.h>
-
-#include <mcor/muuid.h>
 
 #include "metakey.h"
 
@@ -144,5 +141,3 @@ public:
 typedef std::map<nabu::MetaKey, cor::TimeRange> RangeMap;
 
 }
-
-#endif

@@ -5,11 +5,7 @@
 // https://www.opensource.org/licenses/MIT
 //
 
-#ifndef GICM_NABU_ASYNC_STATUS_H
-#define GICM_NABU_ASYNC_STATUS_H
-
-
-#include <cstdio>
+#pragma once
 
 #include <mcor/mmutex.h>
 
@@ -57,5 +53,3 @@ private:
 };
 
 } // end namespace
-
-#endif

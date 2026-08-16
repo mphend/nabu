@@ -5,8 +5,7 @@
 // https://www.opensource.org/licenses/MIT
 //
 
-#ifndef __PKG_NABU_IO_OP__
-#define __PKG_NABU_IO_OP__
+#pragma once
 
 #include <memory>
 #include <vector>
@@ -169,4 +168,3 @@ typedef std::shared_ptr<IOOperation> IOOperationPtr;
 
 }
 
-#endif

@@ -6,8 +6,7 @@
 //
 //
 
-#ifndef GICM_NABU_LEAK_DETECTOR_H
-#define GICM_NABU_LEAK_DETECTOR_H
+#pragma once
 
 #include <string>
 #include <map>
@@ -42,5 +41,3 @@ private:
 
 
 } // end namespace
-
-#endif

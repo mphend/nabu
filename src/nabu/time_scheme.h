@@ -5,10 +5,7 @@
 // https://www.opensource.org/licenses/MIT
 //
 
-#ifndef GICM_NABU_TIME_SCHEME_H
-#define GICM_NABU_TIME_SCHEME_H
-
-#include <set>
+#pragma once
 
 #include <mcor/mtime.h>
 #include <mcor/timerange.h>
@@ -92,5 +89,3 @@ protected:
 
 
 } // end namespace
-
-#endif

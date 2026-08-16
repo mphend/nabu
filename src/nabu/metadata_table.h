@@ -4,10 +4,7 @@
 // version of the MIT License.
 // https://www.opensource.org/licenses/MIT
 //
-
-#ifndef GICM_NABU_METADATA_TABLE_H
-#define GICM_NABU_METADATA_TABLE_H
-
+#pragma once
 
 #include <string>
 #include <map>
@@ -211,5 +208,3 @@ protected:
 typedef std::shared_ptr<MetaDataTableImp> MetaDataTable;
 
 } // end namespace
-
-#endif

@@ -5,20 +5,15 @@
 // https://www.opensource.org/licenses/MIT
 //
 
-#ifndef __PKG_NABU_WCM__
-#define __PKG_NABU_WCM__
-
+#pragma once
 
 #include <map>
-#include <memory>
 #include <set>
 #include <string>
 #include <vector>
 
 #include <mcor/timerange.h>
-#include <mcor/muuid.h>
 
-#include <nabu/interface_types.h>
 #include <nabu/metakey.h>
 
 
@@ -68,7 +63,5 @@ public:
     void ToJson(Json::Value& v) const;
 };
 
-
 }
 
-#endif

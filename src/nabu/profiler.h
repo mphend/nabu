@@ -5,8 +5,7 @@
 // https://www.opensource.org/licenses/MIT
 //
 
-#ifndef GICM_NABU_PROFILER_H
-#define GICM_NABU_PROFILER_H
+#pragma once
 
 #include <mcor/profiler.h>
 
@@ -17,4 +16,3 @@ cor::Profiler& GetProfiler();
 
 } // end namespace
 
-#endif

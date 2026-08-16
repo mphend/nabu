@@ -7,8 +7,7 @@
 // https://www.opensource.org/licenses/MIT
 //
 
-#ifndef GICM_NABU_TIME_PATH_H
-#define GICM_NABU_TIME_PATH_H
+#pragma once
 
 #include <json/json.h>
 
@@ -77,5 +76,3 @@ std::ostream& operator <<(std::ostream& os, const TimePath& p);
 
 
 } // end namespace
-
-#endif

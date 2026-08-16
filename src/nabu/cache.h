@@ -5,8 +5,7 @@
 // https://www.opensource.org/licenses/MIT
 //
 
-#ifndef __PKG_NABU_UNCACHER__
-#define __PKG_NABU_UNCACHER__
+#pragma once
 
 #include <list>
 #include <map>
@@ -138,6 +137,6 @@ public:
 private:
     MetaDataTableImp* mWho;
 };
+
 }
 
-#endif

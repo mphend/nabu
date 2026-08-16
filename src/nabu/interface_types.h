@@ -5,8 +5,8 @@
 // https://www.opensource.org/licenses/MIT
 //
 
-#ifndef GICM_NABU_INTERFACE_TYPES_H
-#define GICM_NABU_INTERFACE_TYPES_H
+#pragma once
+
 #include <json/value.h>
 
 
@@ -81,5 +81,3 @@ struct CopyStats
 enum SyncDirection { ePush, ePull };
 
 } // end namespace
-
-#endif

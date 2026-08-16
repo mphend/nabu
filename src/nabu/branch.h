@@ -5,8 +5,7 @@
 // https://www.opensource.org/licenses/MIT
 //
 
-#ifndef __PKG_NABU_BRANCH__
-#define __PKG_NABU_BRANCH__
+#pragma once
 
 #include <string>
 
@@ -98,5 +97,3 @@ protected:
 typedef std::shared_ptr<Branch> BranchPtr;
 
 }
-
-#endif

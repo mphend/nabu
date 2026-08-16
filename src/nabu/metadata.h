@@ -5,8 +5,7 @@
 // https://www.opensource.org/licenses/MIT
 //
 
-#ifndef GICM_NABU_METADATA_H
-#define GICM_NABU_METADATA_H
+#pragma once
 
 #include <nabu/version.h>
 
@@ -38,8 +37,5 @@ struct MetaData
     bool operator!=(const MetaData& other) const;
 };
 
-
-
 } // end namespace
 
-#endif

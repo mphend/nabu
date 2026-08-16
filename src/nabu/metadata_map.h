@@ -5,19 +5,14 @@
 // https://www.opensource.org/licenses/MIT
 //
 
-#ifndef GICM_NABU_METADATA_MAP_H
-#define GICM_NABU_METADATA_MAP_H
+#pragma once
 
 #include <fstream>
 #include <string>
 #include <map>
 #include <memory>
-#include <set>
-
-#include <mcor/mfile.h>
 
 #include "filenamer.h"
-#include "garbage.h"
 #include "metadata.h"
 
 
@@ -67,8 +62,4 @@ protected:
 
 typedef std::shared_ptr<MetaDataMapImp> MetaDataMap;
 
-
-
 } // end namespace
-
-#endif

@@ -8,8 +8,7 @@
 // https://www.opensource.org/licenses/MIT
 //
 
-#ifndef GICM_NABU_PRIVATE_TYPES_H
-#define GICM_NABU_PRIVATE_TYPES_H
+#pragma once
 
 #include <string>
 
@@ -26,5 +25,3 @@ FileType StringToFileType(const std::string& s);
 
 
 } // end namespace
-
-#endif

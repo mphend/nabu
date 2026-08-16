@@ -5,11 +5,8 @@
 // https://www.opensource.org/licenses/MIT
 //
 
-#ifndef PKG_NABU_ADDRESS_INCLUDED
-#define PKG_NABU_ADDRESS_INCLUDED
+#pragma once
 
-#include <list>
-#include <map>
 #include <string>
 #include <vector>
 
@@ -84,5 +81,3 @@ private:
 };
 
 }
-
-#endif

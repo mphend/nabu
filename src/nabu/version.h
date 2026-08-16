@@ -5,8 +5,7 @@
 // https://www.opensource.org/licenses/MIT
 //
 
-#ifndef GICM_NABU_VERSION_H
-#define GICM_NABU_VERSION_H
+#pragma once
 
 #include <json/json.h>
 #include <mcor/muuid.h>
@@ -77,5 +76,3 @@ bool operator!=(const Version& v1, const Version& v2);
 std::ostream& operator<<(std::ostream& os, const Version& v);
 
 } // end namespace
-
-#endif

@@ -5,8 +5,7 @@
 // https://www.opensource.org/licenses/MIT
 //
 
-#ifndef PKG_NABU_ACCESS_IMP_INCLUDED
-#define PKG_NABU_ACCESS_IMP_INCLUDED
+#pragma once
 
 
 #include <map>
@@ -149,5 +148,3 @@ std::ostream& operator<<(std::ostream& os, const AccessImp& a);
 
 
 }
-
-#endif

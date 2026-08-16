@@ -5,11 +5,8 @@
 // https://www.opensource.org/licenses/MIT
 //
 
-#ifndef __PKG_NABU_COLUMN_NAME__
-#define __PKG_NABU_COLUMN_NAME__
+#pragma once
 
-#include <list>
-#include <map>
 #include <string>
 #include <vector>
 
@@ -110,8 +107,5 @@ ColumnName operator+(const ColumnName& a1, const ColumnName& a2);
 
 std::ostream& operator<<(std::ostream& os, const ColumnName& a);
 
-
-
 }
 
-#endif

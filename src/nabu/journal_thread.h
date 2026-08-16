@@ -5,17 +5,9 @@
 // https://www.opensource.org/licenses/MIT
 //
 
-#ifndef GICM_NABU_JOURNAL_THREAD_H
-#define GICM_NABU_JOURNAL_THREAD_H
+#pragma once
 
-#include <map>
-#include <set>
-#include <string>
-
-#include <mcor/mmutex.h>
 #include <mcor/mthread.h>
-
-#include "journal.h"
 
 namespace nabu
 {
@@ -39,5 +31,3 @@ private:
 };
 
 } // end namespace
-
-#endif

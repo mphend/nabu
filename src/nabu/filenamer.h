@@ -5,13 +5,9 @@
 // https://www.opensource.org/licenses/MIT
 //
 
-#ifndef GICM_NABU_FILENAMER_H
-#define GICM_NABU_FILENAMER_H
+#pragma once
 
-#include <set>
 #include <string>
-
-#include <mcor/muuid.h>
 
 #include "metakey.h"
 #include "private_types.h"
@@ -99,5 +95,3 @@ private:
 };
 
 } // end namespace
-
-#endif

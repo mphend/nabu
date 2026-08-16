@@ -5,10 +5,7 @@
 // https://www.opensource.org/licenses/MIT
 //
 
-#ifndef GICM_NABU_CONTEXT_H
-#define GICM_NABU_CONTEXT_H
-
-
+#pragma once
 
 namespace nabu
 {
@@ -27,5 +24,3 @@ void DumpContext();
 void DumpThisContext();
 
 } // end namespace
-
-#endif
