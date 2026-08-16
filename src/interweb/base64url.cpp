@@ -4,7 +4,6 @@
 //
 //
 
-#include <mcor/mexception.h>
 #include "base64url.h"
 
 #include <string>

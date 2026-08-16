@@ -10,7 +10,6 @@
 #include <stdlib.h>
 #include <iostream>
 
-#include <mcor/mpopen.h>
 #include <mcor/strutil.h>
 #include <ctime>
 

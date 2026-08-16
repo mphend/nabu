@@ -8,16 +8,12 @@
 #include <iostream>
 #include <sstream>
 #include <stdio.h>
-#include <stdlib.h>
-#include <string.h>
 #include <unistd.h>
 
 #include <curl/curl.h>
 #include <json/reader.h>
 #include <json/writer.h>
 #include <mcor/mmutex.h>
-#include <mcor/mthread.h>
-#include <mcor/strutil.h>
 
 #include "request.h"
 

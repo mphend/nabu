@@ -7,10 +7,11 @@
 
 
 #include <stdio.h>
-#include <string.h>
+#include <sstream>
 
 #include <curl/curl.h>
 
+#include <mcor/mexception.h>
 #include <mcor/strutil.h>
 
 #include "http_headers.h"

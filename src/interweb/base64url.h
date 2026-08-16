@@ -1,11 +1,15 @@
 //
-//  base64url.h
+//  base64url.h : encode and decode a string from base64 so that things
+//  like JSON can be put into URLs
 //
-//
+// Copyright notice:
+// Free use is permitted under the guidelines and in accordance with the most current
+// version of the MIT License.
+// https://www.opensource.org/licenses/MIT
 //
 
-#ifndef __interweb_base64url
-#define __interweb_base64url
+#pragma once
+
 
 #include <string>
 
@@ -13,5 +17,3 @@
 
 std::string base64url_encode(const std::string& s);
 std::string base64url_decode(const std::string& s);
-
-#endif

@@ -5,8 +5,7 @@
 // https://www.opensource.org/licenses/MIT
 //
 
-#ifndef __interweb_http_parameters__
-#define __interweb_http_parameters__
+#pragma once
 
 #include <map>
 #include <string>
@@ -43,5 +42,3 @@ public:
 
 
 } // end namespace
-
-#endif

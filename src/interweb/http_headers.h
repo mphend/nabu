@@ -5,19 +5,12 @@
 // https://www.opensource.org/licenses/MIT
 //
 
-#ifndef __interweb_http_headers_
-#define __interweb_http_headers_
+#pragma once
 
-#include <map>
 #include <string>
-#include <vector>
 
 #include <curl/curl.h>
-#include <json/value.h>
 #include <mcor/istring_map.h>
-#include <mcor/mmutex.h>
-#include <mcor/mthread.h>
-#include <mcor/mtime.h>
 
 
 namespace http {
@@ -49,7 +42,7 @@ protected:
     int mCode;
     std::string mCodeString;
 
-    struct curl_slist* mHeadersCurl;
+    curl_slist* mHeadersCurl;
 };
 
 // utility to dump the curl headers directly, in case you really want
@@ -58,5 +51,3 @@ std::string DumpCurlHeaders(const struct curl_slist* headers);
 
 
 } // end namespace
-
-#endif

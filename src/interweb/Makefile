@@ -15,7 +15,6 @@ LIBRARY = interweb
 OBJS += base64url.o
 OBJS += http_headers.o
 OBJS += http_parameters.o
-OBJS += javascript.o
 OBJS += request.o
 
 OEM_INCLUDE_PATHS += /opt/$(ARCH)-curl/include

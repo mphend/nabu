@@ -1,12 +1,15 @@
 //
+// request.h : yet another wrap of HTTP client request and response on top of CURL
+//
+// This is not a complete effort at wrapping the protocol.
+//
 // Copyright notice:
 // Free use is permitted under the guidelines and in accordance with the most current
 // version of the MIT License.
 // https://www.opensource.org/licenses/MIT
 //
 
-#ifndef PKG_INTERWEB_REQUEST_H_INCLUDED
-#define PKG_INTERWEB_REQUEST_H_INCLUDED
+#pragma once
 
 #include <memory>
 #include <string>
@@ -170,5 +173,3 @@ protected:
 };
 
 } // end namespace
-
-#endif
