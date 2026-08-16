@@ -5,8 +5,7 @@
 // https://www.opensource.org/licenses/MIT
 //
 
-#ifndef GICM_NABU_CLIENT_ACCESS_H
-#define GICM_NABU_CLIENT_ACCESS_H
+#pragma once
 
 #include <memory>
 
@@ -83,10 +82,6 @@ protected:
     // deletes the proxy on the far end
     void Close();
 
-    // XXX make default and copy constructors hidden
-    //IOPImp();
-    //IOPImp(const IOPImp& other);
-    //void operator=(const IOPImp& other);
 };
 
 typedef std::shared_ptr<Access> AccessPtr;
@@ -95,4 +90,3 @@ typedef std::shared_ptr<Access> AccessPtr;
 
 }
 
-#endif
