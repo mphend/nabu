@@ -11,16 +11,12 @@
 #include <string>
 
 #include <mfcgi/handler.h>
-#include <nabu/database.h>
 
 #include "database_handler.h"
 #include "nabu_server.h"
 
-
-
 using namespace fcgi;
 using namespace nabu;
-
 
 
 /* SimpleAPIExtents : returns data extents

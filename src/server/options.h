@@ -5,16 +5,11 @@
 // https://www.opensource.org/licenses/MIT
 //
 //
-
-#ifndef PROC_NABU_SERVER_OPTIONS_INCL
-#define PROC_NABU_SERVER_OPTIONS_INCL
+#pragma once
 
 #include <string>
-#include <map>
 #include <set>
-#include <vector>
 
-#include <mcor/mexception.h>
 #include <nabu/metakey.h>
 #include <mcor/json_config.h>
 
@@ -83,5 +78,3 @@ public:
 
 // return the global options instance
 ProgOptions& Options();
-
-#endif

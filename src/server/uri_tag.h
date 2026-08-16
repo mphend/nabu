@@ -4,8 +4,7 @@
 // version of the MIT License.
 // https://www.opensource.org/licenses/MIT
 
-#ifndef GICM_NABU_SERVER_URI_TAG_H
-#define GICM_NABU_SERVER_URI_TAG_H
+#pragma once
 
 
 #include <mfcgi/handler.h>
@@ -41,5 +40,3 @@ public:
 
 
 }
-
-#endif

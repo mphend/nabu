@@ -4,9 +4,7 @@
 // version of the MIT License.
 // https://www.opensource.org/licenses/MIT
 //
-#ifndef GICM_NABU_SERVER_DATABASE_MAP_H
-#define GICM_NABU_SERVER_DATABASE_MAP_H
-
+#pragma once
 
 #include <mcor/mmutex.h>
 #include <nabu/database_imp.h>
@@ -88,5 +86,3 @@ private:
 
 
 }
-
-#endif

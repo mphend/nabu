@@ -4,9 +4,7 @@
 // version of the MIT License.
 // https://www.opensource.org/licenses/MIT
 //
-#ifndef GICM_NABU_SERVER_NABU_SERVER_H
-#define GICM_NABU_SERVER_NABU_SERVER_H
-
+#pragma once
 
 #include <mfcgi/server.h>
 #include <nabu/database_imp.h>
@@ -65,5 +63,3 @@ protected:
 };
 
 }
-
-#endif

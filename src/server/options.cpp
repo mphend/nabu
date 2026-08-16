@@ -9,6 +9,7 @@
 #include <fstream>
 #include <locale>
 
+#include <mcor/mexception.h>
 
 #include "options.h"
 

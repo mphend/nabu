@@ -4,13 +4,10 @@
 // version of the MIT License.
 // https://www.opensource.org/licenses/MIT
 //
-#ifndef GICM_NABU_SERVER_URI_DATABASE_H
-#define GICM_NABU_SERVER_URI_DATABASE_H
+#pragma once
 
 
 #include <mfcgi/handler.h>
-#include <nabu/database.h>
-#include <nabu/filenamer.h>
 
 #include "database_map.h"
 #include "database_handler.h"
@@ -367,5 +364,3 @@ public:
 };
 
 }
-
-#endif
