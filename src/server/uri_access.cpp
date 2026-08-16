@@ -6,6 +6,7 @@
 //
 
 #include <mfcgi/exception.h>
+#include <mfcgi/header.h>
 #include <mcor/strutil.h>
 #include <mcor/json_time.h>
 

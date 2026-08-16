@@ -5,17 +5,13 @@
 // https://www.opensource.org/licenses/MIT
 //
 
-#ifndef GICM_FCGI_REQUEST_H
-#define GICM_FCGI_REQUEST_H
+#pragma once
 
-#include <map>
-#include <set>
 #include <string>
 
 #include <fcgiapp.h>
 
 #include <mcor/istring_map.h>
-#include <mcor/mfile.h>
 #include <mcor/mthread.h>
 
 #include "stream.h"
@@ -79,5 +75,3 @@ protected:
 
 
 }
-
-#endif

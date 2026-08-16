@@ -5,8 +5,8 @@
 // https://www.opensource.org/licenses/MIT
 
 #include <mfcgi/exception.h>
+#include <mfcgi/header.h>
 
-#include <mcor/strutil.h>
 #include <nabu/tag.h>
 
 #include "uri_tag.h"

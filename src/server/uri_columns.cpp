@@ -6,6 +6,7 @@
 //
 
 #include <mfcgi/exception.h>
+#include <mfcgi/header.h>
 #include <nabu/branch.h>
 
 #include "uri_columns.h"

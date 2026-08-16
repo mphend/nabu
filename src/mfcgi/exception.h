@@ -5,8 +5,7 @@
 // https://www.opensource.org/licenses/MIT
 //
 
-#ifndef MFCGI_EXCEPTION_INCLUDED
-#define MFCGI_EXCEPTION_INCLUDED
+#pragma once
 
 #include <mcor/mexception.h>
 
@@ -32,5 +31,3 @@ protected:
     
     
 }
-
-#endif

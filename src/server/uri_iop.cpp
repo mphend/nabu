@@ -8,6 +8,7 @@
 
 #include <mcor/binary.h>
 #include <mfcgi/exception.h>
+#include <mfcgi/header.h>
 #include <mcor/strutil.h>
 
 #include <nabu/branch_imp.h>

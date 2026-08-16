@@ -7,9 +7,9 @@
 #include <cstring>
 
 #include <mcor/binary.h>
-#include <mfcgi/exception.h>
-#include <mcor/strutil.h>
 #include <mcor/json_time.h>
+#include <mfcgi/exception.h>
+#include <mfcgi/header.h>
 
 #include <nabu/branch_imp.h>
 

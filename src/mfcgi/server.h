@@ -3,9 +3,7 @@
 // Free use is permitted under the guidelines and in accordance with the most current
 // version of the MIT License.
 // https://www.opensource.org/licenses/MIT
-//
-#ifndef GICM_FCGI_SERVER_H
-#define GICM_FCGI_SERVER_H
+#pragma once
 
 #include <map>
 #include <memory>
@@ -13,7 +11,6 @@
 
 #include <fcgiapp.h>
 
-#include <mcor/mfile.h>
 #include <mcor/mthread.h>
 
 #include "handler.h"
@@ -83,5 +80,3 @@ private:
 };
 
 }
-
-#endif

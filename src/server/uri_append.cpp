@@ -7,6 +7,7 @@
 
 
 #include <mfcgi/exception.h>
+#include <mfcgi/header.h>
 
 #include "uri_append.h"
 

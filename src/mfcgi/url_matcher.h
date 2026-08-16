@@ -4,18 +4,12 @@
 // version of the MIT License.
 // https://www.opensource.org/licenses/MIT
 //
-#ifndef GICM_FCGI_URL_MATCHER_H
-#define GICM_FCGI_URL_MATCHER_H
+#pragma once
 
-#include <map>
 #include <set>
 #include <string>
 
 #include <mcor/field_matcher.h>
-#include <mcor/mfile.h>
-#include <mcor/mthread.h>
-
-#include "stream.h"
 
 namespace fcgi {
 
@@ -77,8 +71,5 @@ protected:
     std::set<std::string> mMethods;
 };
 
-
-
 }
 
-#endif

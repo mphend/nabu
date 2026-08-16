@@ -5,7 +5,6 @@
 // https://www.opensource.org/licenses/MIT
 //
 
-#include <errno.h>
 #include <sstream>
 #include <stdio.h>
 
@@ -13,6 +12,7 @@
 #include <mcor/mexception.h>
 
 #include "exception.h"
+#include "header.h"
 #include "request.h"
 #include "server.h"
 

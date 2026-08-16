@@ -8,6 +8,7 @@
 
 #include <mcor/url.h>
 #include <mfcgi/exception.h>
+#include <mfcgi/header.h>
 
 #include <nabu_client/database.h>
 

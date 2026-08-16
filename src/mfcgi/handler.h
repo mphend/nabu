@@ -3,20 +3,16 @@
 //
 //
 //
-#ifndef GICM_FCGI_HANDLER_H
-#define GICM_FCGI_HANDLER_H
+#pragma once
 
 #include <map>
 #include <string>
 
 #include <fcgiapp.h>
 
-#include <mcor/mfile.h>
-#include <mcor/mthread.h>
 #include <mcor/mtime.h>
 #include <mcor/timerange.h>
 
-#include "header.h"
 #include "request.h"
 #include "url_matcher.h"
 
@@ -110,5 +106,3 @@ protected:
 
 
 }
-
-#endif

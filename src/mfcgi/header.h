@@ -5,8 +5,7 @@
 // https://www.opensource.org/licenses/MIT
 //
 
-#ifndef GICM_FCGI_HEADER_H
-#define GICM_FCGI_HEADER_H
+#pragma once
 
 #include <map>
 #include <string>
@@ -14,7 +13,6 @@
 #include <fcgiapp.h>
 
 #include <mcor/mfile.h>
-#include <mcor/mthread.h>
 
 #include "request.h"
 
@@ -53,5 +51,3 @@ protected:
 
 
 }
-
-#endif

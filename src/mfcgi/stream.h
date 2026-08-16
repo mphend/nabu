@@ -5,16 +5,14 @@
 // https://www.opensource.org/licenses/MIT
 //
 
-#ifndef GICM_FCGI_STREAM_H
-#define GICM_FCGI_STREAM_H
+#pragma once
 
+#include <json/value.h>
 #include <string>
 
 #include <fcgiapp.h>
 
-#include <json/value.h>
 #include <mcor/mfile.h>
-#include <mcor/mthread.h>
 
 
 namespace fcgi {
@@ -72,5 +70,3 @@ private:
 
 
 }
-
-#endif

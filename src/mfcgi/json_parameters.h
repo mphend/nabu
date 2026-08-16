@@ -4,8 +4,7 @@
 //
 //
 //
-#ifndef GICM_FCGI_JSON_PARAMETERS_H
-#define GICM_FCGI_JSON_PARAMETERS_H
+#pragma once
 
 #include <string>
 
@@ -62,5 +61,3 @@ protected:
 
 
 }
-
-#endif
