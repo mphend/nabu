@@ -16,36 +16,33 @@
 
 namespace cor {
 
-IStringMap::~IStringMap()
-{}
 
-void
-IStringMap::InsertString(const std::string& key, const std::string& value)
-{
+IStringMap::~IStringMap() {
+}
+
+
+void IStringMap::insertString(const std::string &key, const std::string &value) {
     // to make this case-insensitive, always use upper case for implementation
     (*this)[cor::ToUpper(key)] = value;
 }
 
-void
-IStringMap::InsertInt(const std::string& key, int& value)
-{
+
+void IStringMap::insertInt(const std::string &key, int &value) {
     std::ostringstream oss;
     oss << value;
-    InsertString(key, oss.str());
+    insertString(key, oss.str());
 }
 
-void
-IStringMap::InsertDouble(const std::string& key, double& value)
-{
+
+void IStringMap::insertDouble(const std::string &key, double &value) {
     std::ostringstream oss;
     oss << value;
-    InsertString(key, oss.str());
+    insertString(key, oss.str());
 }
 
-int
-IStringMap::ReadInt(const std::string& key) const
-{
-    std::istringstream iss(ReadString(key));
+
+int IStringMap::readInt(const std::string &key) const {
+    std::istringstream iss(readString(key));
     int r;
     iss >> r;
     if (iss.fail())
@@ -53,10 +50,9 @@ IStringMap::ReadInt(const std::string& key) const
     return r;
 }
 
-double
-IStringMap::ReadDouble(const std::string& key) const
-{
-    std::istringstream iss(ReadString(key));
+
+double IStringMap::readDouble(const std::string &key) const {
+    std::istringstream iss(readString(key));
     double r;
     iss >> r;
     if (iss.fail())
@@ -64,9 +60,8 @@ IStringMap::ReadDouble(const std::string& key) const
     return r;
 }
 
-std::string
-IStringMap::ReadString(const std::string& key) const
-{
+
+std::string IStringMap::readString(const std::string &key) const {
     // case-insensitive lookup
     std::string lookup = cor::ToUpper(key);
 
@@ -77,14 +72,12 @@ IStringMap::ReadString(const std::string& key) const
     return i->second;
 }
 
-std::string
-IStringMap::Print() const
-{
+
+std::string IStringMap::print() const {
     std::string r;
 
     const_iterator i = begin();
-    for (; i != end(); i++)
-    {
+    for (; i != end(); i++) {
         char buffer[i->first.size() + i->second.size() + 30]; // one line
         snprintf(buffer, sizeof(buffer), "%20s = %s\n", i->first.c_str(), i->second.c_str());
         r += buffer;

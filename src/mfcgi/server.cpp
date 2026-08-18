@@ -146,13 +146,13 @@ Server::WorkerThread::ThreadFunction()
 
                 const Environment& e = request.GetEnvironment();
                 //printf("Environment:\n%s\n", e.Print().c_str());
-                std::string match = e.ReadString("SCRIPT_NAME");
+                std::string match = e.readString("SCRIPT_NAME");
                 // remove leading/trailing slashes and spaces
                 match = cor::Trim(match, " /");
-                std::string method = e.ReadString("REQUEST_METHOD");
+                std::string method = e.readString("REQUEST_METHOD");
 
                 ParameterMap parameters;
-                std::string ps = e.ReadString("REQUEST_URI");
+                std::string ps = e.readString("REQUEST_URI");
                 ParseParametersFromURL(ps, parameters);
 
                 HandlerMap::iterator hmci = mServer.mHandlers.begin();

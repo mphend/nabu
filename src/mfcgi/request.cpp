@@ -21,10 +21,10 @@ namespace fcgi {
 
 
 int
-Environment::ReadInt(const std::string& key) const
+Environment::readInt(const std::string& key) const
 {
     try {
-        return IStringMap::ReadInt(key);
+        return IStringMap::readInt(key);
     }
     catch (const cor::Exception& err)
     {
@@ -33,10 +33,10 @@ Environment::ReadInt(const std::string& key) const
 }
 
 std::string
-Environment::ReadString(const std::string& key) const
+Environment::readString(const std::string& key) const
 {
     try {
-        return IStringMap::ReadString(key);
+        return IStringMap::readString(key);
     }
     catch (const cor::Exception& err)
     {
@@ -147,7 +147,7 @@ Request::ParseEnvironment()
             throw cor::Exception("Format error in environment line '%s': no '='", line.c_str());
         std::string key = line.substr(0, equals);
         std::string value = line.substr(equals + 1);
-        mEnvironment.InsertString(key, value);
+        mEnvironment.insertString(key, value);
     }
 }
 

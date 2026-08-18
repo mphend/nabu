@@ -96,7 +96,7 @@ HeaderMap::Parse(const std::string& headers)
         std::string value = line.substr(colon + 1);
         value = cor::Trim(value);
 
-        InsertString(key, value);
+        insertString(key, value);
     }
 }
 

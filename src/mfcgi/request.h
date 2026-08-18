@@ -27,8 +27,8 @@ class Environment : public cor::IStringMap
 {
 public:
     // overloaded to throw 400 error on miss
-    int ReadInt(const std::string& key) const;
-    std::string ReadString(const std::string& key) const;
+    int readInt(const std::string& key) const;
+    std::string readString(const std::string& key) const;
 };
 
 

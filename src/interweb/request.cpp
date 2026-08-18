@@ -437,7 +437,7 @@ Request::Print() const
 {
     std::string s;
     s += "Headers:\n";
-    s += mHeaders.Print();
+    s += mHeaders.print();
     s += "Payload (" + GetContentTypeString(mType) + "):\n";
     if (mType == eJson)
     {
@@ -637,8 +637,8 @@ Request::Transmit(const cor::Url& url,
 
     //headers.InsertString("Accept", type);
     if (mBinary)
-        mHeaders.InsertString("Content-Type", GetContentTypeString(mType));
-    mHeaders.InsertString("Charsets", "utf-8");
+        mHeaders.insertString("Content-Type", GetContentTypeString(mType));
+    mHeaders.insertString("Charsets", "utf-8");
     // Internet says do not set "content-length" manually, as this goes around
     // the intended API. CURL will add "transfer-encoding" because it does not
     // think the length is known, but having both is illegal.
@@ -771,7 +771,7 @@ Request::Transmit(const cor::Url& url,
         if (r->Code() != 204) // "NO CONTENTS", i.e., "Content-Type" will not exist
         {
         try {
-                r->SetType(r->mHeaders.ReadString("Content-Type"));
+                r->SetType(r->mHeaders.readString("Content-Type"));
             }
             catch (const cor::Exception& err)
             {
