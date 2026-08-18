@@ -44,12 +44,12 @@ Coordinate::Print() const
     if (empty())
         return "";
     if (size() == 1)
-        return front().PrintFractional();
+        return front().printFractional();
 
     std::string s = "< ";
     for (size_t i = 0; i < size() - 1; i++)
-        s += operator[](i).PrintFractional() + ", ";
-    s += back().Print() + " >";
+        s += operator[](i).printFractional() + ", ";
+    s += back().print() + " >";
 
     return s;
 }
@@ -60,12 +60,12 @@ Coordinate::PrintHex() const
     if (empty())
         return "";
     if (size() == 1)
-        return front().PrintFractionalHex();
+        return front().printFractionalHex();
 
     std::string s = "< ";
     for (size_t i = 0; i < size() - 1; i++)
-        s += operator[](i).PrintFractionalHex() + ", ";
-    s += back().Print() + " >";
+        s += operator[](i).printFractionalHex() + ", ";
+    s += back().print() + " >";
 
     return s;
 }

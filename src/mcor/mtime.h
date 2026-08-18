@@ -90,7 +90,7 @@ public:
 
     double ToDouble() const;
 
-    struct timespec ToTimeSpec() const { return mBigTime.ToTimeSpec(); }
+    struct timespec ToTimeSpec() const { return mBigTime.toTimeSpec(); }
     BigTime ToBigTime() const { return mBigTime; }
 
     Time& operator +=(const cor::Time& other);

@@ -174,14 +174,14 @@ Record::FromJson(const Json::Value &v)
 double
 Record::ToDouble() const
 {
-    return cor::UnpackDouble(mData->data());
+    return cor::unpackDouble(mData->data());
 }
 
 void
 Record::FromDouble(const double &d)
 {
     mData->resize(sizeof(double));
-    cor::PackDouble(mData->data(), d);
+    cor::packDouble(mData->data(), d);
 }
 
 bool

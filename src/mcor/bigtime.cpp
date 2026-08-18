@@ -22,12 +22,12 @@
 BigTime::BigTime() : mSeconds(0), mAttoSeconds(0)
 {}
 
-BigTime::BigTime(int64_t seconds, int64_t attoSeconds, bool normalize) :
+BigTime::BigTime(int64_t seconds, int64_t attoSeconds, bool normalizeNow) :
     mSeconds(seconds),
     mAttoSeconds(attoSeconds)
 {
-    if (normalize)
-        Normalize();
+    if (normalizeNow)
+        normalize();
 }
 
 BigTime::BigTime(double d)
@@ -35,21 +35,19 @@ BigTime::BigTime(double d)
     mSeconds = (int64_t)d;
     mAttoSeconds = (d - (int64_t)(d)) * ASEC_PER_SEC;
 
-    Normalize();
+    normalize();
 }
 
-BigTime&
-BigTime::operator +=(BigTime other)
+BigTime& BigTime::operator +=(BigTime other)
 {
-    other.Normalize();
+    other.normalize();
     *this = *this + other;
     return *this;
 }
 
-BigTime&
-BigTime::operator -=(BigTime other)
+BigTime& BigTime::operator -=(BigTime other)
 {
-    other.Normalize();
+    other.normalize();
     *this = *this - other;
     return *this;
 }
@@ -59,15 +57,13 @@ BigTime::operator double() const
     return ((double)(mSeconds) + ((double)(mAttoSeconds) / ASEC_PER_SEC));
 }
 
-void
-BigTime::FromTimeSpec(const struct timespec &ts)
+void BigTime::fromTimeSpec(const struct timespec &ts)
 {
     mSeconds = ts.tv_sec;
     mAttoSeconds = ts.tv_nsec * ATTOSECONDS_PER_NANOSECOND;
 }
 
-struct timespec
-BigTime::ToTimeSpec() const
+timespec BigTime::toTimeSpec() const
 {
     struct timespec r;
     r.tv_sec = mSeconds;
@@ -75,22 +71,19 @@ BigTime::ToTimeSpec() const
     return r;
 }
 
-BigTime
-BigTime::MaxPositive()
+BigTime BigTime::maxPositive()
 {
     const int64_t v = ~0x8000000000000000;
     return BigTime(v, v);
 }
 
-BigTime
-BigTime::MaxNegative()
+BigTime BigTime::maxNegative()
 {
     const int64_t v = 0x8000000000000000;
     return BigTime(v, v);
 }
 
-void
-BigTime::Normalize()
+void BigTime::normalize()
 {
     while (mAttoSeconds >= ASEC_PER_SEC)
     {
@@ -113,8 +106,7 @@ BigTime::Normalize()
     }
 }
 
-std::string
-BigTime::PrintFractional() const
+std::string BigTime::printFractional() const
 {
     char buffer[120];
     // print integer part
@@ -143,8 +135,7 @@ BigTime::PrintFractional() const
     return buffer;
 }
 
-std::string
-BigTime::PrintFractionalHex() const
+std::string BigTime::printFractionalHex() const
 {
     char buffer[120];
     // print integer part
@@ -154,8 +145,7 @@ BigTime::PrintFractionalHex() const
     return buffer;
 }
 
-std::string
-BigTime::PrintUnifiedHex() const
+std::string BigTime::printUnifiedHex() const
 {
     char buffer[120];
     // print integer part
@@ -164,24 +154,21 @@ BigTime::PrintUnifiedHex() const
     return buffer;
 }
 
-std::string
-BigTime::Print() const
+std::string BigTime::print() const
 {
     char buffer[120];
     snprintf(buffer, sizeof(buffer), "%ld sec, %ld asec", mSeconds, mAttoSeconds);
     return buffer;
 }
 
-std::string
-BigTime::HexDump() const
+std::string BigTime::hexDump() const
 {
     char buffer[120];
     snprintf(buffer, sizeof(buffer), "0x%lx sec, 0x%lx asec", mSeconds, mAttoSeconds);
     return buffer;
 }
 
-void
-BigTime::FromUnifiedHex(const std::string& hex)
+void BigTime::fromUnifiedHex(const std::string& hex)
 {
     if (hex.size() != 32)
         throw cor::Exception("BigTime::FromUnifiedHex() -- argument is not valid");
@@ -191,32 +178,32 @@ BigTime::FromUnifiedHex(const std::string& hex)
 
 BigTime operator+(BigTime ts1, BigTime ts2)
 {
-	ts1.Normalize();
-	ts2.Normalize();
+	ts1.normalize();
+	ts2.normalize();
 	
 	ts1.mSeconds += ts2.mSeconds;
 	ts1.mAttoSeconds += ts2.mAttoSeconds;
 	
-	ts1.Normalize();
+	ts1.normalize();
     return ts1;
 }
 
 BigTime operator-(BigTime ts1, BigTime ts2)
 {
-	ts1.Normalize();
-	ts2.Normalize();
+	ts1.normalize();
+	ts2.normalize();
 	
 	ts1.mSeconds -= ts2.mSeconds;
 	ts1.mAttoSeconds -= ts2.mAttoSeconds;
 	
-	ts1.Normalize();
+	ts1.normalize();
     return ts1;
 }
 
 bool operator==(BigTime ts1, BigTime ts2)
 {
-	ts1.Normalize();
-	ts2.Normalize();
+	ts1.normalize();
+	ts2.normalize();
 	
 	return (ts1.mSeconds == ts2.mSeconds &&
             ts1.mAttoSeconds == ts2.mAttoSeconds);
@@ -224,8 +211,8 @@ bool operator==(BigTime ts1, BigTime ts2)
 
 bool operator>(BigTime ts1, BigTime ts2)
 {
-	ts1.Normalize();
-	ts2.Normalize();
+	ts1.normalize();
+	ts2.normalize();
 	
 	return (ts1.mSeconds > ts2.mSeconds ||
            (ts1.mSeconds == ts2.mSeconds && 
@@ -234,8 +221,8 @@ bool operator>(BigTime ts1, BigTime ts2)
 
 bool operator>=(BigTime ts1, BigTime ts2)
 {
-	ts1.Normalize();
-	ts2.Normalize();
+	ts1.normalize();
+	ts2.normalize();
 	
 	return (ts1.mSeconds > ts2.mSeconds ||
            (ts1.mSeconds == ts2.mSeconds &&
@@ -244,8 +231,8 @@ bool operator>=(BigTime ts1, BigTime ts2)
 
 bool operator<(BigTime ts1, BigTime ts2)
 {
-	ts1.Normalize();
-	ts2.Normalize();
+	ts1.normalize();
+	ts2.normalize();
 	
 	return (ts1.mSeconds < ts2.mSeconds ||
            (ts1.mSeconds == ts2.mSeconds &&
@@ -254,8 +241,8 @@ bool operator<(BigTime ts1, BigTime ts2)
 
 bool operator<=(BigTime ts1, BigTime ts2)
 {
-	ts1.Normalize();
-	ts2.Normalize();
+	ts1.normalize();
+	ts2.normalize();
 	
 	return (ts1.mSeconds < ts2.mSeconds ||
            (ts1.mSeconds == ts2.mSeconds && 

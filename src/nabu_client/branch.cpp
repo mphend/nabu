@@ -77,12 +77,12 @@ Branch::Append(const MetaKey& column, const RecordVector& data)
         body->resize(4 + (20 * data.size()) + data.TotalSize());
         unsigned char* d = body->data();
 
-        cor::Pack32(&d, data.size());
+        cor::pack32(&d, data.size());
         for (size_t i = 0; i < data.size(); i++)
         {
-            cor::Pack64(&d, data[i].GetTime().SecondPortion());
-            cor::Pack64(&d, data[i].GetTime().AttoSecondPortion());
-            cor::Pack32(&d, data[i].mData->size());
+            cor::pack64(&d, data[i].GetTime().SecondPortion());
+            cor::pack64(&d, data[i].GetTime().AttoSecondPortion());
+            cor::pack32(&d, data[i].mData->size());
             std::vector<unsigned char>& v = *(data[i].mData);
             for (size_t j = 0; j < v.size(); j++, d++)
                 *d = v[j];

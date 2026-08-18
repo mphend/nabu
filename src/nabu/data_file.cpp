@@ -136,7 +136,7 @@ DataFile::ReadHeaderOnly(cor::File& file, void* md5CtxPtr)
     n = file.Read((char*)buffer, 2);
     if ((n != 2))
         throw cor::Exception("EOF encountered reading VERSION");
-    unsigned int version = cor::Unpack16(buffer);
+    unsigned int version = cor::unpack16(buffer);
     if (version > currentVersion)
         throw cor::Exception("Unsupported data file version %d", version);
 
@@ -154,11 +154,11 @@ DataFile::ReadHeaderOnly(cor::File& file, void* md5CtxPtr)
             if (n != 32)
                 throw cor::Exception("EOF encountered reading time range");
 
-            int64_t sec = cor::Unpack64(buffer);
-            int64_t fsec = cor::Unpack64(buffer + 8);
+            int64_t sec = cor::unpack64(buffer);
+            int64_t fsec = cor::unpack64(buffer + 8);
             mTimeRange.First() = cor::Time(sec, fsec);
-            sec = cor::Unpack64(buffer + 16);
-            fsec = cor::Unpack64(buffer + 24);
+            sec = cor::unpack64(buffer + 16);
+            fsec = cor::unpack64(buffer + 24);
             mTimeRange.Final() = cor::Time(sec, fsec);
 
             //printf("mTimeRange = %s\n", mTimeRange.Print().c_str());
@@ -171,11 +171,11 @@ DataFile::ReadHeaderOnly(cor::File& file, void* md5CtxPtr)
             if (n != 16)
                 throw cor::Exception("EOF encountered reading time range");
 
-            uint32_t sec = cor::Unpack32(buffer);
-            uint32_t nsec = cor::Unpack32(buffer + 4);
+            uint32_t sec = cor::unpack32(buffer);
+            uint32_t nsec = cor::unpack32(buffer + 4);
             mTimeRange.First() = cor::Time(sec, nsec);
-            sec = cor::Unpack32(buffer + 8);
-            nsec = cor::Unpack32(buffer + 12);
+            sec = cor::unpack32(buffer + 8);
+            nsec = cor::unpack32(buffer + 12);
             mTimeRange.Final() = cor::Time(sec, nsec);
 
             MD5_Update(md5Ctx, buffer, 16);
@@ -185,7 +185,7 @@ DataFile::ReadHeaderOnly(cor::File& file, void* md5CtxPtr)
     n = file.Read((char*)buffer, 4);
     if (n != 4)
         throw cor::Exception("EOF encountered reading NUM RECORDS");
-    size_t numRecords = cor::Unpack32(buffer);
+    size_t numRecords = cor::unpack32(buffer);
     //printf("numRecords = %ld\n", numRecords);
     MD5_Update(md5Ctx, buffer, 4);
 
@@ -195,8 +195,8 @@ DataFile::ReadHeaderOnly(cor::File& file, void* md5CtxPtr)
         n = file.Read((char*)buffer, 6);
         if (n != 6)
             throw cor::Exception("EOF encountered reading compression information");
-        mCompressionType = (CompressionType)cor::Unpack16(buffer);
-        mUncompressedSize = cor::Unpack32(buffer + 2);
+        mCompressionType = (CompressionType)cor::unpack16(buffer);
+        mUncompressedSize = cor::unpack32(buffer + 2);
         //printf("compression = %d, uncompressed size = %ld\n", (int)mCompressionType, mUncompressedSize);
         MD5_Update(md5Ctx, buffer, 6);
     }
@@ -623,29 +623,29 @@ DataFile::ReadCompressedRecords(cor::File &file,
                             else
                             {
                                 BigTime bt1;
-                                bt1.mSeconds = cor::Unpack64(&headerPtr);
-                                bt1.mAttoSeconds = cor::Unpack64(&headerPtr);
+                                bt1.mSeconds = cor::unpack64(&headerPtr);
+                                bt1.mAttoSeconds = cor::unpack64(&headerPtr);
                                 BigTime bt2;
-                                bt2.mSeconds = cor::Unpack64(&headerPtr);
-                                bt2.mAttoSeconds = cor::Unpack64(&headerPtr);
+                                bt2.mSeconds = cor::unpack64(&headerPtr);
+                                bt2.mAttoSeconds = cor::unpack64(&headerPtr);
 
                                 record.SetTimeRange(cor::TimeRange(bt1, bt2));
                             }
 
                             if (mFormatVersion > 3)
                             {
-                                cor::Unpack32(&headerPtr); // This was previously demarcation. Keeping it here for consistency with write code  documentation.
+                                cor::unpack32(&headerPtr); // This was previously demarcation. Keeping it here for consistency with write code  documentation.
                                 //printf("Read demarcation %d\n", record.mDemarcation);
                             }
 
                             /*if ((mVersion > 3) || columnInfo.mSearchable)
                             {
-                                jsonSize = cor::Unpack32(&headerPtr);
+                                jsonSize = cor::unpack32(&headerPtr);
                                 //printf("Read jsonSize %ld\n", jsonSize);
                             }*/
-                            jsonSize = cor::Unpack32(&headerPtr);
+                            jsonSize = cor::unpack32(&headerPtr);
 
-                            size_t recordSize = cor::Unpack32(&headerPtr);
+                            size_t recordSize = cor::unpack32(&headerPtr);
                             MD5_Update(&md5Ctx, headerBuffer, recordHeaderSize);
 
                             // SANITY
@@ -781,8 +781,8 @@ DataFile::ReadUncompressedRecords(cor::File& file,
                 throw cor::Exception("EOF encountered reading timestamp in record %d", i);
             
             struct timespec ts;
-            ts.tv_sec = cor::Unpack32(buffer);
-            ts.tv_nsec = cor::Unpack32(buffer + 4);
+            ts.tv_sec = cor::unpack32(buffer);
+            ts.tv_nsec = cor::unpack32(buffer + 4);
             begin = ts;
             MD5_Update(&md5Ctx, buffer, 8);
         }
@@ -793,8 +793,8 @@ DataFile::ReadUncompressedRecords(cor::File& file,
                 throw cor::Exception("EOF encountered reading timestamp in record %d", i);
             
             BigTime bt;
-            bt.mSeconds = cor::Unpack64(buffer);
-            bt.mAttoSeconds = cor::Unpack64(buffer + 8);
+            bt.mSeconds = cor::unpack64(buffer);
+            bt.mAttoSeconds = cor::unpack64(buffer + 8);
             MD5_Update(&md5Ctx, buffer, 16);
             begin = cor::Time(bt);
         }
@@ -816,8 +816,8 @@ DataFile::ReadUncompressedRecords(cor::File& file,
                     throw cor::Exception("EOF encountered reading timestamp in record %d", i);
                 
                 struct timespec endTs;
-                endTs.tv_sec = cor::Unpack32(buffer);
-                endTs.tv_nsec = cor::Unpack32(buffer + 4);
+                endTs.tv_sec = cor::unpack32(buffer);
+                endTs.tv_nsec = cor::unpack32(buffer + 4);
                 end = endTs;
                 MD5_Update(&md5Ctx, buffer, 8);*/
             }
@@ -828,8 +828,8 @@ DataFile::ReadUncompressedRecords(cor::File& file,
                     throw cor::Exception("EOF encountered reading timestamp in record %d", i);
                 
                 BigTime bt;
-                bt.mSeconds = cor::Unpack64(buffer);
-                bt.mAttoSeconds = cor::Unpack64(buffer + 8);
+                bt.mSeconds = cor::unpack64(buffer);
+                bt.mAttoSeconds = cor::unpack64(buffer + 8);
                 end = bt;
                 MD5_Update(&md5Ctx, buffer, 16);
                 //printf("end = %s\n", end.Print().c_str());
@@ -860,7 +860,7 @@ DataFile::ReadUncompressedRecords(cor::File& file,
             size_t n = file.Read((char*)buffer, 4);
             if (n != 4)
                 throw cor::Exception("EOF encountered reading JSON size for record %ld", i);
-            jsonSize = cor::Unpack32(buffer);
+            jsonSize = cor::unpack32(buffer);
             MD5_Update(&md5Ctx, buffer, 4);
         }
         DEBUG_LOCAL("DataFile::ReadUncompressed() -- record %ld: jsonSize %ld\n", i, jsonSize);
@@ -869,7 +869,7 @@ DataFile::ReadUncompressedRecords(cor::File& file,
         size_t n = file.Read((char*)buffer, 4);
         if (n != 4)
             throw cor::Exception("EOF encountered reading size for record %ld", i);
-        size_t recordSize = cor::Unpack32(buffer);
+        size_t recordSize = cor::unpack32(buffer);
         MD5_Update(&md5Ctx, buffer, 4);
         DEBUG_LOCAL("DataFile::ReadUncompressed() -- record %ld: recordSize %ld\n", i, recordSize);
 
@@ -998,7 +998,7 @@ DataFile::Write(const RecordVector& records,
             throw cor::Exception("EOF writing magic");
 
         unsigned char buffer[100];
-        cor::Pack16(buffer, currentVersion);
+        cor::pack16(buffer, currentVersion);
         n = file.Write((char*)buffer, 2);
         if ((n != 2))
             throw cor::Exception("EOF writing VERSION");
@@ -1022,16 +1022,16 @@ DataFile::Write(const RecordVector& records,
             tr = cor::TimeRange(records.front().mTimeRange.First(), records.back().mTimeRange.Final());
         }
 
-        cor::Pack64(buffer, tr.First().SecondPortion());
-        cor::Pack64(buffer + 8, tr.First().AttoSecondPortion());
-        cor::Pack64(buffer + 16, tr.Final().SecondPortion());
-        cor::Pack64(buffer + 24, tr.Final().AttoSecondPortion());
+        cor::pack64(buffer, tr.First().SecondPortion());
+        cor::pack64(buffer + 8, tr.First().AttoSecondPortion());
+        cor::pack64(buffer + 16, tr.Final().SecondPortion());
+        cor::pack64(buffer + 24, tr.Final().AttoSecondPortion());
         MD5_Update(&md5Ctx, buffer, 32);
         n = file.Write((char*)buffer, 32);
         if (n != 32)
             throw cor::Exception("EOF writing header timerange");
 
-        cor::Pack32(buffer, records.size());
+        cor::pack32(buffer, records.size());
         n = file.Write((char*)buffer, 4);
         if (n != 4)
             throw cor::Exception("EOF writing NUM RECORDS");
@@ -1040,12 +1040,12 @@ DataFile::Write(const RecordVector& records,
         const size_t recordHeaderSize = RecordHeaderSize(mFormatVersion);
 
         // compression info
-        cor::Pack16(buffer, mCompressionType);
+        cor::pack16(buffer, mCompressionType);
         // total compressed size is:
         //   total data size
         //   recordHeaderSize per record
         mUncompressedSize = records.TotalSize() + (recordHeaderSize * records.size());
-        cor::Pack32(buffer + 2, mUncompressedSize);
+        cor::pack32(buffer + 2, mUncompressedSize);
         n = file.Write((char*)buffer, 6);
         if (n != 6)
             throw cor::Exception("EOF writing compression info");
@@ -1146,11 +1146,11 @@ DataFile::WriteCompressedRecords(cor::File &file,
 
             unsigned char* bufPtr = buffer;
 
-            cor::Pack64(&bufPtr, r.mTimeRange.First().SecondPortion());
-            cor::Pack64(&bufPtr, r.mTimeRange.First().AttoSecondPortion());
-            cor::Pack64(&bufPtr, r.mTimeRange.Final().SecondPortion());
-            cor::Pack64(&bufPtr, r.mTimeRange.Final().AttoSecondPortion());
-            cor::Pack32(&bufPtr, 0xdeadbeef); // previously 'demarcation'
+            cor::pack64(&bufPtr, r.mTimeRange.First().SecondPortion());
+            cor::pack64(&bufPtr, r.mTimeRange.First().AttoSecondPortion());
+            cor::pack64(&bufPtr, r.mTimeRange.Final().SecondPortion());
+            cor::pack64(&bufPtr, r.mTimeRange.Final().AttoSecondPortion());
+            cor::pack32(&bufPtr, 0xdeadbeef); // previously 'demarcation'
             
             std::string js;
             {
@@ -1159,11 +1159,11 @@ DataFile::WriteCompressedRecords(cor::File &file,
                 js = writer.write(r.mDataObject);
 
                 // JSON size
-                cor::Pack32(&bufPtr, js.size());
+                cor::pack32(&bufPtr, js.size());
             }
 
             //printf("Writing data size: %d\n", r.mData->size());
-            cor::Pack32(&bufPtr, r.mData->size());
+            cor::pack32(&bufPtr, r.mData->size());
 
             // write the compressed header
             compressedSize += CompressStreamToFile(file, strm, out, false);
@@ -1219,15 +1219,15 @@ DataFile::WriteUncompressedRecords(cor::File &file,
     {
         const Record& r = direction == eIterateForwards ? records[i] : records[records.size() - 1 - i];
 
-        cor::Pack64(buffer, r.mTimeRange.First().SecondPortion());
-        cor::Pack64(buffer + 8, r.mTimeRange.First().AttoSecondPortion());
-        cor::Pack64(buffer + 16, r.mTimeRange.Final().SecondPortion());
-        cor::Pack64(buffer + 24, r.mTimeRange.Final().AttoSecondPortion());
+        cor::pack64(buffer, r.mTimeRange.First().SecondPortion());
+        cor::pack64(buffer + 8, r.mTimeRange.First().AttoSecondPortion());
+        cor::pack64(buffer + 16, r.mTimeRange.Final().SecondPortion());
+        cor::pack64(buffer + 24, r.mTimeRange.Final().AttoSecondPortion());
         size_t n = file.Write((char*)buffer, 32);
         MD5_Update(&md5Ctx, buffer, 32);
         if (n != 32)
             throw cor::Exception("EOF writing ending timestamp in record %ld", i);
-        cor::Pack32(buffer, 0xdeadbeef); // previously 'demarcation'
+        cor::pack32(buffer, 0xdeadbeef); // previously 'demarcation'
         n = file.Write((char*)buffer, 4);
         if (n != 4)
             throw cor::Exception("EOF writing demarcation type in record %ld", i);
@@ -1240,14 +1240,14 @@ DataFile::WriteUncompressedRecords(cor::File &file,
             js = writer.write(r.mDataObject);
 
             // JSON size
-            cor::Pack32(buffer, js.size());
+            cor::pack32(buffer, js.size());
             size_t n = file.Write((char*)buffer, 4);
             if (n != 4)
                 throw cor::Exception("EOF writing searchable JSON size for record %ld", i);
             MD5_Update(&md5Ctx, buffer, 4);
         }
 
-        cor::Pack32(buffer, r.mData->size());
+        cor::pack32(buffer, r.mData->size());
         n = file.Write((char*)buffer, 4);
         if (n != 4)
             throw cor::Exception("EOF writing size for record %ld", i);

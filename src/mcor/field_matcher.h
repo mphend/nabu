@@ -24,7 +24,7 @@ namespace cor
 class KeyedFieldMap : public std::map<std::string, std::string>
 {
 public:
-    void Print() const;
+    void print() const;
 
     // lower-case compare, provide a better error message,
     // and make sure exception type is cor::Exception
@@ -78,10 +78,10 @@ public:
     }
     virtual ~ComponentVector() {}
 
-    void SetByLiteral(const std::string& literal, const char delimiter = '/');
+    void setByLiteral(const std::string& literal, const char delimiter = '/');
 
     // this is not formal, just a debug string
-    std::string GetLiteral() const;
+    std::string getLiteral() const;
 };
 
 class FieldMatcher
@@ -92,13 +92,13 @@ public:
                  const ComponentMap& keyedComponents);
     virtual ~FieldMatcher();
 
-    void SetComponents(const ComponentMap& staticComponents,
+    void setComponents(const ComponentMap& staticComponents,
                        const ComponentMap& keyedComponents);
 
     // if components match this, returns true and fills
     // in any keyed components into 'keyed'
     // otherwise returns false
-    virtual bool Equals(const ComponentVector& components, KeyedFieldMap& keyed) const;
+    virtual bool equals(const ComponentVector& components, KeyedFieldMap& keyed) const;
 
     // used for container key value sorting only
     virtual bool operator<(const FieldMatcher& other) const;

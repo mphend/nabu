@@ -60,7 +60,7 @@ UrlMatcher::Parse(const std::string& url, const std::string& methods)
         }
     }
 
-    mFieldMatcher.SetComponents(staticComponents, keyed);
+    mFieldMatcher.setComponents(staticComponents, keyed);
 
     if (!methods.empty())
     {
@@ -87,7 +87,7 @@ UrlMatcher::Equals(const std::string& url, const std::string& method, fcgi::Keye
     std::vector<std::string> fields;
     cor::Split(url,"/", fields);
 
-    return mFieldMatcher.Equals(fields, keyed);
+    return mFieldMatcher.equals(fields, keyed);
 }
 
 bool

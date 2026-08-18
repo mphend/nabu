@@ -117,7 +117,7 @@ SimpleAPIRead::Process(Request& request,
     dataReturned.resize(totalSize);
 
     // number of records
-    cor::Pack32(reinterpret_cast<unsigned char *>(dataReturned.data()), records.size());
+    cor::pack32(reinterpret_cast<unsigned char *>(dataReturned.data()), records.size());
 
     // the data
     unsigned char* d = (unsigned char*)dataReturned.data() + sizeof(uint32_t);
@@ -125,14 +125,14 @@ SimpleAPIRead::Process(Request& request,
     {
         Record r = records[i];
         const cor::Time& tfirst = r.mTimeRange.First();
-        cor::Pack64(&d, tfirst.SecondPortion());
-        cor::Pack64(&d, tfirst.AttoSecondPortion());
+        cor::pack64(&d, tfirst.SecondPortion());
+        cor::pack64(&d, tfirst.AttoSecondPortion());
         const cor::Time& tfinal = r.mTimeRange.Final();
-        cor::Pack64(&d, tfinal.SecondPortion());
-        cor::Pack64(&d, tfinal.AttoSecondPortion());
+        cor::pack64(&d, tfinal.SecondPortion());
+        cor::pack64(&d, tfinal.AttoSecondPortion());
 
-        cor::Pack32(&d, jsonSerialized[i].size());
-        cor::Pack32(&d, r.mData->size());
+        cor::pack32(&d, jsonSerialized[i].size());
+        cor::pack32(&d, r.mData->size());
 
         memcpy(d, jsonSerialized[i].data(), jsonSerialized[i].size());
         d += jsonSerialized[i].size();
@@ -216,7 +216,7 @@ SimpleAPIReadLatest::Process(Request& request,
     dataReturned.resize(totalSize);
 
     // number of records
-    cor::Pack32(reinterpret_cast<unsigned char *>(dataReturned.data()), records.size());
+    cor::pack32(reinterpret_cast<unsigned char *>(dataReturned.data()), records.size());
 
     // the data
     unsigned char* d = (unsigned char*)dataReturned.data() + sizeof(uint32_t);
@@ -224,14 +224,14 @@ SimpleAPIReadLatest::Process(Request& request,
     {
         Record r = records[i];
         const cor::Time& tfirst = r.mTimeRange.First();
-        cor::Pack64(&d, tfirst.SecondPortion());
-        cor::Pack64(&d, tfirst.AttoSecondPortion());
+        cor::pack64(&d, tfirst.SecondPortion());
+        cor::pack64(&d, tfirst.AttoSecondPortion());
         const cor::Time& tfinal = r.mTimeRange.Final();
-        cor::Pack64(&d, tfinal.SecondPortion());
-        cor::Pack64(&d, tfinal.AttoSecondPortion());
+        cor::pack64(&d, tfinal.SecondPortion());
+        cor::pack64(&d, tfinal.AttoSecondPortion());
 
-        cor::Pack32(&d, jsonSerialized[i].size());
-        cor::Pack32(&d, r.mData->size());
+        cor::pack32(&d, jsonSerialized[i].size());
+        cor::pack32(&d, r.mData->size());
 
         memcpy(d, jsonSerialized[i].data(), jsonSerialized[i].size());
         d += jsonSerialized[i].size();

@@ -26,13 +26,13 @@ struct HashValue
 
     unsigned char mValue[EVP_MAX_MD_SIZE];
 
-    size_t Size() const { return EVP_MAX_MD_SIZE; };
+    size_t size() const { return EVP_MAX_MD_SIZE; };
 
     // hexdump
-    std::string Print() const;
+    std::string print() const;
 
     // set the value to zero
-    void Reset();
+    void reset();
 
     void operator=(const HashValue& other);
 };
@@ -54,20 +54,20 @@ public:
     virtual ~Hash();
 
     // add an 8-bit value to the hash
-    void Add8(uint8_t v);
+    void add8(uint8_t v);
     // add an 16-bit value to the hash
-    void Add16(uint16_t v);
+    void add16(uint16_t v);
     // add an 32-bit value to the hash
-    void Add32(uint32_t v);
+    void add32(uint32_t v);
     // add an 64-bit value to the hash
-    void Add64(uint64_t v);
+    void add64(uint64_t v);
     // add a vector of bytes to the hash
-    void Add(const std::vector<unsigned char>& v);
+    void add(const std::vector<unsigned char>& v);
     // add a string to the hash
-    void Add(const std::string& s);
+    void add(const std::string& s);
 
     // return the hash
-    HashValue Get();
+    HashValue get();
 
 protected:
     bool mClosed;

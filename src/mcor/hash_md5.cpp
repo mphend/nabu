@@ -13,36 +13,38 @@
 
 namespace cor {
 
+
 HashValue::HashValue()
 {
-    Reset();
+    reset();
 }
+
 
 HashValue::HashValue(const HashValue& other)
 {
     memcpy(mValue, other.mValue, sizeof(mValue));
 }
 
-std::string
-HashValue::Print() const
+
+std::string HashValue::print() const
 {
     return cor::ToHex(mValue, MD5_DIGEST_LENGTH);
 }
 
-void
-HashValue::Reset()
+
+void HashValue::reset()
 {
     memset(mValue, 0, MD5_DIGEST_LENGTH);
 }
 
-void
-HashValue::operator=(const HashValue& other)
+
+void HashValue::operator=(const HashValue& other)
 {
     memcpy(mValue, other.mValue, sizeof(mValue));
 }
 
-bool
-operator<(const HashValue& v1, const HashValue& v2)
+
+bool operator<(const HashValue& v1, const HashValue& v2)
 {
     //printf("Operator < %s to %s\n", v1.Print().c_str(), v2.Print().c_str());
     for (size_t i = 0; i < MD5_DIGEST_LENGTH; i++)
@@ -63,8 +65,8 @@ operator<(const HashValue& v1, const HashValue& v2)
     return false;
 }
 
-bool
-operator>(const HashValue& v1, const HashValue& v2)
+
+bool operator>(const HashValue& v1, const HashValue& v2)
 {
     //printf("Operator > %s to %s\n", v1.Print().c_str(), v2.Print().c_str());
     for (size_t i = 0; i < MD5_DIGEST_LENGTH; i++)
@@ -85,8 +87,8 @@ operator>(const HashValue& v1, const HashValue& v2)
     return false;
 }
 
-bool
-operator==(const HashValue& v1, const HashValue& v2)
+
+bool operator==(const HashValue& v1, const HashValue& v2)
 {
     //printf("Comparing %s to %s\n", v1.Print().c_str(), v2.Print().c_str());
     for (size_t i = 0; i < MD5_DIGEST_LENGTH; i++)
@@ -118,55 +120,62 @@ Hash::Hash() : mClosed(false)
     //MD5_Init(&mContext);
 }
 
+
 Hash::~Hash()
 {
     EVP_MD_CTX_destroy(mContext);
 }
 
-void Hash::Add8(uint8_t v)
+
+void Hash::add8(uint8_t v)
 {
     if (mClosed)
         throw cor::Exception("Cannot Add to closed Hash");
     EVP_DigestUpdate(mContext, &v, 1);
 }
 
-void Hash::Add16(uint16_t v)
+
+void Hash::add16(uint16_t v)
 {
     if (mClosed)
         throw cor::Exception("Cannot Add to closed Hash");
     EVP_DigestUpdate(mContext, &v, 2);
 }
 
-void Hash::Add32(uint32_t v)
+
+void Hash::add32(uint32_t v)
 {
     if (mClosed)
         throw cor::Exception("Cannot Add to closed Hash");
     EVP_DigestUpdate(mContext, &v, 4);
 }
 
-void Hash::Add64(uint64_t v)
+
+void Hash::add64(uint64_t v)
 {
     if (mClosed)
         throw cor::Exception("Cannot Add to closed Hash");
     EVP_DigestUpdate(mContext, &v, 8);
 }
 
-void Hash::Add(const std::vector<unsigned char>& v)
+
+void Hash::add(const std::vector<unsigned char>& v)
 {
     if (mClosed)
         throw cor::Exception("Cannot Add to closed Hash");
     EVP_DigestUpdate(mContext, v.data(), v.size());
 }
 
-void Hash::Add(const std::string& s)
+
+void Hash::add(const std::string& s)
 {
     if (mClosed)
         throw cor::Exception("Cannot Add to closed Hash");
     EVP_DigestUpdate(mContext, s.data(), s.size());
 }
 
-HashValue
-Hash::Get()
+
+HashValue Hash::get()
 {
     // DigestFinal may only be called once, and Add may not be called afterward
     if (!mClosed)
@@ -177,5 +186,6 @@ Hash::Get()
     }
     return mValue;
 }
-    
+
+
 }

@@ -86,7 +86,7 @@ IOOperation::Read(const MetaKey& column,
         size_t dSize = response->GetBinaryPtr()->size();
         if (dSize < 4)
             throw cor::Exception("Bad response: size of payload is too small (%ld)", dSize);
-        size_t n = cor::Unpack32(&d);
+        size_t n = cor::unpack32(&d);
 
         records.resize(n);
         dSize -= 4;
@@ -100,15 +100,15 @@ IOOperation::Read(const MetaKey& column,
         {
             if (dSize < headerSize)
                 throw cor::Exception("Bad response: parse error reading record header at record %ld (remaining size %ld)", n, dSize);
-            uint64_t seconds = cor::Unpack64(&d);
-            uint64_t attoseconds = cor::Unpack64(&d);
+            uint64_t seconds = cor::unpack64(&d);
+            uint64_t attoseconds = cor::unpack64(&d);
             records[i].mTimeRange.First() = cor::Time(seconds, attoseconds);
-            seconds = cor::Unpack64(&d);
-            attoseconds = cor::Unpack64(&d);
+            seconds = cor::unpack64(&d);
+            attoseconds = cor::unpack64(&d);
             records[i].mTimeRange.Final() = cor::Time(seconds, attoseconds);
 
-            uint32_t jsonSize = cor::Unpack32(&d);
-            uint32_t recordSize = cor::Unpack32(&d);
+            uint32_t jsonSize = cor::unpack32(&d);
+            uint32_t recordSize = cor::unpack32(&d);
 
             dSize -= headerSize;
 
@@ -263,7 +263,7 @@ IOOperation::Write(const MetaKey& column, const RecordVector& records)
         http::BinaryPtr s(new http::Binary);
         s->resize(4);
 
-        cor::Pack32(s->data(), records.size());
+        cor::pack32(s->data(), records.size());
         // n is the offset of next byte written
         size_t n = 4;
         // 16 bytes for start
@@ -287,12 +287,12 @@ IOOperation::Write(const MetaKey& column, const RecordVector& records)
             s->resize(s->size() + headerSize + jsonString.size() + sz);
 
             unsigned char* c = s->data() + n;
-            cor::Pack64(&c, r.mTimeRange.First().SecondPortion());
-            cor::Pack64(&c, r.mTimeRange.First().AttoSecondPortion());
-            cor::Pack64(&c, r.mTimeRange.Final().SecondPortion());
-            cor::Pack64(&c, r.mTimeRange.Final().AttoSecondPortion());
-            cor::Pack32(&c, jsonString.size());
-            cor::Pack32(&c, r.mData->size());
+            cor::pack64(&c, r.mTimeRange.First().SecondPortion());
+            cor::pack64(&c, r.mTimeRange.First().AttoSecondPortion());
+            cor::pack64(&c, r.mTimeRange.Final().SecondPortion());
+            cor::pack64(&c, r.mTimeRange.Final().AttoSecondPortion());
+            cor::pack32(&c, jsonString.size());
+            cor::pack32(&c, r.mData->size());
             n += headerSize;
 
             // searchable JSON

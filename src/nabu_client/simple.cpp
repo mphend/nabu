@@ -89,7 +89,7 @@ void SimpleRead(const cor::Url& databaseUrl,
         size_t dSize = response->GetBinaryPtr()->size();
         if (dSize < 4)
             throw cor::Exception("Bad response: size of payload is too small (%ld)", dSize);
-        size_t n = cor::Unpack32(&d);
+        size_t n = cor::unpack32(&d);
 
         recordVector.resize(n);
         dSize -= 4;
@@ -103,15 +103,15 @@ void SimpleRead(const cor::Url& databaseUrl,
         {
             if (dSize < headerSize)
                 throw cor::Exception("Bad response: parse error reading record header at record %ld (remaining size %ld)", n, dSize);
-            uint64_t seconds = cor::Unpack64(&d);
-            uint64_t attoseconds = cor::Unpack64(&d);
+            uint64_t seconds = cor::unpack64(&d);
+            uint64_t attoseconds = cor::unpack64(&d);
             recordVector[i].mTimeRange.First() = cor::Time(seconds, attoseconds);
-            seconds = cor::Unpack64(&d);
-            attoseconds = cor::Unpack64(&d);
+            seconds = cor::unpack64(&d);
+            attoseconds = cor::unpack64(&d);
             recordVector[i].mTimeRange.Final() = cor::Time(seconds, attoseconds);
 
-            uint32_t jsonSize = cor::Unpack32(&d);
-            uint32_t recordSize = cor::Unpack32(&d);
+            uint32_t jsonSize = cor::unpack32(&d);
+            uint32_t recordSize = cor::unpack32(&d);
 
             dSize -= headerSize;
 
@@ -177,7 +177,7 @@ void SimpleReadLatest(const cor::Url& databaseUrl,
         size_t dSize = response->GetBinaryPtr()->size();
         if (dSize < 4)
             throw cor::Exception("Bad response: size of payload is too small (%ld)", dSize);
-        size_t n = cor::Unpack32(&d);
+        size_t n = cor::unpack32(&d);
 
         recordVector.resize(n);
         dSize -= 4;
@@ -191,15 +191,15 @@ void SimpleReadLatest(const cor::Url& databaseUrl,
         {
             if (dSize < headerSize)
                 throw cor::Exception("Bad response: parse error reading record header at record %ld (remaining size %ld)", n, dSize);
-            uint64_t seconds = cor::Unpack64(&d);
-            uint64_t attoseconds = cor::Unpack64(&d);
+            uint64_t seconds = cor::unpack64(&d);
+            uint64_t attoseconds = cor::unpack64(&d);
             recordVector[i].mTimeRange.First() = cor::Time(seconds, attoseconds);
-            seconds = cor::Unpack64(&d);
-            attoseconds = cor::Unpack64(&d);
+            seconds = cor::unpack64(&d);
+            attoseconds = cor::unpack64(&d);
             recordVector[i].mTimeRange.Final() = cor::Time(seconds, attoseconds);
 
-            uint32_t jsonSize = cor::Unpack32(&d);
-            uint32_t recordSize = cor::Unpack32(&d);
+            uint32_t jsonSize = cor::unpack32(&d);
+            uint32_t recordSize = cor::unpack32(&d);
 
             dSize -= headerSize;
 

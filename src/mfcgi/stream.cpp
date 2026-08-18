@@ -86,7 +86,7 @@ void
 Stream::Write16(uint16_t v)
 {
     unsigned char buffer[2];
-    cor::Pack16(buffer, v);
+    cor::pack16(buffer, v);
     Write((char*)buffer, 2);
 }
 
@@ -94,7 +94,7 @@ void
 Stream::Write32(uint32_t v)
 {
     unsigned char buffer[4];
-    cor::Pack32(buffer, v);
+    cor::pack32(buffer, v);
     Write((char*)buffer, 4);
 }
 
@@ -102,7 +102,7 @@ void
 Stream::Write64(uint64_t v)
 {
     unsigned char buffer[8];
-    cor::Pack64(buffer, v);
+    cor::pack64(buffer, v);
     Write((char*)buffer, 8);
 }
 
@@ -127,7 +127,7 @@ Stream::Read16()
         throw cor::Exception("Stream::Read16 -- %s\n", GetError().c_str());
     if (n != 2)
         throw Exception(400, "Unexpected EOF");
-    return cor::Unpack16(buffer);
+    return cor::unpack16(buffer);
 }
 
 uint32_t
@@ -141,7 +141,7 @@ Stream::Read32()
     {
         throw Exception(400, "Unexpected EOF");
     }
-    return cor::Unpack32(buffer);
+    return cor::unpack32(buffer);
 }
 
 uint64_t
@@ -153,7 +153,7 @@ Stream::Read64()
         throw cor::Exception("Stream::Read64 -- %s\n", GetError().c_str());
     if (n != 8)
         throw Exception(400, "Unexpected EOF");
-    return cor::Unpack64(buffer);
+    return cor::unpack64(buffer);
 }
 
 void

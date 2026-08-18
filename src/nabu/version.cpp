@@ -28,7 +28,7 @@ uint64_t
 Version::ToNumber() const
 {
     // XXX uuid's are 128 bits (16 bytes), not 64
-    uint64_t r = cor::Unpack64(mUuid.data().data());
+    uint64_t r = cor::unpack64(mUuid.data().data());
     return r;
 }
 
@@ -38,7 +38,7 @@ Version::AsNumber(uint64_t n)
     uuid_t raw;
     memset(raw, 0, 16);
     // XXX 128 bits
-    cor::Pack64(raw, n);
+    cor::pack64(raw, n);
 
     mUuid.set(raw);
 }

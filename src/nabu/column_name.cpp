@@ -130,12 +130,12 @@ ColumnName::Hash() const
 {
     cor::Hash hash;
     for (size_t i = 0; i < Size(); i++)
-        hash.Add(mPath[i]);
+        hash.add(mPath[i]);
 
     BigTime r;
 
-    r.mSeconds = cor::Unpack64(hash.Get().mValue);
-    r.mAttoSeconds = cor::Unpack64(hash.Get().mValue + 8);
+    r.mSeconds = cor::unpack64(hash.get().mValue);
+    r.mAttoSeconds = cor::unpack64(hash.get().mValue + 8);
 
     return r;
 }

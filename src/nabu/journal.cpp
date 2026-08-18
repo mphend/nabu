@@ -220,7 +220,7 @@ JournalImp::ParseFile(const std::string& filename)
         n = file.Read((char*)buffer, 2);
         if ((n != 2))
             throw cor::Exception("EOF encountered reading VERSION");
-        unsigned int version = cor::Unpack16(buffer);
+        unsigned int version = cor::unpack16(buffer);
         if (version != 1)
             throw cor::Exception("Unsupported data file version %d", version);
 
@@ -244,14 +244,14 @@ JournalImp::ParseFile(const std::string& filename)
             if (n != timeStampSize)
                 throw cor::Exception("EOF encountered reading timestamp in record %d", i);
 
-            int64_t sec = cor::Unpack64(buffer);
-            int64_t asec = cor::Unpack64(buffer + 8);
+            int64_t sec = cor::unpack64(buffer);
+            int64_t asec = cor::unpack64(buffer + 8);
             MD5_Update(&md5Ctx, buffer, timeStampSize);
 
             n = file.Read((char*)buffer, 4);
             if (n != 4)
                 throw cor::Exception("EOF encountered reading size for record %d", i);
-            size_t recordSize = cor::Unpack32(buffer);
+            size_t recordSize = cor::unpack32(buffer);
             MD5_Update(&md5Ctx, buffer, 4);
 
             Record record;
@@ -363,7 +363,7 @@ JournalImp::WriteHeader(cor::File& file)
         throw cor::Exception("EOF writing magic");
 
     unsigned char buffer[20];
-    cor::Pack16(buffer, 1);
+    cor::pack16(buffer, 1);
     n = file.Write((char*)buffer, 2);
     if ((n != 2))
         throw cor::Exception("EOF writing VERSION");
@@ -376,14 +376,14 @@ JournalImp::WriteRecord(cor::File &file, Record r)
     MD5_Init(&md5Ctx);
 
     unsigned char buffer[20];
-    cor::Pack64(buffer, r.GetTime().SecondPortion());
-    cor::Pack64(buffer + 8, r.GetTime().AttoSecondPortion());
+    cor::pack64(buffer, r.GetTime().SecondPortion());
+    cor::pack64(buffer + 8, r.GetTime().AttoSecondPortion());
     size_t n = file.Write((char*)buffer, 8);
     if (n != 8)
         throw cor::Exception("EOF writing timestamp in record");
     MD5_Update(&md5Ctx, buffer, 8);
 
-    cor::Pack32(buffer, r.mData->size());
+    cor::pack32(buffer, r.mData->size());
     n = file.Write((char*)buffer, 4);
     if (n != 4)
         throw cor::Exception("EOF writing size for record");

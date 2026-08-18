@@ -29,7 +29,7 @@ Time::Time(Initialize init) : mState(eStateInvalid)
     {
         struct timespec ts;
         clock_gettime(CLOCK_REALTIME, &ts);
-        mBigTime.FromTimeSpec(ts);
+        mBigTime.fromTimeSpec(ts);
         mState = eStateOrdinary;
     } else
     {
@@ -46,20 +46,20 @@ Time::Time(const time_t &t)
 
 Time::Time(const timespec &t)
 {
-        mBigTime.FromTimeSpec(t);
+        mBigTime.fromTimeSpec(t);
         mState = eStateOrdinary;
 }
 
 Time::Time(const BigTime& t)
 {
     mBigTime = t;
-    if (mBigTime == BigTime::MaxPositive())
+    if (mBigTime == BigTime::maxPositive())
         mState = eStatePositiveInf;
-    else if (mBigTime == BigTime::MaxNegative())
+    else if (mBigTime == BigTime::maxNegative())
         mState = eStateNegativeInf;
     else
     {
-        mBigTime.Normalize();
+        mBigTime.normalize();
         mState = eStateOrdinary;
     }
 }
@@ -68,13 +68,13 @@ Time::Time(int64_t seconds, int64_t attoSeconds)
 {
     mBigTime.mSeconds = seconds;
     mBigTime.mAttoSeconds = attoSeconds;
-    if (mBigTime == BigTime::MaxPositive())
+    if (mBigTime == BigTime::maxPositive())
         mState = eStatePositiveInf;
-    else if (mBigTime == BigTime::MaxNegative())
+    else if (mBigTime == BigTime::maxNegative())
         mState = eStateNegativeInf;
     else
     {
-        mBigTime.Normalize();
+        mBigTime.normalize();
         mState = eStateOrdinary;
     }
 }
@@ -118,7 +118,7 @@ Time::PositiveInf()
 {
     Time t;
     t.mState = eStatePositiveInf;
-    t.mBigTime = BigTime::MaxPositive();
+    t.mBigTime = BigTime::maxPositive();
     return t;
 }
 
@@ -127,7 +127,7 @@ Time::NegativeInf()
 {
     Time t;
     t.mState = eStateNegativeInf;
-    t.mBigTime = BigTime::MaxNegative();
+    t.mBigTime = BigTime::maxNegative();
     return t;
 }
 
@@ -929,13 +929,13 @@ Time::Print(std::ostream &os, bool decimal) const
 std::string
 Time::HexDump() const
 {
-    return mBigTime.PrintUnifiedHex();
+    return mBigTime.printUnifiedHex();
 }
 
 void
 Time::FromHexDump(const std::string& hex)
 {
-    mBigTime.FromUnifiedHex(hex);
+    mBigTime.fromUnifiedHex(hex);
 }
 
 void
@@ -1130,7 +1130,7 @@ Time::Scale(double factor)
     {
         mBigTime.mSeconds *= factor;
         mBigTime.mAttoSeconds *= factor;
-        mBigTime.Normalize();
+        mBigTime.normalize();
     }
 }
 
@@ -1143,7 +1143,7 @@ Time::Average(const Time& other) const
     BigTime r = mBigTime + other.mBigTime;
     r.mSeconds /= 2;
     r.mAttoSeconds /= 2;
-    r.Normalize();
+    r.normalize();
 
     Time t;
     t.mBigTime = r;
@@ -1158,9 +1158,9 @@ Time::SecondPortion() const
         throw cor::Exception("Time::SecondPortion() called on invalid Time object");
 
     if (IsPositiveInfinite())
-        return BigTime::MaxPositive().mSeconds;
+        return BigTime::maxPositive().mSeconds;
     if (IsNegativeInfinite())
-        return BigTime::MaxNegative().mSeconds;
+        return BigTime::maxNegative().mSeconds;
 
     // ordinary
     return mBigTime.mSeconds;
@@ -1173,9 +1173,9 @@ Time::AttoSecondPortion() const
         throw cor::Exception("Time::AttoSecondPortion() called on invalid Time object");
 
     if (IsPositiveInfinite())
-        return BigTime::MaxPositive().mAttoSeconds;
+        return BigTime::maxPositive().mAttoSeconds;
     if (IsNegativeInfinite())
-        return BigTime::MaxNegative().mAttoSeconds;
+        return BigTime::maxNegative().mAttoSeconds;
 
     // ordinary
     return mBigTime.mAttoSeconds;
