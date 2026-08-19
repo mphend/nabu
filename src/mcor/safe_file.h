@@ -34,8 +34,8 @@ public:
     bool Load();
     void Save();
 
-    virtual void Parse(cor::File& file, size_t size) = 0;
-    virtual void Render(cor::File& file) = 0;
+    virtual void parse(cor::File& file, size_t size) = 0;
+    virtual void render(cor::File& file) = 0;
 
 private:
     const std::string mPathGlob;

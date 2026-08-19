@@ -14,9 +14,8 @@
 #include "mcondition.h"
 
 namespace cor {
-    
-MCondition::MCondition(const std::string& name, MMutex& mutex) : mName(name), mMutex(mutex)
-{
+
+MCondition::MCondition(const std::string &name, MMutex &mutex) : mName(name), mMutex(mutex) {
     // On OSX, recurive mutexes cannot work with condition variables
     if (mMutex.IsRecursive())
         throw cor::Exception("MCondition::MCondition() -- condition '%s' using recursive mutex '%s'",
@@ -24,15 +23,15 @@ MCondition::MCondition(const std::string& name, MMutex& mutex) : mName(name), mM
                              mMutex.GetName().c_str());
     assert(pthread_cond_init(&mCondition, NULL) == 0);
 }
-    
-MCondition::~MCondition()
-{
+
+
+MCondition::~MCondition() {
     pthread_cond_destroy(&mCondition);
 }
-    
+
+
 bool
-MCondition::Wait(int msec)
-{
+MCondition::wait(int msec) {
     timespec ts;
     struct timeval tv;
 
@@ -52,9 +51,9 @@ MCondition::Wait(int msec)
     throw cor::Exception("MCondition %s: %s", mName.c_str(), strerror(rc));
 }
 
+
 bool
-MCondition::Wait(const cor::Time& wallClockTime)
-{
+MCondition::wait(const cor::Time &wallClockTime) {
     timespec ts = wallClockTime.ToTimeSpec();
     int rc = pthread_cond_timedwait(&mCondition, &(mMutex.mMutex), &ts);
 
@@ -67,8 +66,7 @@ MCondition::Wait(const cor::Time& wallClockTime)
 
 
 bool
-MCondition::SleepUntil(const cor::Time &wallClockTime)
-{
+MCondition::sleepUntil(const cor::Time &wallClockTime) {
     pthread_cond_t condition;
     pthread_mutex_t mutex;
     pthread_mutexattr_t attr;
@@ -78,23 +76,22 @@ MCondition::SleepUntil(const cor::Time &wallClockTime)
                         rc, strerror(rc));
     if ((rc = pthread_mutex_init(&mutex, NULL)) != 0)
         throw Exception("MCondition::SleepUntil() -- pthread_mutexattr_init rc = %d, %s",
-                           rc, strerror(rc));
+                        rc, strerror(rc));
     if ((rc = pthread_cond_init(&condition, NULL)) != 0)
         throw Exception("MCondition::SleepUntil() -- pthread_cond_init rc = %d, %s",
-                           rc, strerror(rc));
+                        rc, strerror(rc));
 
     timespec ts = wallClockTime.ToTimeSpec();
     rc = pthread_cond_timedwait(&condition, &mutex, &ts);
 
     // cleanup and exit unless an error occurred
-    if ((rc == 0) || (rc == ETIMEDOUT))
-    {
+    if ((rc == 0) || (rc == ETIMEDOUT)) {
         if ((rc = pthread_cond_destroy(&condition)) != 0)
             throw Exception("MCondition::SleepUntil() -- pthread_cond_destroy rc = %d, %s",
-                               rc, strerror(rc));
+                            rc, strerror(rc));
         if ((rc = pthread_mutex_destroy(&mutex)) != 0)
             throw Exception("MCondition::SleepUntil() -- pthread_mutex_destroy rc = %d, %s",
-                               rc, strerror(rc));
+                            rc, strerror(rc));
 
         return rc == 0; // false, if timeout
     }
@@ -103,22 +100,20 @@ MCondition::SleepUntil(const cor::Time &wallClockTime)
                          rc, strerror(rc));
 }
 
+
 void
-MCondition::Wait()
-{
+MCondition::wait() {
     int rc;
     if ((rc = pthread_cond_wait(&mCondition, &(mMutex.mMutex))) != 0)
         throw cor::Exception("Mcondition::Wait() -- (%s)", mName.c_str(), strerror(rc));
 }
-    
+
+
 void
-MCondition::Signal() throw()
-{
+MCondition::signal() throw() {
     int rc = pthread_cond_signal(&mCondition);
-    if (rc != 0)
-    {
+    if (rc != 0) {
         printf("MCondition::Signal() : %d %s\n", rc, strerror(rc));
     }
 }
-    
 }

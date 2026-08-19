@@ -78,7 +78,7 @@ ConditionQueue<T>::putItem(const T &item) {
         }
     }
     if (success)
-        mCondition.Signal();
+        mCondition.signal();
     return success;
 }
 
@@ -96,7 +96,7 @@ ConditionQueue<T>::requeueItem(const T &item) {
         }
     }
     if (success)
-        mCondition.Signal();
+        mCondition.signal();
     return success;
 }
 

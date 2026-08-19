@@ -50,10 +50,10 @@ int main(int argc, const char * argv[])
 
         // load the config for this program
         std::string overridesConfigFile = "/etc/nabu/local/nabu_overrides.conf";
-        Options().Merge(std::string("/etc/nabu/nabu.conf"));
-        if (!Options().MergeIfExists(std::string("/etc/nabu/local/nabu_installation.conf")))
+        Options().merge(std::string("/etc/nabu/nabu.conf"));
+        if (!Options().mergeIfExists(std::string("/etc/nabu/local/nabu_installation.conf")))
             printf("Warning: no installation file found (/etc/nabu/local/nabu_installation.conf)\n");
-        Options().MergeIfExists(overridesConfigFile);
+        Options().mergeIfExists(overridesConfigFile);
 
         nabu::DatabaseMap databases(Options().NabuDirectory(), Options().SelectBlockPeriodSeconds());
         try {

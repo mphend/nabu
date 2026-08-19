@@ -25,14 +25,14 @@ public:
     StringFile(const std::string& s) : mImp(s), mReadIndex(0) {}
     void Open() {}
 
-    size_t Read(char* buffer, size_t count);
-    size_t Write(const char* buffer, size_t count);
+    size_t read(char* buffer, size_t count);
+    size_t write(const char* buffer, size_t count);
 
-    size_t Size() { return mImp.size(); }
+    size_t size() { return mImp.size(); }
     void Delete() {}
-    void Seek(size_t offset, int whence) { throw cor::Exception("Seek unsupported on StringFile"); }
-    size_t Where() { return mReadIndex; }
-    int Select(double timeoutSeconds, Selection selection, double* timeLeftSeconds = NULL) { return 1; }
+    void seek(size_t offset, int whence) { throw cor::Exception("Seek unsupported on StringFile"); }
+    size_t where() { return mReadIndex; }
+    int select(double timeoutSeconds, Selection selection, double* timeLeftSeconds = NULL) { return 1; }
 
     const std::string& String() const { return mImp; }
 

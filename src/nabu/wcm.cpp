@@ -179,7 +179,7 @@ WrittenColumnsMap::FromJson(const Json::Value& v)
         Json::ValueConstIterator j = (*i).begin();
         for (; j != (*i).end(); j++)
         {
-            cor::TimeRange tr = Json::TimeRangeFromJson(*j);
+            cor::TimeRange tr = Json::timeRangeFromJson(*j);
             (*this)[key].insert(tr);
         }
     }

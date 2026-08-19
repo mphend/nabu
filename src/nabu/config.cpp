@@ -32,7 +32,7 @@ Config::~Config()
 bool
 Config::Exists() const
 {
-    return cor::File::Exists(GetConfigFileName());
+    return cor::File::exists(GetConfigFileName());
 }
 
 bool
@@ -114,7 +114,7 @@ Config::TryCreate(const UtcTimeScheme& timeScheme, const muuid::uuid& fingerprin
 {
     std::string configPath = GetConfigFileName();
 
-    if (cor::File::Exists(configPath))
+    if (cor::File::exists(configPath))
     {
         //printf("config file '%s' already exists\n", configPath.c_str());
         return false;
@@ -133,11 +133,11 @@ Config::TryCreate(const UtcTimeScheme& timeScheme, const muuid::uuid& fingerprin
 
     // make sure if anything exists at root, that it is a directory;
     // otherwise create the directory
-    if (cor::File::Exists(mRootDirectory) && !cor::File::IsDirectory(mRootDirectory))
+    if (cor::File::exists(mRootDirectory) && !cor::File::isDirectory(mRootDirectory))
     {
         throw cor::Exception("Non-directory already exists at new root '%s'", mRootDirectory.c_str());
     }
-    cor::File::MakePath(mRootDirectory+"/.nabu/");
+    cor::File::makePath(mRootDirectory+"/.nabu/");
 
     {
         std::ofstream ofs(configPath);

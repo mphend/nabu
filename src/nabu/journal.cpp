@@ -111,10 +111,10 @@ JournalImp::Append(RecordVector& records)
     std::string fileName = mBranch->GetDatabaseImp().GetFileNamer().NameOf(mColumnAddress, TimePath(), version, FileType::eJournal);
 
     // create the file, if necessary
-    if (!cor::File::Exists(fileName))
+    if (!cor::File::exists(fileName))
     {
         DEBUG_LOCAL("JournalImp::Append() -- creating new file '%s'\n", fileName.c_str());
-        cor::File::MakePath(fileName);
+        cor::File::makePath(fileName);
         cor::File file(fileName, O_CREAT | O_RDWR, S_IRWXU | S_IRWXG | S_IROTH);
         WriteHeader(file);
     }
@@ -185,7 +185,7 @@ JournalImp::Load()
     std::string glob = mBranch->GetDatabaseImp().GetFileNamer().JournalGlob(mBranch->GetLiteral(), mColumnAddress);
 
     std::vector<std::string> fileNames;
-    cor::File::FindFilenames(glob, fileNames);
+    cor::File::findFilenames(glob, fileNames);
 
     if (fileNames.empty())
     {
@@ -212,12 +212,12 @@ JournalImp::ParseFile(const std::string& filename)
     try
     {
         unsigned char buffer[20];
-        size_t n = file.Read((char*)buffer, 4);
+        size_t n = file.read((char*)buffer, 4);
 
         if ((n != 4) || (strncmp((char*)buffer, (char*)magic, sizeof(magic)) != 0))
             throw cor::Exception("Invalid MAGIC");
 
-        n = file.Read((char*)buffer, 2);
+        n = file.read((char*)buffer, 2);
         if ((n != 2))
             throw cor::Exception("EOF encountered reading VERSION");
         unsigned int version = cor::unpack16(buffer);
@@ -232,7 +232,7 @@ JournalImp::ParseFile(const std::string& filename)
 
             // read timestamp
             const size_t timeStampSize = 16; // two 64-bit values, sec and asec
-            n = file.Read((char*)buffer, timeStampSize);
+            n = file.read((char*)buffer, timeStampSize);
 
             // if journal is complete and written cleanly, this is the expected
             // EOF
@@ -248,7 +248,7 @@ JournalImp::ParseFile(const std::string& filename)
             int64_t asec = cor::unpack64(buffer + 8);
             MD5_Update(&md5Ctx, buffer, timeStampSize);
 
-            n = file.Read((char*)buffer, 4);
+            n = file.read((char*)buffer, 4);
             if (n != 4)
                 throw cor::Exception("EOF encountered reading size for record %d", i);
             size_t recordSize = cor::unpack32(buffer);
@@ -260,12 +260,12 @@ JournalImp::ParseFile(const std::string& filename)
             record.mData.reset(new std::vector<unsigned char>);
             record.mData->resize(recordSize);
 
-            n = file.Read((char*)record.mData->data(), recordSize);
+            n = file.read((char*)record.mData->data(), recordSize);
             if (n != recordSize)
                 throw cor::Exception("EOF encountered reading data for record %d", i);
             MD5_Update(&md5Ctx, record.mData->data(), recordSize);
 
-            n = file.Read((char*)buffer, 16);
+            n = file.read((char*)buffer, 16);
             if (n != 16)
                 throw cor::Exception("EOF encountered reading checksum");
 
@@ -317,7 +317,7 @@ JournalImp::Clear(const cor::Time& final)
                                                          version,
                                                          FileType::eJournal);
 
-    cor::File::MakePath(fileName);
+    cor::File::makePath(fileName);
     cor::File file(fileName, O_WRONLY | O_CREAT, S_IRWXU | S_IRWXG | S_IROTH);
 
     WriteHeader(file);
@@ -349,22 +349,22 @@ JournalImp::Clear(const cor::Time& final)
                                                          version,
                                                          FileType::eJournal);
     // remove the old journal file
-    cor::File::Delete(standardName);
+    cor::File::remove(standardName);
 
     // rename the new journal file to the permanent name
-    file.Rename(standardName);
+    file.rename(standardName);
 }
 
 void
 JournalImp::WriteHeader(cor::File& file)
 {
-    size_t n = file.Write((char*)magic, 4);
+    size_t n = file.write((char*)magic, 4);
     if (n != 4)
         throw cor::Exception("EOF writing magic");
 
     unsigned char buffer[20];
     cor::pack16(buffer, 1);
-    n = file.Write((char*)buffer, 2);
+    n = file.write((char*)buffer, 2);
     if ((n != 2))
         throw cor::Exception("EOF writing VERSION");
 }
@@ -378,25 +378,25 @@ JournalImp::WriteRecord(cor::File &file, Record r)
     unsigned char buffer[20];
     cor::pack64(buffer, r.GetTime().SecondPortion());
     cor::pack64(buffer + 8, r.GetTime().AttoSecondPortion());
-    size_t n = file.Write((char*)buffer, 8);
+    size_t n = file.write((char*)buffer, 8);
     if (n != 8)
         throw cor::Exception("EOF writing timestamp in record");
     MD5_Update(&md5Ctx, buffer, 8);
 
     cor::pack32(buffer, r.mData->size());
-    n = file.Write((char*)buffer, 4);
+    n = file.write((char*)buffer, 4);
     if (n != 4)
         throw cor::Exception("EOF writing size for record");
     MD5_Update(&md5Ctx, buffer, 4);
 
-    n = file.Write((char*)r.mData->data(), r.mData->size());
+    n = file.write((char*)r.mData->data(), r.mData->size());
     if (n != r.mData->size())
         throw cor::Exception("EOF writing data for record");
     MD5_Update(&md5Ctx, r.mData->data(), r.mData->size());
 
     unsigned char md[MD5_DIGEST_LENGTH];
     MD5_Final(md, &md5Ctx);
-    n = file.Write((char*)md, MD5_DIGEST_LENGTH);
+    n = file.write((char*)md, MD5_DIGEST_LENGTH);
     if (n != MD5_DIGEST_LENGTH)
         throw cor::Exception("EOF writing checksum");
 }

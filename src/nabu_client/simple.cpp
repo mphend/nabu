@@ -51,7 +51,7 @@ void SimpleExtents(const cor::Url& databaseUrl,
         http::JsonPtr jp = response->GetJsonPtr();
         for (auto ii = jp->begin(); ii != jp->end(); ++ii) {
             MetaKey column = ii.key().asString();
-            extents[column] = Json::TimeRangeFromJson(*ii);
+            extents[column] = Json::timeRangeFromJson(*ii);
         }
     }
     catch (const std::exception& err)
@@ -74,7 +74,7 @@ void SimpleRead(const cor::Url& databaseUrl,
 
     try {
         http::ParameterMap p;
-        p.SetJson("whence", Json::TimeRangeToJson(timeRange));
+        p.SetJson("whence", Json::timeRangeToJson(timeRange));
 
         const size_t timeoutSeconds = 60;
         http::Request rq;

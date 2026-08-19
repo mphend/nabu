@@ -60,7 +60,7 @@ Garbage::Insert(const std::set<Entry>& entries)
     {
         mCurrent.push_back(*i);
     }
-    mCondition.Signal();
+    mCondition.signal();
 #endif
 }
 
@@ -136,20 +136,20 @@ Garbage::PrintHistory() const
 }
 
 void
-Garbage::OnLock()
+Garbage::onLock()
 {
     //printf("Garbage collection disabled\n");
 }
 
 void
-Garbage::OnUnlock()
+Garbage::onUnlock()
 {
     //printf("Garbage collection enabled\n");
 }
 
 Garbage::Garbage(DatabaseImp& database) :
     cor::Thread("Garbage"),
-    cor::Lockout<std::string>("Garbage"),
+    cor::lockout<std::string>("Garbage"),
     mDataBase(database),
     mMutex("Garbage", false),
     mCondition("Garbage", mMutex)
@@ -177,7 +177,7 @@ Garbage::ThreadFunction()
     {
         try
         {
-            if (IsLocked())
+            if (isLocked())
             {
                 sleep(1);
             }
@@ -254,7 +254,7 @@ Garbage::DeleteFile(const Entry &entry)
     {
         std::string s = mDataBase.GetFileNamer().NameOf(entry.mTableAddress, entry.mType);
         Trace::Printf("Garbage : deleting file '%s'\n", s.c_str());
-        if (cor::File::Delete(s))
+        if (cor::File::remove(s))
         {
             r = true;
             mHistory.push_back(s);

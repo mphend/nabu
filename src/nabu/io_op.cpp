@@ -38,7 +38,7 @@ SearchResult::Print() const
 void
 SearchResult::FromJson(const Json::Value &v)
 {
-    mTimeRange = Json::TimeRangeFromJson(v["timerange"]);
+    mTimeRange = Json::timeRangeFromJson(v["timerange"]);
     mData = v["data"];
 }
 

@@ -54,7 +54,7 @@ Branch::Extents(const MetaKey& column, ExtentsType extentsType)
                 "/extents/" + column.GetLiteral(':'), p);
         response->AssertNonErrorCode();
 
-        return Json::TimeRangeFromJson(response->GetJson());
+        return Json::timeRangeFromJson(response->GetJson());
     }
     catch (const std::exception& err)
     {

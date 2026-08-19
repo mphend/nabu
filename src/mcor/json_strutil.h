@@ -13,9 +13,9 @@ namespace Json
 {
 
 // Escape a string
-std::string Escape(const std::string& in);
+std::string escape(const std::string& in);
 
 // Un-escape a string
-std::string Unescape(const std::string& in);
+std::string unescape(const std::string& in);
 
 }

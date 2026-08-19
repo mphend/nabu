@@ -60,7 +60,7 @@ BranchImp::~BranchImp()
         mDatabase.GetGarbage().Insert(Garbage::Entry(ta, FileType::eRoot));
 
         std::string symlinkName(mDatabase.GetFileNamer().GetRoot() + "/branches/" + GetLiteral() + ".head");
-        if (!cor::File::Delete(symlinkName))
+        if (!cor::File::remove(symlinkName))
         {
             printf("WARNING: Could not delete %s\n", symlinkName.c_str());
         }
@@ -194,7 +194,7 @@ BranchImp::Persist()
     //std::string newRootPath = mDatabase.GetFileNamer().NameOf(newHead->GetTableAddress(), eMetaData);
     std::string newRootPath = "../root." + mHeadVersion.GetLiteral() + ".met";
     //printf("newRootPath: %s\n", newRootPath.c_str());
-    cor::File::CreateSymlink(tempSymlinkName, newRootPath);
+    cor::File::createSymlink(tempSymlinkName, newRootPath);
     cor::File::Rename(tempSymlinkName, symlinkName);
     //printf("renamed %s to %s\n", tempSymlinkName.c_str(), symlinkName.c_str());
 }

@@ -30,7 +30,7 @@ Stream::~Stream()
 }
 
 size_t
-Stream::Read(char* buffer, size_t count)
+Stream::read(char* buffer, size_t count)
 {
     size_t n = FCGX_GetStr(buffer, count, mStream);
     if (n == -1)
@@ -44,7 +44,7 @@ Stream::Read(std::string& s)
     char buffer[201];
     while (1)
     {
-        size_t n = Read(buffer, 200);
+        size_t n = read(buffer, 200);
         buffer[n] = 0; // null terminate
         s += buffer;
         if (n != 200)
@@ -53,7 +53,7 @@ Stream::Read(std::string& s)
 }
 
 size_t
-Stream::Write(const char* buffer, size_t count)
+Stream::write(const char* buffer, size_t count)
 {
     size_t n = FCGX_PutStr(buffer, count, mStream);
     if (n == -1)
@@ -79,7 +79,7 @@ Stream::Read(Json::Value& root)
 void
 Stream::Write8(uint8_t v)
 {
-    Write((char*)&v, 1);
+    write((char*)&v, 1);
 }
 
 void
@@ -87,7 +87,7 @@ Stream::Write16(uint16_t v)
 {
     unsigned char buffer[2];
     cor::pack16(buffer, v);
-    Write((char*)buffer, 2);
+    write((char*)buffer, 2);
 }
 
 void
@@ -95,7 +95,7 @@ Stream::Write32(uint32_t v)
 {
     unsigned char buffer[4];
     cor::pack32(buffer, v);
-    Write((char*)buffer, 4);
+    write((char*)buffer, 4);
 }
 
 void
@@ -103,14 +103,14 @@ Stream::Write64(uint64_t v)
 {
     unsigned char buffer[8];
     cor::pack64(buffer, v);
-    Write((char*)buffer, 8);
+    write((char*)buffer, 8);
 }
 
 uint8_t
 Stream::Read8()
 {
     uint8_t r;
-    size_t n = Read((char*)&r, 1);
+    size_t n = read((char*)&r, 1);
     if (n == -1)
         throw cor::Exception("Stream::Read8 -- %s\n", GetError().c_str());
     if (n != 1)
@@ -122,7 +122,7 @@ uint16_t
 Stream::Read16()
 {
     unsigned char buffer[2];
-    size_t n = Read((char*)buffer, 2);
+    size_t n = read((char*)buffer, 2);
     if (n == -1)
         throw cor::Exception("Stream::Read16 -- %s\n", GetError().c_str());
     if (n != 2)
@@ -134,7 +134,7 @@ uint32_t
 Stream::Read32()
 {
     unsigned char buffer[4];
-    size_t n = Read((char*)buffer, 4);
+    size_t n = read((char*)buffer, 4);
     if (n == -1)
         throw cor::Exception("Stream::Read32 -- %s\n", GetError().c_str());
     if (n != 4)
@@ -148,7 +148,7 @@ uint64_t
 Stream::Read64()
 {
     unsigned char buffer[8];
-    size_t n = Read((char*)buffer, 8);
+    size_t n = read((char*)buffer, 8);
     if (n == -1)
         throw cor::Exception("Stream::Read64 -- %s\n", GetError().c_str());
     if (n != 8)

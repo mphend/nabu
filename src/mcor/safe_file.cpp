@@ -21,26 +21,23 @@
 #define DEBUG_LOCAL(fmt, ...) \
             do { if (DEBUG) fprintf(stderr, fmt, __VA_ARGS__); } while (0)
 
-
 namespace cor {
+SafeFile::SafeFile(const std::string &pathGlob) : mPathGlob(pathGlob),
+                                                  mCurrentVersion(0) {
+}
 
 
-SafeFile::SafeFile(const std::string& pathGlob) :
-    mPathGlob(pathGlob),
-    mCurrentVersion(0)
-{}
+SafeFile::~SafeFile() {
+}
 
-SafeFile::~SafeFile()
-{}
 
 bool
-SafeFile::Load()
-{
+SafeFile::Load() {
     DEBUG_LOCAL("SafeFile::Load()%s", "");
-    
+
     std::vector<std::string> candidateFiles;
 
-    cor::File::FindFilenames(mPathGlob, candidateFiles);
+    cor::filesystem::findFilenames(mPathGlob, candidateFiles);
     DEBUG_LOCAL("SafeFile::Load() -- Found %zu candidates from search '%s'\n",
                 candidateFiles.size(),
                 mPathGlob.c_str());
@@ -48,13 +45,10 @@ SafeFile::Load()
     // find highest-versioned, valid metadata file
     std::vector<uint64_t> versions;
     std::vector<std::string>::iterator ri = candidateFiles.begin();
-    while (ri != candidateFiles.end())
-    {
+    while (ri != candidateFiles.end()) {
         try {
             versions.push_back(ExtractVersion(*ri));
-        }
-        catch(const cor::Exception& err)
-        {
+        } catch (const cor::Exception &err) {
             DEBUG_LOCAL("SafeFile::Load() -- ignoring versionless-named file %s : %s\n", ri->c_str(), err.what());
             ri = candidateFiles.erase(ri);
             continue;
@@ -65,11 +59,10 @@ SafeFile::Load()
         MD5_Init(&md5Ctx);
 
         cor::File file(*ri, O_RDONLY);
-        size_t fs = file.Size();
+        size_t fs = file.size();
         char buffer[fs + 1];
-        size_t n = file.ReadAll(buffer, fs, 0);
-        if ((fs < MD5_DIGEST_LENGTH) || (n != fs))
-        {
+        size_t n = file.readAll(buffer, fs, 0);
+        if ((fs < MD5_DIGEST_LENGTH) || (n != fs)) {
             DEBUG_LOCAL("SafeFile::Load() -- ignoring invalid or corrupted file %s\n",
                         ri->c_str());
             versions.erase(versions.end() - 1);
@@ -83,10 +76,8 @@ SafeFile::Load()
         MD5_Final(md, &md5Ctx);
 
         size_t i;
-        for (i = 0; i < MD5_DIGEST_LENGTH; i++)
-        {
-            if (md[i] != (unsigned char)buffer[fs - MD5_DIGEST_LENGTH + i])
-            {
+        for (i = 0; i < MD5_DIGEST_LENGTH; i++) {
+            if (md[i] != (unsigned char) buffer[fs - MD5_DIGEST_LENGTH + i]) {
                 //printf("    Read CS %s", cor::HexDump(buffer, MD5_DIGEST_LENGTH).c_str());
                 //printf("Computed CS %s", cor::HexDump(md, MD5_DIGEST_LENGTH).c_str());
                 DEBUG_LOCAL("SafeFile::Load() -- ignoring file %s with bad CRC\n",
@@ -106,8 +97,7 @@ SafeFile::Load()
     if (candidateFiles.size() != versions.size())
         throw cor::Exception("SafeFile::Load() -- error parsing versions");
 
-    if (candidateFiles.empty())
-    {
+    if (candidateFiles.empty()) {
         //printf("SafeFile::Load() -- No valid files found\n");
         return false;
     }
@@ -115,8 +105,7 @@ SafeFile::Load()
     // DEFENSIVE : check for duplicate versions
     {
         std::set<uint64_t> vset;
-        for (size_t i = 0; i < versions.size(); i++)
-        {
+        for (size_t i = 0; i < versions.size(); i++) {
             if (vset.find(versions[i]) != vset.end())
                 throw cor::Exception("SafeFile::Load() -- Duplicate versioned (%ld) and valid files found in '%s'",
                                      versions[i], mPathGlob.c_str());
@@ -127,10 +116,8 @@ SafeFile::Load()
     // find most recent version
     uint64_t vmax = 0;
     size_t maxIndex = 0;
-    for (size_t i = 0; i < versions.size(); i++)
-    {
-        if (versions[i] > vmax)
-        {
+    for (size_t i = 0; i < versions.size(); i++) {
+        if (versions[i] > vmax) {
             vmax = versions[i];
             maxIndex = i;
         }
@@ -141,18 +128,15 @@ SafeFile::Load()
                 vmax, versions.size());
 
     // parse the chosen file for real now
-    if (!versions.empty())
-    {
+    if (!versions.empty()) {
         cor::File file(candidateFiles[maxIndex], O_RDONLY);
-        Parse(file, file.Size() - MD5_DIGEST_LENGTH);
+        parse(file, file.size() - MD5_DIGEST_LENGTH);
     }
 
     // clean up any files found that were valid, but not the max
-    for (size_t i = 0; i < candidateFiles.size(); i++)
-    {
-        if (i != maxIndex)
-        {
-            cor::File::Delete(candidateFiles[i]);
+    for (size_t i = 0; i < candidateFiles.size(); i++) {
+        if (i != maxIndex) {
+            cor::filesystem::remove(candidateFiles[i]);
         }
     }
 
@@ -161,9 +145,9 @@ SafeFile::Load()
     return true;
 }
 
+
 void
-SafeFile::Save()
-{
+SafeFile::Save() {
     DEBUG_LOCAL("SafeFile::Save()%s", "");
 
     uint64_t newVersion = mCurrentVersion + 1;
@@ -171,22 +155,20 @@ SafeFile::Save()
     cor::File newFile(ProduceVersion(newVersion), O_RDWR | O_CREAT | O_TRUNC, S_IRWXU | S_IRWXG | S_IROTH);
 
     try {
-        Render(newFile);
-    } catch (cor::Exception& err)
-    {
-        err.SetWhat("SafeFile::Save() -- %s", err.what());
+        render(newFile);
+    } catch (cor::Exception &err) {
+        err.setWhat("SafeFile::Save() -- %s", err.what());
         throw err;
     }
 
-    newFile.Seek(0, SEEK_SET);
+    newFile.seek(0, SEEK_SET);
 
     MD5_CTX md5Ctx;
     MD5_Init(&md5Ctx);
 
     char buffer[10000];
-    while (true)
-    {
-        size_t n = newFile.ReadAll(buffer, sizeof(buffer), 0);
+    while (true) {
+        size_t n = newFile.readAll(buffer, sizeof(buffer), 0);
         MD5_Update(&md5Ctx, buffer, n);
 
         if (n != sizeof(buffer))
@@ -195,39 +177,36 @@ SafeFile::Save()
 
     unsigned char md[MD5_DIGEST_LENGTH];
     MD5_Final(md, &md5Ctx);
-    newFile.Write((const char*)md, sizeof(md));
+    newFile.write((const char *) md, sizeof(md));
 
-    newFile.Sync(); // go to disk
+    newFile.sync(); // go to disk
 
-    cor::File::Delete(mCurrentFileName);
+    cor::filesystem::remove(mCurrentFileName);
 
-    mCurrentFileName = newFile.GetName();
+    mCurrentFileName = newFile.getName();
     mCurrentVersion = newVersion;
 
 
     DEBUG_LOCAL("SafeFile::Save() -- saved version %lu\n", mCurrentVersion);
 }
-    
+
+
 uint64_t
-SafeFile::ExtractVersion(const std::string& candidateIn)
-{
+SafeFile::ExtractVersion(const std::string &candidateIn) {
     std::string::size_type slash = candidateIn.find_last_of('/');
-    if (slash == std::string::npos)
-    {
+    if (slash == std::string::npos) {
         slash = 0; // path is optional; if no slash, assume entire string is filename
     }
     std::string candidate = candidateIn.substr(slash, std::string::npos);
 
     // find final '.' after the path
     std::string::size_type dotFinal = candidate.find_last_of('.');
-    if (dotFinal == std::string::npos)
-    {
+    if (dotFinal == std::string::npos) {
         throw cor::Exception("Ill-formed file name '%s', ignoring", candidate.c_str());
     }
     // find prior '.'
     std::string::size_type dotPrior = candidate.find_last_of('.', dotFinal - 1);
-    if (dotPrior == std::string::npos)
-    {
+    if (dotPrior == std::string::npos) {
         throw cor::Exception("Ill-formed file name '%s', ignoring", candidate.c_str());
     }
     //printf("dotPrior=%d, dotFinal=%d\n", dot1, dot2);
@@ -239,23 +218,23 @@ SafeFile::ExtractVersion(const std::string& candidateIn)
     iss >> version;
     if (iss.bad() || iss.fail())
         throw cor::Exception("Unable to interpret apparent version field '%s' to an integer", iss.str().c_str());
-    
+
     return version;
 }
 
+
 std::string
-SafeFile::ProduceVersion(uint64_t version)
-{
+SafeFile::ProduceVersion(uint64_t version) {
     std::vector<std::string> vs;
     cor::Split(mPathGlob, "*", vs);
 
     if (vs.size() != 2)
-        throw cor::Exception("Search path '%s' does not have exactly one wildcard for version field", mPathGlob.c_str());
+        throw cor::Exception("Search path '%s' does not have exactly one wildcard for version field",
+                             mPathGlob.c_str());
 
     std::ostringstream oss;
     oss << vs[0] << version << vs[1];
 
     return oss.str();
 }
-
 }

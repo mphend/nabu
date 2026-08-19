@@ -17,11 +17,77 @@
 
 #include "mexception.h"
 
-namespace cor
-{
+namespace cor {
+
+// wraps of filesystem operations that are not stateful (use a file descriptor)
+namespace filesystem {
 
 // return the home directory path, "/users/mike" or "/home/mike", etc.
-std::string GetHomeDirectory();
+std::string getHomeDirectory();
+
+// returns if the file exists
+bool exists(const std::string &file);
+
+// returns if the file is a directory
+bool isDirectory(const std::string &file);
+
+// returns if the file is an ordinary file
+bool isOridinaryFile(const std::string &file);
+
+// create directories up to final '/', e.g.:
+//  foo/bar/baz.txt  create foo and bar
+//  foo/bar/baz.txt/ creates foo, bar, and baz.txt (directories)
+// returns true if path exists or was created, false otherwise
+// Note that if path is just a filename, this returns true
+bool makePath(const std::string &path);
+
+// parse a path with redundant slashes and '.' components into a
+// clean pathname; throws if relative path '..' is encountered
+std::string canonicalPath(const std::string &path, std::vector<std::string> &components);
+
+// return that portion of 'path' that extends past 'commonRoot'
+// if commonRoot is /usr/ubuntu or /usr/ubuntu/
+//    returns bin/foo for /usr/ubuntu/bin/foo
+//    returns bin/bar for /usr/unbutu/bin/bar/
+//    return /opt/usr/ubuntu/bin for /opt/usr/ubuntu/bin
+std::string relativePath(const std::string &commonRoot, const std::string &path);
+
+// return directory potion of path; reentrant version of dirname (3)
+//  foo/bar/baz.txt  returns foo/bar
+//  foo/bar/baz.txt/ returns foo/bar/baz.txt
+std::string dirName(const std::string &path);
+
+// return current working directory
+std::string CWD();
+
+// do a glob (wildcard) search for files matching pattern, which should
+// include the absolute path, ala:
+// /home/mike/foo/*.txt
+void findFilenames(const std::string &pattern, std::vector<std::string> &files);
+
+// create a symlink at 'name' pointing to 'path'
+void createSymlink(const std::string &name, const std::string &path);
+
+// return if a broken symlink; does not check for existence or is-a-symlink-at-all
+bool isBrokenSymlink(const std::string &path);
+
+// get the target of a symlink
+std::string followSymlink(const std::string &path);
+
+// rename a file
+void rename(const std::string &oldName, const std::string &newName);
+
+// sync a named file to disk
+void sync(const std::string &path);
+
+// sync all pending filesystem changes to disk
+void syncAll();
+
+// delete the named ordinary file;
+// returns true if a file was deleted, false if there was no such file
+bool remove(const std::string &path);
+
+}
 
 
 /** class File : a thin wrap of the unix file.
@@ -29,132 +95,103 @@ std::string GetHomeDirectory();
  *  Manages the data associated with opening a file, and does a lazy open.
  *
  */
-class File
-{
+class File {
 public:
     // will close() on destruction
     File();
+
     // will not close() on destruction
     File(int fd);
+
     // will not close() on destruction
-    File(const File& other);
+    File(const File &other);
+
     // will close() on destruction
     File(std::string name, int oflags, mode_t mode = S_IRWXU | S_IRWXG | S_IROTH);
+
     virtual ~File();
-    
-    virtual bool IsOpen() const;
-    virtual bool Exists() const;
-    static bool Exists(const std::string& file);
-    static bool IsDirectory(const std::string& file);
-    static bool IsFile(const std::string& file);
 
-    // create directories up to final '/', e.g.:
-    //  foo/bar/baz.txt  create foo and bar
-    //  foo/bar/baz.txt/ creates foo, bar, and baz.txt (directories)
-    // returns true if path exists or was created, false otherwise
-    // Note that if path is just a filename, this returns true
-    static bool MakePath(const std::string& path);
+    // returns if this file is currently open
+    virtual bool isOpen() const;
 
-    // parse a path with redundant slashes and '.' components into a
-    // clean pathname; throws if relative path '..' is encountered
-    static std::string CanonicalPath(const std::string& path, std::vector<std::string>& components);
-
-    // return that portion of 'path' that extends past 'commonRoot'
-    // if commonRoot is /usr/ubuntu or /usr/ubuntu/
-    //    returns bin/foo for /usr/ubuntu/bin/foo
-    //    returns bin/bar for /usr/unbutu/bin/bar/
-    //    return /opt/usr/ubuntu/bin for /opt/usr/ubuntu/bin
-    static std::string RelativePath(const std::string& commonRoot, const std::string& path);
-
-    // return directory potion of path; reentrant version of dirname (3)
-    //  foo/bar/baz.txt  returns foo/bar
-    //  foo/bar/baz.txt/ returns foo/bar/baz.txt
-    static std::string DirName(const std::string& path);
+    // returns if this file actually exists
+    virtual bool exists() const;
 
     // return directory potion of path;
-    std::string DirName() const { return DirName(GetName()); }
+    std::string dirName() const { return filesystem::dirName(getName()); }
 
-    // return current working directory
-    static std::string CWD();
+    // open this file
+    virtual void open();
 
-    // do a glob (wildcard) search for files matching pattern, which should
-    // include the absolute path, ala:
-    // /home/mike/foo/*.txt
-    static void FindFilenames(const std::string& pattern, std::vector<std::string>& files);
+    // open this file, adopting the given file descriptor
+    virtual void open(int fd);
 
-    // create a symlink at 'name' pointing to 'path'
-    static void CreateSymlink(const std::string& name, const std::string& path);
-    // return if a broken symlink; does not check for existence or is-a-symlink-at-all
-    static bool IsBrokenSymlink(const std::string& path);
+    // open this file with the given naame and flags
+    virtual void open(const std::string& name, int oflags);
 
-    // get the target of a symlink
-    static std::string FollowSymlink(const std::string& path);
-
-    // rename a file
-    static void Rename(const std::string& oldName, const std::string& newName);
-    
-    virtual void Open();
-    virtual void Open(int fd);
-    virtual void Open(std::string name, int oflags);
-    virtual void Close();
+    // force this file closed (normally, the destructor does this)
+    virtual void close();
 
     // reads up to count bytes into buffer, looping on EINTR, but otherwise
     // returning the number of bytes read
-    virtual size_t Read(char* buffer, size_t count);
+    virtual size_t read(char *buffer, size_t count);
+
     // writes up to count bytes of buffer, looping on EINTR, but otherwise
     // returning the number of bytes written
-    virtual size_t Write(const char* buffer, size_t count);
+    virtual size_t write(const char *buffer, size_t count);
 
     // loops to read until count bytes are read or until timeoutSeconds elapses
     // in a single read call; returns number of bytes read
     // if timeoutSeconds is negative, this call will block
-    virtual size_t ReadAll(char* buffer, size_t count, double timeoutSeconds);
+    virtual size_t readAll(char *buffer, size_t count, double timeoutSeconds);
+
     // loops to read up to 'count' characters from the entire (ordinary) file.
     // If count is zero, the entire file is read
-    virtual void ReadAll(std::string& s, size_t count = 0);
+    virtual void readAll(std::string &s, size_t count = 0);
+
     // loops to write the entire buffer
-    virtual void WriteAll(const char* buffer, size_t count);
-    
-    virtual void Seek(size_t offset, int whence);
+    virtual void writeAll(const char *buffer, size_t count);
+
+    virtual void seek(size_t offset, int whence);
+
     // returns current offset
-    virtual size_t Where();
+    virtual size_t where();
 
     // returns size of ordinary file
-    virtual size_t Size();
+    virtual size_t size();
 
     // flush this file to disk
-    virtual void Sync();
-    // sync a named file to disk
-    static void Sync(const std::string& path);
-    // sync all pending filesystem changes to disk
-    static void SyncAll();
-
+    virtual void sync();
 
     // returns number of ready file descriptors (zero on timeout)
     // if timeoutSeconds is negative, this call will block
     enum Selection { eSelectRead = 0x01, eSelectWrite = 0x02, eSelectExcept = 0x04 };
-    virtual int Select(double timeoutSeconds, Selection selection, double* timeLeftSeconds = NULL);
 
-    template <typename T> int Ioctl(unsigned long request, T argp);
+    // perform a select operation on the file
+    virtual int select(double timeoutSeconds, Selection selection, double *timeLeftSeconds = NULL);
 
-    virtual int GetFd() const;
+    // perform an io-control operation on the file
+    template<typename T>
+    int ioctl(unsigned long request, T argp);
+
+    // return the file descriptor of this file
+    virtual int getFd() const;
+
     // try to close, but ignore failures and set fd to zero
-    virtual void ForceClose() throw();
-    
+    virtual void forceClose() throw();
+
     // will throw if the File was not constructed with a name (mPath is empty), and Close()
-    virtual void Delete();
-    // delete the named ordinary file;
-    // returns true if a file was deleted, false if there was no such file
-    static bool Delete(const std::string& path);
+    virtual void remove();
 
     // copy the ordinary file to destination
-    void CopyTo(const std::string& destination);
+    void copyTo(const std::string &destination);
 
     // will throw if the File was not constructed with a name (mPath is empty), and Close()
     // renames file, and updates mPath member too
-    void Rename(const std::string& newName);
+    void rename(const std::string &newName);
 
-    const std::string& GetName() const { return mPath; }
+    const std::string &getName() const { return mPath; }
+
 protected:
     std::string mPath;
     int mFlags;
@@ -162,22 +199,21 @@ protected:
     int mFd;
     bool mCloseFd;
 };
-    
+
 // ==== template implementation
-template <typename T>
+template<typename T>
 int
-File::Ioctl(unsigned long request, T argp)
-{
-    Open();
+File::ioctl(unsigned long request, T argp) {
+    open();
 
-    if (sizeof(T) > sizeof(void*))
-        throw cor::Exception("%s: Can't pass arg of type '%s' of size %d through ioctl", mPath.c_str(), sizeof(T), typeid(T).name());
+    if (sizeof(T) > sizeof(void *))
+        throw cor::Exception("%s: Can't pass arg of type '%s' of size %d through ioctl", mPath.c_str(), sizeof(T),
+                             typeid(T).name());
 
-    int rc = ioctl(mFd, request, argp);
+    int rc = ::ioctl(mFd, request, argp);
     if (rc == -1)
-        throw ErrException("File %s ::Ioctl", mPath.c_str());
+        throw ErrException("File %s ::ioctl", mPath.c_str());
 
     return rc;
 }
-    
 }

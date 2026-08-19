@@ -13,31 +13,30 @@
 #include "mtime.h"
 
 namespace cor {
-
 /** class MCondition
  *
  */
 
-class MCondition
-{
+class MCondition {
 public:
-    MCondition(const std::string& name, MMutex& mutex);
+    MCondition(const std::string &name, MMutex &mutex);
+
     virtual ~MCondition();
 
     // returns false on timeout, true otherwise
-    bool Wait(int msec);
-    bool Wait(const cor::Time& wallClockTime);
+    bool wait(int msec);
 
-    static bool SleepUntil(const cor::Time& wallClockTime);
+    bool wait(const cor::Time &wallClockTime);
 
-    void Wait(); // indefinite wait
+    static bool sleepUntil(const cor::Time &wallClockTime);
 
-    void Signal() throw();
-    
+    void wait(); // indefinite wait
+
+    void signal() throw();
+
 private:
     const std::string mName;
     pthread_cond_t mCondition;
-    MMutex& mMutex;
+    MMutex &mMutex;
 };
-
 }

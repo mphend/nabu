@@ -29,18 +29,18 @@ FileNamer::FileNamer(const std::string& root) : mRoot(root)
         throw cor::Exception("FileNamer: empty root");
 
     // make sure this exists as a directory, or not at all
-    if (!cor::File::Exists(root))
+    if (!cor::File::exists(root))
     {
-        cor::File::MakePath(root + "/"); // create it
+        cor::File::makePath(root + "/"); // create it
     }
     else
     {
-        if (!cor::File::IsDirectory(root))
+        if (!cor::File::isDirectory(root))
             throw  cor::Exception("FileNamer: Root '%s' exists but is not a directory", root.c_str());
     }
 
     std::vector<std::string> v;
-    mRoot = cor::File::CanonicalPath(root, v);
+    mRoot = cor::File::canonicalPath(root, v);
 
     if (mRoot.empty())
         throw cor::Exception("FileNamer: empty root");
@@ -97,7 +97,7 @@ FileNamer::FindADataFile(const MetaKey& column) const
 
     std::vector<std::string> files;
     std::string pattern = mRoot + "/" + column.GetLiteral() + "/*." + Extension(eData);
-    cor::File::FindFilenames(pattern, files);
+    cor::File::findFilenames(pattern, files);
 
     return files.empty() ? "" : files.front();
 }

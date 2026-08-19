@@ -15,7 +15,7 @@ JsonParameterMap::~JsonParameterMap()
 
 JsonParameterMap::JsonParameterMap(const Json::Value& json) : mConfig(json)
 {
-    if (!mConfig.GetJson().isObject())
+    if (!mConfig.getJson().isObject())
         throw Exception(400, "parameter error: no Object");
 }
 
@@ -23,9 +23,9 @@ JsonParameterMap::JsonParameterMap(Request& request)
 {
     Json::Value json;
     request.GetReader().Read(json);
-    mConfig.Merge(json);
+    mConfig.merge(json);
 
-    if (!mConfig.GetJson().isObject())
+    if (!mConfig.getJson().isObject())
         throw Exception(400, "parameter error: no Object");
 }
 
@@ -34,7 +34,7 @@ JsonParameterMap::GetBool(const std::string& key) const
 {
     try
     {
-        return mConfig.ReadBool(key);
+        return mConfig.readBool(key);
     }
     catch (const cor::Exception& ex)
     {
@@ -48,7 +48,7 @@ JsonParameterMap::GetBool(const std::string& key, bool def) const
 {
     try
     {
-        return mConfig.ReadBool(key);
+        return mConfig.readBool(key);
     }
     catch (const cor::Exception& ex)
     {
@@ -62,7 +62,7 @@ JsonParameterMap::GetInteger(const std::string& key) const
 {
     try
     {
-        return mConfig.ReadInt(key);
+        return mConfig.readInt(key);
     }
     catch (const cor::Exception& ex)
     {
@@ -76,7 +76,7 @@ JsonParameterMap::GetInteger(const std::string& key, int def) const
 {
     try
     {
-        return mConfig.ReadInt(key);
+        return mConfig.readInt(key);
     }
     catch (const cor::Exception& ex)
     {
@@ -90,7 +90,7 @@ JsonParameterMap::GetString(const std::string& key) const
 {
     try
     {
-        return mConfig.ReadString(key);
+        return mConfig.readString(key);
     }
     catch (const cor::Exception& ex)
     {
@@ -104,7 +104,7 @@ JsonParameterMap::GetString(const std::string& key, const std::string& def) cons
 {
     try
     {
-        return mConfig.ReadString(key);
+        return mConfig.readString(key);
     }
     catch (const cor::Exception& ex)
     {
@@ -117,11 +117,11 @@ JsonParameterMap::GetTime(const std::string& key) const
 {
     try
     {
-        const Json::Value& json = mConfig.GetJson()[key];
+        const Json::Value& json = mConfig.getJson()[key];
         if (!json.isObject())
             throw cor::Exception("no object");
 
-        return Json::TimeFromJson(json);
+        return Json::timeFromJson(json);
     }
     catch (const cor::Exception& ex)
     {
@@ -135,11 +135,11 @@ JsonParameterMap::GetTime(const std::string& key, const cor::Time& def) const
 {
     try
     {
-        const Json::Value& json = mConfig.GetJson()[key];
+        const Json::Value& json = mConfig.getJson()[key];
         if (!json.isObject())
             throw cor::Exception("no object");
 
-        return Json::TimeFromJson(json);
+        return Json::timeFromJson(json);
     }
     catch (const cor::Exception& ex)
     {
@@ -152,11 +152,11 @@ JsonParameterMap::GetTimeRange(const std::string& key) const
 {
     try
     {
-        const Json::Value& json = mConfig.GetJson()[key];
+        const Json::Value& json = mConfig.getJson()[key];
         if (!json.isObject())
             throw cor::Exception("no object");
 
-        return Json::TimeRangeFromJson(json);
+        return Json::timeRangeFromJson(json);
     }
     catch (const cor::Exception& ex)
     {
@@ -169,11 +169,11 @@ JsonParameterMap::GetTimeRange(const std::string& key, const cor::TimeRange& def
 {
     try
     {
-        const Json::Value& json = mConfig.GetJson()[key];
+        const Json::Value& json = mConfig.getJson()[key];
         if (!json.isObject())
             throw cor::Exception("no object");
 
-        return Json::TimeRangeFromJson(json);
+        return Json::timeRangeFromJson(json);
     }
     catch (const cor::Exception& ex)
     {

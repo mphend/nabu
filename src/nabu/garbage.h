@@ -27,7 +27,7 @@ class DatabaseImp;
 /** class Garbage : Singleton threadsafe set of files to be deleted
  *
  */
-class Garbage : public cor::Thread, public cor::Lockout<std::string>
+class Garbage : public cor::Thread, public cor::lockout<std::string>
 {
 public:
     Garbage(DatabaseImp& database);
@@ -66,8 +66,8 @@ public:
     void PrintHistory() const;
 
     // cor::Lockout
-    void OnLock();
-    void OnUnlock();
+    void onLock();
+    void onUnlock();
 
 private:
     Garbage(const Garbage& other);

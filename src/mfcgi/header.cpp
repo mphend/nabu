@@ -160,7 +160,7 @@ Header::Print(cor::File& out) const
     for (; i != mImp.end(); i++)
     {
         std::string line = i->first + ": " + i->second + "\r\n";
-        out.Write(line.c_str(), line.size());
+        out.write(line.c_str(), line.size());
     }
     i = mImp.find("status");
 
@@ -168,10 +168,10 @@ Header::Print(cor::File& out) const
     // it is returned everywhere
     if (i == mImp.end())
     {
-        out.Write("status: 518\r\n", 13);
+        out.write("status: 518\r\n", 13);
     }
 
-    out.Write("\r\n", 2);
+    out.write("\r\n", 2);
 }
 
 }

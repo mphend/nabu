@@ -14,12 +14,9 @@
 #define DEBUG_LOCAL(fmt, ...) \
             do { if (DEBUG) fprintf(stderr, fmt, __VA_ARGS__); } while (0)
 
-
 namespace Json {
 
-std::string
-Escape(const std::string& in)
-{
+std::string escape(const std::string &in) {
     if (in.empty())
         return in;
 
@@ -28,9 +25,8 @@ Escape(const std::string& in)
     return cor::Trim(writer.write(in), " \n\t\r\"");
 }
 
-std::string
-Unescape(const std::string& in)
-{
+
+std::string unescape(const std::string &in) {
     if (in.empty())
         return in;
 
@@ -40,5 +36,4 @@ Unescape(const std::string& in)
     r.parse("\"" + in + "\"", v);
     return v.asString();
 }
-
 }

@@ -21,8 +21,8 @@ public:
             cor::SafeFile(glob)
     {}
 
-    void Parse(cor::File& file, size_t size);
-    void Render(cor::File& file);
+    void parse(cor::File& file, size_t size);
+    void render(cor::File& file);
 
     Json::Value mRoot;
 };

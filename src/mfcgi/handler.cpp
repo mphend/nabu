@@ -108,15 +108,15 @@ ParameterMap::GetTime(const std::string &key) const
 {
     Json::Value v = GetJson(key);
 
-    return Json::TimeFromJson(v);
+    return Json::timeFromJson(v);
 }
 
 cor::Time
 ParameterMap::GetTime(const std::string &key, const cor::Time& def) const
 {
-    Json::Value v = GetJson(key, Json::TimeToJson(def));
+    Json::Value v = GetJson(key, Json::timeToJson(def));
 
-    return Json::TimeFromJson(v);
+    return Json::timeFromJson(v);
 }
 
 cor::TimeRange
@@ -124,15 +124,15 @@ ParameterMap::GetTimeRange(const std::string &key) const
 {
     Json::Value v = GetJson(key);
 
-    return Json::TimeRangeFromJson(v);
+    return Json::timeRangeFromJson(v);
 }
 
 cor::TimeRange
 ParameterMap::GetTimeRange(const std::string &key, const cor::TimeRange& def) const
 {
-    Json::Value v = GetJson(key, Json::TimeRangeToJson(def));
+    Json::Value v = GetJson(key, Json::timeRangeToJson(def));
 
-    return Json::TimeRangeFromJson(v);
+    return Json::timeRangeFromJson(v);
 }
 
 Json::Value

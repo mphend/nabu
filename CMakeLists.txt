@@ -32,73 +32,41 @@ include_directories(/opt/x86-jsoncpp/include)
 
 add_executable(
         gur
-        src/mcor/arg_map.cpp
-        src/mcor/arg_map.h
-        src/mcor/atfile.cpp
-        src/mcor/atfile.h
         src/mcor/bigtime.cpp
         src/mcor/bigtime.h
         src/mcor/binary.cpp
         src/mcor/binary.h
-        src/mcor/cache_map.h
         src/mcor/condition_queue.h
-        src/mcor/cooldown_theadqueue.h
-        src/mcor/detrend.cpp
-        src/mcor/detrend.h
-        src/mcor/directory.cpp
-        src/mcor/directory.h
-        src/mcor/extrema.cpp
-        src/mcor/extrema.h
         src/mcor/field_matcher.cpp
         src/mcor/field_matcher.h
-        src/mcor/gate.h
         src/mcor/hash_md5.cpp
         src/mcor/hash_md5.h
-        src/mcor/int_wrapper.h
         src/mcor/istring_map.cpp
         src/mcor/istring_map.h
-        src/mcor/locking_accessor.h
         src/mcor/lockout.h
         src/mcor/mcondition.cpp
         src/mcor/mcondition.h
-        src/mcor/mcounter.cpp
-        src/mcor/mcounter.h
-        src/mcor/menvironment.cpp
-        src/mcor/menvironment.h
         src/mcor/mexception.cpp
         src/mcor/mexception.h
         src/mcor/mfile.cpp
         src/mcor/mfile.h
-        src/mcor/mlinux.cpp
-        src/mcor/mlinux.h
         src/mcor/mmutex.cpp
         src/mcor/mmutex.h
-        src/mcor/mpipe.cpp
-        src/mcor/mpipe.h
-        src/mcor/mpopen.cpp
-        src/mcor/mpopen.h
         src/mcor/mru_cache.cpp
         src/mcor/mru_cache.h
         src/mcor/mthread.cpp
         src/mcor/mthread.h
         src/mcor/mtimer.cpp
         src/mcor/mtimer.h
-        src/mcor/poller.cpp
-        src/mcor/poller.h
-        src/mcor/producer.h
         src/mcor/profiler.cpp
         src/mcor/profiler.h
-        src/mcor/queue_thread.h
         src/mcor/random.cpp
         src/mcor/random.h
         src/mcor/resource_cache.h
-        src/mcor/ring_buffer.h
         src/mcor/rwlock.cpp
         src/mcor/rwlock.h
         src/mcor/safe_file.cpp
         src/mcor/safe_file.h
-        src/mcor/serial.cpp
-        src/mcor/serial.h
         src/mcor/string_file.cpp
         src/mcor/string_file.h
         src/mcor/strutil.cpp
@@ -111,11 +79,8 @@ add_executable(
         src/mcor/time_buffer.h
         src/mcor/timerange.cpp
         src/mcor/timerange.h
-        src/mcor/timespec.cpp
-        src/mcor/timespec.h
         src/mcor/url.cpp
         src/mcor/url.h
-        src/mcor/wall_clock_thread.h
         src/nabu/access.cpp
         src/nabu/access_imp.cpp
         src/nabu/access.h
@@ -193,8 +158,6 @@ add_executable(
         src/nabu/wcm.h
         src/server/access.cpp
         src/server/access.h
-        src/server/backup.cpp
-        src/server/backup.h
         src/server/database.cpp
         src/server/database.h
         src/server/database_handler.cpp
@@ -207,8 +170,6 @@ add_executable(
         src/server/nabu_server.h
         src/server/options.cpp
         src/server/options.h
-        src/server/simulation.cpp
-        src/server/simulation.h
         src/server/uri_access.cpp
         src/server/uri_access.h
         src/server/uri_append.cpp
@@ -243,14 +204,10 @@ add_executable(
         src/nabu_client/tag.h
         src/interweb/http_parameters.h
         src/interweb/base64url.h
-        src/interweb/javascript.cpp
-        src/interweb/http.cpp
         src/interweb/http_parameters.cpp
-        src/interweb/http.h
         src/interweb/http_headers.cpp
         src/interweb/request.h
         src/interweb/request.cpp
-        src/interweb/javascript.h
         src/interweb/base64url.cpp
         src/interweb/http_headers.h
         src/mfcgi/header.cpp
@@ -270,4 +227,12 @@ add_executable(
         src/mfcgi/server.h
         src/mfcgi/request.cpp
         src/utilities/nabu/main.cpp
+        src/mcor/json_config.cpp
+        src/mcor/json_config.h
+        src/mcor/json_safe_file.cpp
+        src/mcor/json_safe_file.h
+        src/mcor/json_strutil.cpp
+        src/mcor/json_strutil.h
+        src/mcor/json_time.cpp
+        src/mcor/json_time.h
 )

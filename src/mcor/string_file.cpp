@@ -14,7 +14,7 @@ namespace cor
 {
 
 
-size_t StringFile::Read(char* buffer, size_t count)
+size_t StringFile::read(char* buffer, size_t count)
 {
     size_t remaining = mImp.size() - mReadIndex;
     size_t n = count > remaining ? remaining : count;
@@ -26,7 +26,7 @@ size_t StringFile::Read(char* buffer, size_t count)
     return n;
 }
 
-size_t StringFile::Write(const char* buffer, size_t count)
+size_t StringFile::write(const char* buffer, size_t count)
 {
     size_t n = mImp.size();
 

@@ -48,14 +48,14 @@ ParameterMap::SetString(const std::string& key, const std::string& value)
 void
 ParameterMap::SetTime(const std::string& key, const cor::Time& t)
 {
-    Json::Value v = Json::TimeToJson(t);
+    Json::Value v = Json::timeToJson(t);
     SetJson(key, v);
 }
 
 void
 ParameterMap::SetTimeRange(const std::string& key, const cor::TimeRange& tr)
 {
-    Json::Value v = Json::TimeRangeToJson(tr);
+    Json::Value v = Json::timeRangeToJson(tr);
     SetJson(key, v);
 }
 

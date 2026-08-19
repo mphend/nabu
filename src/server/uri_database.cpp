@@ -493,7 +493,7 @@ DatabaseWriteFile::Process(fcgi::Request& request,
     size_t size = parameters.GetInteger("size");
 
     std::vector<unsigned char> data(size);
-    size_t n = request.GetReader().Read((char*)data.data(), data.size());
+    size_t n = request.GetReader().read((char*)data.data(), data.size());
     if (n != size)
     {
         // should be impossible

@@ -23,7 +23,7 @@ public:
     Exception(const Exception& other) throw();
     virtual ~Exception() throw();
 
-    void SetWhat(const char* format, ... );
+    void setWhat(const char* format, ... );
     
     const char* what() const throw() { return mWhat.c_str(); }
 

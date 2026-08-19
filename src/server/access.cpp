@@ -39,7 +39,7 @@ SelectProxyThread::~SelectProxyThread()
     DEBUG_LOCAL("~SelectProxyThread%s\n", "");
     mAbort = true;
 
-    mCondition.Signal();
+    mCondition.signal();
     mAccess->abortSelect();
     Stop(); // joins
 }
@@ -93,7 +93,7 @@ SelectProxyThread::ThreadFunction()
         mResult = b;
 
         DEBUG_LOCAL("SelectProxyThread 0x%lx 1...\n", cor::Thread::Self());
-        mCondition.Signal();
+        mCondition.signal();
         DEBUG_LOCAL("SelectProxyThread 0x%lx 2...\n", cor::Thread::Self());
 
     } catch (const cor::Exception& err)

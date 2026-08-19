@@ -203,7 +203,7 @@ IopWrite::Process(fcgi::Request& request,
         if (jsonSize != 0)
         {
             char buffer[jsonSize];
-            size_t n = request.GetReader().Read(buffer, jsonSize);
+            size_t n = request.GetReader().read(buffer, jsonSize);
             if (n != jsonSize)
             {
                 throw fcgi::Exception(400,
@@ -225,7 +225,7 @@ IopWrite::Process(fcgi::Request& request,
         // data payload
         r.mData.reset(new std::vector<unsigned char>);
         r.mData->resize(dataSize);
-        size_t n = request.GetReader().Read((char*)r.mData->data(), dataSize);
+        size_t n = request.GetReader().read((char*)r.mData->data(), dataSize);
         if (n != dataSize)
             throw fcgi::Exception(400, "Unexpected EOF in data payload, record %ld of %ld", i + 1, size);
         records[i] = r;

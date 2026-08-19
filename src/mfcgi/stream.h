@@ -30,8 +30,8 @@ public:
 
     // File interface
     virtual void Open() {} // these objects cannot be opened
-    virtual size_t Read(char* buffer, size_t count);
-    virtual size_t Write(const char* buffer, size_t count);
+    virtual size_t read(char* buffer, size_t count);
+    virtual size_t write(const char* buffer, size_t count);
 
     // string conveniences
     virtual void Read(std::string& s);

@@ -140,7 +140,7 @@ AccessStateImp::qait(int waitSeconds)
         return eComplete;
     if (waitSeconds < 0)
     {
-        mCondition.Wait();
+        mCondition.wait();
         return eComplete;
     }
     if (mCondition.Wait(waitSeconds * 1000))
@@ -154,7 +154,7 @@ void
 AccessStateImp::signal()
 {
     DEBUG_LOCAL("AccessStateImp::Signal()%s\n", "");
-    mCondition.Signal();
+    mCondition.signal();
 }
 
 void
@@ -162,7 +162,7 @@ AccessStateImp::abort()
 {
     DEBUG_LOCAL("AccessStateImp::Abort()%s\n", "");
     mAbort = true;
-    mCondition.Signal();
+    mCondition.signal();
 }
 
 

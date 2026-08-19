@@ -346,13 +346,13 @@ AccessImp::tick()
 void
 AccessImp::disableGarbageCollection()
 {
-    mDatabase.GetImp().GetGarbage().Lock(mHandle.string());
+    mDatabase.GetImp().GetGarbage().lock(mHandle.string());
 }
 
 void
 AccessImp::enableGarbageCollection()
 {
-    mDatabase.GetImp().GetGarbage().Unlock(mHandle.string());
+    mDatabase.GetImp().GetGarbage().unlock(mHandle.string());
 }
 
 void

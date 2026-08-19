@@ -100,7 +100,7 @@ BranchAppend::Process(fcgi::Request& request,
         r.mData.reset(new std::vector<unsigned char>);
         r.mData->resize(length);
 
-        size_t n = request.GetReader().Read((char*)r.mData->data(), length);
+        size_t n = request.GetReader().read((char*)r.mData->data(), length);
         if (n != length)
             throw fcgi::Exception(400, "Unexpected EOF");
         records[i] = r;

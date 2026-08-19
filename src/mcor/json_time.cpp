@@ -5,7 +5,6 @@
 // https://www.opensource.org/licenses/MIT
 //
 
-
 #include "json_time.h"
 #include <json/writer.h>
 
@@ -13,16 +12,11 @@
 #define DEBUG_LOCAL(fmt, ...) \
             do { if (DEBUG) fprintf(stderr, fmt, __VA_ARGS__); } while (0)
 
-
 namespace Json {
-void TimeToJson(const cor::Time& t, Json::Value& v)
-{
-    if (!t.Valid())
-    {
+void timeToJson(const cor::Time &t, Json::Value &v) {
+    if (!t.Valid()) {
         v["invalid"] = true;
-    }
-    else
-    {
+    } else {
         BigTime bt = t.ToBigTime();
         //std::cout << "TimeToJson: "  << ts.tv_sec << ", " << ts.tv_nsec << std::endl;
         v["sec"] = Json::Value::Int64(bt.mSeconds);
@@ -30,16 +24,15 @@ void TimeToJson(const cor::Time& t, Json::Value& v)
     }
 }
 
-Json::Value
-TimeToJson(const cor::Time& t)
-{
+
+Json::Value timeToJson(const cor::Time &t) {
     Json::Value r;
-    TimeToJson(t, r);
+    timeToJson(t, r);
     return r;
 }
 
-cor::Time TimeFromJson(const Json::Value& v)
-{
+
+cor::Time timeFromJson(const Json::Value &v) {
     if (v.isMember("invalid"))
         return cor::Time(cor::Time::eInvalid);
 
@@ -50,37 +43,31 @@ cor::Time TimeFromJson(const Json::Value& v)
     return cor::Time(bt);
 }
 
-void TimeRangeToJson(const cor::TimeRange& tr, Json::Value& v)
-{
-    if (!tr.Valid())
-    {
+
+void timeRangeToJson(const cor::TimeRange &tr, Json::Value &v) {
+    if (!tr.Valid()) {
         v["invalid"] = true;
-    }
-    else
-    {
-        TimeToJson(tr.First(), v["first"]);
-        TimeToJson(tr.Final(), v["final"]);
+    } else {
+        timeToJson(tr.First(), v["first"]);
+        timeToJson(tr.Final(), v["final"]);
     }
 }
 
+
 Json::Value
-TimeRangeToJson(const cor::TimeRange& tr)
-{
+timeRangeToJson(const cor::TimeRange &tr) {
     Json::Value r;
-    TimeRangeToJson(tr, r);
+    timeRangeToJson(tr, r);
     return r;
 }
 
-cor::TimeRange TimeRangeFromJson(const Json::Value& v)
-{
+
+cor::TimeRange timeRangeFromJson(const Json::Value &v) {
     if (v.isMember("invalid"))
         return cor::TimeRange();
-    
-    cor::Time f = TimeFromJson(v["first"]);
-    cor::Time e = TimeFromJson(v["final"]);
-    return cor::TimeRange(f,e);
+
+    cor::Time f = timeFromJson(v["first"]);
+    cor::Time e = timeFromJson(v["final"]);
+    return cor::TimeRange(f, e);
 }
-
-
-    
 }

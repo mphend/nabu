@@ -18,63 +18,63 @@
 std::string
 ProgOptions::NabuDirectory()
 {
-    return ReadString("NabuDirectory");
+    return readString("NabuDirectory");
 }
 
 int
 ProgOptions::WebPortNumber() const
 {
-    return ReadInt("WebPortNumber");
+    return readInt("WebPortNumber");
 }
 
 std::string
 ProgOptions::Prefix() const
 {
-    return ReadString("Prefix");
+    return readString("Prefix");
 }
 
 std::string
 ProgOptions::SimplifiedPrefix() const
 {
-    return ReadString("SimplifiedPrefix");
+    return readString("SimplifiedPrefix");
 }
 
 int
 ProgOptions::CacheSizeLimit() const
 {
-    return ReadInt("CacheLimit");
+    return readInt("CacheLimit");
 }
 
 int
 ProgOptions::IOAccessTimeoutSeconds() const
 {
-    return ReadInt("IOAccessTimeoutSeconds");
+    return readInt("IOAccessTimeoutSeconds");
 }
 
 int
 ProgOptions::SelectBlockPeriodSeconds() const
 {
-    return ReadInt("SelectBlockPeriodSeconds");
+    return readInt("SelectBlockPeriodSeconds");
 }
 
 // log level
 std::string
 ProgOptions::LogLevel() const
 {
-    return ReadString("LogLevel");
+    return readString("LogLevel");
 }
 
 bool
 ProgOptions::LogEcho() const
 {
-    return ReadBool("LogEcho");
+    return readBool("LogEcho");
 }
 
 void
 ProgOptions::SimulationColumns(std::set<nabu::MetaKey>& columns) const
 {
     columns.clear();
-    if (!HasMember("SimulationColumns"))
+    if (!hasMember("SimulationColumns"))
         return;
 
     const Json::Value& array = GetJson("SimulationColumns");
@@ -91,13 +91,13 @@ ProgOptions::SimulationColumns(std::set<nabu::MetaKey>& columns) const
 int
 ProgOptions::SimulationChunk() const
 {
-    return ReadInt("SimulationChunk");
+    return readInt("SimulationChunk");
 }
 
 int
 ProgOptions::SimulationBackfillSeconds() const
 {
-    return ReadInt("SimulationBackfillSeconds");
+    return readInt("SimulationBackfillSeconds");
 }
 
 ProgOptions& Options()

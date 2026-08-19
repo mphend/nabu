@@ -15,11 +15,16 @@ namespace cor {
     
 Exception::Exception(const char* format, ... )
 {
-    char buffer[4056]; // lame length assumption
-    
     va_list args;
     va_start(args, format);
+
+    // compute the required length
+    int len = vsnprintf(0, 0, format, args);
+
+    // format the string
+    char buffer[len+1];
     vsnprintf(buffer, sizeof(buffer), format, args);
+
     mWhat = buffer;
     va_end (args);
 }
@@ -34,42 +39,57 @@ Exception::~Exception() throw()
 }
 
 void
-Exception::SetWhat(const char* format, ... )
+Exception::setWhat(const char* format, ... )
 {
-    char buffer[4056]; // lame length assumption
-
     va_list args;
     va_start(args, format);
+
+    // compute the required length
+    int len = vsnprintf(0, 0, format, args);
+
+    // format the string
+    char buffer[len+1];
     vsnprintf(buffer, sizeof(buffer), format, args);
+
     mWhat = buffer;
     va_end (args);
 }
     
 ErrException::ErrException(const char* format, ... ) : Exception(), mErrno(0)
 {
-    char buffer[4056]; // lame length assumption
-    
     va_list args;
     va_start(args, format);
+
+    // compute the required length
+    int len = vsnprintf(0, 0, format, args);
+
+    // format the string
+    char buffer[len+1];
     vsnprintf(buffer, sizeof(buffer), format, args);
+
     mWhat = buffer;
     mWhat += " -- ";
     mWhat += strerror(errno);
     va_end (args);
-    mErrno = errno;
 }
 
 ErrException::ErrException(int errCode, const char* format, ... ) : Exception(), mErrno(errCode)
 {
-    char buffer[4056]; // lame length assumption
-
+    mErrno = errCode;
     va_list args;
     va_start(args, format);
+
+    // compute the required length
+    int len = vsnprintf(0, 0, format, args);
+
+    // format the string
+    char buffer[len+1];
     vsnprintf(buffer, sizeof(buffer), format, args);
+
     mWhat = buffer;
     mWhat += " -- ";
     mWhat += strerror(mErrno);
-    va_end(args);
+    va_end (args);
 }
 
 ErrException::~ErrException() throw()

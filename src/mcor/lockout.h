@@ -7,7 +7,6 @@
 
 #pragma once
 
-
 #include <set>
 
 #include "mmutex.h"
@@ -24,17 +23,18 @@
  */
 
 namespace cor {
-template <class KeyType>
-class Lockout
-{
+template<class KeyType>
+class lockout {
 public:
-    Lockout(const std::string& name);
-    virtual ~Lockout();
+    lockout(const std::string &name);
 
-    void Lock(const KeyType& key);
-    void Unlock(const KeyType& key);
+    virtual ~lockout();
 
-    bool IsLocked() const;
+    void lock(const KeyType &key);
+
+    void unlock(const KeyType &key);
+
+    bool isLocked() const;
 
 protected:
     typedef std::set<KeyType> KeySet;
@@ -42,52 +42,54 @@ protected:
     KeySet mKeySet;
 
     // called on transition from empty to non-empty
-    virtual void OnLock() {}
+    virtual void onLock() {
+    }
+
+
     // called on transition from non-empty to empty
-    virtual void OnUnlock() {}
+    virtual void onUnlock() {
+    }
 };
 
-template <class KeyType>
-Lockout<KeyType>::Lockout(const std::string& name) :
-    mMutex(name + "_lockout_mutex")
-{
-}
 
 template<class KeyType>
-Lockout<KeyType>::~Lockout()
-{}
+lockout<KeyType>::lockout(const std::string &name) : mMutex(name + "_lockout_mutex") {
+}
+
+
+template<class KeyType>
+lockout<KeyType>::~lockout() {
+}
+
 
 template<class KeyType>
 void
-Lockout<KeyType>::Lock(const KeyType &key)
-{
+lockout<KeyType>::lock(const KeyType &key) {
     cor::ObjectLocker locker(mMutex);
 
-    bool onLock = mKeySet.empty();
+    bool empty = mKeySet.empty();
     mKeySet.insert(key);
-    if (onLock)
-        OnLock();
+    if (empty)
+        onLock();
 }
+
 
 template<class KeyType>
 void
-Lockout<KeyType>::Unlock(const KeyType &key)
-{
+lockout<KeyType>::unlock(const KeyType &key) {
     cor::ObjectLocker locker(mMutex);
 
     bool notEmpty = !mKeySet.empty();
     mKeySet.erase(key);
     if (notEmpty && mKeySet.empty())
-        OnUnlock();
+        onUnlock();
 }
+
 
 template<class KeyType>
 bool
-Lockout<KeyType>::IsLocked() const
-{
+lockout<KeyType>::isLocked() const {
     cor::ObjectLocker locker(mMutex);
     return !mKeySet.empty();
 }
-
-
 }

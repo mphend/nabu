@@ -397,7 +397,7 @@ MetaDataTableImp::RootCommit(DatabaseImp& database,
         }*/
 
         // make sure all data is on disk before touching metadata
-        cor::File::SyncAll();
+        cor::File::syncAll();
 
         // visit all touched metadata, starting with the deepest (closest to the data leaves) layer,
         // and working upward.
@@ -923,7 +923,7 @@ MetaDataTableImp::DeleteUnused(DatabaseImp& database)
                     //printf("table %s is empty, deleting it\n");
                     std::string s = database.GetFileNamer().NameOf(sub->mTableAddress, FileType::eMetaData);
                     //printf("deleting '%s'\n", s.c_str());
-                    removed += cor::File::Delete(s);
+                    removed += cor::File::remove(s);
                     // remove the table from the cache
                     Cache::Get().Remove(sub);
                 }
@@ -942,7 +942,7 @@ MetaDataTableImp::DeleteUnused(DatabaseImp& database)
                 //printf("   leaf is not used, deleting\n");
                 std::string s = database.GetFileNamer().NameOf(ta, FileType::eData);
                 //printf("deleting '%s'\n", s.c_str());
-                removed += cor::File::Delete(s);
+                removed += cor::File::remove(s);
             }
             else
             {
@@ -1097,7 +1097,7 @@ MetaDataTableImp::RootCountMissing(const DatabaseImp& database, AsyncStatus& sta
 
     std::string s = database.GetFileNamer().NameOf(GetTableAddress(), FileType::eMetaData);
     stats.ProcessedInc(1); // ++
-    if (cor::File::Exists(s))
+    if (cor::File::exists(s))
     {
         CountMissing(database, stats);
     }
@@ -1124,7 +1124,7 @@ MetaDataTableImp::CountMissing(const DatabaseImp& database, AsyncStatus& stats)
                                                             i->second.mVersion,
                                                             FileType::eMetaData);
             stats.ProcessedInc(1); // ++
-            if (cor::File::Exists(s))
+            if (cor::File::exists(s))
             {
                 DEBUG_LOCAL("File '%s' exists\n", s.c_str());
                 MetaDataTable sub = GetTable(database, IsRoot() ? i->first : mTableAddress.GetColumn(), i->second);
@@ -1147,7 +1147,7 @@ MetaDataTableImp::CountMissing(const DatabaseImp& database, AsyncStatus& stats)
         {
             TableAddress ta(mTableAddress.GetColumn(), i->second.mPath, i->second.mVersion);
             std::string s = database.GetFileNamer().NameOf(ta, FileType::eData);
-            if (!cor::File::Exists(s))
+            if (!cor::File::exists(s))
             {
                 printf("MetaDataTableImp::CountMissing() -- missing data '%s'\n", s.c_str());
                 stats.CountInc(1); // ++
@@ -1631,7 +1631,7 @@ MetaDataTableImp::LoadDocument(const std::string& document)
 void
 MetaDataTableImp::FromJson(const Json::Value &root)
 {
-    mLayer = cor::ReadInt("layer", root);
+    mLayer = cor::readInt("layer", root);
     mTableAddress.FromJson(root["table"]);
     mTimeScheme.FromJson(root["periods"]);
 

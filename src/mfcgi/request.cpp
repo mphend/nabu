@@ -71,7 +71,7 @@ Request::Reply(int code, Header& header, const std::string& s, const char* conte
         header.Set("content-Type", contentType);
     header.SetInt("status", code);
     header.Print(GetWriter());
-    GetWriter().Write(s.c_str(), s.size());
+    GetWriter().write(s.c_str(), s.size());
 }
 
 void
@@ -100,7 +100,7 @@ Request::Reply(int code, Header& header,
         header.Set("content-Type", contentType);
     header.SetInt("status", code);
     header.Print(GetWriter());
-    GetWriter().Write(data.data(), data.size());
+    GetWriter().write(data.data(), data.size());
 }
 
 void
@@ -114,7 +114,7 @@ Request::Reply(int code, Header& header,
         header.Set("content-Type", contentType);
     header.SetInt("status", code);
     header.Print(GetWriter());
-    GetWriter().Write((char*)data.data(), data.size());
+    GetWriter().write((char*)data.data(), data.size());
 }
 
 const Environment&
