@@ -13,8 +13,10 @@
 #include <mcor/bigtime.h>
 
 namespace cor {
-/** Converts time representations around
+
+/** Converts time representations around and provides common time math operations.
  *
+ *  This uses BigTime for its representation, see that class for its limits and granularity.
  */
 class Time {
 public:
@@ -114,45 +116,30 @@ public:
     BigTime toBigTime() const { return mBigTime; }
 
     Time &operator +=(const cor::Time &other);
-
     Time &operator +=(double seconds);
-
     Time &operator ++(int);
-
     Time &operator ++();
-
     Time &operator -=(const cor::Time &other);
-
     Time &operator -=(double seconds);
-
     Time &operator --(int);
-
     Time &operator --();
-
     Time &operator *=(const cor::Time &other);
-
     Time &operator *=(double seconds);
-
     Time &operator /=(const cor::Time &other);
-
     Time &operator /=(double seconds);
 
     struct tm toTm() const;
 
     int hourOfDay() const;
-
     void setHourOfDay(int hourOfDay);
 
     int minute() const;
-
     void setMinute(int minute);
 
     int second() const;
-
     void setSecond(int second);
 
     int secondOfDay() const;
-
     void setSecondOfDay(int second);
 
     int dayOfWeek() const; // 0 based
@@ -182,11 +169,8 @@ public:
     enum eSnapDirection { eBackwards, eForwards };
 
     Time topOfSecond(eSnapDirection direction, int quantity) const;
-
     Time topOfMinute(eSnapDirection direction, int quantity) const;
-
     Time topOfHour(eSnapDirection direction, int quantity) const;
-
     Time topOfDay(eSnapDirection direction, int quantity) const;
 
     virtual std::string print(bool decimal = false) const;
@@ -251,22 +235,16 @@ public:
 
     // number of seconds
     int seconds() const;
-
     // number of minutes
     int minutes() const;
-
     // number of hours
     int hours() const;
-
     // number of days
     int days() const;
-
     // number of weeks
     int weeks() const;
-
     // number of 30-day months
     int months() const;
-
     // number of 365-day years
     int years() const;
 
