@@ -26,7 +26,7 @@ struct SearchResult
 {
     cor::TimeRange mTimeRange;
     Json::Value mData;
-    std::string Print() const;
+    std::string print() const;
 
     void FromJson(const Json::Value& v);
     void ToJson(Json::Value& v) const;
@@ -35,7 +35,7 @@ struct SearchResult
 class SearchResultVector : public std::vector<SearchResult>
 {
 public:
-    std::string Print() const;
+    std::string print() const;
 
     void FromJson(const Json::Value& v);
     void ToJson(Json::Value& v) const;
@@ -76,10 +76,10 @@ public:
     virtual void Read(const MetaKey& column,
               RecordVector& records,
               size_t count = 0,
-              cor::Time until = cor::Time::PositiveInf()) = 0;
+              cor::Time until = cor::Time::positiveInf()) = 0;
     bool Read(const MetaKey& column,
                       Record& record,
-                      cor::Time until = cor::Time::PositiveInf());
+                      cor::Time until = cor::Time::positiveInf());
 
     // read all records from column that intersect any time range in 'which'
     void Read(const MetaKey& column, const SearchResultVector& which, RecordVector& records);

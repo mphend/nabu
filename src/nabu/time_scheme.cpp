@@ -79,22 +79,22 @@ UtcTimeScheme::Termination() const
 nabu::TimePath
 UtcTimeScheme::GetPath(const cor::Time& t) const
 {
-    if (t.IsNegativeInfinite())
+    if (t.isNegativeInfinite())
     {
         return Origin();
     }
-    else if (t.IsPositiveInfinite())
+    else if (t.isPositiveInfinite())
     {
         return Termination();
     }
 
     // DEFENSIVE
-    if (t.IsInfinite())
+    if (t.isInfinite())
         throw cor::Exception("UtcTimeScheme::GetPath() -- arg is infinite");
 
     nabu::TimePath p(mPeriods.size());
 
-    time_t seconds = t.SecondPortion();
+    time_t seconds = t.secondPortion();
 
     int period = 1;
     for (size_t i = 0; i < mPeriods.size(); i++)
@@ -182,22 +182,22 @@ UtcTimeScheme::Snap(const cor::TimeRange& in) const
 cor::Time
 UtcTimeScheme::SnapFirst(const cor::Time& in) const
 {
-    if (in.IsInfinite())
+    if (in.isInfinite())
         return in;
 
     nabu::TimePath p1 = GetPath(in);
-    return in.Seconds() - cor::Time(p1.mRemainder);
+    return in.seconds() - cor::Time(p1.mRemainder);
 }
 
 cor::Time
 UtcTimeScheme::SnapFinal(const cor::Time& in) const
 {
-    if (in.IsInfinite())
+    if (in.isInfinite())
         return in;
 
     nabu::TimePath p2 = GetPath(in);
     // XXX exclusive
-    return in.Seconds() + cor::Time(mPeriods[0] - p2.mRemainder - 1, MAX_ATTOSECONDS_PER_SECOND);
+    return in.seconds() + cor::Time(mPeriods[0] - p2.mRemainder - 1, MAX_ATTOSECONDS_PER_SECOND);
 }
 
 cor::TimeRange
@@ -237,10 +237,10 @@ std::vector<cor::TimeRange>
 UtcTimeScheme::GetTimeRange(const cor::Time& t) const
 {
     // DEFENSIVE
-    if (t.IsInfinite())
+    if (t.isInfinite())
         throw cor::Exception("UtcTimeScheme::GetTimeRange() -- arg is infinite");
 
-    time_t seconds = t.SecondPortion();
+    time_t seconds = t.secondPortion();
 
     std::vector<cor::TimeRange> r(mPeriods.size());
 
@@ -257,7 +257,7 @@ UtcTimeScheme::GetTimeRange(const cor::Time& t) const
         cor::Time tFinal = tFirst + cor::Time(period - 1, MAX_ATTOSECONDS_PER_SECOND);
         r[i] = cor::TimeRange(tFirst, tFinal);
 
-        seconds -= tFirst.SecondPortion();
+        seconds -= tFirst.secondPortion();
         period /= mPeriods[i];
     }
 
@@ -314,7 +314,7 @@ UtcTimeScheme::ToJson(Json::Value& v) const
 }
 
 std::string
-UtcTimeScheme::Print() const
+UtcTimeScheme::print() const
 {
     std::ostringstream oss;
     for (size_t i = 0; i < mPeriods.size(); i++)

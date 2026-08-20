@@ -50,17 +50,17 @@ public:
     std::pair<bool, std::shared_ptr<nabu::Tag>> createTagAtVersion(const std::string& tagName,
         const Version& version,
         bool internal,
-        const cor::TimeRange& limits = cor::TimeRange(cor::Time::NegativeInf(), cor::Time::PositiveInf()));
+        const cor::TimeRange& limits = cor::TimeRange(cor::Time::negativeInf(), cor::Time::positiveInf()));
     std::pair<bool, std::shared_ptr<nabu::Tag>> createTagFromTag(const std::string& tagName,
         const std::string& sourceTagName,
         bool internal,
-        const cor::TimeRange& limits = cor::TimeRange(cor::Time::NegativeInf(), cor::Time::PositiveInf()));
+        const cor::TimeRange& limits = cor::TimeRange(cor::Time::negativeInf(), cor::Time::positiveInf()));
     // create the tag at head of given branch; if tag already exists, then
     // it is returned without change.
     std::pair<bool, std::shared_ptr<nabu::Tag>> createTagOfBranchHead(const std::string& tagName,
        const std::string& branchName,
        bool internal,
-       const cor::TimeRange& limits = cor::TimeRange(cor::Time::NegativeInf(), cor::Time::PositiveInf()));
+       const cor::TimeRange& limits = cor::TimeRange(cor::Time::negativeInf(), cor::Time::positiveInf()));
     // return the given Tag; if no such tag exists, object will be false
     std::shared_ptr<nabu::Tag> GetTag(const std::string& tagName);
     // delete the tag of the given name; returns whether tag was found.

@@ -33,7 +33,7 @@ WrittenColumnsMap::~WrittenColumnsMap()
 }
 
 std::string
-WrittenColumnsMap::Print() const
+WrittenColumnsMap::print() const
 {
     std::stringstream ss;
     const_iterator i = begin();
@@ -43,7 +43,7 @@ WrittenColumnsMap::Print() const
         ss << i->first.GetLiteral() << " :" << std::endl;
         for (; j != i->second.end(); j++)
         {
-            ss << "    " << j->Print() << std::endl;
+            ss << "    " << j->print() << std::endl;
         }
     }
 
@@ -102,7 +102,7 @@ WrittenColumnsMap::Merge(const WrittenColumnsMap &other,
         cor::TimeRange::Union(value, value);
         cor::TimeRange::Trim(value, limit);
     }
-    //printf("Merged %ld from other (%ld) into this, limited by %s\n", size(), other.size(), limit.Print().c_str());
+    //printf("Merged %ld from other (%ld) into this, limited by %s\n", size(), other.size(), limit.print().c_str());
 }
 
 void

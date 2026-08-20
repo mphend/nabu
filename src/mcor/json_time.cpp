@@ -14,10 +14,10 @@
 
 namespace Json {
 void timeToJson(const cor::Time &t, Json::Value &v) {
-    if (!t.Valid()) {
+    if (!t.valid()) {
         v["invalid"] = true;
     } else {
-        BigTime bt = t.ToBigTime();
+        BigTime bt = t.toBigTime();
         //std::cout << "TimeToJson: "  << ts.tv_sec << ", " << ts.tv_nsec << std::endl;
         v["sec"] = Json::Value::Int64(bt.mSeconds);
         v["asec"] = Json::Value::Int64(bt.mAttoSeconds);

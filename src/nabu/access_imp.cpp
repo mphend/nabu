@@ -96,8 +96,8 @@ AccessImp::AddOperation(IOOperationImp* iop)
     if (!iop->GetTimeRange().Within(mTimeRange))
     {
         throw cor::Exception("Access::AddOperation() -- IOOperation time range (%s) extends outside that of access (%s)",
-                             iop->GetTimeRange().Print().c_str(),
-                             mTimeRange.Print().c_str());
+                             iop->GetTimeRange().print().c_str(),
+                             mTimeRange.print().c_str());
     }
 
     // DEFENSIVE
@@ -148,12 +148,12 @@ AccessImp::RemoveOperation(IOOperationImp* iop)
 }
 
 std::string
-AccessImp::Print() const
+AccessImp::print() const
 {
     cor::ObjectLocker ol(mMutex);
 
     std::string type = mType == eRead ? "Read" : mType == eWrite ? "Write" : "Invalid";
-    return mHandle.string() + " : " + type + " " + mTimeRange.Print();
+    return mHandle.string() + " : " + type + " " + mTimeRange.print();
 }
 
 const WrittenColumnsMap&
@@ -167,7 +167,7 @@ AccessImp::GetWrittenColumns(cor::TimeRange& extents) const
 IOOperationPtr
 AccessImp::createIOOperation(const cor::TimeRange& timeRange, IterationDirection direction)
 {
-    DEBUG_LOCAL("AccessImp::CreateIOOperation %s\n", timeRange.Print().c_str());
+    DEBUG_LOCAL("AccessImp::CreateIOOperation %s\n", timeRange.print().c_str());
 
     if (!isOpen())
         throw cor::Exception("CreateIOOperation -- access is not open");
@@ -209,12 +209,12 @@ AccessImp::close()
     if (!mIOOperations.empty())
     {
         printf("AccessImp::Close() : not empty\n");
-        printf("   Access: %s\n", Print().c_str());
+        printf("   Access: %s\n", print().c_str());
         printf("IOs:\n");
         IOOperationMap::const_iterator i = mIOOperations.begin();
         for (; i != mIOOperations.end(); i++)
         {
-            printf("%s\n", i->second->Print().c_str());
+            printf("%s\n", i->second->print().c_str());
         }
 
         throw cor::Exception("~AccessImp : not empty");
@@ -409,7 +409,7 @@ AccessImp::GetDatabase() const
 std::ostream&
 operator<<(std::ostream& os, const AccessImp& a)
 {
-    os << a.Print();
+    os << a.print();
     return os;
 }
 

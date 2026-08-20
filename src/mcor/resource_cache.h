@@ -108,7 +108,7 @@ public:
     void Remove(const std::set<std::string>& keys);
 
     // print cache to standard out, for debugging
-    void Print();
+    void print();
 
 protected:
     const std::string mName;
@@ -134,7 +134,7 @@ protected:
 
     void PutItem(const std::string& key, std::shared_ptr<ItemImp<Resource>> value);
 
-    void ThreadFunction();
+    void threadFunction();
 
 };
 
@@ -442,9 +442,9 @@ ResourceCache<Resource>::Remove(const std::set<std::string>& keys)
 
 template <class Resource>
 void
-ResourceCache<Resource>::ThreadFunction()
+ResourceCache<Resource>::threadFunction()
 {
-    while (!StopNow())
+    while (!stopNow())
     {
         try {
             cor::ObjectLocker ol(mMutex);
@@ -496,7 +496,7 @@ ResourceCache<Resource>::ThreadFunction()
 
 template <class Resource>
 void
-ResourceCache<Resource>::Print()
+ResourceCache<Resource>::print()
 {
     cor::ObjectLocker ol(mMutex);
 

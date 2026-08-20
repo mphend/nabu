@@ -12,48 +12,47 @@
 
 #include "mcondition.h"
 
-namespace cor
-{
-
-    
+namespace cor {
 /** class Thread
  *
  *  Wraps a pthread thread.
  *
  */
-class Thread
-{
+class Thread {
 public:
-    Thread(const std::string& name);
+    Thread(const std::string &name);
+
     virtual ~Thread();
 
     // Starts a thread that is to be Stopped; see StartDetached below
-    virtual void Start();
-    // blocks until thread is joined
-    virtual void Stop();
+    virtual void start();
 
-    static pthread_t Self();
+    // blocks until thread is joined
+    virtual void stop();
+
+    static pthread_t self();
 
     // Runs a thread that is fire-and-forget (detached) and is responsible
     // for stopping itself
     // this object is destroyed automatically too
-    void StartDetached();
-    bool IsDetached() const { return mDetached; }
+    void startDetached();
+
+    bool isDetached() const { return mDetached; }
 
     // tells thread to stop but does not join
-    void AskStop();
+    void askStop();
 
-    bool IsRunning() const { return mRunning; }
-    
-    std::string GetName() const { return mThreadName; }
+    bool isRunning() const { return mRunning; }
+
+    std::string getName() const { return mThreadName; }
 
     // return thread ID
-    unsigned long GetId() const { return (unsigned long)mThreadId; }
+    unsigned long getId() const { return (unsigned long) mThreadId; }
 
 protected:
-    bool StopNow() const;
+    bool stopNow() const;
 
-    virtual void ThreadFunction() = 0;
+    virtual void threadFunction() = 0;
 
     // sleep for n seconds, unless asked to Stop; returns true if
     // stop request interrupts the sleep, false otherwise
@@ -69,11 +68,11 @@ protected:
 
     bool mRunning;
     bool mDetached;
-    
+
     // class static function to invoke the thread function
-    static void* ThreadStart(void* thisPtr);
+    static void *threadStart(void *thisPtr);
+
     // class static function to clean up detached thread object
-    static void ThreadDelete(void* thisPtr);
+    static void threadDelete(void *thisPtr);
 };
-    
 } // end namespace

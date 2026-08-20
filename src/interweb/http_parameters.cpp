@@ -68,7 +68,7 @@ ParameterMap::SetJson(const std::string& key, const Json::Value& v)
 }
 
 std::string
-ParameterMap::Print() const
+ParameterMap::print() const
 {
     std::ostringstream oss;
     for (const_iterator i = begin(); i != end(); i++)

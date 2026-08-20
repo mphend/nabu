@@ -37,7 +37,7 @@ void HashValue::operator=(const HashValue &other) {
 
 
 bool operator<(const HashValue &v1, const HashValue &v2) {
-    //printf("Operator < %s to %s\n", v1.Print().c_str(), v2.Print().c_str());
+    //printf("Operator < %s to %s\n", v1.print().c_str(), v2.print().c_str());
     for (size_t i = 0; i < MD5_DIGEST_LENGTH; i++) {
         if (v1.mValue[i] > v2.mValue[i]) {
             //printf("False\n");
@@ -54,7 +54,7 @@ bool operator<(const HashValue &v1, const HashValue &v2) {
 
 
 bool operator>(const HashValue &v1, const HashValue &v2) {
-    //printf("Operator > %s to %s\n", v1.Print().c_str(), v2.Print().c_str());
+    //printf("Operator > %s to %s\n", v1.print().c_str(), v2.print().c_str());
     for (size_t i = 0; i < MD5_DIGEST_LENGTH; i++) {
         if (v1.mValue[i] < v2.mValue[i]) {
             //printf("False\n");
@@ -71,7 +71,7 @@ bool operator>(const HashValue &v1, const HashValue &v2) {
 
 
 bool operator==(const HashValue &v1, const HashValue &v2) {
-    //printf("Comparing %s to %s\n", v1.Print().c_str(), v2.Print().c_str());
+    //printf("Comparing %s to %s\n", v1.print().c_str(), v2.print().c_str());
     for (size_t i = 0; i < MD5_DIGEST_LENGTH; i++) {
         if (v1.mValue[i] != v2.mValue[i]) {
             //printf("octed %ld is not equal\n", i);

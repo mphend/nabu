@@ -57,7 +57,7 @@ public:
     void AddOperation(IOOperationImp* iop);
     void RemoveOperation(IOOperationImp* iop);
 
-    std::string Print() const;
+    std::string print() const;
 
     std::shared_ptr<BranchImp> GetBranchImp() { return mBranchImp; }
     std::shared_ptr<TagImp> GetTagImp() { return mTagImp; }

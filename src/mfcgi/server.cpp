@@ -58,7 +58,7 @@ Server::Start()
     for (size_t i = 0; i < 32; i++)
     {
         mWorkerThreads.push_back(std::unique_ptr<WorkerThread>(new WorkerThread(*this)));
-        mWorkerThreads.back()->Start();
+        mWorkerThreads.back()->start();
     }
     DEBUG_LOCAL("FCGI server started with 32 worker threads%s\n", "");
 }
@@ -68,11 +68,11 @@ Server::Stop()
 {
     for (size_t i = 0; i < mWorkerThreads.size(); i++)
     {
-        mWorkerThreads[i]->AskStop();
+        mWorkerThreads[i]->askStop();
     }
     for (size_t i = 0; i < mWorkerThreads.size(); i++)
     {
-        mWorkerThreads[i]->Stop();
+        mWorkerThreads[i]->stop();
     }
 }
 
@@ -106,7 +106,7 @@ Server::WorkerThread::WorkerThread(Server& server) :
 {}
 
 void
-Server::WorkerThread::ThreadFunction()
+Server::WorkerThread::threadFunction()
 {
     // sanity
     if (mServer.mSocketFd == 0)
@@ -114,8 +114,8 @@ Server::WorkerThread::ThreadFunction()
         throw cor::ErrException("FCGI::Server() -- socket FD is zero");
     }
 
-    DEBUG_LOCAL("FCGI Server worker thread 0x%lx starting\n", cor::Thread::Self());
-    while (!StopNow())
+    DEBUG_LOCAL("FCGI Server worker thread 0x%lx starting\n", cor::Thread::self());
+    while (!stopNow())
     {
         try
         {
@@ -145,7 +145,7 @@ Server::WorkerThread::ThreadFunction()
             try {
 
                 const Environment& e = request.GetEnvironment();
-                //printf("Environment:\n%s\n", e.Print().c_str());
+                //printf("Environment:\n%s\n", e.print().c_str());
                 std::string match = e.readString("SCRIPT_NAME");
                 // remove leading/trailing slashes and spaces
                 match = cor::Trim(match, " /");
@@ -204,7 +204,7 @@ Server::WorkerThread::ThreadFunction()
         }
         catch (...)
         {
-            printf("%s eating unknown error\n", GetName().c_str());
+            printf("%s eating unknown error\n", getName().c_str());
         }
     }
 

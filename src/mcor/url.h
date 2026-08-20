@@ -56,7 +56,7 @@ public:
     std::string GetResource() const;
 
     // return broken-down representation
-    std::string Print() const;
+    std::string print() const;
 
     // return reconstituted URL
     std::string GetLiteral() const;

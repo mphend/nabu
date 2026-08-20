@@ -83,7 +83,7 @@ DatabaseImp::createTagAtVersion(const std::string& tagName,
                 GetLiteral().c_str(),
                 internal ? "internal" : "permanent",
                 tagName.c_str(),
-                limits.Print().c_str());
+                limits.print().c_str());
 
     // make sure user is not asking for an illegal tag name (like "main" or ".mike")
     {
@@ -129,9 +129,9 @@ DatabaseImp::createTagAtVersion(const std::string& tagName,
         const std::string tempBranchName = tagName + "_branch";
         nabu::BranchPtr tempBranch = CreateBranch(tempBranchName);
 
-        if (limits.First() != cor::Time::NegativeInf())
+        if (limits.First() != cor::Time::negativeInf())
         {
-            cor::TimeRange deleteTr(cor::Time::NegativeInf(), limits.First());
+            cor::TimeRange deleteTr(cor::Time::negativeInf(), limits.First());
             AccessPtr access = CreateAccess(tempBranchName, deleteTr, eWrite);
             access->open();
             IOOperationPtr op = access.createIOOperation(deleteTr, eIterateForwards);
@@ -147,9 +147,9 @@ DatabaseImp::createTagAtVersion(const std::string& tagName,
                 op->Commit();
             }
         }
-        if (limits.Final() != cor::Time::PositiveInf())
+        if (limits.Final() != cor::Time::positiveInf())
         {
-            cor::TimeRange deleteTr(limits.Final(), cor::Time::PositiveInf());
+            cor::TimeRange deleteTr(limits.Final(), cor::Time::positiveInf());
             AccessPtr access = CreateAccess(tempBranchName, deleteTr, eWrite);
             access->open();
             IOOperationPtr op = access.createIOOperation(deleteTr, eIterateForwards);
@@ -201,7 +201,7 @@ DatabaseImp::createTagFromTag(const std::string& tagName,
                 internal ? "internal" : "permanent",
                 tagName.c_str(),
                 sourceTagName.c_str(),
-                limits.Print().c_str());
+                limits.print().c_str());
 
     // make sure user is not asking for an illegal tag name (like "main" or ".mike")
     {
@@ -246,9 +246,9 @@ DatabaseImp::createTagFromTag(const std::string& tagName,
         nabu::BranchPtr tempBranch = CreateBranch(tempBranchName);
         tempBranch->MoveHead(tagHead->GetTableAddress().GetVersion());
 
-        if (limits.First() != cor::Time::NegativeInf())
+        if (limits.First() != cor::Time::negativeInf())
         {
-            cor::TimeRange deleteTr(cor::Time::NegativeInf(), limits.First() - cor::Time::Iota());
+            cor::TimeRange deleteTr(cor::Time::negativeInf(), limits.First() - cor::Time::iota());
             AccessPtr access = CreateAccess(tempBranchName, deleteTr, eWrite);
             access->open();
             IOOperationPtr op = access.createIOOperation(deleteTr, eIterateForwards);
@@ -264,9 +264,9 @@ DatabaseImp::createTagFromTag(const std::string& tagName,
                 op->Commit();
             }
         }
-        if (limits.Final() != cor::Time::PositiveInf())
+        if (limits.Final() != cor::Time::positiveInf())
         {
-            cor::TimeRange deleteTr(limits.Final() + cor::Time::Iota(), cor::Time::PositiveInf());
+            cor::TimeRange deleteTr(limits.Final() + cor::Time::iota(), cor::Time::positiveInf());
             AccessPtr access = CreateAccess(tempBranchName, deleteTr, eWrite);
             access->open();
             IOOperationPtr op = access.createIOOperation(deleteTr, eIterateForwards);
@@ -317,7 +317,7 @@ DatabaseImp::createTagOfBranchHead(const std::string& tagName,
                 GetLiteral().c_str(),
                 internal ? "internal" : "permanent",
                 tagName.c_str(),
-                limits.Print().c_str());
+                limits.print().c_str());
 
     // make sure user is not asking for an illegal tag name (like "main" or ".mike")
     {
@@ -355,9 +355,9 @@ DatabaseImp::createTagOfBranchHead(const std::string& tagName,
         const std::string tempBranchName = tagName + "_branch";
         nabu::BranchPtr tempBranch = CreateBranch(tempBranchName);
 
-        if (limits.First() != cor::Time::NegativeInf())
+        if (limits.First() != cor::Time::negativeInf())
         {
-            cor::TimeRange deleteTr(cor::Time::NegativeInf(), limits.First());
+            cor::TimeRange deleteTr(cor::Time::negativeInf(), limits.First());
             AccessPtr access = CreateAccess(tempBranchName, deleteTr, eWrite);
             access->open();
             IOOperationPtr op = access.createIOOperation(deleteTr, eIterateForwards);
@@ -373,9 +373,9 @@ DatabaseImp::createTagOfBranchHead(const std::string& tagName,
                 op->Commit();
             }
         }
-        if (limits.Final() != cor::Time::PositiveInf())
+        if (limits.Final() != cor::Time::positiveInf())
         {
-            cor::TimeRange deleteTr(limits.Final(), cor::Time::PositiveInf());
+            cor::TimeRange deleteTr(limits.Final(), cor::Time::positiveInf());
             AccessPtr access = CreateAccess(tempBranchName, deleteTr, eWrite);
             access->open();
             IOOperationPtr op = access.createIOOperation(deleteTr, eIterateForwards);
@@ -818,7 +818,7 @@ DatabaseImp::CreateAccess(const std::string& branchName,
                              const cor::TimeRange& timeRangeIn,
                              AccessType type)
 {
-    DEBUG_LOCAL("DatabaseImp::CreateAccess %s on branch %s\n", timeRangeIn.Print().c_str(), branchName.c_str());
+    DEBUG_LOCAL("DatabaseImp::CreateAccess %s on branch %s\n", timeRangeIn.print().c_str(), branchName.c_str());
 
     VerifyInitialized();
 
@@ -871,7 +871,7 @@ AccessPtr
 DatabaseImp::CreateTagAccess(const std::string& tagName,
                              const cor::TimeRange& timeRangeIn)
 {
-    DEBUG_LOCAL("DatabaseImp::CreateTagAccess %s tag '%s'\n", timeRangeIn.Print().c_str(), tagName.c_str());
+    DEBUG_LOCAL("DatabaseImp::CreateTagAccess %s tag '%s'\n", timeRangeIn.print().c_str(), tagName.c_str());
 
     VerifyInitialized();
 
@@ -1112,7 +1112,7 @@ public:
     {}
     ~CleanOrphansThread() {}
 
-    void ThreadFunction()
+    void threadFunction()
     {
         nftwDataBase = &mDataBase;
         nftwData = &mAsyncData;
@@ -1172,7 +1172,7 @@ DatabaseImp::CleanOrphans()
         // now iterate all files and delete them
         mAsyncData.Count(0);
         CleanOrphansThread* coThread = new CleanOrphansThread(*this, mAsyncData);
-        coThread->StartDetached();
+        coThread->startDetached();
 
     } catch (cor::Exception& err)
     {
@@ -1235,7 +1235,7 @@ public:
     {}
     ~CountMissingThread() {}
 
-    void ThreadFunction()
+    void threadFunction()
     {
         try {
             mDataBase.DoCountMissing();
@@ -1290,7 +1290,7 @@ DatabaseImp::CountMissing()
 
     // spawn a thread to test all nodes
     CountMissingThread* thread = new CountMissingThread(*this);
-    thread->StartDetached();
+    thread->startDetached();
 }
 
 AsyncStatus
@@ -1372,7 +1372,7 @@ public:
     {}
     ~UpdateFilesThread() {}
 
-    void ThreadFunction()
+    void threadFunction()
     {
         nftwDataBase = &mDataBase;
         nftwData = &mAsyncData;
@@ -1414,7 +1414,7 @@ DatabaseImp::UpdateFiles()
 
     // spawn a thread to test all nodes
     UpdateFilesThread* thread = new UpdateFilesThread(*this, mAsyncData);
-    thread->StartDetached();
+    thread->startDetached();
 }
 
 TimePath
@@ -1522,7 +1522,7 @@ CopyStats DatabaseImp::pull(const DatabasePtr remote, const std::string& label)
 
     AccessPtr destinationAccess = CreateAccess(
         MetaKey::MainBranch(), // doesn't matter which branch
-        cor::TimeRange(cor::Time::NegativeInf(), cor::Time::NegativeInf()),
+        cor::TimeRange(cor::Time::negativeInf(), cor::Time::negativeInf()),
         eWrite
         );
     destinationAccess->disableGarbageCollection();
@@ -1602,7 +1602,7 @@ CopyStats DatabaseImp::pullAll(const DatabasePtr remote, bool trim)
 
     AccessPtr destinationAccess = CreateAccess(
         MetaKey::MainBranch(), // doesn't matter which branch
-        cor::TimeRange(cor::Time::NegativeInf(), cor::Time::NegativeInf()),
+        cor::TimeRange(cor::Time::negativeInf(), cor::Time::negativeInf()),
         eWrite
         );
     destinationAccess->disableGarbageCollection();
@@ -1707,7 +1707,7 @@ CopyStats DatabaseImp::push(const DatabasePtr remote, const std::string& label)
 
     AccessPtr destinationAccess = remote->CreateAccess(
         MetaKey::MainBranch(), // doesn't matter which branch
-        cor::TimeRange(cor::Time::NegativeInf(), cor::Time::NegativeInf()),
+        cor::TimeRange(cor::Time::negativeInf(), cor::Time::negativeInf()),
         eWrite
         );
     destinationAccess->disableGarbageCollection();
@@ -1777,7 +1777,7 @@ CopyStats DatabaseImp::pushAll(const DatabasePtr remote, bool trim)
 
     AccessPtr destinationAccess = remote->CreateAccess(
         MetaKey::MainBranch(), // doesn't matter which branch
-        cor::TimeRange(cor::Time::NegativeInf(), cor::Time::NegativeInf()),
+        cor::TimeRange(cor::Time::negativeInf(), cor::Time::negativeInf()),
         eWrite
         );
     destinationAccess->disableGarbageCollection();
@@ -2303,7 +2303,7 @@ DatabaseImp::SyncTag(TagImpPtr tag,
         }
         catch (const cor::Exception& err)
         {
-            throw cor::Exception("0x%x: Error pushing tag %s: %s", cor::Thread::Self(), tagName.c_str(), err.what());
+            throw cor::Exception("0x%x: Error pushing tag %s: %s", cor::Thread::self(), tagName.c_str(), err.what());
         }
     }
     else
@@ -2314,7 +2314,7 @@ DatabaseImp::SyncTag(TagImpPtr tag,
         }
         catch (const cor::Exception& err)
         {
-            throw cor::Exception("0x%lx: Error pulling tag %s: %s", cor::Thread::Self(), tagName.c_str(), err.what());
+            throw cor::Exception("0x%lx: Error pulling tag %s: %s", cor::Thread::self(), tagName.c_str(), err.what());
          }
     }
 

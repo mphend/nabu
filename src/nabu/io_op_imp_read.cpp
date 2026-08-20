@@ -92,8 +92,8 @@ IOOperationImp::Read(const MetaKey& columnName,
     // default argument is positive inf (read until no more data is left) for forward
     // iteration. Rather than invent a "directionless infinite" type, translate +inf
     // to -inf for backwards iteration
-    if ((mDirection == eIterateBackwards) && (until.IsInfinite()))
-        until = cor::Time::NegativeInf();
+    if ((mDirection == eIterateBackwards) && (until.isInfinite()))
+        until = cor::Time::negativeInf();
 
     size_t count = countIn;
 
@@ -106,7 +106,7 @@ IOOperationImp::Read(const MetaKey& columnName,
     cor::ObjectLocker ol(mReadImpMutex, "Read");
     ReadImp* imp = &mReadImpMap[columnPtr->getId()];
     cor::ObjectLocker iol(imp->mMutex);
-    ol.Unlock();
+    ol.unlock();
 
     Record r;
     // find any TRR that starts before this range but still overlaps
@@ -163,7 +163,7 @@ IOOperationImp::ReadImpl(const ColumnId& columnId,
     DEBUG_LOCAL("IOOperationImp::ReadImpl() -- reading up to %ld from '%s' until %s\n",
            count,
            columnId.string().c_str(),
-           until.Print().c_str());
+           until.print().c_str());
 
     // imp mutex must be held during this function
 
@@ -181,12 +181,12 @@ IOOperationImp::ReadImpl(const ColumnId& columnId,
             if (mDirection == eIterateForwards)
             {
                 DEBUG_LOCAL("IOOperationImp::ReadImpl() -- Could find no data at or before %s\n",
-                       mTimeRange.First().Print().c_str());
+                       mTimeRange.First().print().c_str());
             }
             else
             {
                 DEBUG_LOCAL("IOOperationImp::ReadImpl() -- Could find no data at or after %s\n",
-                       mTimeRange.Final().Print().c_str());
+                       mTimeRange.Final().print().c_str());
             }
             // note we leave mReadPathValid == false here deliberately; the path
             // is not valid, because nothing was there
@@ -199,8 +199,8 @@ IOOperationImp::ReadImpl(const ColumnId& columnId,
             if (mDataBase.GetTimeScheme().GetTime(begin).First() > mTimeRange.Final())
             {
                 DEBUG_LOCAL("IOOperationImp::ReadImpl() -- First data at %s is after IOP, beginning at %s\n",
-                       mDataBase.GetTimeScheme().GetTime(begin).First().Print().c_str(),
-                       mTimeRange.Final().Print().c_str());
+                       mDataBase.GetTimeScheme().GetTime(begin).First().print().c_str(),
+                       mTimeRange.Final().print().c_str());
                 return;
             }
         }
@@ -209,8 +209,8 @@ IOOperationImp::ReadImpl(const ColumnId& columnId,
             if (mDataBase.GetTimeScheme().GetTime(begin).Final() <= mTimeRange.First())
             {
                 DEBUG_LOCAL("IOOperationImp::ReadImpl() -- First data at %s is before backwards-iterating IOP, beginning at %s\n",
-                            mDataBase.GetTimeScheme().GetTime(begin).First().Print().c_str(),
-                            mTimeRange.First().Print().c_str());
+                            mDataBase.GetTimeScheme().GetTime(begin).First().print().c_str(),
+                            mTimeRange.First().print().c_str());
                 return;
             }
         }
@@ -242,8 +242,8 @@ IOOperationImp::ReadImpl(const ColumnId& columnId,
         }
         else // backwards
         {
-            //printf("ReadImpl -- final time record read is at %s\n", r.GetTime().Print().c_str());
-            //printf("mTimeRange = %s, until = %s\n", mTimeRange.Print().c_str(), until.Print().c_str());
+            //printf("ReadImpl -- final time record read is at %s\n", r.GetTime().print().c_str());
+            //printf("mTimeRange = %s, until = %s\n", mTimeRange.print().c_str(), until.print().c_str());
             if ((r.GetTime() < until) || (r.GetTime() < mTimeRange.First()))
                 break; // past the 'until' marker or end of IO range; the read is done
         }
@@ -274,7 +274,7 @@ IOOperationImp::ReadSeek(const MetaKey& columnName,
 {
     DEBUG_LOCAL("IOOperationImp::ReadSeek() -- seeking %s to %s%s\n",
                 columnName.GetLiteral().c_str(),
-                whence.Print().c_str(),
+                whence.print().c_str(),
                 mDirection == eIterateBackwards ? " (backwards)" : "");
 
     if (!mTimeRange.In(whence))
@@ -291,7 +291,7 @@ IOOperationImp::ReadSeek(const MetaKey& columnName,
     cor::ObjectLocker ol(mReadImpMutex, "ReadSeek");
     ReadImp* imp = &mReadImpMap[columnPtr->getId()];
     cor::ObjectLocker iol(imp->mMutex);
-    ol.Unlock();
+    ol.unlock();
 
     imp->mReadBuffer.clear();
     imp->mReadIndex = 0;
@@ -363,9 +363,9 @@ IOOperationImp::ReadSeek(const MetaKey& columnName,
 }
 
 std::string
-IOOperationImp::Print() const
+IOOperationImp::print() const
 {
-    std::string s = mHandle.string() + "  " + mTimeRange.Print();
+    std::string s = mHandle.string() + "  " + mTimeRange.print();
     if (IsForward())
         s += "\n";
     else
@@ -413,7 +413,7 @@ IOOperationImp::FetchFromFile(const ColumnId& columnId, ReadImp* imp)
 
     const TimePath fetchTimePath = imp->mReadTimePath;
     const cor::TimeRange fetchTr = mDataBase.GetTimeScheme().GetTime(fetchTimePath);
-    //printf("FetchFromFile: %s fetchTimePath = %s\n", column.GetLiteral().c_str(), fetchTr.Print().c_str());
+    //printf("FetchFromFile: %s fetchTimePath = %s\n", column.GetLiteral().c_str(), fetchTr.print().c_str());
 
     // do not read anything at all if this is already out of range; this will be
     // the case when file boundaries fall on top of range boundaries
@@ -510,13 +510,13 @@ IOOperationImp::FetchLastRecord(const ColumnId& columnId,
 {
     DEBUG_LOCAL("IOOperationImp::FetchLastRecord -- column %s, before or at %s\n",
                 columnId.string().c_str(),
-                mark.Print().c_str());
+                mark.print().c_str());
     MetaDataTable root = GetHead();
 
     TimePath timePath;
     if (!root->RootFind(mDataBase, timePath, columnId.string(), OppositeIteration(), mark))
     {
-        //printf("No TRRs in %s at %s\n", column.GetLiteral().c_str(), mark.Print().c_str());
+        //printf("No TRRs in %s at %s\n", column.GetLiteral().c_str(), mark.print().c_str());
         return false; // no TRRs within this time range
     }
 
@@ -627,7 +627,7 @@ IOOperationImp::FetchFromJournal(const ColumnId& columnId, ReadImp* imp)
         return false;
 
     cor::Time readStart = imp->mLastTimeRead;
-    if (!readStart.Valid())
+    if (!readStart.valid())
         readStart = mTimeRange.First();
 
     if (readStart == mTimeRange.Final())
@@ -645,15 +645,15 @@ IOOperationImp::FetchFromJournal(const ColumnId& columnId, ReadImp* imp)
 
 
     DEBUG_LOCAL("Reading from journal %ld to %ld\n",
-                readStart.SecondPortion(),
-                mTimeRange.Final().SecondPortion());
+                readStart.secondPortion(),
+                mTimeRange.Final().secondPortion());
     j->Read(cor::TimeRange(readStart, mTimeRange.Final()), imp->mReadBuffer);
 
     if (!imp->mReadBuffer.empty())
     {
         DEBUG_LOCAL("Fetched %ld to %ld from journal\n",
-                    imp->mReadBuffer.front().GetTime().SecondPortion(),
-                    imp->mReadBuffer.back().GetTime().SecondPortion());
+                    imp->mReadBuffer.front().GetTime().secondPortion(),
+                    imp->mReadBuffer.back().GetTime().secondPortion());
         imp->mLastTimeRead = imp->mReadBuffer.back().GetTime();
         return true;
     }

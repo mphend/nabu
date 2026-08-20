@@ -29,7 +29,7 @@
 namespace nabu
 {
 
-void Print(const MetaDataTableImp::TouchedMetaDataMap& map)
+void print(const MetaDataTableImp::TouchedMetaDataMap& map)
 {
     for (MetaDataTableImp::TouchedMetaDataMap::const_iterator i = map.begin(); i != map.end(); ++i)
     {
@@ -232,7 +232,7 @@ MetaDataTableImp::Extents(const DatabaseImp& database, const Version& version, S
             }
 
             cor::TimeRange tr(first, final);
-            //printf("%s: extents are %s\n", GetLiteral().c_str(), tr.Print().c_str());
+            //printf("%s: extents are %s\n", GetLiteral().c_str(), tr.print().c_str());
             return tr;
         }
         else
@@ -306,7 +306,7 @@ MetaDataTableImp::RootCommit(DatabaseImp& database,
     try {
         Context ctx("MetaDataTable::RootCommit %s %s",
                     column.GetLiteral().c_str(),
-                    extent.Print().c_str());
+                    extent.print().c_str());
         DEBUG_LOCAL("MetaDataTableImp::RootCommit %s:%s committing %ld leaves\n",
                     mTableAddress.GetColumn().GetLiteral().c_str(),
                     mTableAddress.GetTimePath().GetLiteral().c_str(),
@@ -347,7 +347,7 @@ MetaDataTableImp::RootCommit(DatabaseImp& database,
         std::map<TimePath, Garbage::Entry>::const_iterator wli = writtenLeaves.begin();
         for (; wli != writtenLeaves.end(); wli++)
         {
-            printf("%s = %s\n", wli->first.GetLiteral().c_str(), wli->second.Print().c_str());
+            printf("%s = %s\n", wli->first.GetLiteral().c_str(), wli->second.print().c_str());
         }*/
 
         TimePath timePath;
@@ -358,7 +358,7 @@ MetaDataTableImp::RootCommit(DatabaseImp& database,
             {
                 // check for going past the extents
                 cor::Time tpBegin = database.GetTimeScheme().GetTime(timePath).First();
-                //printf("tpBegin = %s, extent = %s\n", tpBegin.Print().c_str(), extent.Print().c_str());
+                //printf("tpBegin = %s, extent = %s\n", tpBegin.print().c_str(), extent.print().c_str());
                 if (tpBegin > extent.Final())
                 {
                     break;
@@ -429,7 +429,7 @@ MetaDataTableImp::RootCommit(DatabaseImp& database,
                 {
                     throw cor::Exception("Persisting a table (%s: %s) with no entries",
                                          table->mTableAddress.GetLiteral().c_str(),
-                                         database.GetTimeScheme().GetTime(table->GetPath()).Print().c_str());
+                                         database.GetTimeScheme().GetTime(table->GetPath()).print().c_str());
                 }
 
                 Version newVersion;
@@ -543,7 +543,7 @@ MetaDataTableImp::RootFind(const DatabaseImp& database,
         DEBUG_LOCAL("MetaDataTableImp::RootFind %s %s %s\n",
                     column.GetLiteral().c_str(),
                     direction == eIterateForwards? "after" : "before",
-                    mark.Print().c_str());
+                    mark.print().c_str());
 
         CacheLocker cl(this);
         MetaDataMapImp::iterator i = mMetaDataMap->find(column);
@@ -556,7 +556,7 @@ MetaDataTableImp::RootFind(const DatabaseImp& database,
         timePath.clear();
 
         TimePath start = mTimeScheme.GetPath(mark);
-        //printf("Searching for time %s, which is TimePath %s\n", mark.Print().c_str(), start.GetLiteral().c_str());
+        //printf("Searching for time %s, which is TimePath %s\n", mark.print().c_str(), start.GetLiteral().c_str());
 
         MetaDataTable sub = GetTable(database, column, i->second);
 

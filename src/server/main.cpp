@@ -73,7 +73,7 @@ int main(int argc, const char * argv[])
             }
         }
         printf("Serving the following databases:\n");
-        printf("%s\n", databases.Print().c_str());
+        printf("%s\n", databases.print().c_str());
 
         // set up each database
         {
@@ -117,7 +117,7 @@ int main(int argc, const char * argv[])
 
                     // start garbage collection
                     printf("Starting garbage collection\n");
-                    dbe.mDatabase->GetGarbage().Start();
+                    dbe.mDatabase->GetGarbage().start();
                 }
                 catch (const cor::Exception& err)
                 {

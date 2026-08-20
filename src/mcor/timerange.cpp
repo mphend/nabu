@@ -25,7 +25,7 @@ TimeRange::TimeRange(const Time& first, const Time& final) :
 {}
 
 TimeRange TimeRange::Infinity() {
-    return TimeRange(Time::NegativeInf(), Time::PositiveInf());
+    return TimeRange(Time::negativeInf(), Time::positiveInf());
 }
 
 TimeRange::~TimeRange()
@@ -68,7 +68,7 @@ TimeRange::Length() const
 size_t
 TimeRange::IntegerSecondCount() const
 {
-    double d = Length().ToDouble();
+    double d = Length().toDouble();
     size_t r = d;
     if (d == r)
     {
@@ -83,12 +83,12 @@ TimeRange::IntegerSecondCount() const
 size_t
 TimeRange::UtcSecondCount() const
 {
-    double d = Length().ToDouble();
+    double d = Length().toDouble();
     size_t r = d;
     // if exactly integer number of seconds, the endpoints must be considered
     if (d == r)
     {
-        if (mFirst.AttoSecondPortion() == 0) // i.e., on a second exactly
+        if (mFirst.attoSecondPortion() == 0) // i.e., on a second exactly
         {
             // mFinal will by necessity have zero attosec portion as well
             r--;
@@ -125,7 +125,7 @@ TimeRange::IsInfinite() const
 {
     if (!Valid())
         throw cor::Exception("TimeRange::IsInfinite() -- invalid timerange");
-    return mFirst.IsInfinite() || mFinal.IsInfinite();
+    return mFirst.isInfinite() || mFinal.isInfinite();
 }
 
 bool
@@ -133,7 +133,7 @@ TimeRange::GoesToPositiveInfinity() const
 {
     if (!Valid())
         throw cor::Exception("TimeRange::GoesToPositiveInfinity() const() -- invalid timerange");
-    return mFinal.IsPositiveInfinite();
+    return mFinal.isPositiveInfinite();
 }
 
 bool
@@ -141,7 +141,7 @@ TimeRange::GoesToNegativeInfinity() const
 {
     if (!Valid())
         throw cor::Exception("TimeRange::GoesToNegativeInfinity() const() -- invalid timerange");
-    return mFirst.IsNegativeInfinite();
+    return mFirst.isNegativeInfinite();
 }
 
 // returns if t is within range
@@ -391,7 +391,7 @@ TimeRange::Remove(const std::vector<TimeRange>& in, std::vector<TimeRange>& out)
 bool
 TimeRange::Valid() const
 {
-    return mFirst.Valid() && mFinal.Valid() && (mFinal >= mFirst);
+    return mFirst.valid() && mFinal.valid() && (mFinal >= mFirst);
 }
 
 TimeRange&
@@ -399,12 +399,12 @@ TimeRange::operator +=(const Time& t)
 {
     if (!Valid())
         throw cor::Exception("TimeRange::+=() -- invalid TimeRange");
-    if (!t.IsOrdinary())
+    if (!t.isOrdinary())
         throw cor::Exception("TimeRange::+=() -- invalid Time offset");
 
-    if (mFinal.IsOrdinary())
+    if (mFinal.isOrdinary())
         mFinal += t;
-    if (mFirst.IsOrdinary())
+    if (mFirst.isOrdinary())
         mFirst += t;
 
     return *this;
@@ -415,24 +415,24 @@ TimeRange::operator -=(const Time& t)
 {
     if (!Valid())
         throw cor::Exception("TimeRange::-=() -- invalid TimeRange");
-    if (!t.IsOrdinary())
+    if (!t.isOrdinary())
         throw cor::Exception("TimeRange::-=() -- invalid Time offset");
 
-    if (mFinal.IsOrdinary())
+    if (mFinal.isOrdinary())
         mFinal -= t;
-    if (mFirst.IsOrdinary())
+    if (mFirst.isOrdinary())
         mFirst -= t;
 
     return *this;
 }
 
 std::string
-TimeRange::Print(bool decimal) const
+TimeRange::print(bool decimal) const
 {
     if (!Valid())
         return "invalid";
 
-    std::string s = mFirst.Print(decimal) + " - " + mFinal.Print(decimal);
+    std::string s = mFirst.print(decimal) + " - " + mFinal.print(decimal);
     return s;
 }
 
@@ -443,27 +443,27 @@ TimeRange::PrintRaw() const
     if (!Valid())
         r = "invalid ";
 
-    r += mFirst.Print() + " - " + mFinal.Print();
+    r += mFirst.print() + " - " + mFinal.print();
     return r;
 }
 
 void
-TimeRange::Print(std::ostream& os, bool decimal) const
+TimeRange::print(std::ostream& os, bool decimal) const
 {
-    os << Print(decimal);
+    os << print(decimal);
 }
 
 // return the midpoint
 Time
 TimeRange::Midpoint() const
 {
-    return mFirst.Average(mFinal);
+    return mFirst.average(mFinal);
 }
 
 TimeRange
 TimeRange::UtcDayOf(const cor::Time& t)
 {
-    struct tm bdt = t.ToTm();
+    struct tm bdt = t.toTm();
     bdt.tm_sec = bdt.tm_min = bdt.tm_hour = 0;
     cor::Time snap(bdt);
     cor::TimeRange tr(snap, snap + cor::Time(86400 - 1));
@@ -489,7 +489,7 @@ TimeRangeSet::Span(const cor::Time &start, const cor::Time &stop, const cor::Tim
     for (; t < stop; t += step)
     {
         // XXX inclusive
-        insert(cor::TimeRange(t, t + step - cor::Time::OneSecond()));
+        insert(cor::TimeRange(t, t + step - cor::Time::oneSecond()));
     }
 }
 
@@ -575,7 +575,7 @@ operator ==(const Time& t, const TimeRange& tr)
 std::ostream&
 operator<<(std::ostream& os, const TimeRange& t)
 {
-    t.Print(os);
+    t.print(os);
     return os;
 }
 
@@ -604,12 +604,12 @@ Projection(const TimeRangeSet& source,
 }
 
 std::string
-Print(const TimeRangeSet& trv)
+print(const TimeRangeSet& trv)
 {
     std::ostringstream oss;
     TimeRangeSet::const_iterator i = trv.begin();
     for (; i != trv.end(); i++)
-        oss << i->Print() << std::endl;
+        oss << i->print() << std::endl;
     return oss.str();
 }
 

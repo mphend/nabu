@@ -17,10 +17,10 @@ namespace cor {
 
 MCondition::MCondition(const std::string &name, MMutex &mutex) : mName(name), mMutex(mutex) {
     // On OSX, recurive mutexes cannot work with condition variables
-    if (mMutex.IsRecursive())
+    if (mMutex.ssRecursive())
         throw cor::Exception("MCondition::MCondition() -- condition '%s' using recursive mutex '%s'",
                              mName.c_str(),
-                             mMutex.GetName().c_str());
+                             mMutex.getName().c_str());
     assert(pthread_cond_init(&mCondition, NULL) == 0);
 }
 
@@ -54,7 +54,7 @@ MCondition::wait(int msec) {
 
 bool
 MCondition::wait(const cor::Time &wallClockTime) {
-    timespec ts = wallClockTime.ToTimeSpec();
+    timespec ts = wallClockTime.toTimeSpec();
     int rc = pthread_cond_timedwait(&mCondition, &(mMutex.mMutex), &ts);
 
     if (rc == 0)
@@ -81,7 +81,7 @@ MCondition::sleepUntil(const cor::Time &wallClockTime) {
         throw Exception("MCondition::SleepUntil() -- pthread_cond_init rc = %d, %s",
                         rc, strerror(rc));
 
-    timespec ts = wallClockTime.ToTimeSpec();
+    timespec ts = wallClockTime.toTimeSpec();
     rc = pthread_cond_timedwait(&condition, &mutex, &ts);
 
     // cleanup and exit unless an error occurred

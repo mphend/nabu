@@ -69,9 +69,9 @@ IOOperation::Read(const MetaKey& column,
 
         http::ParameterMap p;
         p.SetInteger("count", count);
-        if (until.IsNegativeInfinite())
+        if (until.isNegativeInfinite())
             throw cor::Exception("Negative infinity invalid value for 'until'");
-        if (until.IsOrdinary())
+        if (until.isOrdinary())
             p.SetTime("until", until);
         // default for 'until' is positive infinite
 
@@ -287,10 +287,10 @@ IOOperation::Write(const MetaKey& column, const RecordVector& records)
             s->resize(s->size() + headerSize + jsonString.size() + sz);
 
             unsigned char* c = s->data() + n;
-            cor::pack64(&c, r.mTimeRange.First().SecondPortion());
-            cor::pack64(&c, r.mTimeRange.First().AttoSecondPortion());
-            cor::pack64(&c, r.mTimeRange.Final().SecondPortion());
-            cor::pack64(&c, r.mTimeRange.Final().AttoSecondPortion());
+            cor::pack64(&c, r.mTimeRange.First().secondPortion());
+            cor::pack64(&c, r.mTimeRange.First().attoSecondPortion());
+            cor::pack64(&c, r.mTimeRange.Final().secondPortion());
+            cor::pack64(&c, r.mTimeRange.Final().attoSecondPortion());
             cor::pack32(&c, jsonString.size());
             cor::pack32(&c, r.mData->size());
             n += headerSize;

@@ -100,7 +100,7 @@ CopyStats::operator+=(const nabu::CopyStats &other)
 }
 
 std::string
-CopyStats::Print() const
+CopyStats::print() const
 {
     std::ostringstream oss;
     oss << mCompared << " compared, " << mCopied << " copied\n";

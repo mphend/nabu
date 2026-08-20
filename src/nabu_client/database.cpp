@@ -505,9 +505,9 @@ Database::CreateTagAccess(const std::string& branchName,
     DEBUG_LOCAL("Database(client)::CreateTagAccess %s\n", branchName.c_str());
     try {
         http::ParameterMap p;
-        if (timeRange.First().IsOrdinary())
+        if (timeRange.First().isOrdinary())
             p.SetTime("start", timeRange.First());
-        if (timeRange.Final().IsOrdinary())
+        if (timeRange.Final().isOrdinary())
             p.SetTime("end", timeRange.Final());
 
         http::Request rq;
@@ -577,7 +577,7 @@ Database::GetUnusedVersions(const TableAddress& ta, MetaDataMap diffs)
         http::Request rq;
         {
             Json::Value jv;
-            //printf("sent:\n%s\n", diffs->Print().c_str());
+            //printf("sent:\n%s\n", diffs->print().c_str());
             diffs->ToJson(jv);
             //std::cout << "(as JSON): " << jv << std::endl;
             rq.SetJson(jv);

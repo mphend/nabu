@@ -179,7 +179,7 @@ MetaDataMapImp::Hash(unsigned char (*hash)[16]) const
     MD5_Final(md, &md5Ctx);
 
     memcpy(hash, md, MD5_DIGEST_LENGTH);
-    //printf("MetadataMap:\n%s", Print().c_str());
+    //printf("MetadataMap:\n%s", print().c_str());
     //printf("Computed MetadataMap hash: %s", cor::HexDump(hash, 16).c_str());
 }
 
@@ -391,13 +391,13 @@ MetaDataMapImp::FromJson(const Json::Value& v)
 }
 
 std::string
-MetaDataMapImp::Print() const
+MetaDataMapImp::print() const
 {
     std::ostringstream oss;
     std::map<MetaKey, MetaData>::const_iterator i = begin();
     for (; i != end(); i++)
     {
-        oss << i->first.GetLiteral() << " : " << i->second.Print() << std::endl;
+        oss << i->first.GetLiteral() << " : " << i->second.print() << std::endl;
         //printf("%s : %s\n", i->first.GetLiteral().c_str(), i->second.GetLiteral().c_str());
     }
 

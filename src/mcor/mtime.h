@@ -12,63 +12,80 @@
 
 #include <mcor/bigtime.h>
 
-namespace cor
-{
-
-
+namespace cor {
 /** Converts time representations around
  *
  */
-class Time
-{
+class Time {
 public:
     enum Initialize { eNow, eInvalid };
+
     Time(Initialize = eNow); // now
-    Time(const time_t& t);
-    Time(const timespec& t);
-    Time(const BigTime& t);
+    Time(const time_t &t);
+
+    Time(const timespec &t);
+
+    Time(const BigTime &t);
+
     Time(int64_t seconds, int64_t attoSeconds);
-    Time(const struct tm& t);
+
+    Time(const struct tm &t);
+
     // one-based index; Jan 1 2024 is (2024, 1, 1, 0.0)
     Time(int year, int month, int day, double second);
-    // default format is same as that of Print(false) output
-    Time(const std::string& t, const char* format = NULL);
 
-    static Time PositiveInf();
-    static Time NegativeInf();
-    static Time Zero();
-    static Time Iota(); // smallest representable duration
+    // default format is same as that of print(false) output
+    Time(const std::string &t, const char *format = NULL);
+
+    static Time positiveInf();
+
+    static Time negativeInf();
+
+    static Time zero();
+
+    static Time iota(); // smallest representable duration
 
     // duration equal to one second
-    static Time OneSecond();
+    static Time oneSecond();
+
     // duration equal to one minute
-    static Time OneMinute();
+    static Time oneMinute();
+
     // duration equal to one hour
-    static Time OneHour();
+    static Time oneHour();
+
     // duration equal to one day
-    static Time OneDay();
+    static Time oneDay();
+
     // duration equal to one week
-    static Time OneWeek();
+    static Time oneWeek();
+
     // duration equal to one 31-day month
-    static Time OneMonth();
+    static Time oneMonth();
+
     // duration equal to one 365-day year
-    static Time OneYear();
+    static Time oneYear();
 
-
-    static int HoursPerDay() { return 24; }
-    static int DaysPerWeek() { return 7; }
+    static int hoursPerDay() { return 24; }
+    static int daysPerWeek() { return 7; }
 
     virtual ~Time();
 
-    bool Valid() const;
-    bool IsOrdinary() const;
-    bool IsInfinite() const;
-    bool IsPositiveInfinite() const;
-    bool IsNegativeInfinite() const;
-    bool IsZero() const;
-    // XXX not sure negative ordinary times work correctly
-    bool IsNegative() const;
-    bool IsPositive() const;
+    bool valid() const;
+
+    bool isOrdinary() const;
+
+    bool isInfinite() const;
+
+    bool isPositiveInfinite() const;
+
+    bool isNegativeInfinite() const;
+
+    bool isZero() const;
+
+    bool isNegative() const;
+
+    bool isPositive() const;
 
     // see 'man strptime' for complete format options:
     //   %Y     The year, including century (for example, 1991)
@@ -77,58 +94,82 @@ public:
     //   %H     The hour (0–23)
     //   %M     The minute (0–59)
     //   %S     The second (0–60; 60 may occur for leap seconds; earlier also 61 was allowed)
-    void FromString(const std::string& s, const char* format = NULL);
-    // must be %H:%M:%S
-    void TimeOfDayFromString(const std::string& s);
+    void fromString(const std::string &s, const char *format = NULL);
 
-    std::string ToString(const char* format) const;
-    std::string Date() const;
-    std::string TimeOfDay() const;
+    // must be %H:%M:%S
+    void timeOfDayFromString(const std::string &s);
+
+    std::string toString(const char *format) const;
+
+    std::string date() const;
+
+    std::string timeOfDay() const;
 
     // this is rare; avoid confusing compiler with constructor
-    static Time FromDouble(double d);
+    static Time fromDouble(double d);
 
-    double ToDouble() const;
+    double toDouble() const;
 
-    struct timespec ToTimeSpec() const { return mBigTime.toTimeSpec(); }
-    BigTime ToBigTime() const { return mBigTime; }
+    struct timespec toTimeSpec() const { return mBigTime.toTimeSpec(); }
+    BigTime toBigTime() const { return mBigTime; }
 
-    Time& operator +=(const cor::Time& other);
-    Time& operator +=(double seconds);
-    Time& operator ++(int);
-    Time& operator ++();
-    Time& operator -=(const cor::Time& other);
-    Time& operator -=(double seconds);
-    Time& operator --(int);
-    Time& operator --();
-    Time& operator *=(const cor::Time& other);
-    Time& operator *=(double seconds);
-    Time& operator /=(const cor::Time& other);
-    Time& operator /=(double seconds);
+    Time &operator +=(const cor::Time &other);
 
-    struct tm ToTm() const;
-    int HourOfDay() const;
-    void SetHourOfDay(int hourOfDay);
-    int Minute() const;
-    void SetMinute(int minute);
-    int Second() const;
-    void SetSecond(int second);
-    int SecondOfDay() const;
-    void SetSecondOfDay(int second);
-    int DayOfWeek() const; // 0 based
-    void DayOfWeek(std::string& dow); // full capitalized word, 'Monday', etc.
-    int Day() const; // day of month, 1 based
-    void SetDay(int dayOfMonth); // 1 based
-    int WeekOfMonth() const; // 1 based
-    int DayOfMonth() const; // 1 based
-    int Month() const; // 1 based
-    void SetMonth(int month); // 1 based
-    int Year() const;
-    int DayOfYear() const; // 1 based
-    double Fraction() const; // partial second
+    Time &operator +=(double seconds);
+
+    Time &operator ++(int);
+
+    Time &operator ++();
+
+    Time &operator -=(const cor::Time &other);
+
+    Time &operator -=(double seconds);
+
+    Time &operator --(int);
+
+    Time &operator --();
+
+    Time &operator *=(const cor::Time &other);
+
+    Time &operator *=(double seconds);
+
+    Time &operator /=(const cor::Time &other);
+
+    Time &operator /=(double seconds);
+
+    struct tm toTm() const;
+
+    int hourOfDay() const;
+
+    void setHourOfDay(int hourOfDay);
+
+    int minute() const;
+
+    void setMinute(int minute);
+
+    int second() const;
+
+    void setSecond(int second);
+
+    int secondOfDay() const;
+
+    void setSecondOfDay(int second);
+
+    int dayOfWeek() const; // 0 based
+    void dayOfWeek(std::string &dow); // full capitalized word, 'Monday', etc.
+    int day() const; // day of month, 1 based
+    void setDay(int dayOfMonth); // 1 based
+    int weekOfMonth() const; // 1 based
+    int dayOfMonth() const; // 1 based
+    int month() const; // 1 based
+    void setMonth(int month); // 1 based
+    int year() const;
+
+    int dayOfYear() const; // 1 based
+    double fraction() const; // partial second
 
     // returns whether other is the same day as this
-    bool SameDay(const cor::Time& other) const;
+    bool sameDay(const cor::Time &other) const;
 
     // return time at top of [second, minute, hour, day]
     //  quantity = 0, direction = eBackwards :
@@ -139,129 +180,169 @@ public:
     //        top of previous minute (time moves back 60 seconds or more)
     //   etc.
     enum eSnapDirection { eBackwards, eForwards };
-    Time TopOfSecond(eSnapDirection direction, int quantity) const;
-    Time TopOfMinute(eSnapDirection direction, int quantity) const;
-    Time TopOfHour(eSnapDirection direction, int quantity) const;
-    Time TopOfDay(eSnapDirection direction, int quantity) const;
 
-    virtual std::string Print(bool decimal = false) const;
-    void Print(std::ostream&, bool decimal = false) const;
+    Time topOfSecond(eSnapDirection direction, int quantity) const;
+
+    Time topOfMinute(eSnapDirection direction, int quantity) const;
+
+    Time topOfHour(eSnapDirection direction, int quantity) const;
+
+    Time topOfDay(eSnapDirection direction, int quantity) const;
+
+    virtual std::string print(bool decimal = false) const;
+
+    void print(std::ostream &, bool decimal = false) const;
+
     // produces 32 hex digits as a string representing time
-    std::string HexDump() const;
+    std::string hexDump() const;
+
     // set time based on hex digit string in same format as HexDump output
-    void FromHexDump(const std::string& hex);
+    void fromHexDump(const std::string &hex);
 
     // round to nearest second
-    void Round();
+    void round();
+
     // round to last second
-    void Floor();
+    void floor();
+
     // round to next second
-    void Ceiling();
+    void ceiling();
 
     // round forward to next hour; does not advance if on the hour
-    Time NextHour() const;
+    Time nextHour() const;
+
     // round to next hour of day
-    Time NextHourOfDay(int hourOfDay) const;
+    Time nextHourOfDay(int hourOfDay) const;
+
     // round to next day; does not advance if midnight
-    Time NextDay() const;
+    Time nextDay() const;
+
     // round to next day of week; does not advance if at midnight on the day of week
-    Time NextDayOfWeek(int dayOfWeek) const;
+    Time nextDayOfWeek(int dayOfWeek) const;
+
     // round to next week
-    Time NextWeek() const { return NextDayOfWeek(0); }
+    Time nextWeek() const { return nextDayOfWeek(0); }
     // round to next day-of-month; if the month does not have this day, the
     // final day of the month is used.
     //    on Jan 30, NextDayOfMonth(30) = Feb 28/29
     //    on Feb 15, NextDayOfMonth(30) = Feb 28/29
     //    on Mar 30, NextDayOfMonth(30) = Apr 30
-    Time NextDayOfMonth(int weekOfMonth) const;
+    Time nextDayOfMonth(int weekOfMonth) const;
+
     // round to next month
-    Time NextMonth() const;
+    Time nextMonth() const;
+
     // round to next month of year
-    Time NextMonthOfYear(int monthOfYear) const;
+    Time nextMonthOfYear(int monthOfYear) const;
 
     // scale
-    void Scale(double factor);
+    void scale(double factor);
 
     // return the midpoint between this and other
-    Time Average(const Time& other) const;
+    Time average(const Time &other) const;
 
-    int64_t SecondPortion() const;
-    //int64_t NanoSecondPortion() const;
-    int64_t AttoSecondPortion() const;
-    static int32_t AttoSecondToNanoSecond(int64_t asec);
+    int64_t secondPortion() const;
+
+    int64_t attoSecondPortion() const;
+
+    static int32_t attoSecondToNanoSecond(int64_t asec);
 
     // ==== duration units
 
     // number of seconds
-    int Seconds() const;
+    int seconds() const;
+
     // number of minutes
-    int Minutes() const;
+    int minutes() const;
+
     // number of hours
-    int Hours() const;
+    int hours() const;
+
     // number of days
-    int Days() const;
+    int days() const;
+
     // number of weeks
-    int Weeks() const;
+    int weeks() const;
+
     // number of 30-day months
-    int Months() const;
+    int months() const;
+
     // number of 365-day years
-    int Years() const;
+    int years() const;
 
     // create string in duration units above, e.g.,
     //    '1 year, 7 months, 4 days, 2 hours, 43 minutes, and 1 second'
     // if unitMax is non-zero, will produce no more than that many
     // units with truncation (not rounding), e.g., if unitMax==2
     //    '1 year, 7 months'
-    std::string DurationString(size_t unitMax = 0) const;
+    std::string durationString(size_t unitMax = 0) const;
 
 protected:
-    enum State { eStateInvalid, eStateOrdinary, eStatePositiveInf, eStateNegativeInf};
+    enum State { eStateInvalid, eStateOrdinary, eStatePositiveInf, eStateNegativeInf };
+
     State mState;
     BigTime mBigTime;
 };
 
-Time operator +(const Time& t, double seconds);
-Time operator +(double seconds, const Time& t);
-Time operator +(const Time& t1, const Time& t2);
-Time operator *(const Time& t, double d);
-Time operator *(double d, const Time& t);
-Time operator *(const Time& t, int n);
-Time operator *(int n, const Time& t);
-Time operator -(const Time& t, double seconds);
-Time operator -(double seconds, const Time& t);
-Time operator -(const Time& t1, const Time& t2);
-bool operator >(const Time& t1, const Time& t2);
-bool operator >=(const Time& t1, const Time& t2);
-bool operator <(const Time& t1, const Time& t2);
-bool operator <=(const Time& t1, const Time& t2);
-bool operator ==(const Time& t1, const Time& t2);
-bool operator !=(const Time& t1, const Time& t2);
+Time operator +(const Time &t, double seconds);
 
+Time operator +(double seconds, const Time &t);
 
-class LocalTime : public Time
-{
+Time operator +(const Time &t1, const Time &t2);
+
+Time operator *(const Time &t, double d);
+
+Time operator *(double d, const Time &t);
+
+Time operator *(const Time &t, int n);
+
+Time operator *(int n, const Time &t);
+
+Time operator -(const Time &t, double seconds);
+
+Time operator -(double seconds, const Time &t);
+
+Time operator -(const Time &t1, const Time &t2);
+
+bool operator >(const Time &t1, const Time &t2);
+
+bool operator >=(const Time &t1, const Time &t2);
+
+bool operator <(const Time &t1, const Time &t2);
+
+bool operator <=(const Time &t1, const Time &t2);
+
+bool operator ==(const Time &t1, const Time &t2);
+
+bool operator !=(const Time &t1, const Time &t2);
+
+class LocalTime : public Time {
 public:
-    LocalTime(const std::string& timezone); // now
-    LocalTime(const std::string& timezone, const cor::Time& t);
-    LocalTime(const std::string& timezone, const time_t& t);
-    LocalTime(const std::string& timezone, const timespec& t);
-    LocalTime(const std::string& timezone, const struct tm& t);
+    LocalTime(const std::string &timezone); // now
+    LocalTime(const std::string &timezone, const cor::Time &t);
+
+    LocalTime(const std::string &timezone, const time_t &t);
+
+    LocalTime(const std::string &timezone, const timespec &t);
+
+    LocalTime(const std::string &timezone, const struct tm &t);
 
     virtual ~LocalTime();
 
-    int HourOfDay() const;
+    int hourOfDay() const;
 
-    std::string Print() const;
-    void Print(std::ostream&) const;
+    std::string print() const;
+
+    void print(std::ostream &) const;
 
 protected:
-    void SetTimezone();
+    void setTimezone();
+
     const std::string mTimezone;
 };
 
-std::ostream& operator<<(std::ostream& os, const Time& t);
+std::ostream &operator<<(std::ostream &os, const Time &t);
 
 // returns time, in seconds, between timespecs
-double operator-(struct timespec& x, struct timespec& y);
-    
+double operator-(struct timespec &x, struct timespec &y);
 }

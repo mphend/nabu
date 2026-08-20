@@ -39,7 +39,7 @@ Coordinate::Coordinate(size_t size) :
 }
 
 std::string
-Coordinate::Print() const
+Coordinate::print() const
 {
     if (empty())
         return "";
@@ -82,11 +82,11 @@ PhysicalAddress::PhysicalAddress(const ColumnName& column, const Coordinate& coo
 }
 
 std::string
-PhysicalAddress::Print() const
+PhysicalAddress::print() const
 {
     std::string s = mColumn.GetLiteral();
     s += " (" + mColumnHash.PrintHex() + ") ";
-    s += mCoordinate.Print();
+    s += mCoordinate.print();
     return s;
 }
 
@@ -241,7 +241,7 @@ AddressResolver::Resolve(size_t layer,
 }
 
 std::string
-AddressResolver::Print() const
+AddressResolver::print() const
 {
     std::string s;
     for (size_t i = 0; i < mRadixes.size(); i++)

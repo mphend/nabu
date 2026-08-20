@@ -46,15 +46,15 @@ public:
     std::pair<bool, TagPtr> createTagAtVersion(const std::string& tagName,
         const Version& version,
         bool internal,
-        const cor::TimeRange& limits = cor::TimeRange(cor::Time::NegativeInf(), cor::Time::PositiveInf()));
+        const cor::TimeRange& limits = cor::TimeRange(cor::Time::negativeInf(), cor::Time::positiveInf()));
     std::pair<bool, TagPtr> createTagFromTag(const std::string& tagName,
         const std::string& sourceTagName,
         bool internal,
-        const cor::TimeRange& limits = cor::TimeRange(cor::Time::NegativeInf(), cor::Time::PositiveInf()));
+        const cor::TimeRange& limits = cor::TimeRange(cor::Time::negativeInf(), cor::Time::positiveInf()));
     std::pair<bool, TagPtr> createTagOfBranchHead(const std::string& tagName,
        const std::string& branchName,
        bool internal,
-       const cor::TimeRange& limits = cor::TimeRange(cor::Time::NegativeInf(), cor::Time::PositiveInf()));
+       const cor::TimeRange& limits = cor::TimeRange(cor::Time::negativeInf(), cor::Time::positiveInf()));
     // delete the tag of the given name; returns whether tag was found.
     // This puts the root of the tag in the garbage, which will result
     // in all files unique to the tag being deleted.

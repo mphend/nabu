@@ -469,7 +469,7 @@ void syncPull() {
 		}
 	}
 
-	std::cout << cs.Print() << std::endl;
+	std::cout << cs.print() << std::endl;
 }
 
 void syncPush() {
@@ -492,7 +492,7 @@ void syncPush() {
 		}
 	}
 
-	std::cout << cs.Print() << std::endl;
+	std::cout << cs.print() << std::endl;
 }
 
 
@@ -509,7 +509,7 @@ void dataExtents() {
 	for (auto ii = allColumns.begin(); ii != allColumns.end(); ++ii) {
 		if (columnGlob.empty() || cor::GlobMatch(ii->GetLiteral(), columnGlob)) {
 			cor::TimeRange tr = branch->Extents(*ii, nabu::Branch::eReadable);
-			printf("%-60s %s\n", ii->GetLiteral().c_str(), tr.Print().c_str());
+			printf("%-60s %s\n", ii->GetLiteral().c_str(), tr.print().c_str());
 		}
 	}
 }
@@ -531,13 +531,13 @@ void deleteColumns() {
 
             char yesno = 'X';
             if (!force) {
-                printf("delete column %s? (%s)\n", ii->GetLiteral().c_str(), tr.Print().c_str());
+                printf("delete column %s? (%s)\n", ii->GetLiteral().c_str(), tr.print().c_str());
                 std::cin >> yesno;
                 if (std::cin.fail())
                     throw cor::Exception("Bad input");
             }
             else {
-                printf("deleting %s (%s)\n", ii->GetLiteral().c_str(), tr.Print().c_str());
+                printf("deleting %s (%s)\n", ii->GetLiteral().c_str(), tr.print().c_str());
             }
             if (force || (yesno == 'y' || yesno == 'Y')) {
                 branch->DeleteColumn(*ii);

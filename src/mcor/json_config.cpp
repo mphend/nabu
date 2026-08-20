@@ -164,7 +164,7 @@ cor::Time readDate(const std::string &key, const Json::Value &at) {
 
     cor::Time t;
     try {
-        t.FromString(s, "%Y-%m-%d %H:%M:%S");
+        t.fromString(s, "%Y-%m-%d %H:%M:%S");
     } catch (const cor::Exception &err) {
         throw cor::Exception("Option '%s' must be in format Y-m-d H:M:S", key.c_str());
     }

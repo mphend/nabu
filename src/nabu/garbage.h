@@ -40,7 +40,7 @@ public:
         TableAddress mTableAddress;
         FileType mType;
 
-        std::string Print() const;
+        std::string print() const;
     };
     typedef std::map<TableAddress, Garbage::Entry> EntryMap;
 
@@ -61,7 +61,7 @@ public:
     void EmptyAllInteractive();
 
     // for debug use only, this is not threadsafe
-    void Print(std::ostream& os);
+    void print(std::ostream& os);
 
     void PrintHistory() const;
 
@@ -83,7 +83,7 @@ private:
     cor::MCondition mCondition;
     EntryList mCurrent;
 
-    void ThreadFunction();
+    void threadFunction();
 
     // returns the number of items actually deleted, up to maxDelete
     // if nonzero

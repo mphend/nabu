@@ -91,7 +91,7 @@ Url::GetHostAndResource() const
 
 
 std::string
-Url::Print() const
+Url::print() const
 {
     if (!mValid)
         return "invalid";

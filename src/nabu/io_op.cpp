@@ -23,7 +23,7 @@
 namespace nabu {
 
 std::string
-SearchResult::Print() const
+SearchResult::print() const
 {
     std::ostringstream oss;
 
@@ -50,13 +50,13 @@ SearchResult::ToJson(Json::Value &v) const
 }
 
 std::string
-SearchResultVector::Print() const
+SearchResultVector::print() const
 {
     std::ostringstream oss;
     const_iterator i = begin();
     for (; i != end(); i++)
     {
-        oss << i->Print() << std::endl;
+        oss << i->print() << std::endl;
     }
 
     return oss.str();
@@ -149,7 +149,7 @@ private:
 
     cor::Exception mException;
 
-    void ThreadFunction();
+    void threadFunction();
 };
 
 ReadIOPThread::ReadIOPThread(nabu::IOOperationPtr readIOP,
@@ -169,7 +169,7 @@ ReadIOPThread::~ReadIOPThread()
 }
 
 void
-ReadIOPThread::ThreadFunction()
+ReadIOPThread::threadFunction()
 {
     try
     {
@@ -221,7 +221,7 @@ IOOperation::Read(nabu::AccessPtr access,
         threads[i].reset(new ReadIOPThread(access.createIOOperation(timeRange, direction),
                                            columns[i],
                                            records[i]));
-        threads[i]->Start();
+        threads[i]->start();
     }
 
     while(1)
@@ -229,7 +229,7 @@ IOOperation::Read(nabu::AccessPtr access,
         size_t i;
         for (i = 0; i < threads.size(); i++)
         {
-            if (threads[i]->IsRunning())
+            if (threads[i]->isRunning())
             {
                 // at least one thread is not done yet; wait a bit and
                 // try again
@@ -243,7 +243,7 @@ IOOperation::Read(nabu::AccessPtr access,
 
     // make sure join is called to avoid leaking threads
     for (size_t i = 0; i < threads.size(); i++)
-        threads[i]->Stop();
+        threads[i]->stop();
 
     for (size_t i = 0; i < threads.size(); i++)
         threads[i]->Assert();
@@ -266,7 +266,7 @@ IOOperation::Read(nabu::AccessPtr access,
         threads[i].reset(new ReadIOPThread(access.createIOOperation(timeRange, direction),
                                            rmi->first,
                                            rmi->second));
-        threads[i]->Start();
+        threads[i]->start();
     }
 
     while(1)
@@ -274,7 +274,7 @@ IOOperation::Read(nabu::AccessPtr access,
         size_t i;
         for (i = 0; i < threads.size(); i++)
         {
-            if (threads[i]->IsRunning())
+            if (threads[i]->isRunning())
             {
                 // at least one thread is not done yet; wait a bit and
                 // try again
@@ -288,7 +288,7 @@ IOOperation::Read(nabu::AccessPtr access,
 
     // make sure join is called to avoid leaking threads
     for (size_t i = 0; i < threads.size(); i++)
-        threads[i]->Stop();
+        threads[i]->stop();
 
     for (size_t i = 0; i < threads.size(); i++)
         threads[i]->Assert();
@@ -311,12 +311,12 @@ IOOperation::Read(nabu::AccessPtr access,
         if (rmi->second.empty())
             continue;
 
-        threads.Add(new ReadIOPThread(access.createIOOperation(access->getTimeRange(), direction),
+        threads.add(new ReadIOPThread(access.createIOOperation(access->getTimeRange(), direction),
                                            rmi->first,
                                            records[rmi->first]));
     }
 
-    threads.WaitUntilDone();
+    threads.waitUntilDone();
 }
 
 bool
@@ -370,7 +370,7 @@ private:
 
     cor::Exception mException;
 
-    void ThreadFunction();
+    void threadFunction();
 };
 
 
@@ -391,7 +391,7 @@ WriteIOPThread::~WriteIOPThread()
 }
 
 void
-WriteIOPThread::ThreadFunction()
+WriteIOPThread::threadFunction()
 {
     try
     {
@@ -431,7 +431,7 @@ IOOperation::Write(const std::vector<MetaKey>& columns, const std::vector<Record
     for (size_t i = 0; i < columns.size(); i++)
     {
         threads[i].reset(new WriteIOPThread(*this, columns[i], records[i]));
-        threads[i]->Start();
+        threads[i]->start();
     }
 
     while(1)
@@ -439,7 +439,7 @@ IOOperation::Write(const std::vector<MetaKey>& columns, const std::vector<Record
         size_t i;
         for (i = 0; i < threads.size(); i++)
         {
-            if (threads[i]->IsRunning())
+            if (threads[i]->isRunning())
             {
                 // at least one thread is not done yet; wait a bit and
                 // try again
@@ -453,7 +453,7 @@ IOOperation::Write(const std::vector<MetaKey>& columns, const std::vector<Record
 
     // make sure join is called to avoid leaking threads
     for (size_t i = 0; i < threads.size(); i++)
-        threads[i]->Stop();
+        threads[i]->stop();
 
     for (size_t i = 0; i < threads.size(); i++)
         threads[i]->Assert();
@@ -491,7 +491,7 @@ IOOperation::Write(nabu::AccessPtr access,
             iops[i] = access.createIOOperation(tr, direction);
 
             threads[i].reset(new WriteIOPThread(*(iops[i].get()), columns[i], records[i]));
-            threads[i]->Start();
+            threads[i]->start();
         }
     } catch (const cor::Exception& err)
     {
@@ -508,7 +508,7 @@ IOOperation::Write(nabu::AccessPtr access,
             if (!threads[i])
                 continue;
 
-            if (threads[i]->IsRunning())
+            if (threads[i]->isRunning())
             {
                 // at least one thread is not done yet; wait a bit and
                 // try again
@@ -525,7 +525,7 @@ IOOperation::Write(nabu::AccessPtr access,
     for (size_t i = 0; i < threads.size(); i++)
     {
         if (threads[i])
-            threads[i]->Stop();
+            threads[i]->stop();
     }
 
     // destructors cause deletion of far end
@@ -551,7 +551,7 @@ IOOperation::Write(const std::map<MetaKey, RecordVector>& recordMap)
     for (auto i = recordMap.begin(); i != recordMap.end(); i++, t++)
     {
         threads[t].reset(new WriteIOPThread(*this, i->first, i->second));
-        threads[t]->Start();
+        threads[t]->start();
     }
 
     while(1)
@@ -559,7 +559,7 @@ IOOperation::Write(const std::map<MetaKey, RecordVector>& recordMap)
         size_t i;
         for (i = 0; i < threads.size(); i++)
         {
-            if (threads[i]->IsRunning())
+            if (threads[i]->isRunning())
             {
                 // at least one thread is not done yet; wait a bit and
                 // try again
@@ -573,7 +573,7 @@ IOOperation::Write(const std::map<MetaKey, RecordVector>& recordMap)
 
     // make sure join is called to avoid leaking threads
     for (size_t i = 0; i < threads.size(); i++)
-        threads[i]->Stop();
+        threads[i]->stop();
 
     for (size_t i = 0; i < threads.size(); i++)
         threads[i]->Assert();
@@ -596,7 +596,7 @@ IOOperation::Write(nabu::AccessPtr access,
     {
         iops[t] = access.createIOOperation(rangeMap.at(i->first), direction);
         threads[t].reset(new WriteIOPThread(*iops[t], i->first, i->second));
-        threads[t]->Start();
+        threads[t]->start();
     }
 
     while(1)
@@ -604,7 +604,7 @@ IOOperation::Write(nabu::AccessPtr access,
         size_t i;
         for (i = 0; i < threads.size(); i++)
         {
-            if (threads[i]->IsRunning())
+            if (threads[i]->isRunning())
             {
                 // at least one thread is not done yet; wait a bit and
                 // try again
@@ -618,7 +618,7 @@ IOOperation::Write(nabu::AccessPtr access,
 
     // make sure join is called to avoid leaking threads
     for (size_t i = 0; i < threads.size(); i++)
-        threads[i]->Stop();
+        threads[i]->stop();
 
     for (size_t i = 0; i < threads.size(); i++)
         threads[i]->Assert();

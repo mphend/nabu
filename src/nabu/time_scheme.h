@@ -81,7 +81,7 @@ public:
     void FromJson(const Json::Value& v);
     void ToJson(Json::Value& v) const;
 
-    std::string Print() const;
+    std::string print() const;
 
 protected:
     std::vector<unsigned int> mPeriods;

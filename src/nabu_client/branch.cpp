@@ -80,8 +80,8 @@ Branch::Append(const MetaKey& column, const RecordVector& data)
         cor::pack32(&d, data.size());
         for (size_t i = 0; i < data.size(); i++)
         {
-            cor::pack64(&d, data[i].GetTime().SecondPortion());
-            cor::pack64(&d, data[i].GetTime().AttoSecondPortion());
+            cor::pack64(&d, data[i].GetTime().secondPortion());
+            cor::pack64(&d, data[i].GetTime().attoSecondPortion());
             cor::pack32(&d, data[i].mData->size());
             std::vector<unsigned char>& v = *(data[i].mData);
             for (size_t j = 0; j < v.size(); j++, d++)

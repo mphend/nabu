@@ -34,7 +34,7 @@ public:
     // this base64 encodes the JSON into a string
     void SetJson(const std::string& key, const Json::Value& v);
 
-    std::string Print() const;
+    std::string print() const;
 
     // encode the parameters into a URL with the given base
     std::string BuildURI(const std::string& baseUrl) const;

@@ -204,7 +204,7 @@ DatabaseMap::Delete(const std::string& name)
 }
 
 std::string
-DatabaseMap::Print() const
+DatabaseMap::print() const
 {
     cor::ObjectLocker ol(mMutex, "DatabaseMap::Print");
 
@@ -222,7 +222,7 @@ DatabaseMap::Print() const
 DatabaseMap::Iterator
 DatabaseMap::Begin(cor::ObjectLocker& ol)
 {
-    ol.Subsume(mMutex);
+    ol.subsume(mMutex);
     return mImp.begin();
 }
 
@@ -235,7 +235,7 @@ DatabaseMap::End()
 DatabaseMap::ConstIterator
 DatabaseMap::Begin(cor::ObjectLocker& ol) const
 {
-    ol.Subsume(mMutex);
+    ol.subsume(mMutex);
     return mImp.begin();
 }
 

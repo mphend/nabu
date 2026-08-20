@@ -46,7 +46,7 @@ MetaData::MD5Update(MD5_CTX& ctx) const
 }
 
 std::string
-MetaData::Print() const
+MetaData::print() const
 {
     std::ostringstream oss;
     oss << "Path " << mPath  << ", Version " << mVersion;

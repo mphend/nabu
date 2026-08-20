@@ -54,19 +54,19 @@ public:
     virtual std::pair<bool, std::shared_ptr<Tag>> createTagAtVersion(const std::string& tagName,
         const Version& version,
         bool internal,
-        const cor::TimeRange& limits = cor::TimeRange(cor::Time::NegativeInf(), cor::Time::PositiveInf())) = 0;
+        const cor::TimeRange& limits = cor::TimeRange(cor::Time::negativeInf(), cor::Time::positiveInf())) = 0;
     // create the tag from source tag; returns tag, and if new tag was created or existing tag
     // (with no change) if not
     virtual std::pair<bool, std::shared_ptr<Tag>> createTagFromTag(const std::string& tagName,
         const std::string& sourceTagName,
         bool internal,
-        const cor::TimeRange& limits = cor::TimeRange(cor::Time::NegativeInf(), cor::Time::PositiveInf())) = 0;
+        const cor::TimeRange& limits = cor::TimeRange(cor::Time::negativeInf(), cor::Time::positiveInf())) = 0;
     // create the tag at head of branch; returns tag, and if new tag was created or existing tag
     // (with no change) if not
     virtual std::pair<bool, std::shared_ptr<Tag>> createTagOfBranchHead(const std::string& tagName,
        const std::string& branchName,
        bool internal,
-       const cor::TimeRange& limits = cor::TimeRange(cor::Time::NegativeInf(), cor::Time::PositiveInf())) = 0;
+       const cor::TimeRange& limits = cor::TimeRange(cor::Time::negativeInf(), cor::Time::positiveInf())) = 0;
     // return the given Tag; if no such tag exists, object will be false
     virtual std::shared_ptr<Tag> GetTag(const std::string& tagName) = 0;
     // delete the tag of the given name; returns whether tag was found.

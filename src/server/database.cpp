@@ -34,7 +34,7 @@ Database::CreateAccess(const std::string& branchName,
     // XXX this is mostly a copy of pkg/nabu/database_imp.cpp; not sure if
     // there is a way to factor this out
 
-    DEBUG_LOCAL("Database(server)::CreateAccess %s\n", timeRange.Print().c_str());
+    DEBUG_LOCAL("Database(server)::CreateAccess %s\n", timeRange.print().c_str());
 
     // DEFENSIVE
     VerifyInitialized();

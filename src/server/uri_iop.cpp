@@ -41,7 +41,7 @@ IopRead::Process(fcgi::Request& request,
     }
 
     int count = parameters.GetInteger("count", 0);
-    cor::Time until = parameters.GetTime("until", cor::Time::PositiveInf());
+    cor::Time until = parameters.GetTime("until", cor::Time::positiveInf());
 
     IOP op;
     try {
@@ -89,11 +89,11 @@ IopRead::Process(fcgi::Request& request,
     {
         nabu::Record r = records[i];
         const cor::Time& tfirst = r.mTimeRange.First();
-        cor::pack64(&d, tfirst.SecondPortion());
-        cor::pack64(&d, tfirst.AttoSecondPortion());
+        cor::pack64(&d, tfirst.secondPortion());
+        cor::pack64(&d, tfirst.attoSecondPortion());
         const cor::Time& tfinal = r.mTimeRange.Final();
-        cor::pack64(&d, tfinal.SecondPortion());
-        cor::pack64(&d, tfinal.AttoSecondPortion());
+        cor::pack64(&d, tfinal.secondPortion());
+        cor::pack64(&d, tfinal.attoSecondPortion());
 
         cor::pack32(&d, jsonSerialized[i].size());
         cor::pack32(&d, r.mData->size());
@@ -138,7 +138,7 @@ IopSeek::Process(fcgi::Request& request,
 
     const cor::TimeRange& tr = op->GetTimeRange();
     if (!tr.In(whence))
-        throw fcgi::Exception(400, "Cannot seek to %s, outside of IOP time range (%s)", whence.Print().c_str(), tr.Print().c_str());
+        throw fcgi::Exception(400, "Cannot seek to %s, outside of IOP time range (%s)", whence.print().c_str(), tr.print().c_str());
 
     bool b = op->ReadSeek(column, whence);
 

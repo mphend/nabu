@@ -95,7 +95,7 @@ public:
     void Append(const RecordVector& other);
 
     // print the vector, optionally including the (assumed) string-type payload
-    std::string Print(bool asStringPayload = false) const;
+    std::string print(bool asStringPayload = false) const;
 
     // the total size, in bytes, of the data of all records
     size_t TotalSize() const;
@@ -128,7 +128,7 @@ public:
     cor::TimeRange Extents() const;
 
     // print the entire contents
-    std::string Print() const;
+    std::string print() const;
     // print the size and time range of each entry
     std::string PrintSummary() const;
 

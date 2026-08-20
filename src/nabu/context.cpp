@@ -95,7 +95,7 @@ DumpContext()
 void
 DumpThisContext()
 {
-    contextManager.DumpThread(cor::Thread::Self());
+    contextManager.DumpThread(cor::Thread::self());
 }
 
 Context::Context(const char *format, ...)
@@ -106,12 +106,12 @@ Context::Context(const char *format, ...)
     va_start(args, format);
     vsnprintf(buffer, sizeof(buffer), format, args);
     va_end (args);
-    contextManager.PushContext(cor::Thread::Self(), buffer);
+    contextManager.PushContext(cor::Thread::self(), buffer);
 }
 
 Context::~Context()
 {
-    contextManager.PopContext(cor::Thread::Self());
+    contextManager.PopContext(cor::Thread::self());
 }
 
 } //  end namespace

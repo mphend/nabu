@@ -26,7 +26,7 @@ public:
 private:
     DatabaseImp& mDataBase;
 
-    void ThreadFunction();
+    void threadFunction();
 
 };
 

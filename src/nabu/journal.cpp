@@ -63,7 +63,7 @@ JournalImp::Read(const cor::TimeRange& timeRange, RecordVector& records, bool ex
     if (DEBUG) {
         RecordMap::const_iterator rr = mRecords.cbegin();
         for(; rr != mRecords.cend(); rr++) {
-            DEBUG_LOCAL("[JournalImp::Read] Record [%s]: [%s]\n", rr->first.Print().c_str(), rr->second.ToString().c_str());
+            DEBUG_LOCAL("[JournalImp::Read] Record [%s]: [%s]\n", rr->first.print().c_str(), rr->second.ToString().c_str());
         }
     }
     DEBUG_LOCAL("[JournalImp::Read] Printing all records: Done.%s\n", "");
@@ -127,7 +127,7 @@ JournalImp::Append(RecordVector& records)
         for (size_t i = 0; i < records.size(); i++)
         {
             // DEFENSIVE -- ignore any records newer than the last one held already
-            if (last.Valid() && (records[i].GetTime() <= last))
+            if (last.valid() && (records[i].GetTime() <= last))
             {
                 skipped++;
                 continue;
@@ -376,8 +376,8 @@ JournalImp::WriteRecord(cor::File &file, Record r)
     MD5_Init(&md5Ctx);
 
     unsigned char buffer[20];
-    cor::pack64(buffer, r.GetTime().SecondPortion());
-    cor::pack64(buffer + 8, r.GetTime().AttoSecondPortion());
+    cor::pack64(buffer, r.GetTime().secondPortion());
+    cor::pack64(buffer + 8, r.GetTime().attoSecondPortion());
     size_t n = file.write((char*)buffer, 8);
     if (n != 8)
         throw cor::Exception("EOF writing timestamp in record");

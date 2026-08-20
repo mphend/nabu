@@ -124,7 +124,7 @@ std::string
 AccessStateImp::print() const
 {
     std::string type = mType == eRead ? "Read" : mType == eWrite ? "Write" : "Invalid";
-    std::string s = mHandle.string() + " : " + type + " " + mSnappedTimeRange.Print();
+    std::string s = mHandle.string() + " : " + type + " " + mSnappedTimeRange.print();
     s += mState == ePending ? " (Pending)" : mState == eActive ? " (Active)" : " (Invalid)";
     return s;
 }
@@ -180,7 +180,7 @@ AccessTable::addAccess(AccessImp* newAccess)
 {
     cor::ObjectLocker ol(mMutex);
 
-    DEBUG_LOCAL("Adding access %s to table %s\n", newAccess->Print().c_str(), mName.c_str());
+    DEBUG_LOCAL("Adding access %s to table %s\n", newAccess->print().c_str(), mName.c_str());
 
     // DEFENSIVE : check for having already been added
     if (newAccess->IsRead())
@@ -204,7 +204,7 @@ AccessTable::addAccess(AccessImp* newAccess)
             if (intersectsAny(newAccess->mTimeRange, mWrites))
             {
                 DEBUG_LOCAL("Enqueueing new Access %s on table %s due to conflict with a write\n",
-                            newAccess->Print().c_str(),
+                            newAccess->print().c_str(),
                             mName.c_str());
                 addPending(newAccess);
                 return;
@@ -215,7 +215,7 @@ AccessTable::addAccess(AccessImp* newAccess)
             if (intersectsAny(newAccess->mTimeRange, mReads))
             {
                 DEBUG_LOCAL("Enqueueing new write Access %s on table %s due to conflict with a read\n",
-                            newAccess->Print().c_str(),
+                            newAccess->print().c_str(),
                             mName.c_str());
                 addPending(newAccess);
                 return;
@@ -229,7 +229,7 @@ AccessTable::addAccess(AccessImp* newAccess)
         if (intersectsAny(newAccess->mTimeRange, mWrites))
         {
             DEBUG_LOCAL("Enqueueing new Access %s on table %s due to conflict with a write\n",
-                        newAccess->Print().c_str(),
+                        newAccess->print().c_str(),
                         mName.c_str());
             addPending(newAccess);
             return;
@@ -237,7 +237,7 @@ AccessTable::addAccess(AccessImp* newAccess)
     }
 
     // no conflict; add this to appropriate
-    DEBUG_LOCAL("Activating access %s on table %s\n", newAccess->Print().c_str(), mName.c_str());
+    DEBUG_LOCAL("Activating access %s on table %s\n", newAccess->print().c_str(), mName.c_str());
     addActive(newAccess);
 }
 
@@ -258,7 +258,7 @@ AccessTable::removeAccess(AccessImp* accessImp)
     }
     else if (accessImp->IsWrite())
     {
-        //printf("Write %s being removed\n", as->Print().c_str());
+        //printf("Write %s being removed\n", as->print().c_str());
         cor::TimeRange extents;
         const WrittenColumnsMap& wcm = accessImp->GetWrittenColumns(extents);
 
@@ -284,7 +284,7 @@ AccessTable::ready(AccessImp* accessImp, unsigned int waitSeconds)
         cor::ObjectLocker ol(mMutex);
 
         if (!query(accessImp, state))
-            throw cor::Exception("AccessTable::Ready() -- Could not find access '%s'", accessImp->Print().c_str());
+            throw cor::Exception("AccessTable::Ready() -- Could not find access '%s'", accessImp->print().c_str());
 
         // DEFENSIVE -- don't allow an access already in select to be opened
         if (state->isInSelect())
@@ -321,8 +321,8 @@ AccessTable::select(AccessImp* accessImp,
         {
             if (!query(accessImp, state))
             {
-                accessImp->Print();
-                throw cor::Exception("AccessTable::Select() -- Could not find access '%s'", accessImp->Print().c_str());
+                accessImp->print();
+                throw cor::Exception("AccessTable::Select() -- Could not find access '%s'", accessImp->print().c_str());
             }
         }
         //printf("Select %s\n", accessImp->GetHandle().string().c_str());
@@ -384,15 +384,15 @@ AccessTable::select(AccessImp* accessImp,
 bool
 AccessTable::abortSelect(AccessImp* accessImp)
 {
-    DEBUG_LOCAL("AccessTable::AbortSelect()  %s\n", accessImp->Print().c_str());
+    DEBUG_LOCAL("AccessTable::AbortSelect()  %s\n", accessImp->print().c_str());
     AccessState state;
     {
         cor::ObjectLocker ol(mMutex);
         {
             if (!query(accessImp, state))
             {
-                accessImp->Print();
-                throw cor::Exception("AccessTable::AbortSelect() -- Could not find access '%s'", accessImp->Print().c_str());
+                accessImp->print();
+                throw cor::Exception("AccessTable::AbortSelect() -- Could not find access '%s'", accessImp->print().c_str());
             }
         }
         if (!state->isInSelect())
@@ -524,7 +524,7 @@ AccessTable::consumeSelected(const WrittenColumnsMap& wcm, const cor::TimeRange&
     DEBUG_LOCAL("ConsumeSelected() table %s\n", mName.c_str());
     DEBUG_LOCAL("   Number of accesses in Select state: %ld\n", mSelects.size());
     DEBUG_LOCAL("   %ld time ranges written\n", wcm.size());
-    DEBUG_LOCAL("   extents: %s\n", extents.Print().c_str());
+    DEBUG_LOCAL("   extents: %s\n", extents.print().c_str());
 
     // iterate all accesses in select queue
     AccessStateMap::iterator ami = mSelects.begin();
@@ -537,7 +537,7 @@ AccessTable::consumeSelected(const WrittenColumnsMap& wcm, const cor::TimeRange&
         // anything in the WrittenColumnsMap
         if (!item->mTimeRange.Intersects(extents))
         {
-            //printf("no intersection between %s and %s\n", item->mTimeRange.Print().c_str(), extents.Print().c_str());
+            //printf("no intersection between %s and %s\n", item->mTimeRange.print().c_str(), extents.print().c_str());
             ami++;
             continue;
         }
@@ -578,7 +578,7 @@ AccessTable::consumeSelected(const WrittenColumnsMap& wcm, const cor::TimeRange&
         }
         else
         {
-            //printf("   Not selecting %s\n", item->Print().c_str());
+            //printf("   Not selecting %s\n", item->print().c_str());
             ami++;
         }
     }

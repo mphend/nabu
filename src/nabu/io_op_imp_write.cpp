@@ -42,12 +42,12 @@ IOOperationImp::WriteImp::~WriteImp()
 void
 IOOperationImp::WriteImp::UpdateWriteExtents(const Record& r)
 {
-    if (!mWrittenRange.First().Valid() ||
+    if (!mWrittenRange.First().valid() ||
         (mWrittenRange.First() > r.mTimeRange.First()))
     {
         mWrittenRange.First() = r.mTimeRange.First();
     }
-    if (!mWrittenRange.Final().Valid() ||
+    if (!mWrittenRange.Final().valid() ||
         (mWrittenRange.Final() < r.mTimeRange.Final()))
     {
         mWrittenRange.Final() = r.mTimeRange.Final();
@@ -99,9 +99,9 @@ IOOperationImp::Write(Column& column, const RecordVector& records)
                 throw cor::Exception("IOOperation::Write() -- existing TRR record in %s ending at %s has start time %s "
                                      "which preceeds that of the IO operation (%s), but would be interfered by this write",
                                      columnId.string().c_str(),
-                                     firstExistingTRR.mTimeRange.Final().Print().c_str(),
-                                     firstExistingTRR.mTimeRange.First().Print().c_str(),
-                                     mTimeRange.Print().c_str());
+                                     firstExistingTRR.mTimeRange.Final().print().c_str(),
+                                     firstExistingTRR.mTimeRange.First().print().c_str(),
+                                     mTimeRange.print().c_str());
             }
         }
 
@@ -119,9 +119,9 @@ IOOperationImp::Write(Column& column, const RecordVector& records)
                 throw cor::Exception("IOOperation::Write() -- existing TRR record in %s at %s has end time %s "
                                      "which exceeds that of the IO operation (%s), but would be cleared by this write",
                                      columnId.string().c_str(),
-                                     lastExistingTRR.mTimeRange.First().Print().c_str(),
-                                     lastExistingTRR.mTimeRange.Final().Print().c_str(),
-                                     mTimeRange.Print().c_str());
+                                     lastExistingTRR.mTimeRange.First().print().c_str(),
+                                     lastExistingTRR.mTimeRange.Final().print().c_str(),
+                                     mTimeRange.print().c_str());
             }
         }
 
@@ -141,7 +141,7 @@ IOOperationImp::WriteImpl(const ColumnId& columnId, const RecordVector& recordsI
                 mHandle.string().c_str(),
                 columnId.string().c_str(),
                 recordsIn.size(),
-                tr.Print().c_str());
+                tr.print().c_str());
 
     if (!mAccessImp->IsWrite())
         throw cor::Exception("Write() -- Access for operation does not allow writes");
@@ -154,7 +154,7 @@ IOOperationImp::WriteImpl(const ColumnId& columnId, const RecordVector& recordsI
         cor::ObjectLocker ol(mWriteImpMutex, "WriteImpl");
         WriteImp* imp = &mWriteImpMap[columnId];
         cor::ObjectLocker iol(imp->mMutex);
-        ol.Unlock();
+        ol.unlock();
 
         // if this is backwards data, then just make a copy and reverse it; the rest of this function
         // assumes forward-oriented data
@@ -172,18 +172,18 @@ IOOperationImp::WriteImpl(const ColumnId& columnId, const RecordVector& recordsI
         size_t end = records->size();
         if (!records->empty())
         {
-            if (!records->front().GetTime().Valid() || records->front().GetTime().IsInfinite())
+            if (!records->front().GetTime().valid() || records->front().GetTime().isInfinite())
                 throw cor::Exception("IOOperation::Write() -- column %s, Invalid time value (%s) in records\n",
                                      columnId.string().c_str(),
-                                     records->front().GetTime().Print().c_str());
+                                     records->front().GetTime().print().c_str());
 
             // cannot write backwards
-            if (imp->mLastTime.Valid() && (records->front().GetTime() <= imp->mLastTime))
+            if (imp->mLastTime.valid() && (records->front().GetTime() <= imp->mLastTime))
             {
                 throw cor::Exception("IOOperation::Write() -- attempted to write backwards in time in column %s (%s after %s)",
                     columnId.string().c_str(),
-                    records->front().GetTime().Print().c_str(),
-                    imp->mLastTime.Print().c_str());
+                    records->front().GetTime().print().c_str(),
+                    imp->mLastTime.print().c_str());
             }
 
             cor::Time firstInFile = mDataBase.GetTimeScheme().SnapFirst(records->front().GetTime());
@@ -210,8 +210,8 @@ IOOperationImp::WriteImpl(const ColumnId& columnId, const RecordVector& recordsI
                 if (!imp->mLeadingEdge.empty())
                 {
                     DEBUG_LOCAL("IOOperation::Write() -- leading data is from %s to %s\n",
-                           imp->mLeadingEdge.front().GetTime().Print().c_str(),
-                           imp->mLeadingEdge.back().GetTime().Print().c_str());
+                           imp->mLeadingEdge.front().GetTime().print().c_str(),
+                           imp->mLeadingEdge.back().GetTime().print().c_str());
                 }
             }
 
@@ -240,8 +240,8 @@ IOOperationImp::WriteImpl(const ColumnId& columnId, const RecordVector& recordsI
                         throw cor::Exception("%s: %s -- time in record (%s) is outside of write access range (%s)",
                                              mHandle.string().c_str(),
                                              columnId.string().c_str(),
-                                             r.GetTime().Print().c_str(),
-                                             mTimeRange.Print().c_str());
+                                             r.GetTime().print().c_str(),
+                                             mTimeRange.print().c_str());
                     }
                     imp->mTrailingEdge.push_back(r);
                     imp->UpdateWriteExtents(r);
@@ -250,15 +250,15 @@ IOOperationImp::WriteImpl(const ColumnId& columnId, const RecordVector& recordsI
                 if (!imp->mTrailingEdge.empty())
                 {
                     DEBUG_LOCAL("IOOperation::Write() -- trailing data is from %s to %s\n",
-                           imp->mTrailingEdge.front().GetTime().Print().c_str(),
-                           imp->mTrailingEdge.back().GetTime().Print().c_str());
+                           imp->mTrailingEdge.front().GetTime().print().c_str(),
+                           imp->mTrailingEdge.back().GetTime().print().c_str());
                 }
             }
 
             // handle case that the last record written (by a previous Write) was
             // the last record for its file, but did not get put to disk yet (because
             // the loop below looks for crossing the file boundary, and it had not)
-            if (imp->mLastTime.Valid() && (imp->mLastTime < firstInFile))
+            if (imp->mLastTime.valid() && (imp->mLastTime < firstInFile))
             {
                 FlushToFile(columnId, imp, imp->mWriteBuffer.front().GetTime());
             }
@@ -267,16 +267,16 @@ IOOperationImp::WriteImpl(const ColumnId& columnId, const RecordVector& recordsI
         for (size_t i = begin; i < end; i++)
         {
             const Record& r = (*records)[i];
-            if (!r.GetTime().Valid() || r.GetTime().IsInfinite())
-                throw cor::Exception("Invalid time value (%s) in records\n", r.GetTime().Print().c_str());
+            if (!r.GetTime().valid() || r.GetTime().isInfinite())
+                throw cor::Exception("Invalid time value (%s) in records\n", r.GetTime().print().c_str());
 
-            if (imp->mLastTime.Valid() && (r.GetTime() <= imp->mLastTime))
+            if (imp->mLastTime.valid() && (r.GetTime() <= imp->mLastTime))
             {
                 throw cor::Exception("%s: %s -- Non-increasing time value in write (current = %s, last = %s)",
                                      mHandle.string().c_str(),
                                      columnId.string().c_str(),
-                                     r.GetTime().Print().c_str(),
-                                     imp->mLastTime.Print().c_str());
+                                     r.GetTime().print().c_str(),
+                                     imp->mLastTime.print().c_str());
             }
             // check for out-of-bounds record
             if (!mTimeRange.In(r.GetTime()))
@@ -284,8 +284,8 @@ IOOperationImp::WriteImpl(const ColumnId& columnId, const RecordVector& recordsI
                 throw cor::Exception("%s: %s -- time in record (%s) is outside of write access range (%s)",
                                      mHandle.string().c_str(),
                                      columnId.string().c_str(),
-                                     r.GetTime().Print().c_str(),
-                                     mTimeRange.Print().c_str());
+                                     r.GetTime().print().c_str(),
+                                     mTimeRange.print().c_str());
             }
             if (r.GetTime() > finalInFile)
             {
@@ -319,9 +319,9 @@ IOOperationImp::Commit()
     DEBUG_LOCAL("IOOperation::Commit() -- %s\n", mHandle.string().c_str());
     Context ctx("IOOperation::Commit %s %s, access %s %s",
                 mHandle.string().c_str(),
-                mTimeRange.Print().c_str(),
+                mTimeRange.print().c_str(),
                 mAccessImp->GetHandle().string().c_str(),
-                mAccessImp->GetTimeRange().Print().c_str());
+                mAccessImp->GetTimeRange().print().c_str());
     if (!mAccessImp->IsWrite())
         throw cor::Exception("Commit() -- Access for operation does not allow writes");
     
@@ -352,7 +352,7 @@ IOOperationImp::Commit()
                 mSelectMap[i->first.string()].insert(i->second.mWrittenRange);
                 mSelectTimeRange = mSelectTimeRange.SuperUnion(i->second.mWrittenRange);
                 /*printf("Commit() -- adding written range %s into %s\n",
-                       i->second.mWrittenRange.Print().c_str(),
+                       i->second.mWrittenRange.print().c_str(),
                        i->first.GetLiteral().c_str());*/
             }
             else
@@ -383,8 +383,8 @@ IOOperationImp::CommitColumn(const ColumnId& columnId)
     if (!imp.mWriteBuffer.empty())
     {
         DEBUG_LOCAL("IOOperation::CommitColumn() -- Committing final data: %s to %s\n",
-                    imp.mWriteBuffer.front().GetTime().Print().c_str(),
-                    imp.mWriteBuffer.back().GetTime().Print().c_str());
+                    imp.mWriteBuffer.front().GetTime().print().c_str(),
+                    imp.mWriteBuffer.back().GetTime().print().c_str());
         FlushToFile(columnId, &imp, imp.mWriteBuffer.front().GetTime());
     }
 
@@ -397,8 +397,8 @@ IOOperationImp::CommitColumn(const ColumnId& columnId)
         printf("Exception committing column %s\n", columnId.string().c_str());
         printf("IO handle %s\n", mHandle.string().c_str());
         printf("Access handle %s\n", mAccessImp->GetHandle().string().c_str());
-        printf("written range %s\n", imp.mWrittenRange.Print().c_str());
-        printf("IO range %s\n", mTimeRange.Print().c_str());
+        printf("written range %s\n", imp.mWrittenRange.print().c_str());
+        printf("IO range %s\n", mTimeRange.print().c_str());
 
         throw err;
     }
@@ -453,7 +453,7 @@ IOOperationImp::FlushEdges(const ColumnId& columnId)
     TimePath first = mDataBase.GetTimeScheme().GetPath(mTimeRange.First());
     TimePath final = mDataBase.GetTimeScheme().GetPath(mTimeRange.Final());
     DEBUG_LOCAL("FlushEdges: tr = %s, first = %s, final = %s\n",
-                mTimeRange.Print().c_str(),
+                mTimeRange.print().c_str(),
                 first.GetLiteral().c_str(),
                 final.GetLiteral().c_str());
 
@@ -508,7 +508,7 @@ IOOperationImp::WriteAllToFile(WriteImp* imp,
     Context ctx("IOOperation::WriteAllToFile %s timepath %s records span %s",
                 columnId.string().c_str(),
                 timePath.GetLiteral().c_str(),
-                tr.Print().c_str());
+                tr.print().c_str());
 
     MetaDataTable root = GetHead();
     Version version = root->LookupVersion(mDataBase, columnId.string(), timePath);
@@ -528,8 +528,8 @@ IOOperationImp::WriteAllToFile(WriteImp* imp,
         DEBUG_LOCAL("WriteAllToFile : file = '%s', %ld records from %s to %s\n",
                     newFileName.c_str(),
                     records.size(),
-                    records.front().GetTime().Print().c_str(),
-                    records.back().GetTime().Print().c_str());
+                    records.front().GetTime().print().c_str(),
+                    records.back().GetTime().print().c_str());
 
         DataFile dataFile(newFileName);
         v = dataFile.Write(records, mDirection);
@@ -550,10 +550,10 @@ IOOperationImp::FlushToFile(const ColumnId& columnId,
     DEBUG_LOCAL("IOOperationImp::FlushToFile() -- column %s, %ld records, time %s\n",
                 columnId.string().c_str(),
                 imp->mWriteBuffer.size(),
-                timeOfData.Print().c_str());
+                timeOfData.print().c_str());
 
     // DEFENSIVE
-    if (!timeOfData.Valid())
+    if (!timeOfData.valid())
     {
         printf("!!!!! FlushToFile called with invalid timeOfData\n");
         return;
@@ -584,7 +584,7 @@ IOOperationImp::FlushToFile(const ColumnId& columnId,
     // fill in leading data, if necessary
     if (!mTimeRange.In(fileTimeRange.First()))
     {
-        //printf("Reading existing data into write buffer from %s before %s\n", oldFileName.c_str(), mTimeRange.First().Print().c_str());
+        //printf("Reading existing data into write buffer from %s before %s\n", oldFileName.c_str(), mTimeRange.First().print().c_str());
         FillBefore(oldFileName, imp->mWriteBuffer, mTimeRange.First(), cor::Time(cor::Time::eInvalid));
         //printf("got %ld records\n", imp->mWriteBuffer.size());
 
@@ -608,7 +608,7 @@ IOOperationImp::FlushToFile(const ColumnId& columnId,
         for (size_t i = 0; i < imp->mTrailingEdge.size(); i++)
             imp->mWriteBuffer[n + i] = imp->mTrailingEdge[i];
 
-        //printf("Reading existing data into write buffer from %s after %s\n", oldFileName.c_str(), mTimeRange.Final().Print().c_str());
+        //printf("Reading existing data into write buffer from %s after %s\n", oldFileName.c_str(), mTimeRange.Final().print().c_str());
         FillAfter(oldFileName, imp->mWriteBuffer, mTimeRange.Final(), cor::Time(cor::Time::eInvalid));
         //printf("got %ld records\n", imp->mWriteBuffer.size());
     }
@@ -625,8 +625,8 @@ IOOperationImp::FlushToFile(const ColumnId& columnId,
     DEBUG_LOCAL("IOOperationImp::FlushToFile() -- writing file '%s', %ld records from %s to %s\n",
                 newFileName.c_str(),
                 imp->mWriteBuffer.size(),
-                imp->mWriteBuffer.front().GetTime().Print().c_str(),
-                imp->mWriteBuffer.back().GetTime().Print().c_str());
+                imp->mWriteBuffer.front().GetTime().print().c_str(),
+                imp->mWriteBuffer.back().GetTime().print().c_str());
     DataFile dataFile(newFileName);
     Version v = dataFile.Write(imp->mWriteBuffer,eIterateForwards);
 
@@ -657,7 +657,7 @@ IOOperationImp::FillBefore(const::std::string& oldFileName,
         size_t begin = 0;
         for (i = 0; i < existingRecords.size(); i++)
         {
-            if (start.Valid() && existingRecords[i].GetTime() < start)
+            if (start.valid() && existingRecords[i].GetTime() < start)
                 begin = i + 1;
             if (existingRecords[i].GetTime() >= first)
                 break;
@@ -669,8 +669,8 @@ IOOperationImp::FillBefore(const::std::string& oldFileName,
             records.insert(records.begin(), existingRecords.begin() + begin, existingRecords.begin() + i);
             /*printf("Filled %ld before, from %s to %s\n",
                         i - begin,
-                        (existingRecords.begin() + begin)->GetTime().Print(true).c_str(),
-                        (existingRecords.begin() + i - 1)->GetTime().Print(true).c_str());*/
+                        (existingRecords.begin() + begin)->GetTime().print(true).c_str(),
+                        (existingRecords.begin() + i - 1)->GetTime().print(true).c_str());*/
         }
     }
 }
@@ -692,7 +692,7 @@ IOOperationImp::FillAfter(const::std::string& oldFileName,
         size_t end = existingRecords.size();
         for (i = existingRecords.size() - 1; i >= 0; i--)
         {
-            if (stop.Valid() && existingRecords[i].GetTime() > stop)
+            if (stop.valid() && existingRecords[i].GetTime() > stop)
                 end = i;
             if (existingRecords[i].GetTime() <= final)
                 break;

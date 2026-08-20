@@ -15,8 +15,6 @@
 #include "mexception.h"
 
 namespace cor {
-
-    
 /** class MMutex
  *  Wraps a pthread mutex.
  *
@@ -24,71 +22,74 @@ namespace cor {
  *
  */
 class MCondition;
-class MMutex
-{
+
+class MMutex {
 public:
-    MMutex(const std::string& name, bool recursive = true);
+    MMutex(const std::string &name, bool recursive = true);
+
     virtual ~MMutex();
 
-    bool IsRecursive() const { return mRecursive; }
-    
-    virtual void Lock();
-    virtual void Unlock();
+    bool ssRecursive() const { return mRecursive; }
+
+    virtual void lock();
+
+    virtual void unlock();
 
     // returns true if lock was obtained, false if already busy
-    virtual bool TryLock();
+    virtual bool tryLock();
 
-    const std::string& GetName() const { return mName; }
-    
+    const std::string &getName() const { return mName; }
+
 protected:
     const std::string mName;
     const bool mRecursive;
     pthread_mutex_t mMutex;
-    
+
     friend class MCondition;
 };
 
 typedef std::shared_ptr<MMutex> MMutexPtr;
-
 
 /** class MPhonyMutex
  *
  *  Stubs out a mutex; useful for debugging
  *
  */
-class MPhonyMutex : public MMutex
-{
+class MPhonyMutex : public MMutex {
 public:
-    MPhonyMutex(const std::string& name);
+    MPhonyMutex(const std::string &name);
+
     virtual ~MPhonyMutex();
 
-    void Lock();
-    void Unlock();
+    void lock();
 
-    bool TryLock();
+    void unlock();
+
+    bool tryLock();
 };
-
 
 /** class ObjectLocker
  *
  *  XXX: make a template on any type that implements Lock and Unlock
  *
  */
-    
-class ObjectLocker
-{
+
+class ObjectLocker {
 public:
     ObjectLocker();
-    ObjectLocker(MMutex& mutex, const std::string& context = "");
-    ObjectLocker(MMutexPtr mutex, const std::string& context = "");
 
-    void Subsume(MMutex& mutex);
-    
+    ObjectLocker(MMutex &mutex, const std::string &context = "");
+
+    ObjectLocker(MMutexPtr mutex, const std::string &context = "");
+
+    void subsume(MMutex &mutex);
+
     virtual ~ObjectLocker();
 
-    void Unlock();
+    void unlock();
+
 private:
-    MMutex* mMutex;
+    MMutex *mMutex;
     MMutexPtr mMutexPtr;
     std::string mContext;
     bool mLocked;
@@ -103,34 +104,29 @@ private:
  *
  */
 
-class ObjectTryLocker
-{
+class ObjectTryLocker {
 public:
-    class UnlockedException : public Exception
-    {
-        public:
-            UnlockedException(const std::string& s) :
-                Exception(s.c_str())
-            {}
+    class UnlockedException : public Exception {
+    public:
+        UnlockedException(const std::string &s) : Exception(s.c_str()) {
+        }
     };
 
-    ObjectTryLocker(MMutex& mutex) : mMutex(mutex)
-    {
-        if (!mMutex.TryLock())
-        {
+
+    ObjectTryLocker(MMutex &mutex) : mMutex(mutex) {
+        if (!mMutex.tryLock()) {
             std::string s;
             std::ostringstream oss;
             throw UnlockedException(oss.str());
         }
     }
 
-    virtual ~ObjectTryLocker()
-    {
-        mMutex.Unlock();
+
+    virtual ~ObjectTryLocker() {
+        mMutex.unlock();
     }
+
 private:
-    MMutex& mMutex;
+    MMutex &mMutex;
 };
-    
-    
 }

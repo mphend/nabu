@@ -45,7 +45,7 @@ protected:
     bool mAbort;
     cor::Exception mException;
 
-    void ThreadFunction();
+    void threadFunction();
 };
 
 

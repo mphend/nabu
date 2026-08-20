@@ -41,8 +41,8 @@ public:
     int ReadInt(const std::string& key) const;
 
     // output in HTTP format
-    void Print(std::string& out) const;
-    void Print(cor::File& file) const;
+    void print(std::string& out) const;
+    void print(cor::File& file) const;
 
 protected:
     typedef std::map<std::string, std::string> Imp;

@@ -423,7 +423,7 @@ FileNamer::UniqueLabelName()
     // want 2PM on March 15, 1971 to be:
     // Mon_Mar_15_1971_2PM_00_00
     const std::string format = "%a_%b_%d_%Y_%I%p_%M_%S";
-    std::string s = t.ToString(format.c_str());
+    std::string s = t.toString(format.c_str());
     muuid::uuid random = muuid::uuid::random();
     s += "_" + random.string().substr(0,7);
     return s;

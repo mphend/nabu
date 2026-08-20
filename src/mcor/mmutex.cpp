@@ -12,16 +12,13 @@
 #include <errno.h>
 
 namespace cor {
-    
-MMutex::MMutex(const std::string& name, bool recursive) : mName(name), mRecursive(recursive)
-{
+MMutex::MMutex(const std::string &name, bool recursive) : mName(name), mRecursive(recursive) {
     pthread_mutexattr_t attr;
 
     if (pthread_mutexattr_init(&attr) == -1)
         throw ErrException("MMutex '%s' constructor -- pthread_mutexattr_init: ", mName.c_str());
 
-    if (mRecursive)
-    {
+    if (mRecursive) {
         if (pthread_mutexattr_settype(&attr, PTHREAD_MUTEX_RECURSIVE) == -1)
             throw ErrException("MMutex '%s' constructor -- pthread_mutexattr_settype: ", mName.c_str());
     }
@@ -29,25 +26,25 @@ MMutex::MMutex(const std::string& name, bool recursive) : mName(name), mRecursiv
     if (pthread_mutex_init(&mMutex, &attr) == -1)
         throw ErrException("MMutex '%s' constructor -- pthread_mutex_init: ", mName.c_str());
 }
-    
-MMutex::~MMutex()
-{
+
+
+MMutex::~MMutex() {
     pthread_mutex_destroy(&mMutex);
 }
-    
+
+
 void
-MMutex::Lock()
-{
+MMutex::lock() {
     int r = pthread_mutex_lock(&mMutex);
     if (r == EDEADLK) // OS X only?
         throw Exception("Deadlock in MMutex");
     if (r == EINVAL)
-        throw Exception("Lock() -- Invalid pthread object in MMutex '%s'", GetName().c_str()); // defensive!
+        throw Exception("Lock() -- Invalid pthread object in MMutex '%s'", getName().c_str()); // defensive!
 }
 
+
 bool
-MMutex::TryLock()
-{
+MMutex::tryLock() {
     int r = pthread_mutex_trylock(&mMutex);
     if (r == EBUSY)
         return false;
@@ -55,37 +52,35 @@ MMutex::TryLock()
         throw Exception("TryLock() -- Invalid pthread object in MMutex"); // defensive!
     return true;
 }
-    
+
+
 void
-MMutex::Unlock()
-{
+MMutex::unlock() {
     pthread_mutex_unlock(&mMutex);
 }
 
 
-MPhonyMutex::MPhonyMutex(const std::string& name)  : MMutex(name)
-{
+MPhonyMutex::MPhonyMutex(const std::string &name) : MMutex(name) {
 }
 
-MPhonyMutex::~MPhonyMutex()
-{
+
+MPhonyMutex::~MPhonyMutex() {
 }
+
 
 void
-MPhonyMutex::Lock()
-{
+MPhonyMutex::lock() {
 }
 
+
 bool
-MPhonyMutex::TryLock()
-{
+MPhonyMutex::tryLock() {
     return true;
 }
 
-void
-MPhonyMutex::Unlock()
-{
 
+void
+MPhonyMutex::unlock() {
 }
 
 
@@ -93,66 +88,58 @@ MPhonyMutex::Unlock()
  *
  */
 
-ObjectLocker::ObjectLocker() : mMutex(NULL), mLocked(false)
-{}
+ObjectLocker::ObjectLocker() : mMutex(NULL), mLocked(false) {
+}
 
-ObjectLocker::ObjectLocker(MMutex& mutex, const std::string& context) :
-    mMutex(&mutex),
-    mContext(context)
-{
+
+ObjectLocker::ObjectLocker(MMutex &mutex, const std::string &context) : mMutex(&mutex),
+                                                                        mContext(context) {
     ThreadAnalysis::Get().RegisterTryLock(mMutex, mContext);
-    mMutex->Lock();
+    mMutex->lock();
     //printf("---- 0x%lx : %s at %s\n", cor::Thread::Self(), mMutex->GetName().c_str(), mContext.c_str());
     ThreadAnalysis::Get().RegisterGotLock(mMutex, mContext);
     mLocked = true;
 }
 
-ObjectLocker::ObjectLocker(MMutexPtr mutexPtr, const std::string& context) :
-        mMutex(NULL),
-        mMutexPtr(mutexPtr),
-        mContext(context)
-{
+
+ObjectLocker::ObjectLocker(MMutexPtr mutexPtr, const std::string &context) : mMutex(NULL),
+                                                                             mMutexPtr(mutexPtr),
+                                                                             mContext(context) {
     ThreadAnalysis::Get().RegisterTryLock(mMutexPtr.get(), mContext);
-    mMutexPtr->Lock();
+    mMutexPtr->lock();
     //printf("---- 0x%lx : %s at %s\n", cor::Thread::Self(), mMutexPtr->GetName().c_str(), mContext.c_str());
     ThreadAnalysis::Get().RegisterGotLock(mMutexPtr.get(), mContext);
     mLocked = true;
 }
 
+
 void
-ObjectLocker::Subsume(MMutex& mutex)
-{
+ObjectLocker::subsume(MMutex &mutex) {
     mMutex = &mutex;
     ThreadAnalysis::Get().RegisterTryLock(mMutexPtr.get(), mContext);
-    mMutex->Lock();
+    mMutex->lock();
     //printf("---- 0x%lx : %s at %s\n", cor::Thread::Self(), mMutex->GetName().c_str(), mContext.c_str());
     ThreadAnalysis::Get().RegisterGotLock(mMutexPtr.get(), mContext);
     mLocked = true;
 }
 
-ObjectLocker::~ObjectLocker()
-{
-    Unlock();
+
+ObjectLocker::~ObjectLocker() {
+    unlock();
 }
 
+
 void
-ObjectLocker::Unlock()
-{
-    if (mLocked)
-    {
-        if (mMutex != NULL)
-        {
+ObjectLocker::unlock() {
+    if (mLocked) {
+        if (mMutex != NULL) {
             ThreadAnalysis::Get().RegisterUnLock(mMutex);
-            mMutex->Unlock();
-        }
-        else
-        {
+            mMutex->unlock();
+        } else {
             ThreadAnalysis::Get().RegisterUnLock(mMutexPtr.get());
-            mMutexPtr->Unlock();
+            mMutexPtr->unlock();
         }
         mLocked = false;
     }
 }
-
-
 } // end namespace

@@ -108,7 +108,7 @@ Cache::At(const DatabaseImp& database, const TableAddress& ta)
 }
 
 void
-Cache::Print() const
+Cache::print() const
 {
     cor::ObjectLocker ol(mMutex, "Cache::Print");
 
@@ -222,13 +222,13 @@ Cache::CullOldest()
         }
 
         MetaDataTable oldest = *oI;
-        // SANITY -- exception will be thrown below, but Print() would fault, so do it here
+        // SANITY -- exception will be thrown below, but print() would fault, so do it here
         if (mMap.find(oldest->GetTableAddress()) == mMap.end())
         {
             printf("\n##### Cache error ####\n\n");
             printf("oldest in list not found in map\n");
             printf("Cache dump:\n");
-            Print();
+            print();
         }
         mList.erase(oI);
 

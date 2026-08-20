@@ -25,16 +25,16 @@ JournalThread::JournalThread(DatabaseImp& database) :
 
 JournalThread::~JournalThread()
 {
-    if (IsRunning())
+    if (isRunning())
     {
-        Stop();
+        stop();
     }
 }
 
 void
-JournalThread::ThreadFunction()
+JournalThread::threadFunction()
 {
-    while (!StopNow())
+    while (!stopNow())
     {
         try {
             mDataBase.FlushJournals();

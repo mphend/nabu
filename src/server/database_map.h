@@ -55,7 +55,7 @@ public:
     // remove a database; throws if not found
     void Delete(const std::string& name);
 
-    std::string Print() const;
+    std::string print() const;
 
     struct Entry
     {

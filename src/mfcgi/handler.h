@@ -67,7 +67,7 @@ public:
  *  Ex:
  *      fcgi::Header responseHeader;
         responseHeader.Set("content-Type", "text/plain");
-        responseHeader.Print(request.GetWriter()); // output header first
+        responseHeader.print(request.GetWriter()); // output header first
 
         std::string s = "Hello, World";
         request.GetWriter().Write(s.c_str(), s.size()); // output remainder

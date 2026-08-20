@@ -77,8 +77,8 @@ BranchImp::Append(const MetaKey& column, const RecordVector& records)
     cor::Time lt = records.back().GetTime();
     Context ctx("Branch::Append column %s, %s to %s  (%s to %s)",
                 column.GetLiteral().c_str(),
-                ft.Print().c_str(),
-                lt.Print().c_str(),
+                ft.print().c_str(),
+                lt.print().c_str(),
                 mDatabase.GetTimeScheme().GetPath(ft).GetLiteral().c_str(),
                 mDatabase.GetTimeScheme().GetPath(lt).GetLiteral().c_str()
                 );
@@ -95,12 +95,12 @@ BranchImp::Append(const MetaKey& column, const RecordVector& records)
     {
         Record r = records[i];
         const cor::Time& lastTime = journal->GetLastTime();
-        if (lastTime.Valid() && (r.GetTime() <= lastTime))
+        if (lastTime.valid() && (r.GetTime() <= lastTime))
         {
             printf("Warning: Ignoring non-increasing time value in Append to %s (current = %s, last = %s)\n",
                    column.GetLiteral().c_str(),
-                   r.GetTime().Print().c_str(),
-                   lastTime.Print().c_str());
+                   r.GetTime().print().c_str(),
+                   lastTime.print().c_str());
             continue;
         }
         else
@@ -204,12 +204,12 @@ BranchImp::commit(const ColumnId& columnId,
             const std::map<TimePath, Garbage::Entry>& writtenLeaves,
             const cor::TimeRange& extent)
 {
-    DEBUG_LOCAL("BranchImp::Commit %s %s\n", columnId.string().c_str(), extent.Print().c_str());
+    DEBUG_LOCAL("BranchImp::Commit %s %s\n", columnId.string().c_str(), extent.print().c_str());
     cor::ObjectLocker ol(mHeadMutex, "DB " + mDatabase.GetLiteral() + " Commit");
 
     Context ctx("BranchImp::Commit column %s %s",
                 columnId.string().c_str(),
-                extent.Print().c_str());
+                extent.print().c_str());
 
     // avoid using GetHead here due to recursion being prohibited by RWLock
     TableAddress ta(MetaKey(), TimePath(), mHeadVersion);
@@ -286,7 +286,7 @@ BranchImp::deleteColumnImp(Column& column)
         // delete the data for this column
 
         // grab write access to eternity
-        cor::TimeRange tr(cor::Time::NegativeInf(), cor::Time::PositiveInf());
+        cor::TimeRange tr(cor::Time::negativeInf(), cor::Time::positiveInf());
         AccessPtr ac = mDatabase.CreateInternalAccess(mBranchName);
 
         IOOperationPtr op = ac.createIOOperation(tr, eIterateForwards);
@@ -394,7 +394,7 @@ BranchImp::FlushJournals()
 
     // find extents of new data to write
     cor::TimeRange writeExtents;
-    DEBUG_LOCAL("[BranchImp::FlushJournals] Initial value of writeExtents: [%s].\n", writeExtents.Print().c_str());
+    DEBUG_LOCAL("[BranchImp::FlushJournals] Initial value of writeExtents: [%s].\n", writeExtents.print().c_str());
 
     // The journals are not locked during the flushing, deliberately,
     // so that incoming data is not stalled. This means that the Journal
@@ -418,14 +418,14 @@ BranchImp::FlushJournals()
             DEBUG_LOCAL(
                 "[BranchImp::FlushJournals] Producing extents of journal [%s]: tr is [%s]...\n",
                 jmci->first.GetLiteral().c_str(),
-                tr.Print().c_str()
+                tr.print().c_str()
             );
             if (tr.Valid())
             {
                 DEBUG_LOCAL("[BranchImp::FlushJournals] Producing extents of journal [%s]: tr             valid.\n", jmci->first.GetLiteral().c_str());
                 if (!writeExtents.Valid()) {
                     DEBUG_LOCAL("[BranchImp::FlushJournals] Producing extents of journal [%s]: writeExtents invalid.\n", jmci->first.GetLiteral().c_str());
-                    DEBUG_LOCAL("[BranchImp::FlushJournals] Producing extents of journal [%s]: writeExtents becoming tr [%s].\n", jmci->first.GetLiteral().c_str(), tr.Print().c_str());
+                    DEBUG_LOCAL("[BranchImp::FlushJournals] Producing extents of journal [%s]: writeExtents becoming tr [%s].\n", jmci->first.GetLiteral().c_str(), tr.print().c_str());
                     writeExtents = tr;
                 }
                 else {
@@ -448,7 +448,7 @@ BranchImp::FlushJournals()
             Journal journal = jmi->second;
 
             cor::TimeRange tr = journal->Extents();
-            DEBUG_LOCAL("[BranchImp::FlushJournals] Flushing journal [%s]: [%s]...\n", jmi->first.GetLiteral().c_str(), tr.Print().c_str());
+            DEBUG_LOCAL("[BranchImp::FlushJournals] Flushing journal [%s]: [%s]...\n", jmi->first.GetLiteral().c_str(), tr.print().c_str());
 
             // nothing to write
             if (!tr.Valid())
@@ -462,8 +462,8 @@ BranchImp::FlushJournals()
 
             DEBUG_LOCAL("[BranchImp::FlushJournals] [%s] flushing [%ld] to [%ld].\n",
                         jmi->first.GetLiteral().c_str(),
-                        tr.First().SecondPortion(),
-                        tr.Final().SecondPortion());
+                        tr.First().secondPortion(),
+                        tr.Final().secondPortion());
             RecordVector records;
             bool exclusiveBeginning = tr.First() == tr.Final() ? false : true;
             journal->Read(tr, records, exclusiveBeginning);
@@ -472,20 +472,20 @@ BranchImp::FlushJournals()
             DEBUG_LOCAL(
                 "[BranchImp::FlushJournals] Journal [%s] w/ Extents [%s].\n",
                 jmi->first.GetLiteral().c_str(),
-                journal->Extents().Print().c_str()
+                journal->Extents().print().c_str()
             );
             if (!records.empty())
             {
                 DEBUG_LOCAL("[BranchImp::FlushJournals] Read [%ld] records, [%ld] to [%ld] from journal.\n",
                             records.size(),
-                            records.front().GetTime().SecondPortion(),
-                            records.back().GetTime().SecondPortion());
+                            records.front().GetTime().secondPortion(),
+                            records.back().GetTime().secondPortion());
             }
             // sanity
             if (records.empty())
             {
                 throw cor::Exception("Non-empty write timerange %s for journal at %s but no data to write",
-                                     tr.Print().c_str(),  jmi->first.GetLiteral().c_str());
+                                     tr.print().c_str(),  jmi->first.GetLiteral().c_str());
             }
 
             IOOperationPtr op = ac.createIOOperation(tr, eIterateForwards);
@@ -498,8 +498,8 @@ BranchImp::FlushJournals()
             DEBUG_LOCAL("[BranchImp::FlushJournals] [%s] wrote [%ld] records ending at [%ld], flushing up to [%ld].\n",
                         jmi->first.GetLiteral().c_str(),
                         records.size(),
-                        records.back().GetTime().SecondPortion(),
-                        tr.Final().SecondPortion());
+                        records.back().GetTime().secondPortion(),
+                        tr.Final().secondPortion());
 
             journal->Clear(tr.Final());
         }

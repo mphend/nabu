@@ -49,7 +49,7 @@ public:
     // set the map to the set of columns all with the given time range
     void Set(const std::set<MetaKey>& columnSet, const cor::TimeRange& tr);
 
-    std::string Print() const;
+    std::string print() const;
 
     // return the total time extents
     cor::TimeRange Extents() const;

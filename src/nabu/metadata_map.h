@@ -48,7 +48,7 @@ public:
     // and ignores the MD5
     void LoadPermissive(const std::string& filename)  { LoadImp(filename, true); }
 
-    std::string Print() const;
+    std::string print() const;
 
 protected:
     typedef std::map<MetaKey, MetaData> Base;

@@ -35,8 +35,8 @@ Thread::~Thread() {
 
 
 void
-Thread::Start() {
-    if (!IsRunning()) {
+Thread::start() {
+    if (!isRunning()) {
         pthread_attr_t attr;
         int n;
         n = pthread_attr_init(&attr);
@@ -45,7 +45,7 @@ Thread::Start() {
 
         // default state is joinable, no need to adjust anything
         mRunning = true;
-        n = pthread_create(&mThreadId, &attr, ThreadStart, (void *) this);
+        n = pthread_create(&mThreadId, &attr, threadStart, (void *) this);
         if (n != 0)
             throw cor::ErrException(n, "Thread '%s' Start", mThreadName.c_str());
 
@@ -58,13 +58,13 @@ Thread::Start() {
 
 
 void
-Thread::Stop() {
+Thread::stop() {
     // static const std::string c = "[Thread::Stop] ";
     static const char *c = "[Thread::Stop] ";
     fprintf(stderr, "%s[%s]\n", c, mThreadName.c_str());
 
     fprintf(stderr, "%s[%s][AskStop()]\n", c, mThreadName.c_str());
-    AskStop();
+    askStop();
 
     if (!mDetached && (mThreadId != 0)) {
         fprintf(stderr, "%s[%s] [!mDetached && (mThreadId != 0)]\n", c, mThreadName.c_str());
@@ -88,13 +88,13 @@ Thread::Stop() {
 
 
 pthread_t
-Thread::Self() {
+Thread::self() {
     return pthread_self();
 }
 
 
 void
-Thread::StartDetached() {
+Thread::startDetached() {
     if (!mRunning) {
         pthread_attr_t attr;
         int n;
@@ -108,7 +108,7 @@ Thread::StartDetached() {
 
         mRunning = true;
         mDetached = true;
-        n = pthread_create(&mThreadId, &attr, ThreadStart, (void *) this);
+        n = pthread_create(&mThreadId, &attr, threadStart, (void *) this);
         if (n != 0)
             throw cor::ErrException(n, "Thread '%s' Detach", mThreadName.c_str());
     }
@@ -116,7 +116,7 @@ Thread::StartDetached() {
 
 
 void
-Thread::AskStop() {
+Thread::askStop() {
     static const char *c = "[Thread::AskStop] ";
     fprintf(stderr, "%s[%s] Locking mutex.\n", c, mThreadName.c_str());
     cor::ObjectLocker ol(mStopMutex);
@@ -129,7 +129,7 @@ Thread::AskStop() {
 
 
 bool
-Thread::StopNow() const {
+Thread::stopNow() const {
     cor::ObjectLocker ol(mStopMutex);
     return mStopNow;
 }
@@ -148,27 +148,27 @@ Thread::wait(int seconds) {
 }
 
 
-void *Thread::ThreadStart(void *thisPtr) {
+void *Thread::threadStart(void *thisPtr) {
     Thread *thread = (Thread *) (thisPtr);
 
     /*  POSIX.1 says that the effect of using return, break, continue, or  goto
        to  prematurely  leave  a  block  bracketed  pthread_cleanup_push() and
        pthread_cleanup_pop() is undefined.  Portable applications should avoid
        doing this.*/
-    pthread_cleanup_push(ThreadDelete, thisPtr);
+    pthread_cleanup_push(threadDelete, thisPtr);
         try {
-            thread->ThreadFunction();
+            thread->threadFunction();
         }
         // ThreadFunction should handle all exceptions...but just in case...
         catch (const std::exception &err) {
             // std::cout << "Thread '" << thread->GetName() << "' error backstop: " << err.what() << std::endl;
-            printf("Thread '%s' error backstop: %s\n", thread->GetName().c_str(), err.what());
+            printf("Thread '%s' error backstop: %s\n", thread->getName().c_str(), err.what());
         }
     pthread_cleanup_pop(0);
 
     thread->mRunning = false;
 
-    if (thread->IsDetached()) {
+    if (thread->isDetached()) {
         delete thread;
     }
 
@@ -176,7 +176,7 @@ void *Thread::ThreadStart(void *thisPtr) {
 }
 
 
-void Thread::ThreadDelete(void *thisPtr) {
+void Thread::threadDelete(void *thisPtr) {
     try {
         Thread *thread = (Thread *) (thisPtr);
         delete thread;

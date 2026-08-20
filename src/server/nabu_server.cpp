@@ -48,16 +48,16 @@ void
 Server::Start()
 {
     fcgi::Server::Start();
-    mIOPCache.Start();
-    mAccessCache.Start();
+    mIOPCache.start();
+    mAccessCache.start();
 }
 
 void
 Server::Stop()
 {
     fcgi::Server::Stop();
-    mAccessCache.Stop();
-    mIOPCache.Stop();
+    mAccessCache.stop();
+    mIOPCache.stop();
 }
 
 void

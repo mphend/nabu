@@ -161,7 +161,7 @@ DataFile::ReadHeaderOnly(cor::File& file, void* md5CtxPtr)
             fsec = cor::unpack64(buffer + 24);
             mTimeRange.Final() = cor::Time(sec, fsec);
 
-            //printf("mTimeRange = %s\n", mTimeRange.Print().c_str());
+            //printf("mTimeRange = %s\n", mTimeRange.print().c_str());
 
             MD5_Update(md5Ctx, buffer, 32);
         }
@@ -227,7 +227,7 @@ DataFile::ReadHeaderOnly(cor::File& file, void* md5CtxPtr)
     DEBUG_LOCAL("DataFile::ReadHeader from %s complete\n",  mName.c_str());
     DEBUG_LOCAL("version           : %d\n", mFormatVersion);
     DEBUG_LOCAL("compression       : %s\n", CompressionString(mCompressionType).c_str());
-    DEBUG_LOCAL("time range        : %s\n", mTimeRange.Print().c_str());
+    DEBUG_LOCAL("time range        : %s\n", mTimeRange.print().c_str());
     DEBUG_LOCAL("count             : %ld\n", mCount);
     DEBUG_LOCAL("uncompressed size : %ld\n", mUncompressedSize);
 }
@@ -673,7 +673,7 @@ DataFile::ReadCompressedRecords(cor::File &file,
                             record.mData.reset(new std::vector<unsigned char>);
                             record.mData->resize(recordSize);
                             /*printf("header: time = %s, jsonSize = %ld, recordSize = %ld\n",
-                                   record.GetTime().Print().c_str(),
+                                   record.GetTime().print().c_str(),
                                    jsonSize,
                                    recordSize);*/
 
@@ -798,7 +798,7 @@ DataFile::ReadUncompressedRecords(cor::File& file,
             MD5_Update(&md5Ctx, buffer, 16);
             begin = cor::Time(bt);
         }
-        //printf("begin = %s\n", begin.Print().c_str());
+        //printf("begin = %s\n", begin.print().c_str());
         
         // ending timestamp
         if (mFormatVersion <= 3)
@@ -832,7 +832,7 @@ DataFile::ReadUncompressedRecords(cor::File& file,
                 bt.mAttoSeconds = cor::unpack64(buffer + 8);
                 end = bt;
                 MD5_Update(&md5Ctx, buffer, 16);
-                //printf("end = %s\n", end.Print().c_str());
+                //printf("end = %s\n", end.print().c_str());
             }
 
             record.SetTimeRange(cor::TimeRange(begin, end));
@@ -841,7 +841,7 @@ DataFile::ReadUncompressedRecords(cor::File& file,
        // {
         //    record.SetTime(begin);
        // }
-        DEBUG_LOCAL("DataFile::ReadUncompressed() -- record %ld: %s\n", i, record.mTimeRange.Print().c_str());
+        DEBUG_LOCAL("DataFile::ReadUncompressed() -- record %ld: %s\n", i, record.mTimeRange.print().c_str());
 
         //if (mVersion > 3)
         {
@@ -983,7 +983,7 @@ DataFile::Write(const RecordVector& records,
     {
         tr = cor::TimeRange(records.front().mTimeRange.First(), records.back().mTimeRange.Final());
     }
-    Context ctx("DataFile::Write %d records, time range %s", records.size(), tr.Print().c_str());
+    Context ctx("DataFile::Write %d records, time range %s", records.size(), tr.print().c_str());
 
     try
     {
@@ -1022,10 +1022,10 @@ DataFile::Write(const RecordVector& records,
             tr = cor::TimeRange(records.front().mTimeRange.First(), records.back().mTimeRange.Final());
         }
 
-        cor::pack64(buffer, tr.First().SecondPortion());
-        cor::pack64(buffer + 8, tr.First().AttoSecondPortion());
-        cor::pack64(buffer + 16, tr.Final().SecondPortion());
-        cor::pack64(buffer + 24, tr.Final().AttoSecondPortion());
+        cor::pack64(buffer, tr.First().secondPortion());
+        cor::pack64(buffer + 8, tr.First().attoSecondPortion());
+        cor::pack64(buffer + 16, tr.Final().secondPortion());
+        cor::pack64(buffer + 24, tr.Final().attoSecondPortion());
         MD5_Update(&md5Ctx, buffer, 32);
         n = file.write((char*)buffer, 32);
         if (n != 32)
@@ -1131,12 +1131,12 @@ DataFile::WriteCompressedRecords(cor::File &file,
             const Record& r = direction == eIterateForwards ? records[i] : records[records.size() - 1 - i];
 
             // DEFENSIVE -- detect backwards slip in time
-            if (t.Valid() && (r.mTimeRange.First() <= t))
+            if (t.valid() && (r.mTimeRange.First() <= t))
             {
                 throw FatalException(cor::Url(), // no specific database
                                      "non-increasing time %s detected after %s",
                                      r.PrintTime().c_str(),
-                                     t.Print().c_str());
+                                     t.print().c_str());
             }
             t = r.mTimeRange.Final();
 
@@ -1146,10 +1146,10 @@ DataFile::WriteCompressedRecords(cor::File &file,
 
             unsigned char* bufPtr = buffer;
 
-            cor::pack64(&bufPtr, r.mTimeRange.First().SecondPortion());
-            cor::pack64(&bufPtr, r.mTimeRange.First().AttoSecondPortion());
-            cor::pack64(&bufPtr, r.mTimeRange.Final().SecondPortion());
-            cor::pack64(&bufPtr, r.mTimeRange.Final().AttoSecondPortion());
+            cor::pack64(&bufPtr, r.mTimeRange.First().secondPortion());
+            cor::pack64(&bufPtr, r.mTimeRange.First().attoSecondPortion());
+            cor::pack64(&bufPtr, r.mTimeRange.Final().secondPortion());
+            cor::pack64(&bufPtr, r.mTimeRange.Final().attoSecondPortion());
             cor::pack32(&bufPtr, 0xdeadbeef); // previously 'demarcation'
             
             std::string js;
@@ -1219,10 +1219,10 @@ DataFile::WriteUncompressedRecords(cor::File &file,
     {
         const Record& r = direction == eIterateForwards ? records[i] : records[records.size() - 1 - i];
 
-        cor::pack64(buffer, r.mTimeRange.First().SecondPortion());
-        cor::pack64(buffer + 8, r.mTimeRange.First().AttoSecondPortion());
-        cor::pack64(buffer + 16, r.mTimeRange.Final().SecondPortion());
-        cor::pack64(buffer + 24, r.mTimeRange.Final().AttoSecondPortion());
+        cor::pack64(buffer, r.mTimeRange.First().secondPortion());
+        cor::pack64(buffer + 8, r.mTimeRange.First().attoSecondPortion());
+        cor::pack64(buffer + 16, r.mTimeRange.Final().secondPortion());
+        cor::pack64(buffer + 24, r.mTimeRange.Final().attoSecondPortion());
         size_t n = file.write((char*)buffer, 32);
         MD5_Update(&md5Ctx, buffer, 32);
         if (n != 32)

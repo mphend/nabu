@@ -93,7 +93,7 @@ StringMap::ReadString(const std::string& key) const
 }
 
 std::string
-StringMap::Print() const
+StringMap::print() const
 {
     std::string r;
 

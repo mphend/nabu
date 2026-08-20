@@ -119,9 +119,9 @@ std::string
 Record::PrintTime(bool decimal) const
 {
     if (mTimeRange.IsDegenerate())
-        return mTimeRange.First().Print(decimal);
+        return mTimeRange.First().print(decimal);
     else
-        return mTimeRange.Print(decimal);
+        return mTimeRange.print(decimal);
 }
 
 bool
@@ -237,14 +237,14 @@ RecordVector::Append(const nabu::RecordVector &other)
 }
 
 std::string
-RecordVector::Print(bool asStringPayload) const
+RecordVector::print(bool asStringPayload) const
 {
     std::ostringstream oss;
     std::string r;
     for (size_t i = 0; i < size(); i++)
     {
         // time
-        if ((*this)[i].GetTime().Valid())
+        if ((*this)[i].GetTime().valid())
             oss << (*this)[i].PrintTime(true) << std::endl;
         else
             oss << "Record " << i << " has invalid time!" << std::endl;
@@ -259,7 +259,7 @@ RecordVector::Print(bool asStringPayload) const
         // payload
         if (asStringPayload)
         {
-            if ((*this)[i].GetTime().Valid())
+            if ((*this)[i].GetTime().valid())
                 oss << (*this)[i].PrintTime(true) << ": " << (*this)[i].ToString() << std::endl;
             else
                 oss << "Record " << i << " has invalid time!" << std::endl;
@@ -296,8 +296,8 @@ RecordVector::TestNonOverlap() const
             if (tr.Final() >= r.mTimeRange.First()) // overlap
             {
                 throw cor::Exception("record %ld (%s) overlaps prior record %ld (%s)",
-                                     i, r.mTimeRange.Print().c_str(),
-                                     last, tr.Print().c_str());
+                                     i, r.mTimeRange.print().c_str(),
+                                     last, tr.print().c_str());
             }
             tr = r.mTimeRange;
             last = i;
@@ -310,14 +310,14 @@ void RecordVector::TestOutOfOrder(const std::string& where) const
     cor::Time guard = cor::Time::eInvalid;
     for (size_t i = 0; i < size(); i++)
     {
-        if (guard.Valid())
+        if (guard.valid())
         {
             if ((*this)[i].GetTime() <= guard)
                 throw cor::Exception("At %s: record %ld (%s) <= %s",
                     where.c_str(),
                     i,
-                    (*this)[i].GetTime().Print(true).c_str(),
-                    guard.Print(true).c_str());
+                    (*this)[i].GetTime().print(true).c_str(),
+                    guard.print(true).c_str());
         }
         guard = (*this)[i].GetTime();
     }
@@ -377,7 +377,7 @@ RecordMap::Extents() const
 }
 
 std::string
-RecordMap::Print() const
+RecordMap::print() const
 {
     std::ostringstream oss;
     const_iterator i = begin();
@@ -385,7 +385,7 @@ RecordMap::Print() const
     {
         //printf("%s\n", i->first.GetLiteral().c_str());
         oss << i->first.GetLiteral() << std::endl;
-        oss << i->second.Print() << std::endl;;
+        oss << i->second.print() << std::endl;;
     }
     return oss.str();
 }
@@ -406,8 +406,8 @@ RecordMap::PrintSummary() const
         {
             cor::TimeRange tr(i->second.front().mTimeRange.First(),
                               i->second.back().mTimeRange.Final());
-            printf(" [%ld] - %s\n", i->second.size(), tr.Print().c_str());
-            oss << " [" << i->second.size() << "] - " << tr.Print() << std::endl;
+            printf(" [%ld] - %s\n", i->second.size(), tr.print().c_str());
+            oss << " [" << i->second.size() << "] - " << tr.print() << std::endl;
         }
     }
     return oss.str();

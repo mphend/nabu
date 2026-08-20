@@ -47,7 +47,7 @@ public:
     // returns oldest data, throws if empty
     T& Oldest();
 
-    void Print() const;
+    void print() const;
 
 private:
     TimeBuffer();
@@ -141,13 +141,13 @@ TimeBuffer<T>::Oldest()
 
 template<class T>
 void
-TimeBuffer<T>::Print() const
+TimeBuffer<T>::print() const
 {
     typename Imp::const_iterator i = mImp.begin();
 
     for (size_t j = 0; i != mImp.end(); i++, j++)
     {
-        printf("%s\n", i->first.Print(true).c_str());
+        printf("%s\n", i->first.print(true).c_str());
     }
 }
 

@@ -38,9 +38,9 @@ public:
 
     nabu::Access* mAccess;
 
-    void ThreadFunction()
+    void threadFunction()
     {
-        while (!StopNow())
+        while (!stopNow())
         {
             try {
                 mAccess->tick();
@@ -64,7 +64,7 @@ Access::Access(nabu::BranchPtr branch,
     mTimeRange = timeRange;
 
     mTickThread = new TickThread(this);
-    mTickThread->Start();
+    mTickThread->start();
 }
 
 Access::Access(nabu::TagPtr tag,
@@ -77,15 +77,15 @@ Access::Access(nabu::TagPtr tag,
     mTimeRange = timeRange;
 
     mTickThread = new TickThread(this);
-    mTickThread->Start();
+    mTickThread->start();
 }
 
 Access::~Access()
 {
-    //printf("~Access() %s %s\n", IsRead() ? "(read)" : "(write)", mTimeRange.Print().c_str());
+    //printf("~Access() %s %s\n", IsRead() ? "(read)" : "(write)", mTimeRange.print().c_str());
     if (mTickThread)
     {
-        mTickThread->Stop();
+        mTickThread->stop();
         delete mTickThread;
         mTickThread = NULL;
     }
@@ -104,7 +104,7 @@ nabu::IOOperationPtr
 Access::createIOOperation(const cor::TimeRange& timeRange, IterationDirection direction)
 {
     DEBUG_LOCAL("Access(client)::CreateIOOperation %s%s\n",
-                timeRange.Print().c_str(),
+                timeRange.print().c_str(),
                 direction == eIterateForwards ? "" : " (backwards)");
 
     // Create the new IO operation

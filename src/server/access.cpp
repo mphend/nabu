@@ -41,7 +41,7 @@ SelectProxyThread::~SelectProxyThread()
 
     mCondition.signal();
     mAccess->abortSelect();
-    Stop(); // joins
+    stop(); // joins
 }
 
 
@@ -60,7 +60,7 @@ SelectProxyThread::wait(const cor::Time& waitTime)
         return mResult;
 
     // wait this thread to see if the Select completes, up to waitTime
-    bool b = mCondition.wait(waitTime.Seconds() * 1000); // convert to msec
+    bool b = mCondition.wait(waitTime.seconds() * 1000); // convert to msec
     // check for abort; this object is being destroyed. If this occurs,
     // it is likely that the client has gone away, and this thread (the
     // server handler) will be replying to a client that is no longer there.
@@ -76,25 +76,25 @@ SelectProxyThread::wait(const cor::Time& waitTime)
 }
 
 void
-SelectProxyThread::ThreadFunction()
+SelectProxyThread::threadFunction()
 {
-    DEBUG_LOCAL("SelectProxyThread 0x%lx started\n", cor::Thread::Self());
+    DEBUG_LOCAL("SelectProxyThread 0x%lx started\n", cor::Thread::self());
     try
     {
         // note the use of the base-class (AccessImp) specification, to
         // prevent calling the child class 'Select' recursively here.
         SelectResult b = mAccess->AccessImp::select(mSelectColumns,
                                  mWcm,
-                                 mTimeout.IsInfinite() ? -1 : mTimeout.Seconds());
-        DEBUG_LOCAL("SelectProxyThread 0x%lx select has completed\n", cor::Thread::Self());
+                                 mTimeout.isInfinite() ? -1 : mTimeout.seconds());
+        DEBUG_LOCAL("SelectProxyThread 0x%lx select has completed\n", cor::Thread::self());
         cor::ObjectLocker ol(mMutex);
 
         mComplete = true;
         mResult = b;
 
-        DEBUG_LOCAL("SelectProxyThread 0x%lx 1...\n", cor::Thread::Self());
+        DEBUG_LOCAL("SelectProxyThread 0x%lx 1...\n", cor::Thread::self());
         mCondition.signal();
-        DEBUG_LOCAL("SelectProxyThread 0x%lx 2...\n", cor::Thread::Self());
+        DEBUG_LOCAL("SelectProxyThread 0x%lx 2...\n", cor::Thread::self());
 
     } catch (const cor::Exception& err)
     {
@@ -102,7 +102,7 @@ SelectProxyThread::ThreadFunction()
         mException = err;
         printf("SelectProxyThread Error: %s\n", err.what());
     }
-    DEBUG_LOCAL("SelectProxyThread 0x%lx dropping off end...\n", cor::Thread::Self());
+    DEBUG_LOCAL("SelectProxyThread 0x%lx dropping off end...\n", cor::Thread::self());
 }
 
 
@@ -119,7 +119,7 @@ Access::Access(std::shared_ptr<BranchImp> branch,
 
 Access::~Access()
 {
-    DEBUG_LOCAL("~Access (server) %s\n", Print().c_str());
+    DEBUG_LOCAL("~Access (server) %s\n", print().c_str());
 }
 
 SelectResult
@@ -137,7 +137,7 @@ Access::select(const std::set<MetaKey>& selectColumns,
                                                            selectColumns,
                                                            writtenColumnsMap,
                                                            waitSeconds));
-            mSelectProxyThread->Start();
+            mSelectProxyThread->start();
         }
         thread = mSelectProxyThread;
     }

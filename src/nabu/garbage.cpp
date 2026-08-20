@@ -32,7 +32,7 @@ namespace nabu
 void
 Garbage::Insert(const Entry& entry)
 {
-    DEBUG_LOCAL("Garbage::Insert %s\n", entry.Print().c_str());
+    DEBUG_LOCAL("Garbage::Insert %s\n", entry.print().c_str());
 #ifdef DELETE_IMMEDIATELY
     bool b = DeleteFile(entry);
     DEBUG_LOCAL("   %s\n", b ? "deleted" : "file not found");
@@ -82,7 +82,7 @@ Garbage::IsEmpty() const
 void
 Garbage::WaitUntilEmpty()
 {
-    if (!IsRunning())
+    if (!isRunning())
         throw cor::Exception("Garbage::WaitUntilEmpty() -- thread is not running");
 
     while (!IsEmpty())
@@ -99,8 +99,8 @@ void Garbage::EmptyAllInteractive()
 {
     size_t total = Size();
     fprintf(stderr,"Emptying %ld files...\n", total);
-    if (!IsRunning())
-        Start();
+    if (!isRunning())
+        start();
     while (!IsEmpty())
     {
         size_t n = Size();
@@ -110,11 +110,11 @@ void Garbage::EmptyAllInteractive()
     fprintf(stderr, "\r%ld of %ld...", total, total);
     printf("\n");
 
-    Stop();
+    stop();
 }
 
 void
-Garbage::Print(std::ostream& os)
+Garbage::print(std::ostream& os)
 {
     cor::ObjectLocker ol(mMutex, "Print");
     EntryList::const_iterator ci = mCurrent.begin();
@@ -158,12 +158,12 @@ Garbage::Garbage(DatabaseImp& database) :
 
 Garbage::~Garbage()
 {
-    if (IsRunning())
-        Stop();
+    if (isRunning())
+        stop();
 }
 
 std::string
-Garbage::Entry::Print() const
+Garbage::Entry::print() const
 {
     std::string s = mTableAddress.GetLiteral();
     s += "(" + FileNamer::Extension(mType) + ")";
@@ -171,9 +171,9 @@ Garbage::Entry::Print() const
 }
 
 void
-Garbage::ThreadFunction()
+Garbage::threadFunction()
 {
-    while (!StopNow())
+    while (!stopNow())
     {
         try
         {
@@ -210,7 +210,7 @@ Garbage::Delete(size_t maxDelete)
         // below
         EntryList::iterator fsi = mCurrent.begin();
         EntryList::iterator stop = mCurrent.end();
-        ol.Unlock();
+        ol.unlock();
 
         while (fsi != stop)
         {

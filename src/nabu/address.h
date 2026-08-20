@@ -37,7 +37,7 @@ struct Coordinate : public std::vector<BigTime>
     Coordinate(const BigTime& bt1, const BigTime& bt2);
     Coordinate(size_t size);
 
-    std::string Print() const;
+    std::string print() const;
     std::string PrintHex() const;
 };
 
@@ -55,7 +55,7 @@ struct PhysicalAddress
 
     Coordinate mColumnHash;
 
-    std::string Print() const;
+    std::string print() const;
 };
 
 
@@ -74,7 +74,7 @@ public:
                        const PhysicalAddress& physicalAddress,
                        Coordinate& remainder);
 
-    std::string Print() const;
+    std::string print() const;
 
 private:
     std::vector<Coordinate> mRadixes;

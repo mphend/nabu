@@ -38,7 +38,7 @@ public:
     virtual double ReadDouble(const std::string& key) const;
 
     // convert to string
-    virtual std::string Print() const;
+    virtual std::string print() const;
 
     // convert to string representation of a JSON array of key=value strings
     // ala,

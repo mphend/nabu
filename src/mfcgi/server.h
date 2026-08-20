@@ -69,7 +69,7 @@ private:
     {
     public:
         WorkerThread(Server& server);
-        void ThreadFunction();
+        void threadFunction();
     private:
         Server& mServer;
     };

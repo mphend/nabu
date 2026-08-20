@@ -106,9 +106,9 @@ public:
     TimeRange& operator +=(const Time& t);
     TimeRange&  operator -=(const Time& t);
 
-    virtual std::string Print(bool decimal = false) const;
+    virtual std::string print(bool decimal = false) const;
     virtual std::string PrintRaw() const;
-    void Print(std::ostream&, bool decimal = false) const;
+    void print(std::ostream&, bool decimal = false) const;
 
     // return the midpoint
     Time Midpoint() const;
@@ -166,6 +166,6 @@ void Projection(const TimeRangeSet& source,
                 TimeRangeSet& projection,
                 bool unify = true);
 
-std::string Print(const TimeRangeSet& trs);
+std::string print(const TimeRangeSet& trs);
     
 }

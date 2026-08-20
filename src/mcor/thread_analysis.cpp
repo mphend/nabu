@@ -19,9 +19,9 @@ ThreadAnalysis::RegisterTryLock(MMutex* mutex, const std::string& context)
     return;
 #endif
 
-    mMutex.Lock();
+    mMutex.lock();
 
-    pthread_t id = cor::Thread::Self();
+    pthread_t id = cor::Thread::self();
 
     LockInfoVector& miv = mThreadMap[id].mLockInfo;
     // It is not an error for a lock to re-enter the try lock state; this can
@@ -37,7 +37,7 @@ ThreadAnalysis::RegisterTryLock(MMutex* mutex, const std::string& context)
             if (info.mState != eLocked) // DEFENSIVE; this should not happen
             {
                 printf("Mutex %s was locking, but already existed in an unlocked state on this thread (%s)\n",
-                       mutex->GetName().c_str(), GetThreadName(id).c_str());
+                       mutex->getName().c_str(), GetThreadName(id).c_str());
             }
         }
     }
@@ -47,7 +47,7 @@ ThreadAnalysis::RegisterTryLock(MMutex* mutex, const std::string& context)
     newInfo.mContext = context;
     miv.push_back(newInfo);
 
-    mMutex.Unlock();
+    mMutex.unlock();
 }
 
 void
@@ -57,16 +57,16 @@ ThreadAnalysis::RegisterGotLock(MMutex* mutex, const std::string& context)
     return;
 #endif
 
-    mMutex.Lock();
+    mMutex.lock();
 
-    pthread_t id = cor::Thread::Self();
+    pthread_t id = cor::Thread::self();
 
     LockInfoVector& miv = mThreadMap[id].mLockInfo;
 
     if (miv.empty()) // DEFENSIVE
     {
-        printf("Mutex %s registered as locked but is not known\n", mutex->GetName().c_str());
-        mMutex.Unlock();
+        printf("Mutex %s registered as locked but is not known\n", mutex->getName().c_str());
+        mMutex.unlock();
         return;
     }
 
@@ -78,7 +78,7 @@ ThreadAnalysis::RegisterGotLock(MMutex* mutex, const std::string& context)
     LockInfo& mi = miv.back();
     if (mi.mAccessedMutex != mutex) // DEFENSIVE
     {
-        printf("Mutex %s registered as locked but is not the most recent (possibly OK, but unlikely)\n", mutex->GetName().c_str());
+        printf("Mutex %s registered as locked but is not the most recent (possibly OK, but unlikely)\n", mutex->getName().c_str());
         //  XXX search rest of stack for this mutex
         printf("Exiting\n");
         exit(0);
@@ -86,7 +86,7 @@ ThreadAnalysis::RegisterGotLock(MMutex* mutex, const std::string& context)
     mi.mState = eLocked;
     mi.mContext = context;
 
-    mMutex.Unlock();
+    mMutex.unlock();
 }
 
 void
@@ -96,16 +96,16 @@ ThreadAnalysis::RegisterUnLock(MMutex* mutex)
     return;
 #endif
 
-    mMutex.Lock();
+    mMutex.lock();
 
-    pthread_t id = cor::Thread::Self();
+    pthread_t id = cor::Thread::self();
 
     LockInfoVector& miv = mThreadMap[id].mLockInfo;
 
     if (miv.empty()) // DEFENSIVE
     {
-        printf("Mutex %s registered as unlocked but is not known\n", mutex->GetName().c_str());
-        mMutex.Unlock();
+        printf("Mutex %s registered as unlocked but is not known\n", mutex->getName().c_str());
+        mMutex.unlock();
         return;
     }
 
@@ -122,17 +122,17 @@ ThreadAnalysis::RegisterUnLock(MMutex* mutex)
             {
                 miv.erase(miv.begin() + i);
 
-                mMutex.Unlock();
+                mMutex.unlock();
                 return;
             }
         }
-        printf("Mutex %s registered as unlocked but is not found\n", mutex->GetName().c_str());
+        printf("Mutex %s registered as unlocked but is not found\n", mutex->getName().c_str());
         printf("Exiting\n");
         exit(0);
     }
     miv.pop_back();
 
-    mMutex.Unlock();
+    mMutex.unlock();
 }
 
 void
@@ -142,9 +142,9 @@ ThreadAnalysis::RegisterTryWriteLock(RWLock* rwLock, const std::string& context)
     return;
 #endif
 
-    mMutex.Lock();
+    mMutex.lock();
 
-    pthread_t id = cor::Thread::Self();
+    pthread_t id = cor::Thread::self();
 
     LockInfoVector& miv = mThreadMap[id].mLockInfo;
 
@@ -154,7 +154,7 @@ ThreadAnalysis::RegisterTryWriteLock(RWLock* rwLock, const std::string& context)
     newInfo.mContext = context;
     miv.push_back(newInfo);
 
-    mMutex.Unlock();
+    mMutex.unlock();
 }
 
 void
@@ -164,9 +164,9 @@ ThreadAnalysis::RegisterTryReadLock(RWLock* rwLock, const std::string& context)
     return;
 #endif
 
-    mMutex.Lock();
+    mMutex.lock();
 
-    pthread_t id = cor::Thread::Self();
+    pthread_t id = cor::Thread::self();
 
     LockInfoVector& miv = mThreadMap[id].mLockInfo;
 
@@ -176,7 +176,7 @@ ThreadAnalysis::RegisterTryReadLock(RWLock* rwLock, const std::string& context)
     newInfo.mContext = context;
     miv.push_back(newInfo);
 
-    mMutex.Unlock();
+    mMutex.unlock();
 }
 
 void
@@ -186,16 +186,16 @@ ThreadAnalysis::RegisterGotWriteLock(RWLock* rwLock, const std::string& context)
     return;
 #endif
 
-    mMutex.Lock();
+    mMutex.lock();
 
-    pthread_t id = cor::Thread::Self();
+    pthread_t id = cor::Thread::self();
 
     LockInfoVector& miv = mThreadMap[id].mLockInfo;
 
     if (miv.empty()) // DEFENSIVE
     {
         printf("RWLock %s registered as locked but is not known\n", rwLock->GetName().c_str());
-        mMutex.Unlock();
+        mMutex.unlock();
         return;
     }
 
@@ -215,7 +215,7 @@ ThreadAnalysis::RegisterGotWriteLock(RWLock* rwLock, const std::string& context)
     mi.mState = eWriteLocked;
     mi.mContext = context;
 
-    mMutex.Unlock();
+    mMutex.unlock();
 }
 
 void
@@ -225,16 +225,16 @@ ThreadAnalysis::RegisterGotReadLock(RWLock* rwLock, const std::string& context)
     return;
 #endif
 
-    mMutex.Lock();
+    mMutex.lock();
 
-    pthread_t id = cor::Thread::Self();
+    pthread_t id = cor::Thread::self();
 
     LockInfoVector& miv = mThreadMap[id].mLockInfo;
 
     if (miv.empty()) // DEFENSIVE
     {
         printf("RWLock %s registered as locked but is not known\n", rwLock->GetName().c_str());
-        mMutex.Unlock();
+        mMutex.unlock();
         return;
     }
 
@@ -254,7 +254,7 @@ ThreadAnalysis::RegisterGotReadLock(RWLock* rwLock, const std::string& context)
     mi.mState = eReadLocked; // XXX only difference with above function!
     mi.mContext = context;
 
-    mMutex.Unlock();
+    mMutex.unlock();
 }
 
 void
@@ -264,16 +264,16 @@ ThreadAnalysis::RegisterUnLock(RWLock* rwLock)
     return;
 #endif
 
-    mMutex.Lock();
+    mMutex.lock();
 
-    pthread_t id = cor::Thread::Self();
+    pthread_t id = cor::Thread::self();
 
     LockInfoVector& miv = mThreadMap[id].mLockInfo;
 
     if (miv.empty()) // DEFENSIVE
     {
         printf("RWLock %s registered as unlocked but is not known\n", rwLock->GetName().c_str());
-        mMutex.Unlock();
+        mMutex.unlock();
         return;
     }
 
@@ -290,7 +290,7 @@ ThreadAnalysis::RegisterUnLock(RWLock* rwLock)
             {
                 miv.erase(miv.begin() + i);
 
-                mMutex.Unlock();
+                mMutex.unlock();
                 return;
             }
         }
@@ -300,7 +300,7 @@ ThreadAnalysis::RegisterUnLock(RWLock* rwLock)
     }
     miv.pop_back();
 
-    mMutex.Unlock();
+    mMutex.unlock();
 }
 
 void
@@ -310,23 +310,23 @@ ThreadAnalysis::RegisterThread(Thread* thread)
     return;
 #endif
 
-    mMutex.Lock();
+    mMutex.lock();
 
     // DEFENSIVE -- check to see if thread is already registered
     // this can happen if Start() is called more than once
-    ThreadMap::const_iterator i = mThreadMap.find(thread->GetId());
+    ThreadMap::const_iterator i = mThreadMap.find(thread->getId());
     if (i != mThreadMap.end())
     {
         printf("Thread id 0x%lx ('%s') is registered already (0x%lx)\n",
-               thread->GetId(),
-               thread->GetName().c_str(),
+               thread->getId(),
+               thread->getName().c_str(),
                i->first);
-        mMutex.Unlock();
+        mMutex.unlock();
         return;
     }
 
-    mThreadMap[thread->GetId()].mThread = thread;
-    mMutex.Unlock();
+    mThreadMap[thread->getId()].mThread = thread;
+    mMutex.unlock();
 }
 
 void
@@ -338,26 +338,26 @@ ThreadAnalysis::UnregisterThread(Thread* thread)
 
     // This could be called from a destructor of a Thread that was never
     // started; ignore this.
-    if (thread->GetId() == 0)
+    if (thread->getId() == 0)
     {
         return;
     }
 
-    mMutex.Lock();
+    mMutex.lock();
 
     // DEFENSIVE -- make sure thread is registered
-    ThreadMap::iterator i = mThreadMap.find(thread->GetId());
+    ThreadMap::iterator i = mThreadMap.find(thread->getId());
     if (i == mThreadMap.end())
     {
-        printf("Thread id 0x%lx ('%s') is not registered\n", thread->GetId(), thread->GetName().c_str());
-        mMutex.Unlock();
+        printf("Thread id 0x%lx ('%s') is not registered\n", thread->getId(), thread->getName().c_str());
+        mMutex.unlock();
         return;
     }
 
     if (!i->second.mLockInfo.empty())
     {
         const LockInfoVector& miv = i->second.mLockInfo;
-        printf("Thread id 0x%lx ('%s') unregistering with %ld mutexes\n", thread->GetId(), thread->GetName().c_str(), miv.size());
+        printf("Thread id 0x%lx ('%s') unregistering with %ld mutexes\n", thread->getId(), thread->getName().c_str(), miv.size());
         for (size_t j = 0; j < miv.size(); j++)
         {
             printf("   %s\n", miv[j].GetLiteral().c_str());
@@ -365,7 +365,7 @@ ThreadAnalysis::UnregisterThread(Thread* thread)
     }
 
     mThreadMap.erase(i);
-    mMutex.Unlock();
+    mMutex.unlock();
 }
 
 bool
@@ -375,18 +375,18 @@ ThreadAnalysis::PushContext(pthread_t thread, const std::string& newContext)
     return false;
 #endif
 
-    mMutex.Lock();
+    mMutex.lock();
     ThreadMap::iterator i = mThreadMap.find(thread);
 
     if (i == mThreadMap.end())
     {
         // this could happen if the context is pushed for a non-Thread thread (like main)
         printf("Can't push context '%s', thread 0x%lx is not registered\n", newContext.c_str(), (long)thread);
-        mMutex.Unlock();
+        mMutex.unlock();
         return false;
     }
     i->second.mContextStack.push_back(newContext);
-    mMutex.Unlock();
+    mMutex.unlock();
     return true;
 }
 
@@ -397,19 +397,19 @@ ThreadAnalysis::PopContext(pthread_t thread)
     return;
 #endif
 
-    mMutex.Lock();
+    mMutex.lock();
     ThreadMap::iterator i = mThreadMap.find(thread);
 
     if (i == mThreadMap.end()) // DEFENSIVE -- should never happen
     {
         printf("Can't pop context, thread is not registered\n");
-        mMutex.Unlock();
+        mMutex.unlock();
         printf("Exiting\n");
         exit(0);
     }
 
     i->second.mContextStack.pop_back();
-    mMutex.Unlock();
+    mMutex.unlock();
 }
 
 std::string
@@ -418,7 +418,7 @@ ThreadAnalysis::GetThreadName(pthread_t id) const
 #ifndef THREAD_ANALYSIS_ENABLE
     return "Must re-build app with THREAD_ANALYSIS_ENABLE for GetThreadName to work";
 #endif
-    mMutex.Lock();
+    mMutex.lock();
 
     // if thread is unknown to us, or the thread object is NULL (because,
     // for instance, the thread is not a cor::Thread)
@@ -429,10 +429,10 @@ ThreadAnalysis::GetThreadName(pthread_t id) const
     {
         Thread* t = i->second.mThread;
         if (t != NULL)
-            s = t->GetName();
+            s = t->getName();
     }
 
-    mMutex.Unlock();
+    mMutex.unlock();
     return s;
 }
 
@@ -442,7 +442,7 @@ ThreadAnalysis::Dump(bool onlyThreadsThatHoldLocks) const
 #ifndef THREAD_ANALYSIS_ENABLE
     printf("Must re-build app with THREAD_ANALYSIS_ENABLE");
 #endif
-    mMutex.Lock();
+    mMutex.lock();
 
     ThreadMap::const_iterator i = mThreadMap.begin();
     for (; i != mThreadMap.end(); i++)
@@ -470,7 +470,7 @@ ThreadAnalysis::Dump(bool onlyThreadsThatHoldLocks) const
         }
     }
 
-    mMutex.Unlock();
+    mMutex.unlock();
 }
 
 // singleton
@@ -507,7 +507,7 @@ ThreadAnalysis::LockInfo::GetLiteral() const
     std::string r;
     if (mAccessedMutex != NULL)
     {
-        r = "Mutex " + mAccessedMutex->GetName();
+        r = "Mutex " + mAccessedMutex->getName();
     }
     else if (mAccessedRWLock != NULL)
     {
@@ -530,7 +530,7 @@ ThreadAnalysis::LockInfo::GetLiteral() const
 std::string
 ThreadAnalysis::ThreadInfo::GetLiteral() const
 {
-    std::string r = mThread == NULL ? "unknown" : mThread->GetName();
+    std::string r = mThread == NULL ? "unknown" : mThread->getName();
 
     for (size_t i = 0; i < mContextStack.size(); i++)
     {
@@ -553,7 +553,7 @@ ContextScope::ContextScope(const std::string& context)
 #ifndef THREAD_ANALYSIS_ENABLE
     return;
 #endif
-    mArmed = ThreadAnalysis::Get().PushContext(cor::Thread::Self(), context);
+    mArmed = ThreadAnalysis::Get().PushContext(cor::Thread::self(), context);
 }
 
 ContextScope::~ContextScope()
@@ -562,7 +562,7 @@ ContextScope::~ContextScope()
     return;
 #endif
     if (mArmed)
-        ThreadAnalysis::Get().PopContext(cor::Thread::Self());
+        ThreadAnalysis::Get().PopContext(cor::Thread::self());
 }
 
 } // end namespace

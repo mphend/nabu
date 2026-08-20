@@ -71,7 +71,7 @@ struct CopyStats
 
     void operator+=(const CopyStats& other);
 
-    std::string Print() const;
+    std::string print() const;
 
     void toJson(Json::Value& root) const;
     void fromJson(const Json::Value& root);

@@ -28,7 +28,7 @@ struct MetaData
 
     void MD5Update(struct MD5state_st& ctx) const;
 
-    std::string Print() const;
+    std::string print() const;
 
     void ToJson(Json::Value& json) const;
     void FromJson(const Json::Value& json);

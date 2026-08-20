@@ -67,7 +67,7 @@ public:
     bool Enabled() const;
 
     // print the cache contents
-    void Print() const;
+    void print() const;
 
     // return the cache size
     size_t Size() const;

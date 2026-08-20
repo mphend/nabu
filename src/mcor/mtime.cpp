@@ -22,73 +22,67 @@
 
 namespace cor {
 
-
-Time::Time(Initialize init) : mState(eStateInvalid)
-{
-    if (init == eNow)
-    {
+Time::Time(Initialize init) : mState(eStateInvalid) {
+    if (init == eNow) {
         struct timespec ts;
         clock_gettime(CLOCK_REALTIME, &ts);
         mBigTime.fromTimeSpec(ts);
         mState = eStateOrdinary;
-    } else
-    {
+    } else {
         mState = eStateInvalid;
     }
 }
 
-Time::Time(const time_t &t)
-{
+
+Time::Time(const time_t &t) {
     mBigTime.mSeconds = t;
     mBigTime.mAttoSeconds = 0;
     mState = eStateOrdinary;
 }
 
-Time::Time(const timespec &t)
-{
-        mBigTime.fromTimeSpec(t);
-        mState = eStateOrdinary;
+
+Time::Time(const timespec &t) {
+    mBigTime.fromTimeSpec(t);
+    mState = eStateOrdinary;
 }
 
-Time::Time(const BigTime& t)
-{
+
+Time::Time(const BigTime &t) {
     mBigTime = t;
     if (mBigTime == BigTime::maxPositive())
         mState = eStatePositiveInf;
     else if (mBigTime == BigTime::maxNegative())
         mState = eStateNegativeInf;
-    else
-    {
+    else {
         mBigTime.normalize();
         mState = eStateOrdinary;
     }
 }
 
-Time::Time(int64_t seconds, int64_t attoSeconds)
-{
+
+Time::Time(int64_t seconds, int64_t attoSeconds) {
     mBigTime.mSeconds = seconds;
     mBigTime.mAttoSeconds = attoSeconds;
     if (mBigTime == BigTime::maxPositive())
         mState = eStatePositiveInf;
     else if (mBigTime == BigTime::maxNegative())
         mState = eStateNegativeInf;
-    else
-    {
+    else {
         mBigTime.normalize();
         mState = eStateOrdinary;
     }
 }
 
-Time::Time(const struct tm &t)
-{
+
+Time::Time(const struct tm &t) {
     struct tm tc = t;
     mBigTime.mSeconds = timegm(&tc);
     mBigTime.mAttoSeconds = 0;
     mState = eStateOrdinary;
 }
 
-Time::Time(int year, int month, int day, double second)
-{
+
+Time::Time(int year, int month, int day, double second) {
     struct tm tc;
     tc.tm_year = year - 1900;
     tc.tm_mon = month - 1;
@@ -105,155 +99,156 @@ Time::Time(int year, int month, int day, double second)
     mState = eStateOrdinary;
 }
 
-Time::Time(const std::string &t, const char *format)
-{
-    FromString(t, format);
+
+Time::Time(const std::string &t, const char *format) {
+    fromString(t, format);
 }
 
-Time::~Time()
-{}
+
+Time::~Time() {
+}
+
 
 Time
-Time::PositiveInf()
-{
+Time::positiveInf() {
     Time t;
     t.mState = eStatePositiveInf;
     t.mBigTime = BigTime::maxPositive();
     return t;
 }
 
+
 Time
-Time::NegativeInf()
-{
+Time::negativeInf() {
     Time t;
     t.mState = eStateNegativeInf;
     t.mBigTime = BigTime::maxNegative();
     return t;
 }
 
+
 Time
-Time::Zero()
-{
-    return Time((time_t)0);
+Time::zero() {
+    return Time((time_t) 0);
 }
 
-Time Time::Iota()
-{
+
+Time Time::iota() {
     return Time(0, 1);
 }
 
+
 Time
-Time::OneSecond()
-{
+Time::oneSecond() {
     Time t(1);
     return t;
 }
 
+
 Time
-Time::OneMinute()
-{
+Time::oneMinute() {
     Time t(60);
     return t;
 }
 
+
 Time
-Time::OneHour()
-{
+Time::oneHour() {
     Time t(3600);
     return t;
 }
 
+
 Time
-Time::OneDay()
-{
+Time::oneDay() {
     Time t(86400);
     return t;
 }
 
+
 Time
-Time::OneWeek()
-{
+Time::oneWeek() {
     Time t(7 * 86400);
     return t;
 }
 
+
 Time
-Time::OneMonth()
-{
+Time::oneMonth() {
     Time t(31 * 86400);
     return t;
 }
 
+
 Time
-Time::OneYear()
-{
+Time::oneYear() {
     Time t(365 * 86400);
     return t;
 }
 
+
 bool
-Time::Valid() const
-{
+Time::valid() const {
     return mState != eStateInvalid;
 }
 
+
 bool
-Time::IsOrdinary() const
-{
+Time::isOrdinary() const {
     return mState == eStateOrdinary;
 }
 
-bool
-Time::IsInfinite() const
-{
-    return IsPositiveInfinite() || IsNegativeInfinite();
-}
 
 bool
-Time::IsPositiveInfinite() const
-{
+Time::isInfinite() const {
+    return isPositiveInfinite() || isNegativeInfinite();
+}
+
+
+bool
+Time::isPositiveInfinite() const {
     return mState == eStatePositiveInf;
 }
 
+
 bool
-Time::IsNegativeInfinite() const
-{
+Time::isNegativeInfinite() const {
     return mState == eStateNegativeInf;
 }
 
+
 bool
-Time::IsZero() const
-{
+Time::isZero() const {
     return ((mBigTime.mSeconds == 0) && (mBigTime.mAttoSeconds == 0));
 }
 
+
 bool
-Time::IsNegative() const
-{
-    if (IsNegativeInfinite())
+Time::isNegative() const {
+    if (isNegativeInfinite())
         return true;
-    else if (IsPositiveInfinite())
+    else if (isPositiveInfinite())
         return false;
 
     // XXX unsure about this
     return ((mBigTime.mSeconds < 0));
 }
 
+
 bool
-Time::IsPositive() const
-{
-    if (IsNegativeInfinite())
+Time::isPositive() const {
+    if (isNegativeInfinite())
         return false;
-    else if (IsPositiveInfinite())
+    else if (isPositiveInfinite())
         return true;
 
     // XXX unsure about this
     return ((mBigTime.mSeconds > 0));
 }
 
+
 void
-Time::FromString(const std::string &s, const char *format)
-{
+Time::fromString(const std::string &s, const char *format) {
     static char defaultFormat[] = "%a %b %d %H:%M:%S %Y";
 
     struct tm tc;
@@ -271,9 +266,9 @@ Time::FromString(const std::string &s, const char *format)
     mState = eStateOrdinary;
 }
 
+
 void
-Time::TimeOfDayFromString(const std::string &s)
-{
+Time::timeOfDayFromString(const std::string &s) {
     struct tm tc;
     if (strptime(s.c_str(), "%H:%M:%S", &tc) == NULL)
         throw cor::Exception("Could not parse string '%s' as time in format H:M:S", s.c_str());
@@ -286,36 +281,36 @@ Time::TimeOfDayFromString(const std::string &s)
     mState = eStateOrdinary;
 }
 
+
 std::string
-Time::ToString(const char *format) const
-{
-    if (!Valid())
+Time::toString(const char *format) const {
+    if (!valid())
         throw cor::Exception("Time::ToString() -- invalid Time object");
-    if (IsInfinite())
+    if (isInfinite())
         throw cor::Exception("Time::ToString() -- time value is infinite");
 
     char buffer[1000];
 
-    struct tm gmTm = ToTm();
+    struct tm gmTm = toTm();
     strftime(buffer, sizeof(buffer), format, &gmTm);
     return buffer;
 }
 
-std::string
-Time::Date() const
-{
-    return ToString("%F");
-}
 
 std::string
-Time::TimeOfDay() const
-{
-    return ToString("%H:%M:%S");
+Time::date() const {
+    return toString("%F");
 }
+
+
+std::string
+Time::timeOfDay() const {
+    return toString("%H:%M:%S");
+}
+
 
 Time
-Time::FromDouble(double d)
-{
+Time::fromDouble(double d) {
     Time r;
     BigTime bt(d);
     r.mBigTime = bt;
@@ -324,133 +319,116 @@ Time::FromDouble(double d)
     return r;
 }
 
+
 double
-Time::ToDouble() const
-{
-    if (!Valid())
+Time::toDouble() const {
+    if (!valid())
         throw cor::Exception("Time::ToDouble() -- invalid Time object");
-    if (IsInfinite())
+    if (isInfinite())
         throw cor::Exception("Time::ToDouble() -- infinite Time object");
 
     double d = mBigTime.mSeconds;
-    d += (double)mBigTime.mAttoSeconds / ATTOSECONDS_PER_SECOND;
+    d += (double) mBigTime.mAttoSeconds / ATTOSECONDS_PER_SECOND;
     return d;
 }
 
+
 Time &
-Time::operator+=(const cor::Time &other)
-{
-    if (!Valid() || !other.Valid())
+Time::operator+=(const cor::Time &other) {
+    if (!valid() || !other.valid())
         throw cor::Exception("Time::+=() -- invalid Time object");
-    if (!IsInfinite())
-    {
+    if (!isInfinite()) {
         mBigTime += other.mBigTime;
     }
     return *this;
 }
 
-Time &Time::operator+=(double seconds)
-{
-    if (!Valid())
+
+Time &Time::operator+=(double seconds) {
+    if (!valid())
         throw cor::Exception("Time::+=() -- invalid Time object");
-    if (!IsInfinite())
-    {
+    if (!isInfinite()) {
         BigTime other(seconds);
         mBigTime += other;
     }
     return *this;
 }
 
-Time &Time::operator++(int)
-{
-    if (!Valid())
+
+Time &Time::operator++(int) {
+    if (!valid())
         throw cor::Exception("Time::++() -- invalid Time object");
-    if (!IsInfinite())
-    {
-        mBigTime += BigTime(1,0);
+    if (!isInfinite()) {
+        mBigTime += BigTime(1, 0);
     }
     return *this;
 }
 
-Time &Time::operator++()
-{
+
+Time &Time::operator++() {
     return (*this)++;
 }
 
+
 Time &
-Time::operator-=(const cor::Time &other)
-{
-    if (!Valid() || !other.Valid())
+Time::operator-=(const cor::Time &other) {
+    if (!valid() || !other.valid())
         throw cor::Exception("Time::-=() -- invalid Time object");
-    if (!IsInfinite())
-    {
+    if (!isInfinite()) {
         mBigTime -= other.mBigTime;
     }
     return *this;
 }
 
-Time &Time::operator-=(double seconds)
-{
-    if (!Valid())
+
+Time &Time::operator-=(double seconds) {
+    if (!valid())
         throw cor::Exception("Time::-=() -- invalid Time object");
-    if (!IsInfinite())
-    {
+    if (!isInfinite()) {
         BigTime other(seconds);
         mBigTime -= other;
     }
     return *this;
 }
 
-Time &Time::operator--(int)
-{
-    if (!Valid())
+
+Time &Time::operator--(int) {
+    if (!valid())
         throw cor::Exception("Time::--() -- invalid Time object");
-    if (!IsInfinite())
-    {
-        mBigTime -= BigTime(1,0);
+    if (!isInfinite()) {
+        mBigTime -= BigTime(1, 0);
     }
     return *this;
 }
 
-Time &Time::operator--()
-{
+
+Time &Time::operator--() {
     return (*this)--;
 }
 
-Time&
-Time::operator *=(const cor::Time& other)
-{
-    if (!Valid() || !other.Valid())
+
+Time &
+Time::operator *=(const cor::Time &other) {
+    if (!valid() || !other.valid())
         throw cor::Exception("Time::*=() -- invalid Time object");
 
-    if (other.IsZero())
-    {
-        *this = Zero();
-    }
-    else if (IsNegativeInfinite())
-    {
-        if (other.IsNegativeInfinite() || other.IsNegative())
-            *this = PositiveInf();
+    if (other.isZero()) {
+        *this = zero();
+    } else if (isNegativeInfinite()) {
+        if (other.isNegativeInfinite() || other.isNegative())
+            *this = positiveInf();
         // all other cases this remains neg inf
-    }
-    else if (IsPositiveInfinite())
-    {
-        if (other.IsNegativeInfinite() || other.IsNegative())
-            *this = NegativeInf();
+    } else if (isPositiveInfinite()) {
+        if (other.isNegativeInfinite() || other.isNegative())
+            *this = negativeInf();
         // all other cases this remains pos inf
-    }
-    else if (other.IsNegativeInfinite())
-    {
-        if (IsNegative())
-            *this = PositiveInf();
-    }
-    else if (other.IsPositiveInfinite())
-    {
-        if (IsNegative())
-            *this = NegativeInf();
-    }
-    else
-    {
+    } else if (other.isNegativeInfinite()) {
+        if (isNegative())
+            *this = positiveInf();
+    } else if (other.isPositiveInfinite()) {
+        if (isNegative())
+            *this = negativeInf();
+    } else {
         // both are ordinary, non-zero
         /*
         struct timespec product = mTimespec;
@@ -466,42 +444,42 @@ Time::operator *=(const cor::Time& other)
         */
         // XXX afraid of sign errors introduced by overflow; just
         // do this with floating point math
-        double me = ToDouble();
-        double them = other.ToDouble();
-        *this = FromDouble(me * them);
+        double me = toDouble();
+        double them = other.toDouble();
+        *this = fromDouble(me * them);
     }
 
     return *this;
 }
 
-Time&
-Time::operator *=(double seconds)
-{
+
+Time &
+Time::operator *=(double seconds) {
     return (*this) *= cor::Time(seconds);
 }
 
-Time&
-Time::operator /=(const cor::Time& other)
-{
-    if (other.IsZero())
+
+Time &
+Time::operator /=(const cor::Time &other) {
+    if (other.isZero())
         throw cor::Exception("Time::operator /=() divide-by-zero");
 
-    return (*this) *= FromDouble(1.0 / other.ToDouble());
+    return (*this) *= fromDouble(1.0 / other.toDouble());
 }
 
-Time&
-Time::operator /=(double seconds)
-{
+
+Time &
+Time::operator /=(double seconds) {
     if (seconds == 0)
         throw cor::Exception("Time::operator /=() divide-by-zero");
 
-    return (*this) *= FromDouble(1.0 / seconds);
+    return (*this) *= fromDouble(1.0 / seconds);
 }
 
+
 struct tm
-Time::ToTm() const
-{
-    if (!IsOrdinary())
+Time::toTm() const {
+    if (!isOrdinary())
         throw cor::Exception("Time::ToTm() called on invalid/infinite Time object");
 
 
@@ -510,6 +488,7 @@ Time::ToTm() const
     gmtime_r(&l, &t);
     return t;
 }
+
 
 /*
       struct tm {
@@ -526,86 +505,84 @@ Time::ToTm() const
 */
 
 int
-Time::HourOfDay() const
-{
-    if (!IsOrdinary())
+Time::hourOfDay() const {
+    if (!isOrdinary())
         throw cor::Exception("Time::HourOfDay() called on invalid/infinite Time object");
 
-    return ToTm().tm_hour;
+    return toTm().tm_hour;
 }
 
+
 void
-Time::SetHourOfDay(int hourOfDay)
-{
-    if (!IsOrdinary())
+Time::setHourOfDay(int hourOfDay) {
+    if (!isOrdinary())
         throw cor::Exception("Time::SetHourOfDay() called on invalid/infinite Time object");
 
-    struct tm tc = ToTm();
+    struct tm tc = toTm();
     tc.tm_hour = hourOfDay;
 
     mBigTime.mSeconds = timegm(&tc);
-
 }
+
 
 int
-Time::Minute() const
-{
-    if (!IsOrdinary())
+Time::minute() const {
+    if (!isOrdinary())
         throw cor::Exception("Time::Minute() called on invalid/infinite Time object");
 
-    return ToTm().tm_min;
+    return toTm().tm_min;
 }
 
+
 void
-Time::SetMinute(int minute)
-{
-    if (!IsOrdinary())
+Time::setMinute(int minute) {
+    if (!isOrdinary())
         throw cor::Exception("Time::SetMinute() called on invalid/infinite Time object");
 
-    struct tm tc = ToTm();
+    struct tm tc = toTm();
     tc.tm_min = minute;
 
     mBigTime.mSeconds = timegm(&tc);
 }
 
+
 int
-Time::Second() const
-{
-    if (!IsOrdinary())
+Time::second() const {
+    if (!isOrdinary())
         throw cor::Exception("Time::Second() called on invalid/infinite Time object");
 
-    return ToTm().tm_sec;
+    return toTm().tm_sec;
 }
 
+
 void
-Time::SetSecond(int second)
-{
-    if (!IsOrdinary())
+Time::setSecond(int second) {
+    if (!isOrdinary())
         throw cor::Exception("Time::SetSecond() called on invalid/infinite Time object");
 
 
-    struct tm tc = ToTm();
+    struct tm tc = toTm();
     tc.tm_sec = second;
 
     mBigTime.mSeconds = timegm(&tc);
 }
 
+
 int
-Time::SecondOfDay() const
-{
-    if (!IsOrdinary())
+Time::secondOfDay() const {
+    if (!isOrdinary())
         throw cor::Exception("Time::SecondOfDay() called on invalid/infinite Time object");
 
-    return HourOfDay() * 3600 + Minute() * 60 + Second();
+    return hourOfDay() * 3600 + minute() * 60 + second();
 }
 
+
 void
-Time::SetSecondOfDay(int second)
-{
-    if (!IsOrdinary())
+Time::setSecondOfDay(int second) {
+    if (!isOrdinary())
         throw cor::Exception("Time::SetSecondOfDay() called on invalid/infinite Time object");
 
-    struct tm tc = ToTm();
+    struct tm tc = toTm();
     tc.tm_hour = tc.tm_min = 0;
     tc.tm_sec = second;
 
@@ -613,20 +590,19 @@ Time::SetSecondOfDay(int second)
     mBigTime.mAttoSeconds = 0;
 }
 
-int
-Time::DayOfWeek() const
-{
-    if (!IsOrdinary())
-        throw cor::Exception("Time::DayOfWeek() called on invalid/infinite Time object");
 
-    return ToTm().tm_wday;
+int
+Time::dayOfWeek() const {
+    if (!isOrdinary())
+        throw cor::Exception("Time::dayOfWeek() called on invalid/infinite Time object");
+
+    return toTm().tm_wday;
 }
 
-class DOWMap : public std::map<int, std::string>
-{
+
+class DOWMap : public std::map<int, std::string> {
 public:
-    DOWMap()
-    {
+    DOWMap() {
         (*this)[0] = "Sunday";
         (*this)[1] = "Monday";
         (*this)[2] = "Tuesday";
@@ -637,145 +613,144 @@ public:
     }
 } dowMap;
 
-void
-Time::DayOfWeek(std::string &dow)
-{
-    if (!IsOrdinary())
-        throw cor::Exception("Time::DayOfWeek() called on invalid/infinite Time object");
 
-    dow = dowMap.at(DayOfWeek());
+void
+Time::dayOfWeek(std::string &dow) {
+    if (!isOrdinary())
+        throw cor::Exception("Time::dayOfWeek() called on invalid/infinite Time object");
+
+    dow = dowMap.at(dayOfWeek());
 }
+
 
 int
-Time::Day() const
-{
-    if (!IsOrdinary())
+Time::day() const {
+    if (!isOrdinary())
         throw cor::Exception("Time::Day() called on invalid/infinite Time object");
 
-    return ToTm().tm_mday;
+    return toTm().tm_mday;
 }
 
+
 void
-Time::SetDay(int dayOfMonth)
-{
-    if (!IsOrdinary())
+Time::setDay(int dayOfMonth) {
+    if (!isOrdinary())
         throw cor::Exception("Time::SetDay() called on invalid/infinite Time object");
 
-    struct tm tc = ToTm();
+    struct tm tc = toTm();
     tc.tm_mday = dayOfMonth;
 
     mBigTime.mSeconds = timegm(&tc);
 }
 
+
 int
-Time::WeekOfMonth() const
-{
+Time::weekOfMonth() const {
     // week 1 starts on the 1st day of the month
     // week 2 starts on the first Sunday after that
     // etc.
 
-    int thisDayOfMonth = Day();
+    int thisDayOfMonth = day();
 
     cor::Time r = *this;
-    r.SetDay(1);
-    r = r.NextWeek();
+    r.setDay(1);
+    r = r.nextWeek();
     // r is now first Sunday of the month
 
     // handle case that month starts on a Sunday
-    if (r.Day() == 1)
-    {
+    if (r.day() == 1) {
         if (thisDayOfMonth == 1)
             return 1;
-        r = (r + OneSecond()).NextWeek();
+        r = (r + oneSecond()).nextWeek();
     }
     // r is now first Sunday after day 1
     const size_t maxWeeksInAMonth = 6;
-    for (size_t w = 1; w <= maxWeeksInAMonth; w++)
-    {
+    for (size_t w = 1; w <= maxWeeksInAMonth; w++) {
         if (*this < r)
             return w;
-        r = (r + OneSecond()).NextWeek();
+        r = (r + oneSecond()).nextWeek();
     }
 
     // this is impossible and non-sensical
-    throw cor::Exception("Time::WeekOfMonth() -- %d is not in the month containing %s\n", thisDayOfMonth, Date().c_str());
+    throw cor::Exception("Time::WeekOfMonth() -- %d is not in the month containing %s\n", thisDayOfMonth,
+                         date().c_str());
 }
 
+
 int
-Time::DayOfMonth() const
-{
-    if (!IsOrdinary())
+Time::dayOfMonth() const {
+    if (!isOrdinary())
         throw cor::Exception("Time::DayOfMonth() called on invalid/infinite Time object");
 
-    return ToTm().tm_mday; // 1-based
+    return toTm().tm_mday; // 1-based
 }
+
 
 int
-Time::Month() const
-{
-    if (!IsOrdinary())
+Time::month() const {
+    if (!isOrdinary())
         throw cor::Exception("Time::Month() called on invalid/infinite Time object");
 
-    return ToTm().tm_mon + 1;
+    return toTm().tm_mon + 1;
 }
 
+
 void
-Time::SetMonth(int month)
-{
-    if (!IsOrdinary())
+Time::setMonth(int month) {
+    if (!isOrdinary())
         throw cor::Exception("Time::SetMonth() called on invalid/infinite Time object");
 
-    struct tm tc = ToTm();
+    struct tm tc = toTm();
     tc.tm_mon = month;
 
     mBigTime.mSeconds = timegm(&tc);
 }
 
+
 int
-Time::Year() const
-{
-    if (!IsOrdinary())
+Time::year() const {
+    if (!isOrdinary())
         throw cor::Exception("Time::Year() called on invalid/infinite Time object");
 
-    return ToTm().tm_year + 1900;
+    return toTm().tm_year + 1900;
 }
+
 
 int
-Time::DayOfYear() const
-{
-    if (!IsOrdinary())
+Time::dayOfYear() const {
+    if (!isOrdinary())
         throw cor::Exception("Time::DayOfYear() called on invalid/infinite Time object");
 
-    return ToTm().tm_yday + 1;
+    return toTm().tm_yday + 1;
 }
 
+
 double
-Time::Fraction() const
-{
-    if (!IsOrdinary())
+Time::fraction() const {
+    if (!isOrdinary())
         throw cor::Exception("Time::Fraction() called on invalid/infinite Time object");
 
     double r = mBigTime;
     return r - ((long) r);
 }
 
+
 bool
-Time::SameDay(const cor::Time& other) const
-{
-    if (!IsOrdinary() || !other.IsOrdinary())
+Time::sameDay(const cor::Time &other) const {
+    if (!isOrdinary() || !other.isOrdinary())
         throw cor::Exception("Time::SameDay called on non-ordinary time");
 
-    if (Day() != other.Day())
+    if (day() != other.day())
         return false;
-    if (Month() != other.Month())
+    if (month() != other.month())
         return false;
-    return (Year() == other.Year());
+    return (year() == other.year());
 }
 
+
 Time
-Time::TopOfSecond(eSnapDirection direction, int quantity) const
-{
-    if (!IsOrdinary())
+Time::topOfSecond(eSnapDirection direction, int quantity) const {
+    if (!isOrdinary())
         throw cor::Exception("Time::TopOfSecond() called on invalid/infinite Time object");
 
     if (direction == eBackwards)
@@ -797,10 +772,10 @@ Time::TopOfSecond(eSnapDirection direction, int quantity) const
     return Time(ts);
 }
 
+
 Time
-Time::TopOfMinute(eSnapDirection direction, int quantity) const
-{
-    if (!IsOrdinary())
+Time::topOfMinute(eSnapDirection direction, int quantity) const {
+    if (!isOrdinary())
         throw cor::Exception("Time::TopOfMinute() called on invalid/infinite Time object");
 
     if (direction == eBackwards)
@@ -823,10 +798,10 @@ Time::TopOfMinute(eSnapDirection direction, int quantity) const
     return Time(ts);
 }
 
+
 Time
-Time::TopOfHour(eSnapDirection direction, int quantity) const
-{
-    if (!IsOrdinary())
+Time::topOfHour(eSnapDirection direction, int quantity) const {
+    if (!isOrdinary())
         throw cor::Exception("Time::TopOfHour() called on invalid/infinite Time object");
 
     if (direction == eBackwards)
@@ -850,10 +825,10 @@ Time::TopOfHour(eSnapDirection direction, int quantity) const
     return Time(ts);
 }
 
+
 Time
-Time::TopOfDay(eSnapDirection direction, int quantity) const
-{
-    if (!IsOrdinary())
+Time::topOfDay(eSnapDirection direction, int quantity) const {
+    if (!isOrdinary())
         throw cor::Exception("Time::TopOfDay() called on invalid/infinite Time object");
 
     if (direction == eBackwards)
@@ -882,14 +857,14 @@ Time::TopOfDay(eSnapDirection direction, int quantity) const
     return Time(ts);
 }
 
+
 std::string
-Time::Print(bool decimal) const
-{
-    if (!Valid())
+Time::print(bool decimal) const {
+    if (!valid())
         return "invalid";
-    if (IsPositiveInfinite())
+    if (isPositiveInfinite())
         return "+inf";
-    if (IsNegativeInfinite())
+    if (isNegativeInfinite())
         return "-inf";
 
     struct tm t;
@@ -906,9 +881,8 @@ Time::Print(bool decimal) const
     std::string s(buffer);
 
     // fractional part of second, if desired
-    if (decimal)
-    {
-        snprintf(buffer, sizeof(buffer), ".%018lld", (long long)mBigTime.mAttoSeconds);
+    if (decimal) {
+        snprintf(buffer, sizeof(buffer), ".%018lld", (long long) mBigTime.mAttoSeconds);
         s += std::string(buffer);
     }
 
@@ -920,28 +894,28 @@ Time::Print(bool decimal) const
     return s;
 }
 
+
 void
-Time::Print(std::ostream &os, bool decimal) const
-{
-    os << Print(decimal);
+Time::print(std::ostream &os, bool decimal) const {
+    os << print(decimal);
 }
 
+
 std::string
-Time::HexDump() const
-{
+Time::hexDump() const {
     return mBigTime.printUnifiedHex();
 }
 
+
 void
-Time::FromHexDump(const std::string& hex)
-{
+Time::fromHexDump(const std::string &hex) {
     mBigTime.fromUnifiedHex(hex);
 }
 
+
 void
-Time::Round()
-{
-    if (!IsOrdinary())
+Time::round() {
+    if (!isOrdinary())
         throw cor::Exception("Time::Round() called on invalid/infinite Time object");
 
     if (mBigTime.mAttoSeconds >= 500000000000000ll) // 5 with 14 zeros
@@ -949,195 +923,185 @@ Time::Round()
     mBigTime.mAttoSeconds = 0;
 }
 
+
 void
-Time::Floor()
-{
-    if (!IsOrdinary())
+Time::floor() {
+    if (!isOrdinary())
         throw cor::Exception("Time::Floor() called on invalid/infinite Time object");
 
     mBigTime.mAttoSeconds = 0;
 }
 
+
 void
-Time::Ceiling()
-{
-    if (!IsOrdinary())
+Time::ceiling() {
+    if (!isOrdinary())
         throw cor::Exception("Time::Ceiling() called on invalid/infinite Time object");
 
-    if (mBigTime.mAttoSeconds != 0)
-    {
+    if (mBigTime.mAttoSeconds != 0) {
         mBigTime.mSeconds++;
         mBigTime.mAttoSeconds = 0;
     }
 }
 
+
 Time
-Time::NextHour() const
-{
-    if (!IsOrdinary())
+Time::nextHour() const {
+    if (!isOrdinary())
         throw cor::Exception("Time::NextHour() called on invalid/infinite Time object");
 
     time_t x = mBigTime.mSeconds;
-    x = x % cor::Time::OneHour().Seconds();
+    x = x % cor::Time::oneHour().seconds();
     if (x != 0)
-        return mBigTime.mSeconds + cor::Time::OneHour().Seconds() - x;
+        return mBigTime.mSeconds + cor::Time::oneHour().seconds() - x;
 
     // already at top-of-hour
     return mBigTime.mSeconds;
 }
 
+
 Time
-Time::NextHourOfDay(int hourOfDay) const
-{
-    if (hourOfDay >= HoursPerDay())
+Time::nextHourOfDay(int hourOfDay) const {
+    if (hourOfDay >= hoursPerDay())
         throw cor::Exception("Time::NextHourOfDay() -- value '%d' out of range", hourOfDay);
-    if (!IsOrdinary())
+    if (!isOrdinary())
         throw cor::Exception("Time::NextHourOfDay() called on invalid/infinite Time object");
 
-    Time r = NextHour();
+    Time r = nextHour();
 
-    int delta = hourOfDay - r.HourOfDay();
+    int delta = hourOfDay - r.hourOfDay();
     if (delta < 0) // in the past; go to next day
-        r += (HoursPerDay() + delta) * OneHour();
+        r += (hoursPerDay() + delta) * oneHour();
     else
-        r += delta * OneHour();
+        r += delta * oneHour();
 
     return r;
 }
 
+
 Time
-Time::NextDay() const
-{
-    if (!IsOrdinary())
+Time::nextDay() const {
+    if (!isOrdinary())
         throw cor::Exception("Time::NextDay() called on invalid/infinite Time object");
 
     time_t x = mBigTime.mSeconds;
-    x = x % cor::Time::OneDay().Seconds();
+    x = x % cor::Time::oneDay().seconds();
     if (x != 0)
-        return mBigTime.mSeconds + cor::Time::OneDay().Seconds() - x;
+        return mBigTime.mSeconds + cor::Time::oneDay().seconds() - x;
     return mBigTime.mSeconds;
 }
 
-Time
-Time::NextDayOfWeek(int dayOfWeek) const
-{
-    if (dayOfWeek >= DaysPerWeek())
-        throw cor::Exception("Time::NextDayOfWeek() -- value '%d' out of range", dayOfWeek);
-    if (!IsOrdinary())
-        throw cor::Exception("Time::NextDayOfWeek() called on invalid/infinite Time object");
-    Time r = NextDay();
 
-    int delta = dayOfWeek - r.DayOfWeek();
+Time
+Time::nextDayOfWeek(int dayOfWeek) const {
+    if (dayOfWeek >= daysPerWeek())
+        throw cor::Exception("Time::NextDayOfWeek() -- value '%d' out of range", dayOfWeek);
+    if (!isOrdinary())
+        throw cor::Exception("Time::NextDayOfWeek() called on invalid/infinite Time object");
+    Time r = nextDay();
+
+    int delta = dayOfWeek - r.dayOfWeek();
     if (delta < 0) // in the past; go to next day
-        r += (DaysPerWeek() + delta) * OneDay();
+        r += (daysPerWeek() + delta) * oneDay();
     else
-        r += delta * OneDay();
+        r += delta * oneDay();
 
     return r;
 }
 
+
 Time
-Time::NextDayOfMonth(int dayOfMonth) const
-{
-    if (!IsOrdinary())
+Time::nextDayOfMonth(int dayOfMonth) const {
+    if (!isOrdinary())
         throw cor::Exception("Time::NextDayOfMonth() called on invalid/infinite Time object");
 
-    Time r = NextDay();
+    Time r = nextDay();
 
-    if (r.DayOfMonth() == dayOfMonth)
+    if (r.dayOfMonth() == dayOfMonth)
         return r;
 
     // if past this day of the month, use next month
-    if (r.DayOfMonth() >= dayOfMonth)
-    {
-        cor::Time t = Time(r.Year(), r.Month() + 1, dayOfMonth, 0);
+    if (r.dayOfMonth() >= dayOfMonth) {
+        cor::Time t = Time(r.year(), r.month() + 1, dayOfMonth, 0);
         // check to make sure t is in next month
-        if (t.Month() != r.Month() + 1)
-        {
+        if (t.month() != r.month() + 1) {
             // went too far (because dayOfMonth > days in next month);
             // snap back to final day of month
-            t.SetMonth(r.Month() + 1);
-            t.SetDay(1);
-            t -= OneDay();
+            t.setMonth(r.month() + 1);
+            t.setDay(1);
+            t -= oneDay();
         }
         return t;
     }
 
-    cor::Time t = Time(r.Year(), r.Month(), dayOfMonth, 0);
-    if (t.Month() != r.Month())
-    {
+    cor::Time t = Time(r.year(), r.month(), dayOfMonth, 0);
+    if (t.month() != r.month()) {
         // went too far (because dayOfMonth > days in this month);
         // snap back to final day of month
-        t.SetMonth(r.Month());
-        t.SetDay(1);
-        t -= OneDay();
+        t.setMonth(r.month());
+        t.setDay(1);
+        t -= oneDay();
     }
     return t;
 }
 
+
 Time
-Time::NextMonth() const
-{
-    if (!IsOrdinary())
+Time::nextMonth() const {
+    if (!isOrdinary())
         throw cor::Exception("Time::NextMonth() called on invalid/infinite Time object");
 
-    Time r = NextDay();
-    if (r.DayOfMonth() == 0)
+    Time r = nextDay();
+    if (r.dayOfMonth() == 0)
         return r;
     // note that day-of-month is 1 based, as is month
-    if (r.Month() == 12)
-    {
+    if (r.month() == 12) {
         // first day of January, next year
-        return Time(r.Year() + 1, 1, 1, 0);
+        return Time(r.year() + 1, 1, 1, 0);
     }
 
     // first day of next month, this year
-    return Time(r.Year(), r.Month() + 1, 1, 0);
+    return Time(r.year(), r.month() + 1, 1, 0);
 }
+
 
 Time
-Time::NextMonthOfYear(int monthOfYear) const
-{
+Time::nextMonthOfYear(int monthOfYear) const {
     if (monthOfYear > 12)
         throw cor::Exception("Time::NextMonthOfYear() -- value '%d' out of range", monthOfYear);
-    if (!IsOrdinary())
+    if (!isOrdinary())
         throw cor::Exception("Time::NextMonthOfYear() called on invalid/infinite Time object");
 
-    Time r = NextDay();
-    if ((r.Month() == monthOfYear) && (r.DayOfMonth() == 0))
+    Time r = nextDay();
+    if ((r.month() == monthOfYear) && (r.dayOfMonth() == 0))
         return r;
 
-    if (r.Month() >= monthOfYear)
-    {
-        return Time(r.Year() + 1, monthOfYear, 1, 0);
+    if (r.month() >= monthOfYear) {
+        return Time(r.year() + 1, monthOfYear, 1, 0);
     }
-    return Time(r.Year(), monthOfYear, 1, 0);
+    return Time(r.year(), monthOfYear, 1, 0);
 }
 
+
 void
-Time::Scale(double factor)
-{
-    if (!Valid())
+Time::scale(double factor) {
+    if (!valid())
         throw cor::Exception("Scale() called on invalid Time object");
-    if (IsInfinite())
-    {
-        if (factor == 0)
-        {
+    if (isInfinite()) {
+        if (factor == 0) {
             mBigTime.mSeconds = mBigTime.mAttoSeconds = 0;
         }
-    }
-    else
-    {
+    } else {
         mBigTime.mSeconds *= factor;
         mBigTime.mAttoSeconds *= factor;
         mBigTime.normalize();
     }
 }
 
+
 Time
-Time::Average(const Time& other) const
-{
-    if (!IsOrdinary() || !other.IsOrdinary())
+Time::average(const Time &other) const {
+    if (!isOrdinary() || !other.isOrdinary())
         throw cor::Exception("Time::Average() called on invalid/infinite Time object");
 
     BigTime r = mBigTime + other.mBigTime;
@@ -1151,41 +1115,42 @@ Time::Average(const Time& other) const
     return t;
 }
 
+
 int64_t
-Time::SecondPortion() const
-{
-    if (!Valid())
+Time::secondPortion() const {
+    if (!valid())
         throw cor::Exception("Time::SecondPortion() called on invalid Time object");
 
-    if (IsPositiveInfinite())
+    if (isPositiveInfinite())
         return BigTime::maxPositive().mSeconds;
-    if (IsNegativeInfinite())
+    if (isNegativeInfinite())
         return BigTime::maxNegative().mSeconds;
 
     // ordinary
     return mBigTime.mSeconds;
 }
 
+
 int64_t
-Time::AttoSecondPortion() const
-{
-    if (!Valid())
+Time::attoSecondPortion() const {
+    if (!valid())
         throw cor::Exception("Time::AttoSecondPortion() called on invalid Time object");
 
-    if (IsPositiveInfinite())
+    if (isPositiveInfinite())
         return BigTime::maxPositive().mAttoSeconds;
-    if (IsNegativeInfinite())
+    if (isNegativeInfinite())
         return BigTime::maxNegative().mAttoSeconds;
 
     // ordinary
     return mBigTime.mAttoSeconds;
 }
 
+
 int32_t
-Time::AttoSecondToNanoSecond(int64_t asec)
-{
+Time::attoSecondToNanoSecond(int64_t asec) {
     return asec / ATTOSECONDS_PER_NANOSECOND;
 }
+
 
 /*int64_t
 Time::NanoSecondPortion() const
@@ -1199,137 +1164,129 @@ Time::NanoSecondPortion() const
 }*/
 
 int
-Time::Seconds() const
-{
-    return SecondPortion();
+Time::seconds() const {
+    return secondPortion();
 }
 
-int
-Time::Minutes() const
-{
-    return SecondPortion() / 60;
-}
 
 int
-Time::Hours() const
-{
-    return SecondPortion() / 3600;
+Time::minutes() const {
+    return secondPortion() / 60;
 }
 
-int
-Time::Days() const
-{
-    return SecondPortion() / 86400;
-}
 
 int
-Time::Weeks() const
-{
-    return SecondPortion() / (86400 * 7);
+Time::hours() const {
+    return secondPortion() / 3600;
 }
 
-int
-Time::Months() const
-{
-    return SecondPortion() / (86400 * 30);
-}
 
 int
-Time::Years() const
-{
-    return SecondPortion() / (86400 * 365);
+Time::days() const {
+    return secondPortion() / 86400;
 }
+
+
+int
+Time::weeks() const {
+    return secondPortion() / (86400 * 7);
+}
+
+
+int
+Time::months() const {
+    return secondPortion() / (86400 * 30);
+}
+
+
+int
+Time::years() const {
+    return secondPortion() / (86400 * 365);
+}
+
 
 std::string
-Time::DurationString(size_t unitMax) const
-{
+Time::durationString(size_t unitMax) const {
     std::string r;
 
-    cor::Time n = Seconds();
+    cor::Time n = seconds();
     size_t conversions = 0;
 
     // Years
-    size_t years = n.Years();
-    if (years)
-    {
+    size_t years = n.years();
+    if (years) {
         r = Plural(years, "year", "years");
         conversions++;
-        n = n.Seconds() % (OneYear().Seconds());
+        n = n.seconds() % (oneYear().seconds());
     }
     if (unitMax && conversions == unitMax)
         return r;
 
     // Months
-    size_t months = n.Months();
-    if (months)
-    {
+    size_t months = n.months();
+    if (months) {
         if (conversions != 0)
             r += ", ";
         r += Plural(months, "month", "months");
         conversions++;
-        n = n.Seconds() % (OneMonth().Seconds());
+        n = n.seconds() % (oneMonth().seconds());
     }
     if (unitMax && conversions == unitMax)
         return r;
 
     // Weeks
-    size_t weeks = n.Weeks();
-    if (weeks)
-    {
+    size_t weeks = n.weeks();
+    if (weeks) {
         if (conversions != 0)
             r += ", ";
         r += Plural(weeks, "week", "weeks");
         conversions++;
-        n = n.Seconds() % (OneWeek().Seconds());
+        n = n.seconds() % (oneWeek().seconds());
     }
     if (unitMax && conversions == unitMax)
         return r;
 
     // Days
-    size_t days = n.Days();
-    if (days)
-    {
+    size_t days = n.days();
+    if (days) {
         if (conversions != 0)
             r += ", ";
         r += Plural(days, "day", "days");
         conversions++;
-        n = n.Seconds() % (OneDay().Seconds());
+        n = n.seconds() % (oneDay().seconds());
     }
     if (unitMax && conversions == unitMax)
         return r;
 
     // Hours
-    size_t hours = n.Hours();
-    if (hours)
-    {
+    size_t hours = n.hours();
+    if (hours) {
         if (conversions != 0)
             r += ", ";
         r += Plural(hours, "hour", "hours");
         conversions++;
-        n = n.Seconds() % (OneHour().Seconds());
+        n = n.seconds() % (oneHour().seconds());
     }
     if (unitMax && conversions == unitMax)
         return r;
 
     // Minutes
-    size_t minutes = n.Minutes();
-    if (minutes)
-    {
+    size_t minutes = n.minutes();
+    if (minutes) {
         if (conversions != 0)
             r += ", ";
         r += Plural(minutes, "minute", "minutes");
         conversions++;
-        n = n.Seconds() % (OneMinute().Seconds());
+        n = n.seconds() % (oneMinute().seconds());
     }
     if (unitMax && conversions == unitMax)
         return r;
 
     // Seconds
-    if (n.Seconds())
-    {
+    if (n.seconds()) {
         if (conversions != 0)
             r += ", ";
-        r += Plural(n.Seconds(), "second", "seconds");
+        r += Plural(n.seconds(), "second", "seconds");
     }
 
     if (conversions == 0)
@@ -1338,13 +1295,12 @@ Time::DurationString(size_t unitMax) const
     return r;
 }
 
+
 Time
-operator +(const Time& t, double seconds)
-{
-    if (!t.Valid())
+operator +(const Time &t, double seconds) {
+    if (!t.valid())
         throw cor::Exception("Time::operator+ called on invalid Time object");
-    if (t.IsOrdinary())
-    {
+    if (t.isOrdinary()) {
         Time r = t;
         r += seconds;
         return r;
@@ -1352,266 +1308,260 @@ operator +(const Time& t, double seconds)
     return t;
 }
 
+
 Time
-operator +(double seconds, const Time& t)
-{
+operator +(double seconds, const Time &t) {
     return t + seconds;
 }
 
+
 Time
-operator +(const Time& t1, const Time& t2)
-{
-    if (!t1.Valid() || !t2.Valid())
+operator +(const Time &t1, const Time &t2) {
+    if (!t1.valid() || !t2.valid())
         throw cor::Exception("Time::operator+ called on invalid Time object");
 
     // contrary infinite
-    if ((t1.IsPositiveInfinite() && t2.IsNegativeInfinite()) ||
-        (t1.IsNegativeInfinite() && t2.IsPositiveInfinite()))
+    if ((t1.isPositiveInfinite() && t2.isNegativeInfinite()) ||
+        (t1.isNegativeInfinite() && t2.isPositiveInfinite()))
         return Time(Time::eInvalid);
 
     // one is infinite
-    if (t1.IsInfinite())
+    if (t1.isInfinite())
         return t1;
-    if (t2.IsInfinite())
+    if (t2.isInfinite())
         return t2;
 
     // both ordinary
-    return t1.ToBigTime() + t2.ToBigTime();
+    return t1.toBigTime() + t2.toBigTime();
 }
 
+
 Time
-operator *(const Time& t, double d)
-{
-    if (!t.Valid())
+operator *(const Time &t, double d) {
+    if (!t.valid())
         throw cor::Exception("Time::operator* called on invalid Time object");
 
     if (d == 0)
         return Time(0);
 
     cor::Time r = t;
-    r.Scale(d);
+    r.scale(d);
 
     return r;
 }
 
-Time operator *(double d,const Time& t)
-{
+
+Time operator *(double d, const Time &t) {
     return t * d;
 }
 
-Time operator *(const Time& t, int d)
-{
-    return (double)d * t;
+
+Time operator *(const Time &t, int d) {
+    return (double) d * t;
 }
 
-Time operator *(int d,const Time& t)
-{
-    return (double)d * t;
+
+Time operator *(int d, const Time &t) {
+    return (double) d * t;
 }
+
 
 Time
-operator -(const Time& t, double seconds)
-{
+operator -(const Time &t, double seconds) {
     Time r = t;
     r -= seconds;
     return r;
 }
 
+
 Time
-operator -(double seconds, const Time& t)
-{
+operator -(double seconds, const Time &t) {
     return cor::Time(seconds) - t;
 }
 
+
 Time
-operator -(const Time& t1, const Time& t2)
-{
-    if (!t1.Valid() || !t2.Valid())
+operator -(const Time &t1, const Time &t2) {
+    if (!t1.valid() || !t2.valid())
         throw cor::Exception("Time::operator- called on invalid Time object");
 
     // contrary infinite
-    if ((t1.IsPositiveInfinite() && t2.IsNegativeInfinite()) ||
-        (t1.IsNegativeInfinite() && t2.IsPositiveInfinite()))
+    if ((t1.isPositiveInfinite() && t2.isNegativeInfinite()) ||
+        (t1.isNegativeInfinite() && t2.isPositiveInfinite()))
         return Time(Time::eInvalid);
 
     // one is infinite
-    if (t1.IsInfinite())
+    if (t1.isInfinite())
         return t1;
-    if (t2.IsInfinite())
+    if (t2.isInfinite())
         return t2;
 
     // both ordinary
-    return t1.ToBigTime() - t2.ToBigTime();
+    return t1.toBigTime() - t2.toBigTime();
 }
 
+
 bool
-operator >(const Time& t1, const Time& t2)
-{
-    if (!t1.Valid() || !t2.Valid())
+operator >(const Time &t1, const Time &t2) {
+    if (!t1.valid() || !t2.valid())
         throw cor::Exception("Time::operator> called on invalid Time object");
 
     // identical infinite
-    if (t1.IsPositiveInfinite() && t2.IsPositiveInfinite())
+    if (t1.isPositiveInfinite() && t2.isPositiveInfinite())
         return false;
-    if (t1.IsNegativeInfinite() && t2.IsNegativeInfinite())
+    if (t1.isNegativeInfinite() && t2.isNegativeInfinite())
         return false;
 
     // only one is infinite, or both are contrary infinite
-    if (t1.IsPositiveInfinite() || t2.IsNegativeInfinite())
+    if (t1.isPositiveInfinite() || t2.isNegativeInfinite())
         return true;
-    if (t2.IsPositiveInfinite() || t1.IsNegativeInfinite())
+    if (t2.isPositiveInfinite() || t1.isNegativeInfinite())
         return false;
 
     // both ordinary
-    return t1.ToBigTime() > t2.ToBigTime();
+    return t1.toBigTime() > t2.toBigTime();
 }
 
+
 bool
-operator >=(const Time& t1, const Time& t2)
-{
-    if (!t1.Valid() || !t2.Valid())
+operator >=(const Time &t1, const Time &t2) {
+    if (!t1.valid() || !t2.valid())
         throw cor::Exception("Time::operator>= called on invalid Time object");
 
     // identical infinite
-    if (t1.IsPositiveInfinite() && t2.IsPositiveInfinite())
+    if (t1.isPositiveInfinite() && t2.isPositiveInfinite())
         return true;
-    if (t1.IsNegativeInfinite() && t2.IsNegativeInfinite())
+    if (t1.isNegativeInfinite() && t2.isNegativeInfinite())
         return true;
 
     // only one is infinite, or both are contrary infinite
-    if (t1.IsPositiveInfinite() || t2.IsNegativeInfinite())
+    if (t1.isPositiveInfinite() || t2.isNegativeInfinite())
         return true;
-    if (t2.IsPositiveInfinite() || t1.IsNegativeInfinite())
+    if (t2.isPositiveInfinite() || t1.isNegativeInfinite())
         return false;
 
     // both ordinary
-    return t1.ToBigTime() >= t2.ToBigTime();
+    return t1.toBigTime() >= t2.toBigTime();
 }
 
+
 bool
-operator <(const Time& t1, const Time& t2)
-{
-    if (!t1.Valid() || !t2.Valid())
+operator <(const Time &t1, const Time &t2) {
+    if (!t1.valid() || !t2.valid())
         throw cor::Exception("Time::operator< called on invalid Time object");
 
     // identical infinite
-    if (t1.IsPositiveInfinite() && t2.IsPositiveInfinite())
+    if (t1.isPositiveInfinite() && t2.isPositiveInfinite())
         return false;
-    if (t1.IsNegativeInfinite() && t2.IsNegativeInfinite())
+    if (t1.isNegativeInfinite() && t2.isNegativeInfinite())
         return false;
 
     // only one is infinite, or both are contrary infinite
-    if (t1.IsPositiveInfinite() || t2.IsNegativeInfinite())
+    if (t1.isPositiveInfinite() || t2.isNegativeInfinite())
         return false;
-    if (t2.IsPositiveInfinite() || t1.IsNegativeInfinite())
+    if (t2.isPositiveInfinite() || t1.isNegativeInfinite())
         return true;
 
     // both ordinary
-    return t1.ToBigTime() < t2.ToBigTime();
+    return t1.toBigTime() < t2.toBigTime();
 }
 
+
 bool
-operator <=(const Time& t1, const Time& t2)
-{
-    if (!t1.Valid() || !t2.Valid())
+operator <=(const Time &t1, const Time &t2) {
+    if (!t1.valid() || !t2.valid())
         throw cor::Exception("Time::operator<= called on invalid Time object");
 
     // identical infinite
-    if (t1.IsPositiveInfinite() && t2.IsPositiveInfinite())
+    if (t1.isPositiveInfinite() && t2.isPositiveInfinite())
         return true;
-    if (t1.IsNegativeInfinite() && t2.IsNegativeInfinite())
+    if (t1.isNegativeInfinite() && t2.isNegativeInfinite())
         return true;
 
     // only one is infinite, or both are contrary infinite
-    if (t1.IsPositiveInfinite() || t2.IsNegativeInfinite())
+    if (t1.isPositiveInfinite() || t2.isNegativeInfinite())
         return false;
-    if (t2.IsPositiveInfinite() || t1.IsNegativeInfinite())
+    if (t2.isPositiveInfinite() || t1.isNegativeInfinite())
         return true;
 
     // both ordinary
-    return t1.ToBigTime() <= t2.ToBigTime();
+    return t1.toBigTime() <= t2.toBigTime();
 }
 
+
 bool
-operator ==(const Time& t1, const Time& t2)
-{
+operator ==(const Time &t1, const Time &t2) {
     // both invalid
-    if (!t1.Valid() && !t2.Valid())
+    if (!t1.valid() && !t2.valid())
         return true;
     // only one invalid
-    if (!t1.Valid() || !t2.Valid())
+    if (!t1.valid() || !t2.valid())
         return false;
 
     // identical infinite
-    if (t1.IsPositiveInfinite() && t2.IsPositiveInfinite())
+    if (t1.isPositiveInfinite() && t2.isPositiveInfinite())
         return true;
-    if (t1.IsNegativeInfinite() && t2.IsNegativeInfinite())
+    if (t1.isNegativeInfinite() && t2.isNegativeInfinite())
         return true;
 
     // only one is infinite, or both are contrary infinite
-    if (t1.IsInfinite() || t2.IsInfinite())
+    if (t1.isInfinite() || t2.isInfinite())
         return false;
 
     // both ordinary
-    return t1.ToBigTime() == t2.ToBigTime();
+    return t1.toBigTime() == t2.toBigTime();
 }
 
+
 bool
-operator !=(const Time& t1, const Time& t2)
-{
+operator !=(const Time &t1, const Time &t2) {
     return !(t1 == t2);
 }
 
-std::ostream&
-operator<<(std::ostream& os, const Time& t)
-{
-    t.Print(os);
+
+std::ostream &
+operator<<(std::ostream &os, const Time &t) {
+    t.print(os);
     return os;
 }
 
 
-LocalTime::LocalTime(const std::string& timezone) :
-    Time(),
-    mTimezone(timezone)
-{
-    SetTimezone();
+LocalTime::LocalTime(const std::string &timezone) : Time(),
+                                                    mTimezone(timezone) {
+    setTimezone();
 }
 
-LocalTime::LocalTime(const std::string& timezone, const Time& t) :
-        Time(t),
-        mTimezone(timezone)
-{
-    SetTimezone();
+
+LocalTime::LocalTime(const std::string &timezone, const Time &t) : Time(t),
+                                                                   mTimezone(timezone) {
+    setTimezone();
 }
 
-LocalTime::LocalTime(const std::string& timezone, const time_t& t) :
-    Time(t),
-    mTimezone(timezone)
-{
-    SetTimezone();
+
+LocalTime::LocalTime(const std::string &timezone, const time_t &t) : Time(t),
+                                                                     mTimezone(timezone) {
+    setTimezone();
 }
 
-LocalTime::LocalTime(const std::string& timezone, const timespec& t) :
-    Time(t),
-    mTimezone(timezone)
-{
-    SetTimezone();
+
+LocalTime::LocalTime(const std::string &timezone, const timespec &t) : Time(t),
+                                                                       mTimezone(timezone) {
+    setTimezone();
 }
 
-LocalTime::LocalTime(const std::string& timezone, const struct tm& t) :
-    Time(t),
-    mTimezone(timezone)
-{
-    SetTimezone();
+
+LocalTime::LocalTime(const std::string &timezone, const struct tm &t) : Time(t),
+                                                                        mTimezone(timezone) {
+    setTimezone();
 }
 
-LocalTime::~LocalTime()
-{
+
+LocalTime::~LocalTime() {
 }
+
 
 int
-LocalTime::HourOfDay() const
-{
+LocalTime::hourOfDay() const {
     struct tm t;
     time_t l = mBigTime.mSeconds;
     localtime_r(&l, &t);
@@ -1619,8 +1569,8 @@ LocalTime::HourOfDay() const
     return t.tm_hour;
 }
 
-std::string LocalTime::Print() const
-{
+
+std::string LocalTime::print() const {
     struct tm t;
     time_t l = mBigTime.mSeconds;
     localtime_r(&l, &t);
@@ -1632,29 +1582,26 @@ std::string LocalTime::Print() const
     return r;
 }
 
+
 void
-LocalTime::SetTimezone()
-{
+LocalTime::setTimezone() {
     setenv("TZ", mTimezone.c_str(), 1);
     tzset();
 }
 
+
 // source: https://gist.github.com/diabloneo/9619917
 double
-operator-(struct timespec& x, struct timespec& y)
-{
+operator-(struct timespec &x, struct timespec &y) {
     struct timespec result;
 
-    result.tv_sec  = x.tv_sec  - y.tv_sec;
+    result.tv_sec = x.tv_sec - y.tv_sec;
     result.tv_nsec = x.tv_nsec - y.tv_nsec;
     if (result.tv_nsec < 0) {
         --result.tv_sec;
         result.tv_nsec += 1000000000L;
     }
 
-    return result.tv_sec >= 0 ?
-        result.tv_sec + result.tv_nsec / 1e9:
-        result.tv_sec - result.tv_nsec / 1e9;
+    return result.tv_sec >= 0 ? result.tv_sec + result.tv_nsec / 1e9 : result.tv_sec - result.tv_nsec / 1e9;
 }
-    
 }

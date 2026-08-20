@@ -433,7 +433,7 @@ Request::SetHeaders(const http::HeaderMap &headerMap)
 }
 
 std::string
-Request::Print() const
+Request::print() const
 {
     std::string s;
     s += "Headers:\n";

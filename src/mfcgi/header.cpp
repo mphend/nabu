@@ -143,7 +143,7 @@ Header::ReadInt(const std::string& key) const
 }
 
 void
-Header::Print(std::string& out) const
+Header::print(std::string& out) const
 {
     Imp::const_iterator i = mImp.begin();
     for (; i != mImp.end(); i++)
@@ -154,7 +154,7 @@ Header::Print(std::string& out) const
 }
 
 void
-Header::Print(cor::File& out) const
+Header::print(cor::File& out) const
 {
     Imp::const_iterator i = mImp.begin();
     for (; i != mImp.end(); i++)

@@ -39,10 +39,10 @@ public:
     virtual ~ThreadSet();
 
     // starts the thread
-    void Add(ThreadType* thread);
+    void add(ThreadType* thread);
 
     // blocks until all threads are no longer running
-    void WaitUntilDone();
+    void waitUntilDone();
 
     //typedef std::set<ThreadType*> Imp;
     //Imp mImp;
@@ -56,36 +56,36 @@ ThreadSet<ThreadType>::ThreadSet()
 template <class ThreadType>
 ThreadSet<ThreadType>::~ThreadSet()
 {
-    WaitUntilDone();
+    waitUntilDone();
 
     // stop all threads--even though they are already done--to clean up resources
     // by calling 'join'
     typename std::set<ThreadType*>::const_iterator i = std::set<ThreadType*>::begin();
     for (; i != std::set<ThreadType*>::end(); i++)
     {
-        (*i)->Stop();
+        (*i)->stop();
         delete *i;
     }
 }
 
 template <class ThreadType>
 void
-ThreadSet<ThreadType>::Add(ThreadType* thread)
+ThreadSet<ThreadType>::add(ThreadType* thread)
 {
-    thread->Start();
+    thread->start();
     std::set<ThreadType*>::insert(thread);
 }
 
 template <class ThreadType>
 void
-ThreadSet<ThreadType>::WaitUntilDone()
+ThreadSet<ThreadType>::waitUntilDone()
 {
     while (true)
     {
         typename std::set<ThreadType*>::const_iterator i = std::set<ThreadType*>::begin();
         for (; i != std::set<ThreadType*>::end(); i++)
         {
-            if ((*i)->IsRunning())
+            if ((*i)->isRunning())
             {
                 usleep(10000);
                 break;

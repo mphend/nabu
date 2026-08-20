@@ -44,7 +44,7 @@ public:
     void Read(const MetaKey& column,
               RecordVector& records,
               size_t count,
-              cor::Time until = cor::Time::PositiveInf());
+              cor::Time until = cor::Time::positiveInf());
 
     // next record to read will be at or after whence
     bool ReadSeek(const MetaKey& column, const cor::Time& whence);

@@ -125,11 +125,11 @@ SimpleAPIRead::Process(Request& request,
     {
         Record r = records[i];
         const cor::Time& tfirst = r.mTimeRange.First();
-        cor::pack64(&d, tfirst.SecondPortion());
-        cor::pack64(&d, tfirst.AttoSecondPortion());
+        cor::pack64(&d, tfirst.secondPortion());
+        cor::pack64(&d, tfirst.attoSecondPortion());
         const cor::Time& tfinal = r.mTimeRange.Final();
-        cor::pack64(&d, tfinal.SecondPortion());
-        cor::pack64(&d, tfinal.AttoSecondPortion());
+        cor::pack64(&d, tfinal.secondPortion());
+        cor::pack64(&d, tfinal.attoSecondPortion());
 
         cor::pack32(&d, jsonSerialized[i].size());
         cor::pack32(&d, r.mData->size());
@@ -169,7 +169,7 @@ SimpleAPIReadLatest::Process(Request& request,
     cor::TimeRange tr = branch->Extents(column, Branch::eReadable);
 
     // last data record and one second prior
-    cor::TimeRange whence = cor::TimeRange(tr.Final() - delaySec - cor::Time::OneSecond(), tr.Final() - delaySec);
+    cor::TimeRange whence = cor::TimeRange(tr.Final() - delaySec - cor::Time::oneSecond(), tr.Final() - delaySec);
     AccessPtr access = database->CreateAccess(branchName, whence, eRead);
 
     if (!access) {
@@ -224,11 +224,11 @@ SimpleAPIReadLatest::Process(Request& request,
     {
         Record r = records[i];
         const cor::Time& tfirst = r.mTimeRange.First();
-        cor::pack64(&d, tfirst.SecondPortion());
-        cor::pack64(&d, tfirst.AttoSecondPortion());
+        cor::pack64(&d, tfirst.secondPortion());
+        cor::pack64(&d, tfirst.attoSecondPortion());
         const cor::Time& tfinal = r.mTimeRange.Final();
-        cor::pack64(&d, tfinal.SecondPortion());
-        cor::pack64(&d, tfinal.AttoSecondPortion());
+        cor::pack64(&d, tfinal.secondPortion());
+        cor::pack64(&d, tfinal.attoSecondPortion());
 
         cor::pack32(&d, jsonSerialized[i].size());
         cor::pack32(&d, r.mData->size());

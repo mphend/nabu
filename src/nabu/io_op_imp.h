@@ -58,7 +58,7 @@ public:
     void Read(const MetaKey& column,
               RecordVector& records,
               size_t count = 0,
-              cor::Time until = cor::Time::PositiveInf());
+              cor::Time until = cor::Time::positiveInf());
 
     // skip over records, to resume at whence, the next record that will be read
     // returns true if there is data available, false if at end
@@ -95,7 +95,7 @@ public:
         return *this;
     }
 
-    std::string Print() const;
+    std::string print() const;
 
 protected:
     DatabaseImp& mDataBase;

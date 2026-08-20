@@ -134,7 +134,7 @@ public:
     void SetHeaders(const HeaderMap& headerMap);
 
     // debug dump of this object
-    std::string Print() const;
+    std::string print() const;
 
 protected:
     BinaryPtr mBinary;
