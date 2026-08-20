@@ -44,7 +44,7 @@ SimpleAPIExtents::Process(Request& request,
         cor::TimeRange tr = branch->Extents(*ii, Branch::eWriteable);
 
         Json::Value v;
-        Json::TimeRangeToJson(tr, v);
+        Json::timeRangeToJson(tr, v);
         reply[ii->GetLiteral()] = v;
     }
 

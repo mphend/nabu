@@ -734,7 +734,7 @@ DatabaseImp::TryCreateNew(const nabu::UtcTimeScheme &timeScheme, muuid::uuid fin
         GetMainBranch()->commit(ColumnId(), std::map<TimePath, Garbage::Entry>(), cor::TimeRange());
     } catch (cor::Exception& err)
     {
-        err.SetWhat("DatabaseImp::CreateNew -- %s", err.what());
+        err.setWhat("DatabaseImp::CreateNew -- %s", err.what());
         throw err;
     }
 
@@ -764,7 +764,7 @@ void DatabaseImp::clone(const DatabasePtr remote)
 
     } catch (cor::Exception& err)
     {
-        err.SetWhat("DatabaseImp::Clone -- %s", err.what());
+        err.setWhat("DatabaseImp::Clone -- %s", err.what());
         throw err;
     }
 }
@@ -912,7 +912,7 @@ DatabaseImp::WriteFile(const std::vector<unsigned char>& buffer,
 {
     std::string destinationFile = GetFileNamer().NameOf(tableAddress, fileType);
 
-    cor::File::makePath(destinationFile);
+    cor::filesystem::makePath(destinationFile);
     cor::File file(destinationFile, O_WRONLY | O_CREAT | O_TRUNC);
     file.writeAll((const char*)buffer.data(), buffer.size());
 }
@@ -937,7 +937,7 @@ DatabaseImp::GetMetadata(MetaDataMap metaDataMap, const TableAddress& ta) const
 {
     std::string fn = GetFileNamer().NameOf(ta, FileType::eMetaData);
 
-    if (!cor::File::isFile(fn))
+    if (!cor::filesystem::isOrdinaryFile(fn))
     {
         DEBUG_LOCAL("-------------------- Metadata %s : no file '%s'\n", ta.GetTimePath().GetLiteral().c_str(), fn.c_str());
         return false;
@@ -987,7 +987,7 @@ HandleFileNode(const char *fp, const struct stat *info,
                 const int typeflag, struct FTW *pathinfo)
 {
     std::vector<std::string> v;
-    std::string filePath(cor::File::canonicalPath(fp, v));
+    std::string filePath(cor::filesystem::canonicalPath(fp, v));
 
     if (typeflag == FTW_F)
     {
@@ -1000,11 +1000,11 @@ HandleFileNode(const char *fp, const struct stat *info,
             //printf(" %s = %s (%s)\n", filePath.c_str(), ta.GetLiteral().c_str(), FileNamer::Extension(type).c_str());
             if (!nftwDataBase->VersionInUse(ta))
             {
-                bool b = cor::File::exists(filePath);
+                bool b = cor::filesystem::exists(filePath);
                 if (b)
                 {
                     printf("Orphan: %s\n", filePath.c_str());
-                    cor::File::remove(filePath);
+                    cor::filesystem::remove(filePath);
                     nftwData->CountInc(1);
                 }
             }
@@ -1041,7 +1041,7 @@ UpdateFileNode(const char *fp, const struct stat *info,
                const int typeflag, struct FTW *pathinfo)
 {
     std::vector<std::string> v;
-    std::string filePath(cor::File::canonicalPath(fp, v));
+    std::string filePath(cor::filesystem::canonicalPath(fp, v));
 
     if (typeflag == FTW_F)
     {
@@ -1058,7 +1058,7 @@ UpdateFileNode(const char *fp, const struct stat *info,
                 cor::File source(filePath, O_RDWR);
                 printf("    ->  %s\n", s.c_str());
                 source.copyTo(s);
-                source.Delete();
+                source.remove();
                 nftwData->CountInc(1);
 
                 if (type == FileType::eMetaData)
@@ -1176,7 +1176,7 @@ DatabaseImp::CleanOrphans()
 
     } catch (cor::Exception& err)
     {
-        err.SetWhat("DatabaseImp::CleanOrphans() -- %s", err.what());
+        err.setWhat("DatabaseImp::CleanOrphans() -- %s", err.what());
         mAsyncData.SetRunning(false);
         throw err;
     }
@@ -1349,7 +1349,7 @@ DatabaseImp::DoCountMissing()
 
     } catch (cor::Exception& err)
     {
-        err.SetWhat("Error initializing branches: %s\n", err.what());
+        err.setWhat("Error initializing branches: %s\n", err.what());
         mAsyncData.SetRunning(false);
         throw err;
     }
@@ -1470,7 +1470,7 @@ DatabaseImp::DeleteRoot(const TableAddress& rootAddress)
         r += root->DeleteUnused(*this);
         std::string s = mFileNamer.NameOf(root->GetTableAddress(), FileType::eMetaData);
         //printf("deleting '%s'\n", s.c_str());
-        r += cor::File::remove(s);
+        r += cor::filesystem::remove(s);
         Cache::Get().Remove(root);
     }
     return r;
@@ -1836,7 +1836,7 @@ DatabaseImp::InitializeBranches()
         std::string glob = mFileNamer.GetRoot() + "/branches/*.head";
         std::vector<std::string> candidateFiles;
 
-        cor::File::findFilenames(glob, candidateFiles);
+        cor::filesystem::findFilenames(glob, candidateFiles);
         DEBUG_LOCAL("LabelFile::Load() -- Found %ld candidates from search '%s'\n",
                     candidateFiles.size(),
                     glob.c_str());
@@ -1848,7 +1848,7 @@ DatabaseImp::InitializeBranches()
         while (ri != candidateFiles.end())
         {
             try {
-                std::string actualFile = cor::File::followSymlink(*ri);
+                std::string actualFile = cor::filesystem::followSymlink(*ri);
 
                 // parse branch name from symlink
                 std::string::size_type lastSlash = ri->find_last_of('/');
@@ -1884,7 +1884,7 @@ DatabaseImp::InitializeBranches()
         DEBUG_LOCAL("DatabaseImp::InitializeBranches() -- All branches are initialized%s\n", "");
     } catch (cor::Exception& err)
     {
-        err.SetWhat("Error initializing branches: %s\n", err.what());
+        err.setWhat("Error initializing branches: %s\n", err.what());
         throw err;
     }
 }
@@ -1899,7 +1899,7 @@ DatabaseImp::InitializeTags()
         std::string glob = mFileNamer.GetRoot() + "/snapshots/*.head";
         std::vector<std::string> candidateFiles;
 
-        cor::File::findFilenames(glob, candidateFiles);
+        cor::filesystem::findFilenames(glob, candidateFiles);
         DEBUG_LOCAL("InitializeTags() -- Found %ld candidates from search '%s'\n",
                     candidateFiles.size(),
                     glob.c_str());
@@ -1911,7 +1911,7 @@ DatabaseImp::InitializeTags()
         while (ri != candidateFiles.end())
         {
             try {
-                std::string actualFile = cor::File::followSymlink(*ri);
+                std::string actualFile = cor::filesystem::followSymlink(*ri);
 
                 // parse branch name from symlink
                 std::string::size_type lastSlash = ri->find_last_of('/');
@@ -1952,7 +1952,7 @@ DatabaseImp::InitializeTags()
         DEBUG_LOCAL("DatabaseImp::InitializeTags() -- All tags are initialized%s\n", "");
     } catch (cor::Exception& err)
     {
-        err.SetWhat("Error initializing tags: %s\n", err.what());
+        err.setWhat("Error initializing tags: %s\n", err.what());
         throw err;
     }
 }

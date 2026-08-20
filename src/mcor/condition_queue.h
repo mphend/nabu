@@ -106,7 +106,7 @@ bool
 ConditionQueue<T>::getItem(int msec, T &t) {
     ObjectLocker ol(mMutex);
     if (mQueue.empty())
-        mCondition.Wait(msec);
+        mCondition.wait(msec);
     if (!mQueue.empty()) {
         t = mQueue.front();
         mQueue.pop_front();
@@ -121,7 +121,7 @@ bool
 ConditionQueue<T>::getItem(int msec, T **t) {
     ObjectLocker ol(mMutex);
     if (mQueue.empty())
-        mCondition.Wait(msec);
+        mCondition.wait(msec);
     if (!mQueue.empty()) {
         *t = new T(mQueue.front());
         mQueue.pop_front();

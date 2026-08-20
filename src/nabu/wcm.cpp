@@ -197,7 +197,7 @@ WrittenColumnsMap::ToJson(Json::Value& v) const
         int n = 0;
         for (; j != i->second.end(); j++, n++)
         {
-            Json::TimeRangeToJson(*j, v[i->first.GetLiteral()][n]);
+            Json::timeRangeToJson(*j, v[i->first.GetLiteral()][n]);
         }
     }
 }

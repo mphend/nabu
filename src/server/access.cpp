@@ -46,9 +46,9 @@ SelectProxyThread::~SelectProxyThread()
 
 
 SelectResult
-SelectProxyThread::Wait(const cor::Time& waitTime)
+SelectProxyThread::wait(const cor::Time& waitTime)
 {
-    DEBUG_LOCAL("SelectProxyThread::Wait()%s\n", "");
+    DEBUG_LOCAL("SelectProxyThread::wait()%s\n", "");
     cor::ObjectLocker ol(mMutex);
 
     // if an exception occurred, throw it now
@@ -60,7 +60,7 @@ SelectProxyThread::Wait(const cor::Time& waitTime)
         return mResult;
 
     // wait this thread to see if the Select completes, up to waitTime
-    bool b = mCondition.Wait(waitTime.Seconds() * 1000); // convert to msec
+    bool b = mCondition.wait(waitTime.Seconds() * 1000); // convert to msec
     // check for abort; this object is being destroyed. If this occurs,
     // it is likely that the client has gone away, and this thread (the
     // server handler) will be replying to a client that is no longer there.
@@ -141,7 +141,7 @@ Access::select(const std::set<MetaKey>& selectColumns,
         }
         thread = mSelectProxyThread;
     }
-    nabu::SelectResult result = thread->Wait(mSelectTimeoutSeconds);
+    nabu::SelectResult result = thread->wait(mSelectTimeoutSeconds);
 
     /*printf("   waited %d seconds, latest result is %s\n",
                       mSelectTimeoutSeconds,

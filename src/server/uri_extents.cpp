@@ -62,7 +62,7 @@ ExtentsHandler::Process(fcgi::Request& request,
         throw fcgi::Exception(404, "no column '%s'", columnString.c_str());*/
 
     Json::Value v;
-    Json::TimeRangeToJson(tr, v);
+    Json::timeRangeToJson(tr, v);
 
     fcgi::Header responseHeader;
     request.Reply(200, responseHeader, v);

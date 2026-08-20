@@ -28,7 +28,7 @@ public:
                       int waitSeconds = -1);
     virtual ~SelectProxyThread();
 
-    SelectResult Wait(const cor::Time& waitTime);
+    SelectResult wait(const cor::Time& waitTime);
 
 protected:
     nabu::AccessImp* mAccess;

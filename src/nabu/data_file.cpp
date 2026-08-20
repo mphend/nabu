@@ -421,12 +421,12 @@ DataFile::Read(RecordVector& records, IterationDirection direction)
 
     } catch (cor::Exception& err)
     {
-        err.SetWhat("DataFile::Read() -- %s : %s", Name().c_str(), err.what());
+        err.setWhat("DataFile::Read() -- %s : %s", Name().c_str(), err.what());
         throw err;
     } catch (const std::exception& err)
     {
         cor::Exception out;
-        out.SetWhat("DataFile::Read() -- %s : %s", Name().c_str(), err.what());
+        out.setWhat("DataFile::Read() -- %s : %s", Name().c_str(), err.what());
         throw out;
     }
 
@@ -990,7 +990,7 @@ DataFile::Write(const RecordVector& records,
         mCompressionType = compress;
 
         GetProfiler().Count("DataFile::Write");
-        cor::File::makePath(mName);
+        cor::filesystem::makePath(mName);
         cor::File file(mName, O_WRONLY | O_CREAT | O_TRUNC, S_IRWXU | S_IRWXG | S_IROTH);
 
         size_t n = file.write((char*)magic, 4);
@@ -1083,12 +1083,12 @@ DataFile::Write(const RecordVector& records,
 
     } catch (cor::Exception& err)
     {
-        err.SetWhat("DataFile::Write() -- %s : %s", Name().c_str(), err.what());
+        err.setWhat("DataFile::Write() -- %s : %s", Name().c_str(), err.what());
         throw err;
     } catch (const std::exception& err)
     {
         cor::Exception out;
-        out.SetWhat("DataFile::Write() -- %s : %s", Name().c_str(), err.what());
+        out.setWhat("DataFile::Write() -- %s : %s", Name().c_str(), err.what());
         throw out;
     }
 
@@ -1269,14 +1269,14 @@ DataFile::WriteUncompressedRecords(cor::File &file,
 bool
 DataFile::Exists() const
 {
-    return cor::File::exists(mName);
+    return cor::filesystem::exists(mName);
 }
 
 void
 DataFile::Rename(const std::string& newName)
 {
     // XXX check atomic safety of this
-    cor::File::Rename(mName, newName);
+    cor::filesystem::rename(mName, newName);
     mName = newName;
 }
     

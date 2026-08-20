@@ -189,7 +189,7 @@ std::string rootOfCurrentNabu()
     bool valid = false;
     try {
         std::vector<std::string> pathComponents;
-        cor::File::canonicalPath(cor::File::CWD(), pathComponents);
+        cor::filesystem::canonicalPath(cor::File::CWD(), pathComponents);
         while (!pathComponents.empty())
         {
             // note Join will not create leading slash, so prepend it

@@ -45,7 +45,7 @@ SearchResult::FromJson(const Json::Value &v)
 void
 SearchResult::ToJson(Json::Value &v) const
 {
-    Json::TimeRangeToJson(mTimeRange, v["timerange"]);
+    Json::timeRangeToJson(mTimeRange, v["timerange"]);
     v["data"] = mData;
 }
 

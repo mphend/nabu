@@ -105,7 +105,7 @@ void
 MCondition::wait() {
     int rc;
     if ((rc = pthread_cond_wait(&mCondition, &(mMutex.mMutex))) != 0)
-        throw cor::Exception("Mcondition::Wait() -- (%s)", mName.c_str(), strerror(rc));
+        throw cor::Exception("Mcondition::wait() -- (%s)", mName.c_str(), strerror(rc));
 }
 
 

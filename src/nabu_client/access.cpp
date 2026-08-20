@@ -48,7 +48,7 @@ public:
             {
                 printf("tick error: %s\n", err.what());
             }
-            Wait(10);
+            wait(10);
         }
     }
 };
@@ -127,7 +127,7 @@ Access::createIOOperation(const cor::TimeRange& timeRange, IterationDirection di
     }
     catch (cor::Exception& err)
     {
-        err.SetWhat("Access::CreateIOOperation() -- %s", err.what());
+        err.setWhat("Access::CreateIOOperation() -- %s", err.what());
         throw err;
     }
 }
@@ -201,7 +201,7 @@ Access::open(int secWait)
     catch (cor::Exception& err)
     {
 
-        err.SetWhat("Access::Open() -- %s", err.what());
+        err.setWhat("Access::Open() -- %s", err.what());
         throw err;
     }
 }
@@ -268,7 +268,7 @@ Access::select(const std::set<nabu::MetaKey>& columns,
     }
     catch (cor::Exception& err)
     {
-        err.SetWhat("Access::Select() -- %s", err.what());
+        err.setWhat("Access::Select() -- %s", err.what());
         throw err;
     }
 }
@@ -291,7 +291,7 @@ Access::abortSelect()
     }
     catch (cor::Exception& err)
     {
-        err.SetWhat("Access::AbortSelect() -- %s", err.what());
+        err.setWhat("Access::AbortSelect() -- %s", err.what());
         throw err;
     }
 }
@@ -377,7 +377,7 @@ Access::extents(const std::set<MetaKey>& columns, WrittenColumnsMap& wcm)
     }
     catch (cor::Exception& err)
     {
-        err.SetWhat("Access::Extents() -- %s", err.what());
+        err.setWhat("Access::Extents() -- %s", err.what());
         throw err;
     }
 }
@@ -394,7 +394,7 @@ Access::tick()
     }
     catch (cor::Exception& err)
     {
-        err.SetWhat("Access::Tick() -- %s", err.what());
+        err.setWhat("Access::Tick() -- %s", err.what());
         throw err;
     }
 }
@@ -413,7 +413,7 @@ Access::disableGarbageCollection()
     }
     catch (cor::Exception& err)
     {
-        err.SetWhat("Access::DisableGarbageCollection() -- %s", err.what());
+        err.setWhat("Access::DisableGarbageCollection() -- %s", err.what());
         throw err;
     }
 }
@@ -432,7 +432,7 @@ Access::enableGarbageCollection()
     }
     catch (cor::Exception& err)
     {
-        err.SetWhat("Access::EnableGarbageCollection() -- %s", err.what());
+        err.setWhat("Access::EnableGarbageCollection() -- %s", err.what());
         throw err;
     }
 }
@@ -455,7 +455,7 @@ Access::toJson(Json::Value& v) const
     v["url"] = mBranch->GetDatabase().GetUrl().GetLiteral();
     v["uuid"] = mHandle.string();
     v["type"] = mType == eRead ? "read" : "write";
-    Json::TimeRangeToJson(mTimeRange, v["timerange"]);
+    Json::timeRangeToJson(mTimeRange, v["timerange"]);
 }
 
 void Access::borrow() {
@@ -485,7 +485,7 @@ Access::close()
     }
     catch (cor::Exception& err)
     {
-        err.SetWhat("Access::Close() -- %s", err.what());
+        err.setWhat("Access::Close() -- %s", err.what());
         throw err;
     }
 }

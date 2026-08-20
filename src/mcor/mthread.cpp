@@ -136,7 +136,7 @@ Thread::StopNow() const {
 
 
 bool
-Thread::Wait(int seconds) {
+Thread::wait(int seconds) {
     cor::ObjectLocker ol(mStopMutex);
 
     bool r = true;

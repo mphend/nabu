@@ -52,7 +52,7 @@ BranchExtents::Process(fcgi::Request& request,
     cor::TimeRange tr = branch->Extents(column, write ? Branch::eWriteable : Branch::eReadable);
 
     Json::Value v;
-    Json::TimeRangeToJson(tr, v);
+    Json::timeRangeToJson(tr, v);
 
     fcgi::Header responseHeader;
     request.Reply(200, responseHeader, v);

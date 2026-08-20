@@ -49,7 +49,7 @@ TagImp::~TagImp()
         mDatabaseImp->GetGarbage().Insert(Garbage::Entry(ta, FileType::eRoot));
 
         std::string symlinkName(mDatabaseImp->GetFileNamer().GetRoot() + "/snapshots/" + GetLiteral() + ".head");
-        if (!cor::File::remove(symlinkName))
+        if (!cor::filesystem::remove(symlinkName))
         {
             printf("WARNING: Could not delete %s\n", symlinkName.c_str());
         }
@@ -64,7 +64,7 @@ void TagImp::initialize() {
     }
     catch (cor::Exception& err)
     {
-        err.SetWhat("TagImp::Initialize() -- %s", err.what());
+        err.setWhat("TagImp::Initialize() -- %s", err.what());
         throw err;
     }
 
@@ -112,8 +112,8 @@ TagImp::Persist()
     //std::string newRootPath = mDatabase.GetFileNamer().NameOf(newHead->GetTableAddress(), eMetaData);
     std::string newRootPath = "../root." + mVersion.GetLiteral() + ".met";
     //printf("newRootPath: %s\n", newRootPath.c_str());
-    cor::File::createSymlink(tempSymlinkName, newRootPath);
-    cor::File::Rename(tempSymlinkName, symlinkName);
+    cor::filesystem::createSymlink(tempSymlinkName, newRootPath);
+    cor::filesystem::rename(tempSymlinkName, symlinkName);
     //printf("renamed %s to %s\n", tempSymlinkName.c_str(), symlinkName.c_str());
 }
 

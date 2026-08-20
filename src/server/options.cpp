@@ -77,7 +77,7 @@ ProgOptions::SimulationColumns(std::set<nabu::MetaKey>& columns) const
     if (!hasMember("SimulationColumns"))
         return;
 
-    const Json::Value& array = GetJson("SimulationColumns");
+    const Json::Value& array = getJson("SimulationColumns");
     if (!array.isArray())
         throw cor::Exception("Expected an Array for 'SimulationColumns'");
 

@@ -32,7 +32,7 @@ bool exists(const std::string &file);
 bool isDirectory(const std::string &file);
 
 // returns if the file is an ordinary file
-bool isOridinaryFile(const std::string &file);
+bool isOrdinaryFile(const std::string &file);
 
 // create directories up to final '/', e.g.:
 //  foo/bar/baz.txt  create foo and bar

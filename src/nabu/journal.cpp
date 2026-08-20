@@ -111,10 +111,10 @@ JournalImp::Append(RecordVector& records)
     std::string fileName = mBranch->GetDatabaseImp().GetFileNamer().NameOf(mColumnAddress, TimePath(), version, FileType::eJournal);
 
     // create the file, if necessary
-    if (!cor::File::exists(fileName))
+    if (!cor::filesystem::exists(fileName))
     {
         DEBUG_LOCAL("JournalImp::Append() -- creating new file '%s'\n", fileName.c_str());
-        cor::File::makePath(fileName);
+        cor::filesystem::makePath(fileName);
         cor::File file(fileName, O_CREAT | O_RDWR, S_IRWXU | S_IRWXG | S_IROTH);
         WriteHeader(file);
     }
@@ -137,7 +137,7 @@ JournalImp::Append(RecordVector& records)
         }
 
         DEBUG_LOCAL("JournalImp::Append() -- wrote %ld records, skipped %ld\n", records.size() - skipped, skipped);
-        file.Sync();
+        file.sync();
     }
 
     if (skipped != 0)
@@ -185,7 +185,7 @@ JournalImp::Load()
     std::string glob = mBranch->GetDatabaseImp().GetFileNamer().JournalGlob(mBranch->GetLiteral(), mColumnAddress);
 
     std::vector<std::string> fileNames;
-    cor::File::findFilenames(glob, fileNames);
+    cor::filesystem::findFilenames(glob, fileNames);
 
     if (fileNames.empty())
     {
@@ -317,7 +317,7 @@ JournalImp::Clear(const cor::Time& final)
                                                          version,
                                                          FileType::eJournal);
 
-    cor::File::makePath(fileName);
+    cor::filesystem::makePath(fileName);
     cor::File file(fileName, O_WRONLY | O_CREAT, S_IRWXU | S_IRWXG | S_IROTH);
 
     WriteHeader(file);
@@ -349,7 +349,7 @@ JournalImp::Clear(const cor::Time& final)
                                                          version,
                                                          FileType::eJournal);
     // remove the old journal file
-    cor::File::remove(standardName);
+    cor::filesystem::remove(standardName);
 
     // rename the new journal file to the permanent name
     file.rename(standardName);

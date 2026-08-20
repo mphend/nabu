@@ -57,7 +57,7 @@ protected:
 
     // sleep for n seconds, unless asked to Stop; returns true if
     // stop request interrupts the sleep, false otherwise
-    virtual bool Wait(int seconds);
+    virtual bool wait(int seconds);
 
     const std::string mThreadName;
     pthread_t mThreadId;

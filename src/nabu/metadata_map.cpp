@@ -84,7 +84,7 @@ void
 MetaDataMapImp::Persist(const std::string& filename) const
 {
     // create any necessary directories
-    cor::File::makePath(filename);
+    cor::filesystem::makePath(filename);
 
     // create a temporary unique file
     std::string tempName = filename + "." + muuid::uuid::random().string();
@@ -99,19 +99,19 @@ MetaDataMapImp::Persist(const std::string& filename) const
         }
         catch (cor::Exception& err)
         {
-            err.SetWhat("Error with %s: %s", filename.c_str(), err.what());
+            err.setWhat("Error with %s: %s", filename.c_str(), err.what());
             throw err;
         }
     }
 
     //printf("renaming %s -> %s\n", tempName.c_str(), filename.c_str());
-    cor::File::Rename(tempName, filename);
-    cor::File::remove(tempName);
+    cor::filesystem::rename(tempName, filename);
+    cor::filesystem::remove(tempName);
 
     // persistence of metadata to disk is ordered to avoid incoherency in the
     // event of an interruption. Do not let the file system cache this and
     // potentially delay this or allow operations to get out of order.
-    cor::File::sync(filename);
+    cor::filesystem::sync(filename);
 }
 
 void

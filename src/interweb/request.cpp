@@ -786,7 +786,7 @@ Request::Transmit(const cor::Url& url,
     {
         if (cr != CURLE_OK) // CURL error
         {
-            err.SetWhat("error (URL %s) %s: %s %s",
+            err.setWhat("error (URL %s) %s: %s %s",
                         url.GetLiteral().c_str(),
                         err.what(),
                         curl_easy_strerror(cr),
@@ -794,7 +794,7 @@ Request::Transmit(const cor::Url& url,
         }
         else  // some other error
         {
-            err.SetWhat("error (URL %s) %s",
+            err.setWhat("error (URL %s) %s",
                         url.GetLiteral().c_str(),
                         err.what());
         }

@@ -58,7 +58,7 @@ public:
     std::string print() const;
 
     // negative value => wait indefinitely
-    SelectResult qait(int waitSeconds);
+    SelectResult wait(int waitSeconds);
     void signal();
     void abort();
 
@@ -130,10 +130,10 @@ AccessStateImp::print() const
 }
 
 SelectResult
-AccessStateImp::qait(int waitSeconds)
+AccessStateImp::wait(int waitSeconds)
 {
-    DEBUG_LOCAL("AccessStateImp::Wait() %d seconds\n", waitSeconds);
-    cor::ObjectLocker ol(mMutex, "Wait");
+    DEBUG_LOCAL("AccessStateImp::wait() %d seconds\n", waitSeconds);
+    cor::ObjectLocker ol(mMutex, "wait");
 
     // Don't try using IsActive() here; mutex is not reentrant
     if (mState == eActive)
@@ -143,7 +143,7 @@ AccessStateImp::qait(int waitSeconds)
         mCondition.wait();
         return eComplete;
     }
-    if (mCondition.Wait(waitSeconds * 1000))
+    if (mCondition.wait(waitSeconds * 1000))
     {
         return mAbort ? eAbort : eComplete;
     }
@@ -291,7 +291,7 @@ AccessTable::ready(AccessImp* accessImp, unsigned int waitSeconds)
             throw cor::Exception("Access is in Select and cannot be Opened");
     }
 
-    SelectResult r = state->qait(waitSeconds);
+    SelectResult r = state->wait(waitSeconds);
 
     cor::ObjectLocker ol(mMutex);
     // SANITY
@@ -361,7 +361,7 @@ AccessTable::select(AccessImp* accessImp,
 
     //printf("Selecting ... %d sec wait\n", waitSeconds);
     // wait to see if this state becomes active
-    SelectResult result = state->qait(waitSeconds);
+    SelectResult result = state->wait(waitSeconds);
     if (result == eAbort)
         return result;
     //printf("Select: %s %s\n", accessImp->GetHandle().string().c_str(), SelectResultToString(result).c_str());

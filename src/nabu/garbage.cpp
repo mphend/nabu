@@ -201,7 +201,7 @@ Garbage::Delete(size_t maxDelete)
 
     cor::ObjectLocker ol(mMutex, "Delete");
 
-    if (!mCurrent.empty() || mCondition.Wait(1000))
+    if (!mCurrent.empty() || mCondition.wait(1000))
     {
         // Don't hold mutex while calling out (back into mRoot) to avoid deadlock;
         // lists will not invalidate iterators during push_back, etc., so
@@ -254,7 +254,7 @@ Garbage::DeleteFile(const Entry &entry)
     {
         std::string s = mDataBase.GetFileNamer().NameOf(entry.mTableAddress, entry.mType);
         Trace::Printf("Garbage : deleting file '%s'\n", s.c_str());
-        if (cor::File::remove(s))
+        if (cor::filesystem::remove(s))
         {
             r = true;
             mHistory.push_back(s);

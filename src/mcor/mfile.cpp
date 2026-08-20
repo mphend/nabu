@@ -52,7 +52,7 @@ bool isDirectory(const std::string &file) {
 }
 
 
-bool isFile(const std::string &file) {
+bool isOrdinaryFile(const std::string &file) {
     struct stat path_stat;
     int rc = stat(file.c_str(), &path_stat);
     if (rc != 0) {

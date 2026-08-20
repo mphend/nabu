@@ -145,7 +145,7 @@ MetaDataTableImp::LookupVersion(const DatabaseImp& database,
 
     } catch (cor::Exception& err)
     {
-        err.SetWhat("MetaDataTableImp::LookupVersion() -- %s", err.what());
+        err.setWhat("MetaDataTableImp::LookupVersion() -- %s", err.what());
         throw err;
     }
 }
@@ -263,7 +263,7 @@ MetaDataTableImp::Extents(const DatabaseImp& database, const Version& version, S
 
     } catch (cor::Exception& err)
     {
-        err.SetWhat("MetaDataTable::Extents() -- %s", err.what());
+        err.setWhat("MetaDataTable::Extents() -- %s", err.what());
         throw err;
     }
 }
@@ -291,7 +291,7 @@ MetaDataTableImp::RootWriteExtents(DatabaseImp& database, const MetaKey& column)
 
     } catch (cor::Exception& err)
     {
-        err.SetWhat("MetaDataTableImp::RootWriteExtents() %s -- %s", column.GetLiteral().c_str(), err.what());
+        err.setWhat("MetaDataTableImp::RootWriteExtents() %s -- %s", column.GetLiteral().c_str(), err.what());
         PrintAll(database, std::cout);
         throw err;
     }
@@ -397,7 +397,7 @@ MetaDataTableImp::RootCommit(DatabaseImp& database,
         }*/
 
         // make sure all data is on disk before touching metadata
-        cor::File::syncAll();
+        cor::filesystem::syncAll();
 
         // visit all touched metadata, starting with the deepest (closest to the data leaves) layer,
         // and working upward.
@@ -526,7 +526,7 @@ MetaDataTableImp::RootCommit(DatabaseImp& database,
 
     } catch (cor::Exception& err)
     {
-        err.SetWhat("MetaDataTableImp::RootCommit() -- %s", err.what());
+        err.setWhat("MetaDataTableImp::RootCommit() -- %s", err.what());
         throw err;
     }
 }
@@ -568,7 +568,7 @@ MetaDataTableImp::RootFind(const DatabaseImp& database,
 
     } catch (cor::Exception& err)
     {
-        err.SetWhat("MetaDataTableImp::RootFind() -- %s", err.what());
+        err.setWhat("MetaDataTableImp::RootFind() -- %s", err.what());
         throw err;
     }
 }
@@ -611,7 +611,7 @@ MetaDataTableImp::RootAdvance(const DatabaseImp& database,
 
     } catch (cor::Exception& err)
     {
-        err.SetWhat("MetaDataTable::RootAdvance() -- %s", err.what());
+        err.setWhat("MetaDataTable::RootAdvance() -- %s", err.what());
         throw err;
     }
 }
@@ -757,7 +757,7 @@ MetaDataTableImp::Commit(const DatabaseImp& database,
 
     } catch (cor::Exception& err)
     {
-        err.SetWhat("MetaDataTableImp::Commit() -- %s", err.what());
+        err.setWhat("MetaDataTableImp::Commit() -- %s", err.what());
         throw err;
     }
 }
@@ -888,7 +888,7 @@ MetaDataTableImp::Remove(const DatabaseImp& database,
 
     } catch (cor::Exception& err)
     {
-        err.SetWhat("MetaDataTableImp::Remove() -- %s", err.what());
+        err.setWhat("MetaDataTableImp::Remove() -- %s", err.what());
         throw err;
     }
 }
@@ -923,7 +923,7 @@ MetaDataTableImp::DeleteUnused(DatabaseImp& database)
                     //printf("table %s is empty, deleting it\n");
                     std::string s = database.GetFileNamer().NameOf(sub->mTableAddress, FileType::eMetaData);
                     //printf("deleting '%s'\n", s.c_str());
-                    removed += cor::File::remove(s);
+                    removed += cor::filesystem::remove(s);
                     // remove the table from the cache
                     Cache::Get().Remove(sub);
                 }
@@ -942,7 +942,7 @@ MetaDataTableImp::DeleteUnused(DatabaseImp& database)
                 //printf("   leaf is not used, deleting\n");
                 std::string s = database.GetFileNamer().NameOf(ta, FileType::eData);
                 //printf("deleting '%s'\n", s.c_str());
-                removed += cor::File::remove(s);
+                removed += cor::filesystem::remove(s);
             }
             else
             {
@@ -1097,7 +1097,7 @@ MetaDataTableImp::RootCountMissing(const DatabaseImp& database, AsyncStatus& sta
 
     std::string s = database.GetFileNamer().NameOf(GetTableAddress(), FileType::eMetaData);
     stats.ProcessedInc(1); // ++
-    if (cor::File::exists(s))
+    if (cor::filesystem::exists(s))
     {
         CountMissing(database, stats);
     }
@@ -1124,7 +1124,7 @@ MetaDataTableImp::CountMissing(const DatabaseImp& database, AsyncStatus& stats)
                                                             i->second.mVersion,
                                                             FileType::eMetaData);
             stats.ProcessedInc(1); // ++
-            if (cor::File::exists(s))
+            if (cor::filesystem::exists(s))
             {
                 DEBUG_LOCAL("File '%s' exists\n", s.c_str());
                 MetaDataTable sub = GetTable(database, IsRoot() ? i->first : mTableAddress.GetColumn(), i->second);
@@ -1147,7 +1147,7 @@ MetaDataTableImp::CountMissing(const DatabaseImp& database, AsyncStatus& stats)
         {
             TableAddress ta(mTableAddress.GetColumn(), i->second.mPath, i->second.mVersion);
             std::string s = database.GetFileNamer().NameOf(ta, FileType::eData);
-            if (!cor::File::exists(s))
+            if (!cor::filesystem::exists(s))
             {
                 printf("MetaDataTableImp::CountMissing() -- missing data '%s'\n", s.c_str());
                 stats.CountInc(1); // ++
@@ -1605,7 +1605,7 @@ MetaDataTableImp::Load(const Database& database)
 
     } catch (cor::Exception& err)
     {
-        err.SetWhat("MetaDataTable::Load() table '%s' : %s", GetLiteral().c_str(), err.what());
+        err.setWhat("MetaDataTable::Load() table '%s' : %s", GetLiteral().c_str(), err.what());
         throw err;
     }
 

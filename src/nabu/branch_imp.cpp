@@ -60,7 +60,7 @@ BranchImp::~BranchImp()
         mDatabase.GetGarbage().Insert(Garbage::Entry(ta, FileType::eRoot));
 
         std::string symlinkName(mDatabase.GetFileNamer().GetRoot() + "/branches/" + GetLiteral() + ".head");
-        if (!cor::File::remove(symlinkName))
+        if (!cor::filesystem::remove(symlinkName))
         {
             printf("WARNING: Could not delete %s\n", symlinkName.c_str());
         }
@@ -149,7 +149,7 @@ BranchImp::Extents(const MetaKey& columnName, ExtentsType extentsType)
 
     } catch (cor::Exception& err)
     {
-        err.SetWhat("BranchImp::Extents() -- %s", err.what());
+        err.setWhat("BranchImp::Extents() -- %s", err.what());
         throw err;
     }
 }
@@ -194,8 +194,8 @@ BranchImp::Persist()
     //std::string newRootPath = mDatabase.GetFileNamer().NameOf(newHead->GetTableAddress(), eMetaData);
     std::string newRootPath = "../root." + mHeadVersion.GetLiteral() + ".met";
     //printf("newRootPath: %s\n", newRootPath.c_str());
-    cor::File::createSymlink(tempSymlinkName, newRootPath);
-    cor::File::Rename(tempSymlinkName, symlinkName);
+    cor::filesystem::createSymlink(tempSymlinkName, newRootPath);
+    cor::filesystem::rename(tempSymlinkName, symlinkName);
     //printf("renamed %s to %s\n", tempSymlinkName.c_str(), symlinkName.c_str());
 }
 
@@ -244,7 +244,7 @@ void BranchImp::getColumns(std::set<MetaKey> &columns) const {
         }
     } catch (cor::Exception& err)
     {
-        err.SetWhat("BranchImp::getColumns() -- %s", err.what());
+        err.setWhat("BranchImp::getColumns() -- %s", err.what());
         throw err;
     }
 }
@@ -271,7 +271,7 @@ BranchImp::DeleteColumn(const MetaKey& columnName)
 
     } catch (cor::Exception& err)
     {
-        err.SetWhat("BranchImp::DeleteColumn() -- %s", err.what());
+        err.setWhat("BranchImp::DeleteColumn() -- %s", err.what());
         throw err;
     }
 
@@ -298,7 +298,7 @@ BranchImp::deleteColumnImp(Column& column)
 
     } catch (cor::Exception& err)
     {
-        err.SetWhat("BranchImp::deleteColumn() -- %s", err.what());
+        err.setWhat("BranchImp::deleteColumn() -- %s", err.what());
         throw err;
     }
 }
@@ -556,7 +556,7 @@ BranchImp::Initialize(const Version& headVersion)
     }
     catch (cor::Exception& err)
     {
-        err.SetWhat("BranchImp::Initialize() -- %s", err.what());
+        err.setWhat("BranchImp::Initialize() -- %s", err.what());
         throw err;
     }
 

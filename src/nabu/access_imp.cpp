@@ -276,7 +276,7 @@ AccessImp::getColumns(const MetaKey &column, std::vector<MetaKey> &columns)
 
     } catch (cor::Exception& err)
     {
-        err.SetWhat("AccessImp::GetColumns() -- %s", err.what());
+        err.setWhat("AccessImp::GetColumns() -- %s", err.what());
         throw err;
     }
 }
@@ -291,7 +291,7 @@ AccessImp::hasColumn(const nabu::MetaKey &column)
         return mColumnTable.find(column) != mColumnTable.end();
     } catch (cor::Exception& err)
     {
-        err.SetWhat("AccessImp::HasColumn() -- %s", err.what());
+        err.setWhat("AccessImp::HasColumn() -- %s", err.what());
         throw err;
     }
 }

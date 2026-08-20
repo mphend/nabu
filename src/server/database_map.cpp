@@ -52,14 +52,14 @@ DatabaseMap::Deduce()
 {
     // find all nabu directories under rootDirectory
     std::vector<std::string> v;
-    cor::File::findFilenames(mRootDirectory + "/*/.nabu/instance.cfg", v);
+    cor::filesystem::findFilenames(mRootDirectory + "/*/.nabu/instance.cfg", v);
     if (v.empty())
-        cor::File::findFilenames(mRootDirectory + "/.nabu/instance.cfg", v);
+        cor::filesystem::findFilenames(mRootDirectory + "/.nabu/instance.cfg", v);
 
     for (size_t i = 0; i < v.size(); i++)
     {
         std::vector<std::string> path;
-        cor::File::canonicalPath(v[i], path);
+        cor::filesystem::canonicalPath(v[i], path);
         path.pop_back(); // remove ".instance.cfg"
         path.pop_back(); // remove ".nabu"
         std::string rootPath = "/" + cor::Join(path, '/');
