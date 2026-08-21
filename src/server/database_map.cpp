@@ -103,7 +103,7 @@ DatabaseMap::Save()
     Imp::const_iterator i = mImp.begin();
     for (; i != mImp.end(); i++)
     {
-        cor::Url url(i->second.mDatabase->GetUrl());
+        cor::Url url(i->second.mDatabase->getUrl());
         file.mRoot[i->first] = "/" + url.getResource();
     }
 
@@ -149,7 +149,7 @@ DatabaseMap::FindByUrl(const cor::Url& url, std::string& key)
     Imp::iterator i = mImp.begin();
     for (; i != mImp.end(); i++)
     {
-        if (i->second.mDatabase->GetUrl() == url)
+        if (i->second.mDatabase->getUrl() == url)
         {
             key = i->first;
             return true;

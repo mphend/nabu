@@ -49,7 +49,7 @@ BranchExtents::Process(fcgi::Request& request,
 
     MetaKey column(columnString, ':');
     auto [isNew, branch] = GetDatabase(keyedFields)->getBranch(branchName);
-    cor::TimeRange tr = branch->Extents(column, write ? Branch::eWriteable : Branch::eReadable);
+    cor::TimeRange tr = branch->extents(column, write ? Branch::eWriteable : Branch::eReadable);
 
     Json::Value v;
     Json::timeRangeToJson(tr, v);
@@ -108,7 +108,7 @@ BranchAppend::Process(fcgi::Request& request,
 
     MetaKey column(columnString, ':');
     size_t r = 0;
-    branch->Append(column, records);
+    branch->append(column, records);
 
     Json::Value v;
     v = (int)r;
@@ -136,7 +136,7 @@ BranchMoveHead::Process(fcgi::Request& request,
     auto [isNew, branch] = GetDatabase(keyedFields)->getBranch(branchName);
     if (!branch)
         throw fcgi::Exception(404, "no such branch '%s'", branchName.c_str());
-    branch->MoveHead(version);
+    branch->moveHead(version);
 
     fcgi::Header responseHeader;
     request.Reply(200, responseHeader);
@@ -158,7 +158,7 @@ BranchPersist::Process(fcgi::Request& request,
     auto [isNew, branch] = GetDatabase(keyedFields)->getBranch(branchName);
     if (!branch)
         throw fcgi::Exception(404, "no such branch '%s'", branchName.c_str());
-    branch->Persist();
+    branch->persist();
 
     fcgi::Header responseHeader;
     request.Reply(200, responseHeader);
@@ -218,7 +218,7 @@ BranchDeleteColumn::Process(fcgi::Request& request,
         throw fcgi::Exception(404, "no such branch '%s'", branchName.c_str());
     
     nabu::MetaKey column(columnString, ':');
-    branch->DeleteColumn(column);
+    branch->deleteColumn(column);
 
     fcgi::Header responseHeader;
     request.Reply(200, responseHeader);
@@ -242,7 +242,7 @@ BranchTotalSize::Process(fcgi::Request& request,
         auto [isNew, branch] = GetDatabase(keyedFields)->getBranch(branchName);
         if (!branch)
             throw fcgi::Exception(404, "no such branch '%s'", branchName.c_str());
-        r = branch->TotalSize();
+        r = branch->totalSize();
     }
 
     fcgi::Header responseHeader;

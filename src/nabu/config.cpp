@@ -18,67 +18,58 @@
 #include "time_scheme.h"
 
 namespace nabu {
-
-Config::Config(const std::string& rootDirectory) : mRootDirectory(rootDirectory)
-{
+Config::Config(const std::string &rootDirectory) : mRootDirectory(rootDirectory) {
     LeakDetector::Get().Increment("Config");
 }
 
-Config::~Config()
-{
+
+Config::~Config() {
     LeakDetector::Get().Decrement("Config");
 }
 
-bool
-Config::Exists() const
-{
-    return cor::filesystem::exists(GetConfigFileName());
+
+bool Config::exists() const {
+    return cor::filesystem::exists(getConfigFileName());
 }
 
-bool
-Config::Exists(const std::string& directory)
-{
-    try
-    {
+
+bool Config::exists(const std::string &directory) {
+    try {
         Config test(directory);
-        if (!test.Exists())
-        {
+        if (!test.exists()) {
             return false;
         }
-        test.Parse();
-        test.GetFingerprint();
-        test.GetTimeScheme();
+        test.parse();
+        test.getFingerprint();
+        test.getTimeScheme();
 
         return true; // looks good
-    }
-    catch (const cor::Exception& e)
-    {
+    } catch (const cor::Exception &e) {
         return false;
     }
 }
 
+
 // locates and reads the configuration file, and sets up singletons
 // like FileNamer
-void
-Config::Parse()
-{
-    const std::string fileName = GetConfigFileName();
+void Config::parse() {
+    const std::string fileName = getConfigFileName();
     Json::Value v;
     try {
         Json::Reader r;
         std::ifstream ifs(fileName);
         if (!r.parse(ifs, mValue))
             throw cor::Exception("%s", r.getFormattedErrorMessages().c_str());
-    } catch (const std::exception& err)
-    {
+    } catch (const std::exception &err) {
         throw cor::Exception("Error reading config file '%s': %s", fileName.c_str(), err.what());
     }
 }
 
+
 const std::string tab = "    ";
-std::string
-CommentLine(const std::string& s)
-{
+
+
+std::string commentLine(const std::string &s) {
     // indent, add '#' as key, and four dashes
     //return tab + "\"#\" : \"---- " + s + "\",\n";
 
@@ -88,34 +79,30 @@ CommentLine(const std::string& s)
     return std::string();
 }
 
-std::string
-ValueLine(const std::string& key, int value)
-{
+
+std::string valueLine(const std::string &key, int value) {
     std::ostringstream oss;
     oss << value;
     return tab + "\"" + key + "\" : " + oss.str() + ",\n";
 }
 
+
 std::string
-ValueLine(const std::string& key, const std::string& value)
-{
+valueLine(const std::string &key, const std::string &value) {
     return tab + "\"" + key + "\" : \"" + value + "\",\n";
 }
 
-void
-Config::Create(const UtcTimeScheme& timeScheme, const muuid::uuid& fingerprint)
-{
-    if (!TryCreate(timeScheme, fingerprint))
-        throw cor::Exception("Refuse to overwrite config file '%s'", GetConfigFileName().c_str());
+
+void Config::create(const UtcTimeScheme &timeScheme, const muuid::uuid &fingerprint) {
+    if (!tryCreate(timeScheme, fingerprint))
+        throw cor::Exception("Refuse to overwrite config file '%s'", getConfigFileName().c_str());
 }
 
-bool
-Config::TryCreate(const UtcTimeScheme& timeScheme, const muuid::uuid& fingerprint)
-{
-    std::string configPath = GetConfigFileName();
 
-    if (cor::filesystem::exists(configPath))
-    {
+bool Config::tryCreate(const UtcTimeScheme &timeScheme, const muuid::uuid &fingerprint) {
+    std::string configPath = getConfigFileName();
+
+    if (cor::filesystem::exists(configPath)) {
         //printf("config file '%s' already exists\n", configPath.c_str());
         return false;
     }
@@ -126,40 +113,38 @@ Config::TryCreate(const UtcTimeScheme& timeScheme, const muuid::uuid& fingerprin
     // to the file directly.
 
     Json::Value ts;
-    for (size_t i = 0; i < timeScheme.Size(); i++)
-    {
+    for (size_t i = 0; i < timeScheme.Size(); i++) {
         ts.append(timeScheme.GetPeriods()[i]);
     }
 
     // make sure if anything exists at root, that it is a directory;
     // otherwise create the directory
-    if (cor::filesystem::exists(mRootDirectory) && !cor::filesystem::isDirectory(mRootDirectory))
-    {
+    if (cor::filesystem::exists(mRootDirectory) && !cor::filesystem::isDirectory(mRootDirectory)) {
         throw cor::Exception("Non-directory already exists at new root '%s'", mRootDirectory.c_str());
     }
-    cor::filesystem::makePath(mRootDirectory+"/.nabu/");
+    cor::filesystem::makePath(mRootDirectory + "/.nabu/");
 
     {
         std::ofstream ofs(configPath);
 
         ofs << "{" << std::endl;
-        ofs << CommentLine("Nabu configuration file");
+        ofs << commentLine("Nabu configuration file");
         ofs << std::endl;
-        ofs << CommentLine("Time scheme");
+        ofs << commentLine("Time scheme");
         ofs << tab + "\"TimeScheme\" : ";
         Json::FastWriter jssw;
-        std::string s =  jssw.write(ts);
+        std::string s = jssw.write(ts);
         s = cor::trim(s);
         ofs << s << "," << std::endl;
         ofs << std::endl;
 
-        ofs << CommentLine("Fingerprint");
-        ofs << ValueLine("Fingerprint", fingerprint.string());
+        ofs << commentLine("Fingerprint");
+        ofs << valueLine("Fingerprint", fingerprint.string());
         ofs << std::endl;
 
-        ofs << CommentLine("-------------------------------------------------");
-        ofs << CommentLine("     DO NOT CHANGE ANYTHING ABOVE THIS POINT");
-        ofs << CommentLine("-------------------------------------------------");
+        ofs << commentLine("-------------------------------------------------");
+        ofs << commentLine("     DO NOT CHANGE ANYTHING ABOVE THIS POINT");
+        ofs << commentLine("-------------------------------------------------");
         ofs << std::endl;
 
         ofs << tab + "\"#\" : \"EOF\"\n";
@@ -181,14 +166,12 @@ Config::TryCreate(const UtcTimeScheme& timeScheme, const muuid::uuid& fingerprin
 }
 
 
-UtcTimeScheme
-Config::GetTimeScheme() const
-{
+UtcTimeScheme Config::getTimeScheme() const {
     std::vector<unsigned int> periods;
     const std::string key = "TimeScheme";
     if (mValue[key].isNull())
         throw cor::Exception("Missing configuration key '%s'", key.c_str());
-    const Json::Value& entry = mValue[key];
+    const Json::Value &entry = mValue[key];
 
     if (!entry.isArray())
         throw cor::Exception("Expected Array type for item '%s'", key.c_str());
@@ -199,8 +182,7 @@ Config::GetTimeScheme() const
 
     periods.resize(length);
 
-    for (int i = 0; i < length; i++)
-    {
+    for (int i = 0; i < length; i++) {
         periods[i] = entry[i].asDouble();
         if (periods[i] == 0)
             throw cor::Exception("Illegal period of %d found in config\n", periods[i]);
@@ -209,27 +191,23 @@ Config::GetTimeScheme() const
     return nabu::UtcTimeScheme(periods);
 }
 
-muuid::uuid
-Config::GetFingerprint() const
-{
+
+muuid::uuid Config::getFingerprint() const {
     const std::string key = "Fingerprint";
     muuid::uuid r;
-    r.set(ReadString(key));
+    r.set(readString(key));
     return r;
 }
 
-std::string
-Config::GetConfigFileName() const
-{
+
+std::string Config::getConfigFileName() const {
     return mRootDirectory + "/.nabu/instance.cfg";
 }
 
-std::string
-Config::ReadString(const std::string &key) const
-{
-    if (mValue.isMember(key))
-    {
-        const Json::Value& v = mValue[key];
+
+std::string Config::readString(const std::string &key) const {
+    if (mValue.isMember(key)) {
+        const Json::Value &v = mValue[key];
         if (!v.isString())
             throw cor::Exception("Expected a string as value for '%s'", key.c_str());
         return v.asString();

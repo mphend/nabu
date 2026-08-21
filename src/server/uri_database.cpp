@@ -57,7 +57,7 @@ DatabaseGetTags::Process(fcgi::Request& request,
                  const fcgi::ParameterMap& parameters)
 {
     std::set<std::string> tags;
-    GetDatabase(keyedFields)->GetTags(tags);
+    GetDatabase(keyedFields)->getTags(tags);
 
     // create JSON array of tag names
     Json::Value vr;
@@ -195,7 +195,7 @@ DatabaseGetTag::Process(fcgi::Request& request,
         throw fcgi::Exception(400, "missing tag name");
     }
 
-    TagPtr tag = GetDatabase(keyedFields)->GetTag(tagName);
+    TagPtr tag = GetDatabase(keyedFields)->getTag(tagName);
 
     Json::Value v;
     if (tag)
@@ -224,7 +224,7 @@ DatabaseDeleteTag::Process(fcgi::Request& request,
         throw fcgi::Exception(400, "missing tag name");
     }
 
-    bool b = GetDatabase(keyedFields)->DeleteTag(tagName);
+    bool b = GetDatabase(keyedFields)->deleteTag(tagName);
 
     fcgi::Header responseHeader;
     request.Reply(200, responseHeader, b);
@@ -308,7 +308,7 @@ DatabaseGetBranches::Process(fcgi::Request& request,
                  const fcgi::ParameterMap& parameters)
 {
     std::set<std::string> branches;
-    GetDatabase(keyedFields)->GetBranches(branches);
+    GetDatabase(keyedFields)->getBranches(branches);
 
     // create JSON array of tag names
     Json::Value vr;
@@ -344,7 +344,7 @@ DatabaseCreateBranch::Process(fcgi::Request& request,
         throw fcgi::Exception(400, "illegal branch name, '%s': %s", branchName.c_str(), problem.c_str());
     }
 
-    GetDatabase(keyedFields)->CreateBranch(branchName, originBranchName);
+    GetDatabase(keyedFields)->createBranch(branchName, originBranchName);
 
     fcgi::Header responseHeader;
     request.Reply(200, responseHeader);
@@ -372,7 +372,7 @@ DatabaseCreateBranchFromTag::Process(fcgi::Request& request,
 
     std::string originTagName = parameters.GetString("sourceTag");
 
-    GetDatabase(keyedFields)->CreateBranchFromTag(branchName, originTagName);
+    GetDatabase(keyedFields)->createBranchFromTag(branchName, originTagName);
 
     fcgi::Header responseHeader;
     request.Reply(200, responseHeader);
@@ -392,7 +392,7 @@ DatabaseDeleteBranch::Process(fcgi::Request& request,
         throw fcgi::Exception(400, "missing branch name");
     }
 
-    bool b = GetDatabase(keyedFields)->DeleteBranch(branchName);
+    bool b = GetDatabase(keyedFields)->deleteBranch(branchName);
 
     fcgi::Header responseHeader;
     request.Reply(200, responseHeader, b);
@@ -438,7 +438,7 @@ DatabaseVersionInUse::Process(fcgi::Request& request,
     Json::Value v = parameters.GetJson("tableAddress");
     ta.FromJson(v);
 
-    bool inUse = GetDatabase(keyedFields)->VersionInUse(ta);
+    bool inUse = GetDatabase(keyedFields)->versionInUse(ta);
 
     Json::Value vr = inUse;
     fcgi::Header responseHeader;
@@ -462,7 +462,7 @@ DatabaseGetUnusedVersions::Process(fcgi::Request& request,
     nabu::MetaDataMap diff(new nabu::MetaDataMapImp);
 
     diff->FromJson(jv);
-    GetDatabase(keyedFields)->GetUnusedVersions(ta, diff);
+    GetDatabase(keyedFields)->getUnusedVersions(ta, diff);
 
     // reply is the versions trimmed
     jv = Json::Value(); // clear
@@ -500,7 +500,7 @@ DatabaseWriteFile::Process(fcgi::Request& request,
         printf("DatabaseWriteFile() -- size = %ld but %ld bytes read from payload\n", size, n);
     }
 
-    GetDatabase(keyedFields)->WriteFile(data, ta, fileType);
+    GetDatabase(keyedFields)->writeFile(data, ta, fileType);
 
     fcgi::Header responseHeader;
     request.Reply(200, responseHeader);
@@ -525,7 +525,7 @@ DatabaseReadFile::Process(fcgi::Request& request,
     FileType fileType = StringToFileType(parameters.GetString("type"));
 
     std::vector<unsigned char> data;
-    GetDatabase(keyedFields)->ReadFile(data, ta, fileType);
+    GetDatabase(keyedFields)->readFile(data, ta, fileType);
 
     fcgi::Header responseHeader;
     request.Reply(200, responseHeader, data);
@@ -553,7 +553,7 @@ DatabaseGetPeriods::Process(fcgi::Request& request,
                  const fcgi::KeyedFieldMap& keyedFields,
                  const fcgi::ParameterMap& parameters)
 {
-    std::vector<unsigned int> tp = GetDatabase(keyedFields)->GetPeriods();
+    std::vector<unsigned int> tp = GetDatabase(keyedFields)->getPeriods();
     Json::Value v;
     for (int i = 0; i < tp.size(); i++)
         v[i] = tp[i];
@@ -568,7 +568,7 @@ DatabaseGetFingerprint::Process(fcgi::Request& request,
                  const fcgi::KeyedFieldMap& keyedFields,
                  const fcgi::ParameterMap& parameters)
 {
-    Json::Value v = GetDatabase(keyedFields)->GetFingerprint().string();
+    Json::Value v = GetDatabase(keyedFields)->getFingerprint().string();
 
     fcgi::Header responseHeader;
     request.Reply(200, responseHeader, v);
@@ -591,7 +591,7 @@ DatabaseCreateAccess::Process(fcgi::Request& request,
     cor::TimeRange tr = parameters.GetTimeRange("timerange");
     AccessType accessType = StringToAccessType(parameters.GetString("type"));
 
-    AccessPtr newAccess = GetDatabase(keyedFields)->CreateAccess(branchName, tr, accessType);
+    AccessPtr newAccess = GetDatabase(keyedFields)->createAccess(branchName, tr, accessType);
     if (!newAccess)
         throw fcgi::Exception(404, "no such branch or tag");
 
@@ -620,7 +620,7 @@ DatabaseCreateTagAccess::Process(fcgi::Request& request,
 
     cor::TimeRange tr = parameters.GetTimeRange("limits");
 
-    AccessPtr newAccess = GetDatabase(keyedFields)->CreateTagAccess(tagName, tr);
+    AccessPtr newAccess = GetDatabase(keyedFields)->createTagAccess(tagName, tr);
     if (!newAccess)
         throw fcgi::Exception(404, "no such tag '%s'", tagName.c_str());
 
@@ -639,7 +639,7 @@ DatabaseWaitForGarbageEmpty::Process(fcgi::Request& request,
                  const fcgi::KeyedFieldMap& keyedFields,
                  const fcgi::ParameterMap& parameters)
 {
-    GetDatabase(keyedFields)->WaitForGarbageEmpty();
+    GetDatabase(keyedFields)->waitForGarbageEmpty();
 
     fcgi::Header responseHeader;
     request.Reply(200, responseHeader);

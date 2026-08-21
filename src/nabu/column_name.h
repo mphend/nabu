@@ -42,36 +42,36 @@ public:
     virtual ~ColumnName();
 
 
-    size_t Size() const;
-    bool Empty() const;
-    const std::string& Front() const;
-    const std::string& Back() const;
-    void PopFront();
-    void PopBack();
+    size_t size() const;
+    bool empty() const;
+    const std::string& front() const;
+    const std::string& back() const;
+    void popFront();
+    void popBack();
 
     // Set "wildcard" property used for less_than comparisons of Address
     // type objects, and nothing else.
     // See implementation for details; this is used to get ranges of
     // addresses from a map with ColumnName as its key value
-    void SetWildcard(bool b);
-    bool GetWildcard() const { return mWildcard; }
+    void setWildcard(bool b);
+    bool getWildcard() const { return mWildcard; }
 
     // returns if the given component is found in an Address metakey
-    bool Find(const std::string& component) const;
+    bool find(const std::string& component) const;
 
     // XXX BigTime should be 'BigNumber' someday
-    BigTime Hash() const;
+    BigTime hash() const;
 
-    std::string& At(size_t index);
-    std::string At(size_t index) const;
-    std::string operator[](size_t i) const { return At(i); }
-    std::string& operator[](size_t i) { return At(i); }
-    void Replace(size_t at, const ColumnName& other);
-    std::string GetLiteral(const char delimeter = '/') const;
+    std::string& at(size_t index);
+    std::string at(size_t index) const;
+    std::string operator[](size_t i) const { return at(i); }
+    std::string& operator[](size_t i) { return at(i); }
+    void replace(size_t at, const ColumnName& other);
+    std::string getLiteral(const char delimeter = '/') const;
 
-    void Parse(std::istream& is);
-    void Parse(const std::string& s, char delimiter);
-    void Parse(const std::vector<std::string>& path);
+    void parse(std::istream& is);
+    void parse(const std::string& s, char delimiter);
+    void parse(const std::vector<std::string>& path);
 
     // mPath comparisons
     bool gt(const ColumnName& other) const;
@@ -81,12 +81,12 @@ public:
     bool eq(const ColumnName& other) const;
     bool ne(const ColumnName& other) const;
 
-    void Append(const ColumnName& other);
-    void operator+=(const ColumnName& mk) { Append(mk); }
+    void append(const ColumnName& other);
+    void operator+=(const ColumnName& mk) { append(mk); }
 
     // returns portion of path down to given layer, which must be less
     // than Size(); an exception is thrown if this is not an Address
-    ColumnName PathDownTo(size_t layer) const;
+    ColumnName pathDownTo(size_t layer) const;
 
 private:
     std::vector<std::string> mPath;

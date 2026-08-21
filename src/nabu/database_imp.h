@@ -31,18 +31,18 @@ public:
     virtual ~DatabaseImp();
 
     // ---- Database implementation
-    const std::string& GetInstanceName() const
+    const std::string& getInstanceName() const
     {
         throw cor::Exception("Database::GetInstanceName() -- called on concrete database object");
     }
 
-    std::string GetDescriptiveLiteral() const
+    std::string getDescriptiveLiteral() const
     {
         return mUrl.getLiteral();
     }
 
     // ---- Tags
-    void GetTags(std::set<std::string>& tags);
+    void getTags(std::set<std::string>& tags);
     std::pair<bool, TagPtr> createTagAtVersion(const std::string& tagName,
         const Version& version,
         bool internal,
@@ -58,133 +58,133 @@ public:
     // delete the tag of the given name; returns whether tag was found.
     // This puts the root of the tag in the garbage, which will result
     // in all files unique to the tag being deleted.
-    bool DeleteTag(const std::string& tagName);
-    bool DeleteTag(TagPtr tag) { return DeleteTag(tag->GetLiteral()); }
+    bool deleteTag(const std::string& tagName);
+    bool deleteTag(TagPtr tag) { return deleteTag(tag->GetLiteral()); }
     // remove all labels (recursively) found in this that are not in source
     CopyStats trimLabels(Database& source);
     CopyStats trimTags(const std::set<std::string>& tagSet);
-    TagImpPtr GetTagImp(TagPtr tag);
-    TagImpPtr GetTagImp(const std::string& tagName);
+    TagImpPtr getTagImp(TagPtr tag);
+    TagImpPtr getTagImp(const std::string& tagName);
 
     // ---- Branches
     std::pair<bool, BranchPtr> getBranch(const std::string& branchName, BranchFlag flag = eExists);
-    BranchPtr GetMain();
-    void GetBranches(std::set<std::string>& branches);
-    BranchPtr CreateBranch(const std::string& newBranchName,
+    BranchPtr getMain();
+    void getBranches(std::set<std::string>& branches);
+    BranchPtr createBranch(const std::string& newBranchName,
         const std::string& originBranch = MetaKey::MainBranch());
-    BranchPtr CreateBranchAtVersion(const std::string& newBranchName,
+    BranchPtr createBranchAtVersion(const std::string& newBranchName,
         const Version& version);
-    BranchPtr CreateBranchFromTag(const std::string& newBranchName,
+    BranchPtr createBranchFromTag(const std::string& newBranchName,
         const std::string& tagName);
-    bool DeleteBranch(const std::string& branchName);
+    bool deleteBranch(const std::string& branchName);
     CopyStats trimBranches(const std::set<std::string> &branchSet);
 
     // ---- Synchronization
-    static CopyStats SyncBranch(const std::string& branchName,
+    static CopyStats syncBranch(const std::string& branchName,
         Database* source,
         Database* destination,
         SyncDirection direction);
-    static CopyStats SyncTag(TagImpPtr tag,
+    static CopyStats syncTag(TagImpPtr tag,
         Database* source,
         Database* destination,
         SyncDirection direction);
 
-    BranchImpPtr GetBranchImp(const std::string& branchName);
+    BranchImpPtr getBranchImp(const std::string& branchName);
 
     // create a brand-new database
     // throws if one already exists
-    void CreateNew(const nabu::UtcTimeScheme& timeScheme);
+    void createNew(const nabu::UtcTimeScheme& timeScheme);
     // tries to create a brand-new database
     // if fingerprint is zero, a random fingerprint will be assigned
     // returns false an database already exists
-    bool TryCreateNew(const nabu::UtcTimeScheme& timeScheme, muuid::uuid fingerprint = muuid::uuid());
+    bool tryCreateNew(const nabu::UtcTimeScheme& timeScheme, muuid::uuid fingerprint = muuid::uuid());
 
     // make a brand-new database compatible with remote; transfers no branches
     void clone(const DatabasePtr remote);
 
     // initialize the database; must be called before operations can begin
-    void Initialize();
+    void initialize();
 
     // set the metadate cache limit, in number of entries
-    void SetCacheLimit(int entries);
+    void setCacheLimit(int entries);
 
     // returns whether there is a database at root
-    bool Exists();
+    bool exists();
 
     // Create an access of the given type on the branch
-    virtual AccessPtr CreateAccess(const std::string& branchName,
+    virtual AccessPtr createAccess(const std::string& branchName,
                                    const cor::TimeRange& timeRange,
                                    AccessType type);
 
     // creates an access by use of the database internals
-    AccessPtr CreateInternalAccess(const std::string& branchName);
+    AccessPtr createInternalAccess(const std::string& branchName);
 
     // Create read access of a tag
-    virtual AccessPtr CreateTagAccess(const std::string& tagName,
+    virtual AccessPtr createTagAccess(const std::string& tagName,
                                const cor::TimeRange& timeRange);
 
     // returns whether the given node (data or metadata) is in use by any
     // branch or tag
-    bool VersionInUse(const TableAddress& nodeAddress);
+    bool versionInUse(const TableAddress& nodeAddress);
 
-    void GetUnusedVersions(const TableAddress& ta, MetaDataMap diffs);
+    void getUnusedVersions(const TableAddress& ta, MetaDataMap diffs);
 
-    virtual void WriteFile(const std::vector<unsigned char>& data,
+    virtual void writeFile(const std::vector<unsigned char>& data,
                            const TableAddress& tableAddress,
                            FileType fileType);
-    virtual void ReadFile(std::vector<unsigned char>& data,
+    virtual void readFile(std::vector<unsigned char>& data,
                           const TableAddress& tableAddress,
                           FileType fileType) const;
 
-    virtual bool GetMetadata(MetaDataMap metaDataMap, const TableAddress& ta) const;
-    virtual void PersistMetadata(MetaDataMap metaDataMap, const TableAddress& ta) const;
+    virtual bool getMetadata(MetaDataMap metaDataMap, const TableAddress& ta) const;
+    virtual void persistMetadata(MetaDataMap metaDataMap, const TableAddress& ta) const;
 
-    void WaitForGarbageEmpty();
+    void waitForGarbageEmpty();
 
     // NOTE: only one asynchronous action can be performed at a time
 
     // Start asynchronous cleaning of orphans
-    void CleanOrphans();
+    void cleanOrphans();
     // Clean orphans synchronously, printing progress to stream
-    AsyncStatus CleanOrphans(std::ostream& os);
+    AsyncStatus cleanOrphans(std::ostream& os);
 
     // Start asynchronous count of references to files that do not exist
-    void CountMissing();
+    void countMissing();
     // Count missing files synchronously, printing progress to stream
-    AsyncStatus CountMissing(std::ostream& os);
+    AsyncStatus countMissing(std::ostream& os);
     // **** private, but public due to implementation details; do not use this.
-    void DoCountMissing();
+    void doCountMissing();
 
     // Start asynchronous update of file names to current version
-    void UpdateFiles();
+    void updateFiles();
 
     // returns percentage of total asynchrounous activity and updates stats
-    double PercentDoneAsynchronous(AsyncStatus& stats);
+    double percentDoneAsynchronous(AsyncStatus& stats);
 
-    TimePath GetPath(const cor::Time& in);
-    cor::TimeRange GetTime(const TimePath& in);
+    TimePath getPath(const cor::Time& in);
+    cor::TimeRange getTime(const TimePath& in);
     // get all paths contained in the time range
-    void GetPaths(std::vector<TimePath>& paths, const cor::TimeRange& timeRange) const
+    void getPaths(std::vector<TimePath>& paths, const cor::TimeRange& timeRange) const
     {
         return mTimeScheme.GetPaths(paths, timeRange);
     }
 
-    const UtcTimeScheme& GetTimeScheme() const { return mTimeScheme; }
+    const UtcTimeScheme& getTimeScheme() const { return mTimeScheme; }
 
     // send all data in journals to indexed storage; will block
     // until access is available to perform this action based on
     // data contents of all journals. This is not threadsafe, and
     // should only be called by the JournalThread.
-    void FlushJournals();
+    void flushJournals();
 
-    Garbage& GetGarbage() { return mGarbageCollector; }
-    const Garbage& GetGarbage() const { return mGarbageCollector; }
+    Garbage& getGarbage() { return mGarbageCollector; }
+    const Garbage& getGarbage() const { return mGarbageCollector; }
 
     // delete a root of the given version (probably a tag) though top-down
     // iteration; returns number of files deleted
-    size_t DeleteRoot(const TableAddress& root);
+    size_t deleteRoot(const TableAddress& root);
 
-    const FileNamer& GetFileNamer() const { return mFileNamer; }
+    const FileNamer& getFileNamer() const { return mFileNamer; }
 
     // make branch or tag on this look like remote; returns number of files transferred
     CopyStats pull(const DatabasePtr remote, const std::string& label);
@@ -198,27 +198,27 @@ public:
     // make remote look like this, optionally including trimming of tags and branches
     CopyStats pushAll(const DatabasePtr remote, bool trim = true);
 
-    std::vector<unsigned int> GetPeriods() const
+    std::vector<unsigned int> getPeriods() const
     {
-        return GetTimeScheme().GetPeriods();
+        return getTimeScheme().GetPeriods();
     }
-    muuid::uuid GetFingerprint() const { return mFingerprint; }
+    muuid::uuid getFingerprint() const { return mFingerprint; }
 
-    TagPtr GetTag(const std::string& tagName);
+    TagPtr getTag(const std::string& tagName);
 
     // fetch the named tag; if tag does not exit, table will be false
-    MetaDataTable GetTagMetaData(const std::string& tagName);
+    MetaDataTable getTagMetaData(const std::string& tagName);
 
-    size_t TotalNodeCount();
+    size_t totalNodeCount();
 
-    DatabaseImp& GetImp() { return *this; }
-    const DatabaseImp& GetImp() const { return *this; }
+    DatabaseImp& getImp() { return *this; }
+    const DatabaseImp& getImp() const { return *this; }
 
-    void AddTag(TagImpPtr newTag);
-    void RemoveTagInternal(TagImp* erasedTag);
+    void addTag(TagImpPtr newTag);
+    void removeTagInternal(TagImp* erasedTag);
 
-    void AddBranch(BranchImpPtr newBranch);
-    void RemoveBranchInternal(BranchImp* erasedBranch);
+    void addBranch(BranchImpPtr newBranch);
+    void removeBranchInternal(BranchImp* erasedBranch);
 
 protected:
     muuid::uuid mFingerprint;
@@ -247,19 +247,19 @@ protected:
     typedef std::set<BranchImp*> BranchImpSet;
     BranchImpSet mBranchImpInternalTable;
 
-    BranchImpPtr GetMainBranch();
+    BranchImpPtr getMainBranch();
 
     // find the initial version of all branches,
     // and flush the journals for each branch
-    void InitializeBranches();
+    void initializeBranches();
 
     // find the initial version of all tags
-    void InitializeTags();
+    void initializeTags();
 
     // returns if database is initialized
-    bool IsInitialized() const;
+    bool isInitialized() const;
     // throws an exception if the database is not initialized
-    void VerifyInitialized() const;
+    void verifyInitialized() const;
 
     // used by file-based recursion routines to track progress
     AsyncStatus mAsyncData;

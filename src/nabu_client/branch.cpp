@@ -12,15 +12,12 @@
 #include <json/value.h>
 
 #include <mcor/binary.h>
-#include <mcor/strutil.h>
 
 #include <nabu/branch_imp.h>
 #include <nabu/database.h>
 
-
 #include "branch.h"
 #include "iop.h"
-#include "tag.h"
 
 #define DEBUG 0
 #define DEBUG_LOCAL(fmt, ...) \
@@ -28,19 +25,17 @@
 
 namespace nabu {
 namespace client {
-Branch::Branch(nabu::Database& database,
-       const std::string& branchName) :
-       nabu::Branch(database, branchName)
-{
+Branch::Branch(nabu::Database &database,
+               const std::string &branchName) : nabu::Branch(database, branchName) {
 }
 
-Branch::~Branch()
-{
+
+Branch::~Branch() {
 }
+
 
 cor::TimeRange
-Branch::Extents(const MetaKey& column, ExtentsType extentsType)
-{
+Branch::extents(const MetaKey &column, ExtentsType extentsType) {
     DEBUG_LOCAL("Branch(client)::Extents%s\n", "");
     try {
         http::ParameterMap p;
@@ -48,23 +43,21 @@ Branch::Extents(const MetaKey& column, ExtentsType extentsType)
             p.SetString("type", "write");
         http::Request rq;
 
-        http::RequestPtr response = rq.Get(mDatabase.GetUrl() +
-                "/database/" + mDatabase.GetInstanceName() +
-                "/branch/" + GetLiteral() +
-                "/extents/" + column.GetLiteral(':'), p);
+        http::RequestPtr response = rq.Get(mDatabase.getUrl() +
+                                           "/database/" + mDatabase.getInstanceName() +
+                                           "/branch/" + getLiteral() +
+                                           "/extents/" + column.GetLiteral(':'), p);
         response->AssertNonErrorCode();
 
         return Json::timeRangeFromJson(response->GetJson());
-    }
-    catch (const std::exception& err)
-    {
+    } catch (const std::exception &err) {
         throw cor::Exception("Branch::Extents() -- %s", err.what());
     }
 }
 
+
 size_t
-Branch::Append(const MetaKey& column, const RecordVector& data)
-{
+Branch::append(const MetaKey &column, const RecordVector &data) {
     DEBUG_LOCAL("Branch(client)::Append %s\n", column.GetLiteral().c_str());
     try {
         http::Request rq;
@@ -75,55 +68,51 @@ Branch::Append(const MetaKey& column, const RecordVector& data)
         // 20 bytes for record header, per record
         // data itself
         body->resize(4 + (20 * data.size()) + data.TotalSize());
-        unsigned char* d = body->data();
+        unsigned char *d = body->data();
 
         cor::pack32(&d, data.size());
-        for (size_t i = 0; i < data.size(); i++)
-        {
+        for (size_t i = 0; i < data.size(); i++) {
             cor::pack64(&d, data[i].GetTime().secondPortion());
             cor::pack64(&d, data[i].GetTime().attoSecondPortion());
             cor::pack32(&d, data[i].mData->size());
-            std::vector<unsigned char>& v = *(data[i].mData);
+            std::vector<unsigned char> &v = *(data[i].mData);
             for (size_t j = 0; j < v.size(); j++, d++)
                 *d = v[j];
         }
 
         http::ParameterMap p;
         rq.SetBinary(body);
-        http::RequestPtr response = rq.Post(mDatabase.GetUrl() +
-                                              "/database/" + mDatabase.GetInstanceName() +
-                                              "/branch/" + GetLiteral() +
-                                              "/append/" + column.GetLiteral(':'), p);
+        http::RequestPtr response = rq.Post(mDatabase.getUrl() +
+                                            "/database/" + mDatabase.getInstanceName() +
+                                            "/branch/" + getLiteral() +
+                                            "/append/" + column.GetLiteral(':'), p);
         response->AssertNonErrorCode();
 
         return response->GetJson().asUInt();
-    }
-    catch (const std::exception& err)
-    {
+    } catch (const std::exception &err) {
         throw cor::Exception("Branch::Append() -- %s", err.what());
     }
 }
 
+
 void
-Branch::MoveHead(const Version& newHeadVersion)
-{
+Branch::moveHead(const Version &newHeadVersion) {
     DEBUG_LOCAL("Branch(client)::MoveHead%s\n", "");
     try {
         http::ParameterMap p;
         http::Request rq;
         p.SetString("version", newHeadVersion.GetLiteral());
 
-        http::RequestPtr response = rq.Post(mDatabase.GetUrl() +
-                                           "/database/" + mDatabase.GetInstanceName() +
-                                           "/branch/" + GetLiteral() +
-                                           "/move_head", p);
+        http::RequestPtr response = rq.Post(mDatabase.getUrl() +
+                                            "/database/" + mDatabase.getInstanceName() +
+                                            "/branch/" + getLiteral() +
+                                            "/move_head", p);
         response->AssertNonErrorCode();
-    }
-    catch (const std::exception& err)
-    {
+    } catch (const std::exception &err) {
         throw cor::Exception("Branch::MoveHead() -- %s", err.what());
     }
 }
+
 
 void Branch::setColumns(const ColumnTable &columns) {
     DEBUG_LOCAL("Branch(client)::setColumns%s\n", "");
@@ -135,37 +124,34 @@ void Branch::setColumns(const ColumnTable &columns) {
         columns.toJson(columnTableV);
         rq.SetJson(columnTableV);
 
-        http::RequestPtr response = rq.Post(mDatabase.GetUrl() +
-                                           "/database/" + mDatabase.GetInstanceName() +
-                                           "/branch/" + GetLiteral() +
-                                           "/columns", p);
+        http::RequestPtr response = rq.Post(mDatabase.getUrl() +
+                                            "/database/" + mDatabase.getInstanceName() +
+                                            "/branch/" + getLiteral() +
+                                            "/columns", p);
         response->AssertNonErrorCode();
-    }
-    catch (const std::exception& err)
-    {
+    } catch (const std::exception &err) {
         throw cor::Exception("Branch::MoveHead() -- %s", err.what());
     }
 }
 
+
 void
-Branch::Persist()
-{
+Branch::persist() {
     DEBUG_LOCAL("Branch(client)::Persist%s\n", "");
     try {
         http::ParameterMap p;
         http::Request rq;
 
-        http::RequestPtr response = rq.Post(mDatabase.GetUrl() +
-                                           "/database/" + mDatabase.GetInstanceName() +
-                                           "/branch/" + GetLiteral() +
-                                           "/persist", p);
+        http::RequestPtr response = rq.Post(mDatabase.getUrl() +
+                                            "/database/" + mDatabase.getInstanceName() +
+                                            "/branch/" + getLiteral() +
+                                            "/persist", p);
         response->AssertNonErrorCode();
-    }
-    catch (const std::exception& err)
-    {
+    } catch (const std::exception &err) {
         throw cor::Exception("Branch::Persist() -- %s", err.what());
     }
 }
+
 
 void Branch::getColumns(std::set<MetaKey> &columns) const {
     DEBUG_LOCAL("Branch(client)::getColumns%s\n", "");
@@ -173,10 +159,10 @@ void Branch::getColumns(std::set<MetaKey> &columns) const {
         http::Request rq;
 
         http::ParameterMap p;
-        http::RequestPtr response = rq.Get(mDatabase.GetUrl() +
-                                              "/database/" + mDatabase.GetInstanceName() +
-                                              "/branch/" + GetLiteral() +
-                                              "/columns", p);
+        http::RequestPtr response = rq.Get(mDatabase.getUrl() +
+                                           "/database/" + mDatabase.getInstanceName() +
+                                           "/branch/" + getLiteral() +
+                                           "/columns", p);
         response->AssertNonErrorCode();
 
         columns.clear();
@@ -184,56 +170,47 @@ void Branch::getColumns(std::set<MetaKey> &columns) const {
         for (auto it = columnSetV->begin(); it != columnSetV->end(); it++) {
             columns.insert(it.key().asString());
         }
-
-    }
-    catch (const std::exception& err)
-    {
+    } catch (const std::exception &err) {
         throw cor::Exception("Branch::getColumns() -- %s", err.what());
     }
 }
 
+
 void
-Branch::DeleteColumn(const MetaKey& column)
-{
+Branch::deleteColumn(const MetaKey &column) {
     DEBUG_LOCAL("Branch(client)::DeleteColumn %s\n", column.GetLiteral().c_str());
     try {
         http::Request rq;
 
         http::ParameterMap p;
-        http::RequestPtr response = rq.Delete(mDatabase.GetUrl() +
-                                              "/database/" + mDatabase.GetInstanceName() +
-                                              "/branch/" + GetLiteral() +
+        http::RequestPtr response = rq.Delete(mDatabase.getUrl() +
+                                              "/database/" + mDatabase.getInstanceName() +
+                                              "/branch/" + getLiteral() +
                                               "/column/" + column.GetLiteral(':'), p);
         response->AssertNonErrorCode();
-    }
-    catch (const std::exception& err)
-    {
+    } catch (const std::exception &err) {
         throw cor::Exception("Branch::DeleteColumn() -- %s", err.what());
     }
 }
 
+
 size_t
-Branch::TotalSize()
-{
+Branch::totalSize() {
     DEBUG_LOCAL("Branch(client)::TotalSize%s\n", "");
     try {
         http::Request rq;
 
         http::ParameterMap p;
-        http::RequestPtr response = rq.Get(mDatabase.GetUrl() +
-                                           "/database/" + mDatabase.GetInstanceName() +
-                                           "/branch/" + GetLiteral() +
+        http::RequestPtr response = rq.Get(mDatabase.getUrl() +
+                                           "/database/" + mDatabase.getInstanceName() +
+                                           "/branch/" + getLiteral() +
                                            "/size", p);
         response->AssertNonErrorCode();
 
         return response->GetJson().asUInt();
-    }
-    catch (const std::exception& err)
-    {
+    } catch (const std::exception &err) {
         throw cor::Exception("Branch::TotalSize() -- %s", err.what());
     }
 }
-
-
 } // end namespace
 }

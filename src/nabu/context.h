@@ -18,9 +18,9 @@ public:
 };
 
 // everything
-void DumpContext();
+void dumpContext();
 
 // just this thread
-void DumpThisContext();
+void dumpThisContext();
 
 } // end namespace

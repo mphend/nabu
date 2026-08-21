@@ -47,22 +47,22 @@ class AccessImp : public Access {
 public:
     virtual ~AccessImp();
 
-    bool IsRead() const { return mType == eRead; }
-    bool IsWrite() const { return mType == eWrite; }
-    bool Valid() const { return mType != eInvalid; }
+    bool isRead() const { return mType == eRead; }
+    bool isWrite() const { return mType == eWrite; }
+    bool valid() const { return mType != eInvalid; }
 
-    muuid::uuid GetHandle() const { return mHandle; }
-    const cor::TimeRange& GetTimeRange() const { return mTimeRange; }
+    muuid::uuid getHandle() const { return mHandle; }
+    const cor::TimeRange& getTimeRange() const { return mTimeRange; }
 
-    void AddOperation(IOOperationImp* iop);
-    void RemoveOperation(IOOperationImp* iop);
+    void addOperation(IOOperationImp* iop);
+    void removeOperation(IOOperationImp* iop);
 
     std::string print() const;
 
-    std::shared_ptr<BranchImp> GetBranchImp() { return mBranchImp; }
-    std::shared_ptr<TagImp> GetTagImp() { return mTagImp; }
+    std::shared_ptr<BranchImp> getBranchImp() { return mBranchImp; }
+    std::shared_ptr<TagImp> getTagImp() { return mTagImp; }
 
-    const WrittenColumnsMap& GetWrittenColumns(cor::TimeRange& extents) const;
+    const WrittenColumnsMap& getWrittenColumns(cor::TimeRange& extents) const;
 
     // ---- Access methods
     std::shared_ptr<IOOperation> createIOOperation(const cor::TimeRange& timeRange,
@@ -81,10 +81,10 @@ public:
     void disableGarbageCollection();
     void enableGarbageCollection();
 
-    MetaDataTable GetHead() const;
+    MetaDataTable getHead() const;
 
-    bool HasColumn(const MetaKey& column) const;
-    DatabaseImp& GetDatabase() const;
+    bool hasColumn(const MetaKey& column) const;
+    DatabaseImp& getDatabase() const;
 
     virtual AccessImp& getImp() { return *this;}
     virtual const AccessImp& getImp() const {return *this;}

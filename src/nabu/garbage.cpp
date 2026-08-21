@@ -218,7 +218,7 @@ Garbage::Delete(size_t maxDelete)
             if (fsi->mType == FileType::eRoot)
             {
                 Trace::Printf("Deleting root (%s)\n", fsi->mTableAddress.GetLiteral().c_str());
-                size_t n = mDataBase.DeleteRoot(fsi->mTableAddress);
+                size_t n = mDataBase.deleteRoot(fsi->mTableAddress);
                 Trace::Printf("Deleted %ld files from root '%s'\n", n, fsi->mTableAddress.GetLiteral().c_str());
                 count += n;
             }
@@ -246,13 +246,13 @@ Garbage::DeleteFile(const Entry &entry)
 {
     // delete this file
     Trace::Printf("Checking %s (%s)\n", entry.mTableAddress.GetLiteral().c_str(), FileNamer::Extension(entry.mType).c_str());
-    bool inUse = mDataBase.VersionInUse(entry.mTableAddress);
+    bool inUse = mDataBase.versionInUse(entry.mTableAddress);
 
     Trace::Printf("%s is %s\n", entry.mTableAddress.GetLiteral().c_str(), inUse ? "in use" : "not in use");
     bool r = false;
     if (!inUse)
     {
-        std::string s = mDataBase.GetFileNamer().NameOf(entry.mTableAddress, entry.mType);
+        std::string s = mDataBase.getFileNamer().NameOf(entry.mTableAddress, entry.mType);
         Trace::Printf("Garbage : deleting file '%s'\n", s.c_str());
         if (cor::filesystem::remove(s))
         {

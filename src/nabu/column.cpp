@@ -15,29 +15,33 @@
 do { if (DEBUG) fprintf(stderr, fmt, __VA_ARGS__); } while (0)
 
 namespace nabu {
-Column::Column(const ColumnId& id, BranchImp* branch) : mId(id), mBranchImp(branch)
-{}
+Column::Column(const ColumnId &id, BranchImp *branch) : mId(id), mBranchImp(branch) {
+}
 
-Column::~Column()
-{
+
+Column::~Column() {
     DEBUG_LOCAL("Column::~Column() %s\n", mId.string().c_str());
     if (mDelete && (mBranchImp != nullptr)) {
         mBranchImp->deleteColumnImp(*this);
     }
 }
 
+
 void Column::deleteOnDestruction() {
     DEBUG_LOCAL("Column::deleteOnDestruction() %s\n", mId.string().c_str());
     mDelete = true;
 }
 
-ColumnTable::ColumnTable(BranchImp* branch) : mBranchImp(branch)
-{}
 
-ColumnTable::~ColumnTable()
-{}
+ColumnTable::ColumnTable(BranchImp *branch) : mBranchImp(branch) {
+}
 
-void ColumnTable::load(const std::string& fileGlob) {
+
+ColumnTable::~ColumnTable() {
+}
+
+
+void ColumnTable::load(const std::string &fileGlob) {
     DEBUG_LOCAL("ColumnTable::load() %s\n", fileGlob.c_str());
     // DEFENSIVE
     if (!empty()) {
@@ -64,7 +68,8 @@ void ColumnTable::load(const std::string& fileGlob) {
     }
 }
 
-void ColumnTable::persist(const std::string& fileGlob) {
+
+void ColumnTable::persist(const std::string &fileGlob) {
     DEBUG_LOCAL("ColumnTable::persist() %s\n", fileGlob.c_str());
     if (empty()) {
         return;
@@ -76,6 +81,7 @@ void ColumnTable::persist(const std::string& fileGlob) {
     }
     file.save();
 }
+
 
 void ColumnTable::fromJson(const Json::Value &root) {
     DEBUG_LOCAL("ColumnTable::fromJson()%s\n", "");
@@ -91,6 +97,7 @@ void ColumnTable::fromJson(const Json::Value &root) {
     }
 }
 
+
 void ColumnTable::toJson(Json::Value &root) const {
     DEBUG_LOCAL("ColumnTable::fromJson()%s\n", "");
 
@@ -101,6 +108,7 @@ void ColumnTable::toJson(Json::Value &root) const {
     root = r;
 }
 
+
 std::string ColumnTable::print() const {
     std::string r;
     for (auto it = begin(); it != end(); ++it) {
@@ -108,5 +116,4 @@ std::string ColumnTable::print() const {
     }
     return r;
 }
-
 }

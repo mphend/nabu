@@ -44,7 +44,7 @@ public:
     // return a glob finding column alias files for this branch
     std::string columnAliasGlob() const;
 
-    MetaDataTable GetHead();
+    MetaDataTable getHead();
 
     AccessTable& GetAccessTable() { return mAccessTable; }
 
@@ -54,14 +54,14 @@ public:
     // mark the tag to be deleted (potentially deleting data) on destruction
     void Delete();
     void getColumns(ColumnTable& columns) override;
-    void Persist();
+    void persist();
 
-    virtual TagImp& GetImp()
+    virtual TagImp& getImp()
     {
         return *this;
     }
 
-    virtual const TagImp& GetImp() const
+    virtual const TagImp& getImp() const
     {
         return *this;
     }

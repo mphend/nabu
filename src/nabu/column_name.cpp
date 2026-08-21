@@ -17,119 +17,100 @@
 
 #include "column_name.h"
 
-
-
 namespace nabu {
-
-ColumnName::ColumnName() : mWildcard(false)
-{}
-
-
-ColumnName::ColumnName(const std::string& string, char delimiter) :
-    mWildcard(false)
-{
-    Parse(string, delimiter);
+ColumnName::ColumnName() : mWildcard(false) {
 }
 
-ColumnName::ColumnName(const char* str, char delimiter) :
-    mWildcard(false)
-{
-    Parse(str, delimiter);
+
+ColumnName::ColumnName(const std::string &string, char delimiter) : mWildcard(false) {
+    parse(string, delimiter);
 }
 
-ColumnName::ColumnName(const std::vector<std::string>& pathIn) :
-    mWildcard(false)
-{
-    Parse(pathIn);
+
+ColumnName::ColumnName(const char *str, char delimiter) : mWildcard(false) {
+    parse(str, delimiter);
 }
 
-ColumnName::ColumnName(const ColumnName& other)
-{
+
+ColumnName::ColumnName(const std::vector<std::string> &pathIn) : mWildcard(false) {
+    parse(pathIn);
+}
+
+
+ColumnName::ColumnName(const ColumnName &other) {
     mPath = other.mPath;
     mWildcard = other.mWildcard;
 }
 
-void
-ColumnName::operator=(const ColumnName& other)
-{
+
+void ColumnName::operator=(const ColumnName &other) {
     mPath = other.mPath;
     mWildcard = other.mWildcard;
 }
 
-ColumnName::~ColumnName()
-{
+
+ColumnName::~ColumnName() {
 }
 
 
-size_t
-ColumnName::Size() const
-{
+size_t ColumnName::size() const {
     return mPath.size();
 }
 
-bool
-ColumnName::Empty() const
-{
+
+bool ColumnName::empty() const {
     return mPath.empty();
 }
 
-const std::string&
-ColumnName::Front() const
-{
-    if (Empty())
+
+const std::string &ColumnName::front() const {
+    if (empty())
         throw cor::Exception("ColumnName::Front() -- object is empty");
     return mPath[0];
 }
 
-const std::string&
-ColumnName::Back() const
-{
-    if (Empty())
+
+const std::string &ColumnName::back() const {
+    if (empty())
         throw cor::Exception("ColumnName::Back() -- object is empty");
     return mPath.back();
 }
 
-void
-ColumnName::PopFront()
-{
-    if (Empty())
+
+void ColumnName::popFront() {
+    if (empty())
         throw cor::Exception("ColumnName::PopFront() -- object is empty");
 
     // there is no pop_front() on vector; must synthesize it
     mPath.erase(mPath.begin());
 }
 
-void
-ColumnName::PopBack()
-{
-    if (Empty())
+
+void ColumnName::popBack() {
+    if (empty())
         throw cor::Exception("ColumnName::PopBack() -- object is empty");
 
     mPath.pop_back();
 }
 
-void
-ColumnName::SetWildcard(bool b)
-{
+
+void ColumnName::setWildcard(bool b) {
     mWildcard = b;
 }
 
-bool
-ColumnName::Find(const std::string& component) const
-{
-    for (size_t i = 0; i < Size(); i++)
-    {
+
+bool ColumnName::find(const std::string &component) const {
+    for (size_t i = 0; i < size(); i++) {
         if (component == mPath[i])
             return true;
     }
     return false;
 }
 
-BigTime
-ColumnName::Hash() const
-{
+
+BigTime ColumnName::hash() const {
     cor::Hash hash;
-    for (size_t i = 0; i < Size(); i++)
+    for (size_t i = 0; i < size(); i++)
         hash.add(mPath[i]);
 
     BigTime r;
@@ -140,27 +121,24 @@ ColumnName::Hash() const
     return r;
 }
 
-std::string&
-ColumnName::At(size_t index)
-{
+
+std::string &ColumnName::at(size_t index) {
     std::string s = "";
 
-    if (index >= Size())
-        throw cor::Exception("ColumnName::At() -- index %ld out-of-range (length %ld)", index, Size());
+    if (index >= size())
+        throw cor::Exception("ColumnName::At() -- index %ld out-of-range (length %ld)", index, size());
     return mPath[index];
 }
 
-std::string
-ColumnName::At(size_t index) const
-{
-    return const_cast<ColumnName*>(this)->At(index);
+
+std::string ColumnName::at(size_t index) const {
+    return const_cast<ColumnName *>(this)->at(index);
 }
 
-void
-ColumnName::Replace(size_t at, const ColumnName& other)
-{
-    if (at >= Size())
-        throw cor::Exception("ColumnName::Replace() -- index %ld out-of-range (%ld)", at, Size());
+
+void ColumnName::replace(size_t at, const ColumnName &other) {
+    if (at >= size())
+        throw cor::Exception("ColumnName::Replace() -- index %ld out-of-range (%ld)", at, size());
 
     mPath.erase(mPath.begin() + at);
     mPath.insert(mPath.begin() + at,
@@ -168,20 +146,19 @@ ColumnName::Replace(size_t at, const ColumnName& other)
                  other.mPath.end());
 }
 
-std::string
-ColumnName::GetLiteral(char delimeter) const
-{
+
+std::string ColumnName::getLiteral(char delimeter) const {
     std::string s;
-    for (size_t i = 0; i < Size();)
-    {
+    for (size_t i = 0; i < size();) {
         s += mPath[i];
         i++;
-        if (i != Size())
+        if (i != size())
             s += delimeter;
     }
-    
+
     return s;
 }
+
 
 // When a ColumnName is a wildcard (*), it is greater than any other ColumnName
 // that has the same members, even if it is shorter than it.
@@ -191,116 +168,101 @@ ColumnName::GetLiteral(char delimeter) const
 // This allows lower_bound(foo) and upper_bound(foo*) to return
 // all keys that match foo/*
 
-bool
-ColumnName::gt(const ColumnName& other) const
-{
-    const size_t n = std::min(Size(), other.Size());
-    for (size_t i = 0; i < n; i++)
-    {
+bool ColumnName::gt(const ColumnName &other) const {
+    const size_t n = std::min(size(), other.size());
+    for (size_t i = 0; i < n; i++) {
         if (mPath[i] > other.mPath[i])
             return true;
         else if (mPath[i] < other.mPath[i])
             return false;
     }
     // if a wildcard has a longer path, it is 'greater'
-    if (mWildcard && (Size() > other.Size()))
+    if (mWildcard && (size() > other.size()))
         return true;
-    if (other.mWildcard && (other.Size() > Size()))
+    if (other.mWildcard && (other.size() > size()))
         return false;
-    if (!mWildcard && !other.mWildcard)
-    {
-        if (Size() != other.Size())
-            return Size() > other.Size();
+    if (!mWildcard && !other.mWildcard) {
+        if (size() != other.size())
+            return size() > other.size();
     }
 
     // equal
     return false;
 }
 
-bool
-ColumnName::ge(const ColumnName& other) const
-{
-    const size_t n = std::min(Size(), other.Size());
-    for (size_t i = 0; i < n; i++)
-    {
+
+bool ColumnName::ge(const ColumnName &other) const {
+    const size_t n = std::min(size(), other.size());
+    for (size_t i = 0; i < n; i++) {
         if (mPath[i] > other.mPath[i])
             return true;
         else if (mPath[i] < other.mPath[i])
             return false;
     }
     // if a wildcard has a longer path, it is 'greater'
-    if (mWildcard && (Size() > other.Size()))
+    if (mWildcard && (size() > other.size()))
         return true;
-    if (other.mWildcard && (other.Size() > Size()))
+    if (other.mWildcard && (other.size() > size()))
         return false;
-    if (!mWildcard && !other.mWildcard)
-    {
-        if (Size() != other.Size())
-            return Size() > other.Size();
+    if (!mWildcard && !other.mWildcard) {
+        if (size() != other.size())
+            return size() > other.size();
     }
     // equal
     return true;
 }
 
-bool
-ColumnName::lt(const ColumnName& other) const
-{
-    const size_t n = std::min(Size(), other.Size());
-    for (size_t i = 0; i < n; i++)
-    {
+
+bool ColumnName::lt(const ColumnName &other) const {
+    const size_t n = std::min(size(), other.size());
+    for (size_t i = 0; i < n; i++) {
         if (mPath[i] < other.mPath[i])
             return true;
         else if (mPath[i] > other.mPath[i])
             return false;
     }
     // if a wildcard has a longer path, it is 'greater'
-    if (mWildcard && (Size() > other.Size()))
+    if (mWildcard && (size() > other.size()))
         return false;
-    if (other.mWildcard && (other.Size() > Size()))
+    if (other.mWildcard && (other.size() > size()))
         return true;
-    if (!mWildcard && !other.mWildcard)
-    {
-        if (Size() != other.Size())
-            return Size() < other.Size();
+    if (!mWildcard && !other.mWildcard) {
+        if (size() != other.size())
+            return size() < other.size();
     }
     // equal
     return false;
 }
 
-bool
-ColumnName::le(const ColumnName& other) const
-{
-    const size_t n = std::min(Size(), other.Size());
-    for (size_t i = 0; i < n; i++)
-    {
+
+bool ColumnName::le(const ColumnName &other) const {
+    const size_t n = std::min(size(), other.size());
+    for (size_t i = 0; i < n; i++) {
         if (mPath[i] < other.mPath[i])
             return true;
         else if (mPath[i] > other.mPath[i])
             return false;
     }
     // if a wildcard has a longer path, it is 'greater'
-    if (mWildcard && (Size() > other.Size()))
+    if (mWildcard && (size() > other.size()))
         return false;
-    if (other.mWildcard && (other.Size() > Size()))
+    if (other.mWildcard && (other.size() > size()))
         return true;
-    if (!mWildcard && !other.mWildcard)
-    {
-        if (Size() != other.Size())
-            return Size() < other.Size();
+    if (!mWildcard && !other.mWildcard) {
+        if (size() != other.size())
+            return size() < other.size();
     }
     // equal
     return true;
 }
 
-bool
-ColumnName::eq(const ColumnName& other) const
-{
-    const size_t n = std::min(Size(), other.Size());
-    if (Size() != other.Size())
+
+bool ColumnName::eq(const ColumnName &other) const {
+    const size_t n = std::min(size(), other.size());
+    if (size() != other.size())
         return false;
 
-    for (size_t i = 0; i < n; i++)
-    {
+    for (size_t i = 0; i < n; i++) {
         if (mPath[i] != other.mPath[i])
             return false;
     }
@@ -309,97 +271,82 @@ ColumnName::eq(const ColumnName& other) const
     return true;
 }
 
-bool
-ColumnName::ne(const ColumnName& other) const
-{
+
+bool ColumnName::ne(const ColumnName &other) const {
     return !eq(other);
 }
 
-void
-ColumnName::Append(const ColumnName& other)
-{
+
+void ColumnName::append(const ColumnName &other) {
     mPath.insert(mPath.end(), other.mPath.begin(), other.mPath.end());
 }
 
-ColumnName
-ColumnName::PathDownTo(size_t layer) const
-{
-    if (layer > Size())
+
+ColumnName ColumnName::pathDownTo(size_t layer) const {
+    if (layer > size())
         throw cor::Exception("ColumnName::PathDownTo() -- layer %ld out-of-range", layer);
 
     ColumnName r;
-    for (size_t i = 0; i < layer; i++)
-    {
+    for (size_t i = 0; i < layer; i++) {
         r.mPath.push_back(mPath[i]);
     }
 
     return r;
 }
 
-bool
-operator >(const ColumnName& t1, const ColumnName& t2)
-{
+
+bool operator >(const ColumnName &t1, const ColumnName &t2) {
     return t1.gt(t2);
 }
 
-bool
-operator >=(const ColumnName& t1, const ColumnName& t2)
-{
+
+bool operator >=(const ColumnName &t1, const ColumnName &t2) {
     return t1.ge(t2);
 }
 
-bool
-operator <(const ColumnName& t1, const ColumnName& t2)
-{
+
+bool operator <(const ColumnName &t1, const ColumnName &t2) {
     return t1.lt(t2);
 }
 
-bool
-operator <=(const ColumnName& t1, const ColumnName& t2)
-{
+
+bool operator <=(const ColumnName &t1, const ColumnName &t2) {
     return t1.le(t2);
 }
 
-bool
-operator ==(const ColumnName& t1, const ColumnName& t2)
-{
+
+bool operator ==(const ColumnName &t1, const ColumnName &t2) {
     return t1.eq(t2);
 }
 
 
-bool
-operator !=(const ColumnName& t1, const ColumnName& t2)
-{
+bool operator !=(const ColumnName &t1, const ColumnName &t2) {
     return !(t1 == t2);
 }
 
-ColumnName
-operator+(const ColumnName& a1, const std::string& s)
-{
+
+ColumnName operator+(const ColumnName &a1, const std::string &s) {
     ColumnName r = a1;
-    r.Append(s);
+    r.append(s);
     return r;
 }
 
-ColumnName
-operator+(const ColumnName& a1, const ColumnName& a2)
-{
+
+ColumnName operator+(const ColumnName &a1, const ColumnName &a2) {
     ColumnName r = a1;
     r += a2;
     return r;
 }
 
-std::ostream&
-operator<<(std::ostream& os, const ColumnName& a)
-{
-    os << "\"" << a.GetLiteral(' ') << "\"";
+
+std::ostream &operator<<(std::ostream &os, const ColumnName &a) {
+    os << "\"" << a.getLiteral(' ') << "\"";
 
     return os;
 }
 
-void
-ColumnName::Parse(std::istream& is)
-{
+
+void ColumnName::parse(std::istream &is) {
     std::string s;
     // find first quote,
     is.ignore(std::numeric_limits<std::streamsize>::max(), '"');
@@ -408,42 +355,35 @@ ColumnName::Parse(std::istream& is)
     std::vector<std::string> v;
     cor::split(s, " ", v);
 
-    Parse(v);
+    parse(v);
 }
 
-void
-ColumnName::Parse(const std::string &string, char delimiter)
-{
+
+void ColumnName::parse(const std::string &string, char delimiter) {
     std::vector<std::string> path;
     std::string del(1, delimiter);
     cor::split(string, del, path);
 
-    Parse(path);
+    parse(path);
 }
 
-void
-ColumnName::Parse(const std::vector<std::string> &pathIn)
-{
+
+void ColumnName::parse(const std::vector<std::string> &pathIn) {
     std::vector<std::string> path = pathIn;
 
     // DEFENSIVE: remove any empty strings or 'null' from path
-    for (size_t i = 0; i < path.size(); i++)
-    {
-        if ((path[i].empty()) || (path[i] == "null"))
-        {
+    for (size_t i = 0; i < path.size(); i++) {
+        if ((path[i].empty()) || (path[i] == "null")) {
             path.erase(path.begin() + i);
         }
     }
 
     mPath.clear();
 
-    if (!path.empty())
-    {
+    if (!path.empty()) {
         mPath.resize(path.size());
         for (size_t i = 0; i < path.size(); i++)
             mPath[i] = path[i];
     }
 }
-
-
 }

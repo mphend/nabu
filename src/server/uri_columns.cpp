@@ -81,7 +81,7 @@ DeleteColumnBranchHandler::Process(fcgi::Request& request,
         branch = GetDatabase(keyedFields)->GetBranch(nabu::MetaKey(branchName));
         if (!branch)
             throw fcgi::Exception(404, "no such branch '%s'", branchName.c_str());
-        branch->DeleteColumn(columnString);
+        branch->deleteColumn(columnString);
     }
 
     fcgi::Header responseHeader;

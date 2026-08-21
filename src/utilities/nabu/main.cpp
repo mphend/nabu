@@ -194,7 +194,7 @@ std::string rootOfCurrentNabu()
         {
             // note Join will not create leading slash, so prepend it
             root = "/" + cor::join(pathComponents, '/');
-            if (nabu::Config::Exists(root))
+            if (nabu::Config::exists(root))
             {
                 valid = true;
                 break;
@@ -212,7 +212,7 @@ std::string rootOfCurrentNabu()
 
 DatabaseImpPtr getLocalDatabase() {
 	DatabaseImpPtr r(new DatabaseImp(rootOfCurrentNabu()));
-	r->Initialize();
+	r->initialize();
 
 	return r;
 }
@@ -237,7 +237,7 @@ DatabasePtr getRemoteDatabase() {
     // usually only one database is being served, so use this if unspecified
     if (instance.empty()) {
         std::set<std::string> dbs;
-        nabu::client::GetDatabases(url + "nabu/v1", dbs);
+        nabu::client::getDatabases(url + "nabu/v1", dbs);
         if (dbs.size() == 1)  // exactly one
             instance = *dbs.begin();
         else
@@ -280,14 +280,14 @@ void init(const std::vector<std::string> &args) {
 	}
 
 	newTimeScheme.SetPeriods(periods);
-	localImp->TryCreateNew(newTimeScheme);
+	localImp->tryCreateNew(newTimeScheme);
 }
 
 namespace Clone {
 void execute() {
 	std::string instance;
 	std::set<std::string> dbs;
-	nabu::client::GetDatabases(mUrl + "/nabu/v1", dbs);
+	nabu::client::getDatabases(mUrl + "/nabu/v1", dbs);
 	if (dbs.size() == 1)  // exactly one
 		instance = *dbs.begin();
 	else
@@ -309,7 +309,7 @@ void execute() {
 	DatabaseImpPtr localImp(new DatabaseImp(cor::filesystem::CWD() + "/" + mName));
 	localImp->clone(remote);
 
-	Json::SafeJsonFile jsonFile(localImp->GetFileNamer().GetRoot() + "/" + localConfigFileName);
+	Json::SafeJsonFile jsonFile(localImp->getFileNamer().GetRoot() + "/" + localConfigFileName);
 	jsonFile.load();
 	jsonFile.mRoot["remote"]["url"] = mUrl;
 	jsonFile.mRoot["remote"]["instance"] = instance;
@@ -334,7 +334,7 @@ void branchCreate(const std::vector<std::string>& args) {
 		db = getLocalDatabase();
 	}
 
-	BranchPtr newBranch = db->CreateBranch(branchName, sourceBranch);
+	BranchPtr newBranch = db->createBranch(branchName, sourceBranch);
 	if (!newBranch)
 		throw cor::Exception("Could not create '%s' from '%s'", branchName.c_str(), sourceBranch.c_str());
 }
@@ -349,7 +349,7 @@ void branchDelete(const std::string &branch) {
 		db = getLocalDatabase();
 	}
 
-	if (!db->DeleteBranch(branch))
+	if (!db->deleteBranch(branch))
 		throw cor::Exception("Could not delete branch '%s'", branch.c_str());
 }
 
@@ -363,7 +363,7 @@ void branchList() {
 	}
 
 	std::set<std::string> branches;
-	db->GetBranches(branches);
+	db->getBranches(branches);
 
 	printf("Branches:\n");
 	for (auto branch: branches) {
@@ -398,7 +398,7 @@ void tagDelete(const std::string& tagName) {
 		db = getLocalDatabase();
 	}
 
-	if (!db->DeleteTag(tagName))
+	if (!db->deleteTag(tagName))
 		throw cor::Exception("Could not delete tag '%s'", tagName.c_str());
 }
 
@@ -406,7 +406,7 @@ void tagList() {
 	DatabasePtr db = getEitherDatabase();
 
 	std::set<std::string> tags;
-	db->GetTags(tags);
+	db->getTags(tags);
 	if (tags.empty()) {
 		printf("no snapshots exist\n");
 		return;
@@ -423,7 +423,7 @@ void setRemote(const std::string& url) {
 
 	std::string instance;
 	std::set<std::string> dbs;
-	nabu::client::GetDatabases(url + "/nabu/v1", dbs);
+	nabu::client::getDatabases(url + "/nabu/v1", dbs);
 	if (dbs.size() == 1)  // exactly one
 		instance = *dbs.begin();
 	else
@@ -438,7 +438,7 @@ void setRemote(const std::string& url) {
 
 	cor::Url fullUrl = url + "/nabu/v1";
 	DatabasePtr remote(new client::Database(fullUrl, instance));
-	if (remote->GetFingerprint() != localImp->GetFingerprint()) {
+	if (remote->getFingerprint() != localImp->getFingerprint()) {
 		throw cor::Exception("remote %s at %s is not related to local", instance.c_str(), url.c_str());
 	}
 
@@ -460,7 +460,7 @@ void syncPull() {
 	}
 	else {
 		std::set<std::string> branches;
-		remote->GetBranches(branches);
+		remote->getBranches(branches);
 		for (auto branch: branches) {
 			if (cor::globMatch(branch, branchName)) {
 				printf("Pulling branch '%s'\n", branch.c_str());
@@ -483,7 +483,7 @@ void syncPush() {
 	}
 	else {
 		std::set<std::string> branches;
-		remote->GetBranches(branches);
+		remote->getBranches(branches);
 		for (auto branch: branches) {
 			if (cor::globMatch(branch, branchName)) {
 				printf("Pushing branch '%s'\n", branch.c_str());
@@ -508,7 +508,7 @@ void dataExtents() {
 	branch->getColumns(allColumns);
 	for (auto ii = allColumns.begin(); ii != allColumns.end(); ++ii) {
 		if (columnGlob.empty() || cor::globMatch(ii->GetLiteral(), columnGlob)) {
-			cor::TimeRange tr = branch->Extents(*ii, nabu::Branch::eReadable);
+			cor::TimeRange tr = branch->extents(*ii, nabu::Branch::eReadable);
 			printf("%-60s %s\n", ii->GetLiteral().c_str(), tr.print().c_str());
 		}
 	}
@@ -526,7 +526,7 @@ void deleteColumns() {
     branch->getColumns(allColumns);
     for (auto ii = allColumns.begin(); ii != allColumns.end(); ++ii) {
         if (cor::globMatch(ii->GetLiteral(), columnGlob)) {
-            cor::TimeRange tr = branch->Extents(*ii, nabu::Branch::eReadable);
+            cor::TimeRange tr = branch->extents(*ii, nabu::Branch::eReadable);
 
 
             char yesno = 'X';
@@ -540,7 +540,7 @@ void deleteColumns() {
                 printf("deleting %s (%s)\n", ii->GetLiteral().c_str(), tr.print().c_str());
             }
             if (force || (yesno == 'y' || yesno == 'Y')) {
-                branch->DeleteColumn(*ii);
+                branch->deleteColumn(*ii);
             }
         }
     }

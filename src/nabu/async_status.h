@@ -24,26 +24,26 @@ public:
     void operator=(const AsyncStatus& other);
 
     // total number
-    size_t Total() const;           // get
-    void Total(size_t x);           // set
-    void TotalInc(size_t x);        // increment
+    size_t total() const;           // get
+    void total(size_t x);           // set
+    void totalInc(size_t x);        // increment
 
     // number processed so far
-    size_t Processed() const;       // get
-    void Processed(size_t x);       // set
-    void ProcessedInc(size_t x);    // increment
+    size_t processed() const;       // get
+    void processed(size_t x);       // set
+    void processedInc(size_t x);    // increment
 
     // number identified, altered, etc.
-    size_t Count() const;           // get
-    void Count(size_t x);           // set
-    void CountInc(size_t x);        // increment
+    size_t count() const;           // get
+    void count(size_t x);           // set
+    void countInc(size_t x);        // increment
 
     // returns if asynchronous activity is completed
-    bool Done() const;
+    bool done() const;
     // returns old running state
-    bool SetRunning(bool running);
+    bool setRunning(bool running);
 
-    void Copy(const AsyncStatus& other);
+    void copy(const AsyncStatus& other);
 private:
     mutable cor::MMutex mMutex;
     size_t mTotal;

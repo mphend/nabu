@@ -7,114 +7,99 @@
 
 #include "async_status.h"
 
-
 #define DEBUG 0
 #define DEBUG_LOCAL(fmt, ...) \
             do { if (DEBUG) fprintf(stderr, fmt, __VA_ARGS__); } while (0)
 
-namespace nabu
-{
+namespace nabu {
 
-AsyncStatus::AsyncStatus() : mMutex("AsyncStatus"), mTotal(0), mProcessed(0), mCount(0), mRunning(false)
-{}
-AsyncStatus::AsyncStatus(const AsyncStatus& other) : mMutex("AsyncStatus")
-{
-    Copy(other);
+AsyncStatus::AsyncStatus() : mMutex("AsyncStatus"), mTotal(0), mProcessed(0), mCount(0), mRunning(false) {
 }
 
-void
-AsyncStatus::operator=(const AsyncStatus& other)
-{
-    Copy(other);
+
+AsyncStatus::AsyncStatus(const AsyncStatus &other) : mMutex("AsyncStatus") {
+    copy(other);
 }
 
-size_t
-AsyncStatus::Total() const
-{
+
+void AsyncStatus::operator=(const AsyncStatus &other) {
+    copy(other);
+}
+
+
+size_t AsyncStatus::total() const {
     cor::ObjectLocker ol(mMutex);
     return mTotal;
 }
 
-void
-AsyncStatus::Total(size_t x)
-{
+
+void AsyncStatus::total(size_t x) {
     cor::ObjectLocker ol(mMutex);
     mTotal = x;
 }
 
-void
-AsyncStatus::TotalInc(size_t x)
-{
+
+void AsyncStatus::totalInc(size_t x) {
     cor::ObjectLocker ol(mMutex);
     mTotal += x;
 }
 
-size_t
-AsyncStatus::Processed() const
-{
+
+size_t AsyncStatus::processed() const {
     cor::ObjectLocker ol(mMutex);
     return mProcessed;
 }
 
-void
-AsyncStatus::Processed(size_t x)
-{
+
+void AsyncStatus::processed(size_t x) {
     cor::ObjectLocker ol(mMutex);
     mProcessed = x;
 }
 
-void
-AsyncStatus::ProcessedInc(size_t x)
-{
+
+void AsyncStatus::processedInc(size_t x) {
     cor::ObjectLocker ol(mMutex);
     mProcessed += x;
 }
 
-size_t
-AsyncStatus::Count() const
-{
+
+size_t AsyncStatus::count() const {
     cor::ObjectLocker ol(mMutex);
     return mCount;
 }
 
-void
-AsyncStatus::Count(size_t x)
-{
+
+void AsyncStatus::count(size_t x) {
     cor::ObjectLocker ol(mMutex);
     mCount = x;
 }
 
-void
-AsyncStatus::CountInc(size_t x)
-{
+
+void AsyncStatus::countInc(size_t x) {
     cor::ObjectLocker ol(mMutex);
     mCount += x;
 }
 
-bool
-AsyncStatus::Done() const
-{
+
+bool AsyncStatus::done() const {
     cor::ObjectLocker ol(mMutex);
     return !mRunning;
 }
 
-bool
-AsyncStatus::SetRunning(bool b)
-{
+
+bool AsyncStatus::setRunning(bool b) {
     cor::ObjectLocker ol(mMutex);
     bool old = mRunning;
     mRunning = b;
     return old;
 }
 
-void
-AsyncStatus::Copy(const AsyncStatus& other)
-{
+
+void AsyncStatus::copy(const AsyncStatus &other) {
     cor::ObjectLocker ol(mMutex);
     mTotal = other.mTotal;
     mProcessed = other.mProcessed;
     mCount = other.mCount;
     mRunning = other.mRunning;
 }
-
 } //  end namespace

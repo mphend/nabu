@@ -38,7 +38,7 @@ struct Coordinate : public std::vector<BigTime>
     Coordinate(size_t size);
 
     std::string print() const;
-    std::string PrintHex() const;
+    std::string printHex() const;
 };
 
 
@@ -67,10 +67,10 @@ class AddressResolver
 public:
     AddressResolver();
 
-    void PushRadix(const Coordinate& radix);
+    void pushRadix(const Coordinate& radix);
 
     // translate a physical address into a hierarchical address
-    Coordinate Resolve(size_t layer,
+    Coordinate resolve(size_t layer,
                        const PhysicalAddress& physicalAddress,
                        Coordinate& remainder);
 

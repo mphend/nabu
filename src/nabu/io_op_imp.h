@@ -43,7 +43,7 @@ public:
 
     virtual ~IOOperationImp();
 
-    BranchImpPtr GetBranchImp() const { return mAccessImp->GetBranchImp(); }
+    BranchImpPtr GetBranchImp() const { return mAccessImp->getBranchImp(); }
 
     // ---- Read operations
 
@@ -55,14 +55,14 @@ public:
     // will be returned.
     // For Region columns, count and until are ignored, and all regions in
     // the IO time range are returned.
-    void Read(const MetaKey& column,
+    void read(const MetaKey& column,
               RecordVector& records,
               size_t count = 0,
               cor::Time until = cor::Time::positiveInf());
 
     // skip over records, to resume at whence, the next record that will be read
     // returns true if there is data available, false if at end
-    bool ReadSeek(const MetaKey& column,
+    bool readSeek(const MetaKey& column,
                   const cor::Time& whence);
 
     //void Search(const MetaKey& column, const std::string& predicate, SearchResultVector& results);
@@ -70,13 +70,13 @@ public:
     // ---- Write operations
 
     // data write
-    void Write(const MetaKey& column, const RecordVector& records);
+    void write(const MetaKey& column, const RecordVector& records);
 
     // imp use only
     void Write(Column& column, const RecordVector& records);
 
-    void Commit();
-    void Abort();
+    void commit();
+    void abort();
 
     // return the map of all columns, and the time range within, written
     // returns the time extents of the map

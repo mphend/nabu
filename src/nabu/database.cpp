@@ -7,7 +7,6 @@
 #include <algorithm>
 #include <errno.h>
 #include <ftw.h>
-#include <unistd.h>
 
 #include "branch.h"
 #include "database.h"
@@ -18,80 +17,67 @@
 #define DEBUG_LOCAL(fmt, ...) \
             do { if (DEBUG) fprintf(stderr, fmt, __VA_ARGS__); } while (0)
 
-
-namespace nabu
-{
-
-
-Database::Database(const cor::Url& url) :
-    mUrl(url)
-{
+namespace nabu {
+Database::Database(const cor::Url &url) : mUrl(url) {
     LeakDetector::Get().Increment("Database");
 }
 
-Database::~Database()
-{
+
+Database::~Database() {
     LeakDetector::Get().Decrement("Database");
 }
 
-std::string
-Database::GetLiteral() const
-{
-    return GetUrl().getLiteral();
+
+std::string Database::getLiteral() const {
+    return getUrl().getLiteral();
 }
 
-bool
-Database::DeleteTag(std::shared_ptr<Tag> tag)
-{
-    return DeleteTag(tag->GetLiteral());
+
+bool Database::deleteTag(std::shared_ptr<Tag> tag) {
+    return deleteTag(tag->GetLiteral());
 }
 
-CopyStats
-Database::trimTags(Database& source)
-{
+
+CopyStats Database::trimTags(Database &source) {
     // contents can change after call and before Trim, but this does not matter
     std::set<std::string> tags;
-    source.GetTags(tags);
+    source.getTags(tags);
 
     return trimTags(tags);
 }
 
-bool
-Database::DeleteBranch(std::shared_ptr<Branch> branch)
-{
-    return DeleteBranch(branch->GetLiteral());
+
+bool Database::deleteBranch(std::shared_ptr<Branch> branch) {
+    return deleteBranch(branch->getLiteral());
 }
 
-CopyStats
-Database::trimBranches(Database& source)
-{
+
+CopyStats Database::trimBranches(Database &source) {
     // contents can change after call and before Trim, but this does not matter
     std::set<std::string> branches;
-    source.GetBranches(branches);
+    source.getBranches(branches);
 
     return trimBranches(branches);
 }
 
-void
-Database::PrintLabels(std::ostream& os)
-{
+
+void Database::printLabels(std::ostream &os) {
     const size_t tabSpaces = 0;
     std::string sindent(tabSpaces, ' ');
 
     std::set<std::string> tags;
     std::set<std::string> branches;
 
-    GetTags(tags);
-    GetBranches(branches);
+    getTags(tags);
+    getBranches(branches);
 
     if (!tags.empty())
         os << sindent << "tags:" << std::endl;
     {
         std::string sindent(tabSpaces + 4, ' ');
         std::set<std::string>::const_iterator i = tags.begin();
-        for (; i != tags.end(); i++)
-        {
-            TagPtr t = GetTag(*i);
+        for (; i != tags.end(); i++) {
+            TagPtr t = getTag(*i);
             if (t)
                 os << sindent << t->GetLiteral() << " = " << t->GetVersion() << std::endl;
         }
@@ -102,50 +88,44 @@ Database::PrintLabels(std::ostream& os)
     {
         std::string sindent(tabSpaces + 4, ' ');
         std::set<std::string>::const_iterator i = branches.begin();
-        for (; i != branches.end(); i++)
-        {
+        for (; i != branches.end(); i++) {
             auto [isNew, b] = getBranch(*i);
-            os << sindent << b->GetLiteral() << std::endl;
+            os << sindent << b->getLiteral() << std::endl;
         }
     }
 }
 
-void
-Database::CopyFileTo(Database& destination,
-                        const TableAddress& tableAddress,
-                        FileType fileType) const
-{
+
+void Database::copyFileTo(Database &destination,
+                     const TableAddress &tableAddress,
+                     FileType fileType) const {
     DEBUG_LOCAL("Database::CopyFileTo : to %s from %s (%s)\n",
-                destination.GetUrl().getLiteral().c_str(),
+                destination.getUrl().getLiteral().c_str(),
                 tableAddress.GetLiteral().c_str(),
                 FileTypeToString(fileType).c_str());
     std::vector<unsigned char> buffer;
-    ReadFile(buffer, tableAddress, fileType);
-    destination.WriteFile(buffer, tableAddress, fileType);
+    readFile(buffer, tableAddress, fileType);
+    destination.writeFile(buffer, tableAddress, fileType);
 }
 
-void
-Database::CopyFileFrom(const Database& source,
-                          const TableAddress& tableAddress,
-                          FileType fileType)
-{
+
+void Database::copyFileFrom(const Database &source,
+                       const TableAddress &tableAddress,
+                       FileType fileType) {
     DEBUG_LOCAL("Database::CopyFileFrom : from %s to %s (%s)\n",
-                source.GetUrl().getLiteral().c_str(),
+                source.getUrl().getLiteral().c_str(),
                 tableAddress.GetLiteral().c_str(),
                 FileTypeToString(fileType).c_str());
     std::vector<unsigned char> buffer;
-    source.ReadFile(buffer, tableAddress, fileType);
-    WriteFile(buffer, tableAddress, fileType);
+    source.readFile(buffer, tableAddress, fileType);
+    writeFile(buffer, tableAddress, fileType);
 }
 
-CopyStats
-Database::trimLabels(Database& source)
-{
+
+CopyStats Database::trimLabels(Database &source) {
     DEBUG_LOCAL("Database::TrimLabels : this = %s, source = %s\n",
-        GetDescriptiveLiteral().c_str(),
-        source.GetDescriptiveLiteral().c_str());
+                getDescriptiveLiteral().c_str(),
+                source.getDescriptiveLiteral().c_str());
     return trimLabels(source);
 }
-
-
 } //  end namespace

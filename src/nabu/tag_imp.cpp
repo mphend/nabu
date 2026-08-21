@@ -44,11 +44,11 @@ TagImp::~TagImp()
 
     if (IsDeleted())
     {
-        mDatabaseImp->RemoveTagInternal(this);
+        mDatabaseImp->removeTagInternal(this);
         TableAddress ta(MetaKey(), TimePath(), GetVersion());
-        mDatabaseImp->GetGarbage().Insert(Garbage::Entry(ta, FileType::eRoot));
+        mDatabaseImp->getGarbage().Insert(Garbage::Entry(ta, FileType::eRoot));
 
-        std::string symlinkName(mDatabaseImp->GetFileNamer().GetRoot() + "/snapshots/" + GetLiteral() + ".head");
+        std::string symlinkName(mDatabaseImp->getFileNamer().GetRoot() + "/snapshots/" + GetLiteral() + ".head");
         if (!cor::filesystem::remove(symlinkName))
         {
             printf("WARNING: Could not delete %s\n", symlinkName.c_str());
@@ -72,11 +72,11 @@ void TagImp::initialize() {
 }
 
 std::string TagImp::columnAliasGlob() const {
-    return GetDatabaseImp()->GetFileNamer().GetRoot() + "/tags/" + mTagName + "_columns.*.json";
+    return GetDatabaseImp()->getFileNamer().GetRoot() + "/tags/" + mTagName + "_columns.*.json";
 }
 
 MetaDataTable
-TagImp::GetHead()
+TagImp::getHead()
 {
     return mRoot;
 }
@@ -101,13 +101,13 @@ void TagImp::getColumns(ColumnTable &columns) {
 }
 
 void
-TagImp::Persist()
+TagImp::persist()
 {
     DEBUG_LOCAL("TagImp::Persist %s %s\n", GetLiteral().c_str(), mVersion.GetLiteral().c_str());
 
-    std::string symlinkName(mDatabaseImp->GetFileNamer().GetRoot() + "/snapshots/" + GetLiteral() + ".head");
+    std::string symlinkName(mDatabaseImp->getFileNamer().GetRoot() + "/snapshots/" + GetLiteral() + ".head");
     //printf("symlinkName: %s\n", symlinkName.c_str());
-    std::string tempSymlinkName(mDatabaseImp->GetFileNamer().GetRoot() + "/snapshots/" + mVersion.GetLiteral() + ".head");
+    std::string tempSymlinkName(mDatabaseImp->getFileNamer().GetRoot() + "/snapshots/" + mVersion.GetLiteral() + ".head");
     //printf("tempSymlinkName: %s\n", tempSymlinkName.c_str());
     //std::string newRootPath = mDatabase.GetFileNamer().NameOf(newHead->GetTableAddress(), eMetaData);
     std::string newRootPath = "../root." + mVersion.GetLiteral() + ".met";

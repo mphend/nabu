@@ -41,7 +41,7 @@ SimpleAPIExtents::Process(Request& request,
     branch->getColumns(columns);
     Json::Value reply;
     for (auto ii = columns.begin(); ii != columns.end(); ++ii) {
-        cor::TimeRange tr = branch->Extents(*ii, Branch::eWriteable);
+        cor::TimeRange tr = branch->extents(*ii, Branch::eWriteable);
 
         Json::Value v;
         Json::timeRangeToJson(tr, v);
@@ -71,7 +71,7 @@ SimpleAPIRead::Process(Request& request,
 
     cor::TimeRange whence = parameters.GetTimeRange("whence");
 
-    AccessPtr access = GetDatabase(keyedFields)->CreateAccess(branchName, whence, eRead);
+    AccessPtr access = GetDatabase(keyedFields)->createAccess(branchName, whence, eRead);
 
     if (!access) {
         throw Exception(404, "no such branch '%s'", branchName.c_str());
@@ -88,9 +88,9 @@ SimpleAPIRead::Process(Request& request,
     IOOperationPtr iop = access.createIOOperation(whence);
 
     RecordVector records;
-    bool b = iop->ReadSeek(column, whence.first());
+    bool b = iop->readSeek(column, whence.first());
     if (b) {
-        iop->Read(column, records, 0, whence.final());
+        iop->read(column, records, 0, whence.final());
     }
 
     // ---- Data
@@ -166,11 +166,11 @@ SimpleAPIReadLatest::Process(Request& request,
     DatabasePtr database = GetDatabase(keyedFields);
     auto [isNew, branch] = database->getBranch(branchName);
 
-    cor::TimeRange tr = branch->Extents(column, Branch::eReadable);
+    cor::TimeRange tr = branch->extents(column, Branch::eReadable);
 
     // last data record and one second prior
     cor::TimeRange whence = cor::TimeRange(tr.final() - delaySec - cor::Time::oneSecond(), tr.final() - delaySec);
-    AccessPtr access = database->CreateAccess(branchName, whence, eRead);
+    AccessPtr access = database->createAccess(branchName, whence, eRead);
 
     if (!access) {
         throw Exception(404, "no such branch '%s'", branchName.c_str());
@@ -187,9 +187,9 @@ SimpleAPIReadLatest::Process(Request& request,
     IOOperationPtr iop = access.createIOOperation(whence);
 
     RecordVector records;
-    bool b = iop->ReadSeek(column, whence.final());
+    bool b = iop->readSeek(column, whence.final());
     if (b) {
-        iop->Read(column, records, 1);
+        iop->read(column, records, 1);
     }
 
     // ---- Data

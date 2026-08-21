@@ -60,7 +60,7 @@ AppendHandler::Process(fcgi::Request& request,
     size_t r = 0;
     {
         auto [isNew, master] = GetDatabase(keyedFields)->getBranch(nabu::MetaKey::MainBranch());
-        r = master->Append(column, records);
+        r = master->append(column, records);
     }
 
     Json::Value v;

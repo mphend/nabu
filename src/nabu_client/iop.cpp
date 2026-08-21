@@ -13,30 +13,24 @@
 #include <mcor/binary.h>
 #include <string.h>
 
-
 #include "access.h"
 #include "iop.h"
-
 
 #define DEBUG 0
 #define DEBUG_LOCAL(fmt, ...) \
             do { if (DEBUG) fprintf(stderr, fmt, __VA_ARGS__); } while (0)
 
-
 namespace nabu {
 namespace client {
-
-
-IOOperation::IOOperation(const cor::Url& url,
-                         nabu::Access* access,
-                         const cor::TimeRange& timeRange,
+IOOperation::IOOperation(const cor::Url &url,
+                         nabu::Access *access,
+                         const cor::TimeRange &timeRange,
                          IterationDirection direction,
-                         const muuid::uuid& handle) :
-    nabu::IOOperation(timeRange, direction, handle),
-    mUrl(url),
-    mAccess(access)
-{
+                         const muuid::uuid &handle) : nabu::IOOperation(timeRange, direction, handle),
+                                                      mUrl(url),
+                                                      mAccess(access) {
 }
+
 
 /*IOOperation::IOOperation(const Json::Value &v)
 {
@@ -46,27 +40,24 @@ IOOperation::IOOperation(const cor::Url& url,
     mTimeRange = Json::TimeRangeFromJson(v["timerange"]);
 }*/
 
-IOOperation::~IOOperation()
-{
+IOOperation::~IOOperation() {
     // must eat exceptions that Close() could throw
     // if this call fails, because network connectivity was lost for instance,
     // then the far end will eventually time out and discard the IOOperation
     // itself
     try {
-        Close();
-    } catch (...)
-    {}
+        close();
+    } catch (...) {
+    }
 }
 
-void
-IOOperation::Read(const MetaKey& column,
-                 RecordVector& records,
-                 size_t count,
-                 cor::Time until)
-{
+
+void IOOperation::read(const MetaKey &column,
+                  RecordVector &records,
+                  size_t count,
+                  cor::Time until) {
     DEBUG_LOCAL("IOOperation(client)::Read %s\n", column.GetLiteral().c_str());
     try {
-
         http::ParameterMap p;
         p.SetInteger("count", count);
         if (until.isNegativeInfinite())
@@ -78,11 +69,11 @@ IOOperation::Read(const MetaKey& column,
         const size_t timeoutSeconds = 60;
         http::Request rq;
         http::RequestPtr response = rq.Post(mUrl +
-                        "/iop/" + mHandle.string() +
-                        "/read/" + column.GetLiteral(':'), p, timeoutSeconds);
+                                            "/iop/" + mHandle.string() +
+                                            "/read/" + column.GetLiteral(':'), p, timeoutSeconds);
         response->AssertNonErrorCode();
 
-        const unsigned char* d = (unsigned char*)response->GetBinaryPtr()->data();
+        const unsigned char *d = (unsigned char *) response->GetBinaryPtr()->data();
         size_t dSize = response->GetBinaryPtr()->size();
         if (dSize < 4)
             throw cor::Exception("Bad response: size of payload is too small (%ld)", dSize);
@@ -96,10 +87,10 @@ IOOperation::Read(const MetaKey& column,
         // 4 bytes for JSON size
         // 4 bytes for data payload size
         const size_t headerSize = 40;
-        for (size_t i = 0; i < n; i++)
-        {
+        for (size_t i = 0; i < n; i++) {
             if (dSize < headerSize)
-                throw cor::Exception("Bad response: parse error reading record header at record %ld (remaining size %ld)", n, dSize);
+                throw cor::Exception(
+                    "Bad response: parse error reading record header at record %ld (remaining size %ld)", n, dSize);
             uint64_t seconds = cor::unpack64(&d);
             uint64_t attoseconds = cor::unpack64(&d);
             records[i].mTimeRange.first() = cor::Time(seconds, attoseconds);
@@ -112,17 +103,15 @@ IOOperation::Read(const MetaKey& column,
 
             dSize -= headerSize;
 
-            if (dSize < jsonSize)
-            {
-                throw cor::Exception("Bad response: parse error reading JSON data at record %ld (size = %ld, remaining size %ld)",
-                                     i, jsonSize,  dSize);
+            if (dSize < jsonSize) {
+                throw cor::Exception(
+                    "Bad response: parse error reading JSON data at record %ld (size = %ld, remaining size %ld)",
+                    i, jsonSize, dSize);
             }
 
-            if (jsonSize != 0)
-            {
+            if (jsonSize != 0) {
                 Json::Reader reader;
-                if (!reader.parse((char*)d, (char*)d + jsonSize, records[i].mDataObject))
-                {
+                if (!reader.parse((char *) d, (char *) d + jsonSize, records[i].mDataObject)) {
                     throw cor::Exception("Error in searchable JSON in record %ld: %s\n",
                                          i,
                                          reader.getFormattedErrorMessages().c_str());
@@ -131,36 +120,33 @@ IOOperation::Read(const MetaKey& column,
             }
 
             if (dSize < recordSize)
-                throw cor::Exception("Bad response: parse error reading record data at record %ld (size = %ld, remaining size %ld)",
-                                     i, recordSize,  dSize);
+                throw cor::Exception(
+                    "Bad response: parse error reading record data at record %ld (size = %ld, remaining size %ld)",
+                    i, recordSize, dSize);
 
             records[i].mData->resize(recordSize);
-            std::vector<unsigned char>& v = *(records[i].mData);
+            std::vector<unsigned char> &v = *(records[i].mData);
             for (size_t j = 0; j < recordSize; j++)
                 v[j] = d[j];
             d += recordSize;
             dSize -= recordSize;
         }
-    }
-    catch (const std::exception& err)
-    {
+    } catch (const std::exception &err) {
         throw cor::Exception("IOOperation::Read() -- %s", err.what());
     }
 }
 
-void
-IOOperation::ToJson(Json::Value& v) const
-{
+
+void IOOperation::toJson(Json::Value &v) const {
     v["url"] = mUrl.getLiteral();
     v["uuid"] = mHandle.string();
     v["access_uuid"] = mAccess->getHandle().string();
     Json::timeRangeToJson(mTimeRange, v["timerange"]);
 }
 
-void
-IOOperation::Close()
-{
-    DEBUG_LOCAL("IOOperation(client)::Close%s\n","");
+
+void IOOperation::close() {
+    DEBUG_LOCAL("IOOperation(client)::Close%s\n", "");
     if (mHandle.is_nil())
         return;
 
@@ -169,20 +155,17 @@ IOOperation::Close()
         http::Request rq;
 
         http::RequestPtr response = rq.Delete(mUrl +
-                                            "/iop/" + mHandle.string() , p);
+                                              "/iop/" + mHandle.string(), p);
         response->AssertNonErrorCode();
 
         mHandle.string() = "";
-    }
-    catch (const std::exception& err)
-    {
+    } catch (const std::exception &err) {
         throw cor::Exception("IOOperation::Close() -- %s", err.what());
     }
 }
 
-bool
-IOOperation::ReadSeek(const MetaKey& column, const cor::Time& whence)
-{
+
+bool IOOperation::readSeek(const MetaKey &column, const cor::Time &whence) {
     DEBUG_LOCAL("IOOperation(client)::ReadSeek %s\n", column.GetLiteral().c_str());
     if (mHandle.is_nil())
         throw cor::Exception("IOOperationPtr has not been opened");
@@ -193,72 +176,32 @@ IOOperation::ReadSeek(const MetaKey& column, const cor::Time& whence)
         http::Request rq;
 
         http::RequestPtr response = rq.Post(mUrl +
-                                              "/iop/" + mHandle.string() +
-                                              "/read_seek/" + column.GetLiteral(':'), p);
+                                            "/iop/" + mHandle.string() +
+                                            "/read_seek/" + column.GetLiteral(':'), p);
         response->AssertNonErrorCode();
 
         return response->GetJson().asBool();
-    }
-    catch (const std::exception& err)
-    {
+    } catch (const std::exception &err) {
         throw cor::Exception("IOOperation::ReadSeek() -- %s", err.what());
     }
 }
 
-/*void
-IOOperation::Search(const MetaKey& column,
-                  const std::string& predicate,
-                  nabu::SearchResultVector& results)
-{
-    DEBUG_LOCAL("IOOperation(client)::Search %s\n", column.GetLiteral().c_str());
-    if (mHandle.is_nil())
-        throw cor::Exception("IOOperationPtr has not been opened");
 
-    try {
-
-        http::ParameterMap p;
-        http::Request rq;
-        rq.SetText(predicate);
-
-        http::RequestPtr response = rq.Post(mUrl +
-                                            "/iop/" + mHandle.string() +
-                                            "/search/" + column.GetLiteral(':'), p);
-        response->AssertNonErrorCode();
-
-        results.clear();
-        if (!response->Empty())
-        {
-            results.Parse(response->GetJson());
-        }
-    }
-    catch (const std::exception& err)
-    {
-        throw cor::Exception("IOOperation::Search() -- %s", err.what());
-        throw err;
-    }
-}*/
-
-
-void
-IOOperation::Commit()
-{
+void IOOperation::commit() {
     DEBUG_LOCAL("IOOperation(client)::Commit %s\n", "");
-    CommitImp(false);
+    commitImp(false);
 }
 
-void
-IOOperation::Abort()
-{
+
+void IOOperation::abort() {
     DEBUG_LOCAL("IOOperation(client)::Abort %s\n", "");
-    CommitImp(true);
+    commitImp(true);
 }
 
-void
-IOOperation::Write(const MetaKey& column, const RecordVector& records)
-{
+
+void IOOperation::write(const MetaKey &column, const RecordVector &records) {
     DEBUG_LOCAL("IOOperation(client)::Write %s\n", column.GetLiteral().c_str());
-    try
-    {
+    try {
         http::Request rq;
         http::BinaryPtr s(new http::Binary);
         s->resize(4);
@@ -271,22 +214,20 @@ IOOperation::Write(const MetaKey& column, const RecordVector& records)
         // 4 bytes for JSON size
         // 4 bytes for data payload size
         const size_t headerSize = 40;
-        for (size_t i = 0; i < records.size(); i++)
-        {
+        for (size_t i = 0; i < records.size(); i++) {
             nabu::Record r = records[i];
             size_t sz = r.mData->size();
 
             // searchable JSON
             std::string jsonString;
-            if (!r.mDataObject.isNull())
-            {
+            if (!r.mDataObject.isNull()) {
                 Json::FastWriter writer;
                 jsonString = writer.write(r.mDataObject);
             }
 
             s->resize(s->size() + headerSize + jsonString.size() + sz);
 
-            unsigned char* c = s->data() + n;
+            unsigned char *c = s->data() + n;
             cor::pack64(&c, r.mTimeRange.first().secondPortion());
             cor::pack64(&c, r.mTimeRange.first().attoSecondPortion());
             cor::pack64(&c, r.mTimeRange.final().secondPortion());
@@ -296,13 +237,12 @@ IOOperation::Write(const MetaKey& column, const RecordVector& records)
             n += headerSize;
 
             // searchable JSON
-            if (!jsonString.empty())
-            {
+            if (!jsonString.empty()) {
                 memcpy(c, jsonString.data(), jsonString.size());
             }
             n += jsonString.size();
 
-            std::vector<unsigned char>& v = *(r.mData);
+            std::vector<unsigned char> &v = *(r.mData);
             for (size_t j = 0; j < r.mData->size(); j++, n++)
                 (*s)[n] = v[j];
         }
@@ -313,32 +253,25 @@ IOOperation::Write(const MetaKey& column, const RecordVector& records)
                                             "/iop/" + mHandle.string() +
                                             "/write/" + column.GetLiteral(':'), p);
         response->AssertNonErrorCode();
-    }
-    catch (cor::Exception& err)
-    {
+    } catch (cor::Exception &err) {
         throw cor::Exception("IOOperation::Write() -- %s", err.what());
     }
 }
 
-void
-IOOperation::CommitImp(bool abort)
-{
-    try {
 
+void IOOperation::commitImp(bool abort) {
+    try {
         http::ParameterMap p;
-        p.SetString("action", abort? "abort" : "commit");
+        p.SetString("action", abort ? "abort" : "commit");
         http::Request rq;
 
         http::RequestPtr response = rq.Post(mUrl +
                                             "/iop/" + mHandle.string() +
                                             "/commit", p);
         response->AssertNonErrorCode();
-    }
-    catch (const std::exception& err)
-    {
+    } catch (const std::exception &err) {
         throw cor::Exception("IOOperation::Commit() -- %s", err.what());
     }
 }
-
 } // end namespaces
 }

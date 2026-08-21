@@ -176,16 +176,16 @@ ReadIOPThread::threadFunction()
         mRecordVector.clear();
         if (mTimeRangeSet.empty())
         {
-            mReadIOP->Read(mColumn, mRecordVector);
+            mReadIOP->read(mColumn, mRecordVector);
         }
         else
         {
             std::set<cor::TimeRange>::const_iterator i = mTimeRangeSet.begin();
             for (; i != mTimeRangeSet.end(); i++)
             {
-                mReadIOP->ReadSeek(mColumn, i->first());
+                mReadIOP->readSeek(mColumn, i->first());
                 RecordVector rv;
-                mReadIOP->Read(mColumn, rv, 0, i->final());
+                mReadIOP->read(mColumn, rv, 0, i->final());
                 mRecordVector.Append(rv);
             }
         }
@@ -325,7 +325,7 @@ IOOperation::Read(const MetaKey& column,
           cor::Time until)
 {
     RecordVector rv;
-    Read(column, rv, 1, until);
+    read(column, rv, 1, until);
 
     if (!rv.empty())
         record = rv.front();
@@ -339,8 +339,8 @@ IOOperation::Read(const MetaKey& column,
 {
     for (size_t i = 0; i < which.size(); i++)
     {
-        ReadSeek(column, which[i].mTimeRange.first());
-        Read(column, records, 0, which[i].mTimeRange.final());
+        readSeek(column, which[i].mTimeRange.first());
+        read(column, records, 0, which[i].mTimeRange.final());
     }
 }
 
@@ -396,8 +396,8 @@ WriteIOPThread::threadFunction()
     try
     {
         // write to database
-        mWriteIOP.Write(mColumn, mRecordVector);
-        mWriteIOP.Commit();
+        mWriteIOP.write(mColumn, mRecordVector);
+        mWriteIOP.commit();
     } catch (const cor::Exception& err)
     {
         printf("Error writing to column '%s': %s\n",
@@ -413,7 +413,7 @@ IOOperation::Write(const MetaKey& column, const Record& record)
     RecordVector rv;
     rv.push_back(record);
 
-    Write(column, rv);
+    write(column, rv);
 }
 
 void

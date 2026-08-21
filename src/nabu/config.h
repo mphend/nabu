@@ -33,32 +33,32 @@ public:
     ~Config();
 
     // returns whether a config appears to exist or not
-    bool Exists() const;
-    static bool Exists(const std::string& rootDirectory);
+    bool exists() const;
+    static bool exists(const std::string& rootDirectory);
 
     // locates and reads the configuration file
-    void Parse();
+    void parse();
 
     // create an initial configuration file; will throw if one already exits
-    void Create(const UtcTimeScheme& timeScheme, const muuid::uuid& fingerprint);
+    void create(const UtcTimeScheme& timeScheme, const muuid::uuid& fingerprint);
 
     // create an initial configuration file if one does not already exist;
     // returns true if a new file is created, false otherwise
-    bool TryCreate(const UtcTimeScheme& timeScheme, const muuid::uuid& fingerprint);
+    bool tryCreate(const UtcTimeScheme& timeScheme, const muuid::uuid& fingerprint);
 
     // ---- configuration access
 
-    UtcTimeScheme GetTimeScheme() const;
+    UtcTimeScheme getTimeScheme() const;
 
-    muuid::uuid GetFingerprint() const;
+    muuid::uuid getFingerprint() const;
 
 private:
     std::string mRootDirectory;
     Json::Value mValue;
 
-    std::string GetConfigFileName() const;
+    std::string getConfigFileName() const;
 
-    std::string ReadString(const std::string& key) const;
+    std::string readString(const std::string& key) const;
 
 };
 

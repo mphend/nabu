@@ -183,21 +183,21 @@ AccessTable::addAccess(AccessImp* newAccess)
     DEBUG_LOCAL("Adding access %s to table %s\n", newAccess->print().c_str(), mName.c_str());
 
     // DEFENSIVE : check for having already been added
-    if (newAccess->IsRead())
+    if (newAccess->isRead())
     {
-        if (mReads.find(newAccess->GetHandle()) != mReads.end())
+        if (mReads.find(newAccess->getHandle()) != mReads.end())
             throw cor::Exception("AccessTable::Add() -- read access '%s' already exists",
-                                 newAccess->GetHandle().string().c_str());
+                                 newAccess->getHandle().string().c_str());
     }
-    else if (newAccess->IsWrite())
+    else if (newAccess->isWrite())
     {
-        if (mWrites.find(newAccess->GetHandle()) != mWrites.end())
+        if (mWrites.find(newAccess->getHandle()) != mWrites.end())
             throw cor::Exception("AccessTable::Add() -- write access '%s' already exists",
-                                 newAccess->GetHandle().string().c_str());
+                                 newAccess->getHandle().string().c_str());
     }
 
     // if write, see if it overlaps an ongoing or pending conflicting access
-    if (newAccess->IsWrite())
+    if (newAccess->isWrite())
     {
         if (mAccessPolicy == eWriteMutex)
         {
@@ -248,7 +248,7 @@ AccessTable::removeAccess(AccessImp* accessImp)
     cor::ObjectLocker ol(mMutex);
 
     // find in one of the tables (read, write, or select)
-    AccessState as = removeAccessFromMaps(accessImp->GetHandle());
+    AccessState as = removeAccessFromMaps(accessImp->getHandle());
 
     DEBUG_LOCAL("Removing access %s from table %s\n", as->print().c_str(), mName.c_str());
 
@@ -256,11 +256,11 @@ AccessTable::removeAccess(AccessImp* accessImp)
     {
         clearPending(as);
     }
-    else if (accessImp->IsWrite())
+    else if (accessImp->isWrite())
     {
         //printf("Write %s being removed\n", as->print().c_str());
         cor::TimeRange extents;
-        const WrittenColumnsMap& wcm = accessImp->GetWrittenColumns(extents);
+        const WrittenColumnsMap& wcm = accessImp->getWrittenColumns(extents);
 
         // Nothing might have been written (for instance, because of an Abort or
         // just closing the access after opening it), so extents can be Invalid
@@ -296,7 +296,7 @@ AccessTable::ready(AccessImp* accessImp, unsigned int waitSeconds)
     cor::ObjectLocker ol(mMutex);
     // SANITY
     if (r == eComplete && state->isPending())
-        throw FatalException(accessImp->GetBranchImp()->GetLiteral(),
+        throw FatalException(accessImp->getBranchImp()->getLiteral(),
                              "AccessTable::Ready() -- Wait returned true while Pending on table %s", mName.c_str());
 
     // this occurs if the process is being stopping or if this object is being
@@ -332,18 +332,18 @@ AccessTable::select(AccessImp* accessImp,
                 throw cor::Exception("AccessTable::Select() -- access is not yet open");
 
             // move from Read/Write to Select
-            mSelects[accessImp->GetHandle()] = state;
-            if (accessImp->IsRead())
+            mSelects[accessImp->getHandle()] = state;
+            if (accessImp->isRead())
             {
-                mReads.erase(accessImp->GetHandle());
+                mReads.erase(accessImp->getHandle());
             }
-            else if (accessImp->IsWrite())
+            else if (accessImp->isWrite())
             {
-                mWrites.erase(accessImp->GetHandle());
+                mWrites.erase(accessImp->getHandle());
             }
             else
             {
-                throw FatalException(accessImp->GetBranchImp()->GetLiteral(),
+                throw FatalException(accessImp->getBranchImp()->getLiteral(),
                                      "Access entering select state is neither read nor write");
             }
 
@@ -375,7 +375,7 @@ AccessTable::select(AccessImp* accessImp,
 
     // SANITY
     if ((result == eComplete) && state->isPending())
-        throw FatalException(accessImp->GetBranchImp()->GetLiteral(),
+        throw FatalException(accessImp->getBranchImp()->getLiteral(),
                              "AccessTable::Select() -- Wait returned eComplete while Pending");
 
     return result;
@@ -633,18 +633,18 @@ AccessTable::query(AccessImp* access, AccessState& state)
     // mutex should already be held
 
     // check select first, as one of IsRead() or IsWrite() will return true
-    bool r = find(mSelects, access->GetHandle(), state);
+    bool r = find(mSelects, access->getHandle(), state);
     if (r)
     {
         return r;
     }
-    else if (access->IsRead())
+    else if (access->isRead())
     {
-        return find(mReads, access->GetHandle(), state);
+        return find(mReads, access->getHandle(), state);
     }
-    else if (access->IsWrite())
+    else if (access->isWrite())
     {
-        return find(mWrites, access->GetHandle(), state);
+        return find(mWrites, access->getHandle(), state);
     }
     else
     {
@@ -701,17 +701,17 @@ void
 AccessTable::addPending(AccessImp* access)
 {
     AccessState newState(new AccessStateImp(AccessStateImp::ePending,
-                                            access->GetHandle(),
+                                            access->getHandle(),
                                             access->mType,
                                             access->mTimeRange,
                                             access->mTimeRange));
-    if (access->IsRead())
+    if (access->isRead())
     {
-        mReads[access->GetHandle()] = newState;
+        mReads[access->getHandle()] = newState;
     }
     else
     {
-        mWrites[access->GetHandle()] = newState;
+        mWrites[access->getHandle()] = newState;
     }
     mPendingQueue.push_back(newState);
 }
@@ -734,17 +734,17 @@ void
 AccessTable::addActive(AccessImp* access)
 {
     AccessState newState(new AccessStateImp(AccessStateImp::eActive,
-                                            access->GetHandle(),
+                                            access->getHandle(),
                                             access->mType,
                                             access->mTimeRange,
                                             access->mTimeRange));
-    if (access->IsRead())
+    if (access->isRead())
     {
-        mReads[access->GetHandle()] = newState;
+        mReads[access->getHandle()] = newState;
     }
     else
     {
-        mWrites[access->GetHandle()] = newState;
+        mWrites[access->getHandle()] = newState;
     }
 }
 

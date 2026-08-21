@@ -27,7 +27,7 @@ Database::~Database()
 {}
 
 AccessPtr
-Database::CreateAccess(const std::string& branchName,
+Database::createAccess(const std::string& branchName,
                                    const cor::TimeRange& timeRange,
                                    AccessType type)
 {
@@ -37,11 +37,11 @@ Database::CreateAccess(const std::string& branchName,
     DEBUG_LOCAL("Database(server)::CreateAccess %s\n", timeRange.print().c_str());
 
     // DEFENSIVE
-    VerifyInitialized();
+    verifyInitialized();
 
     AccessPtr newAccess;
 
-    BranchImpPtr branch = GetBranchImp(branchName);
+    BranchImpPtr branch = getBranchImp(branchName);
     if (branch)
     {
         newAccess.reset(new nabu::server::Access(branch, // XXX this is the only change

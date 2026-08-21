@@ -28,9 +28,9 @@ public:
         const Version& tagVersion);
     virtual ~Tag();
 
-    MetaDataTable GetHead();
+    MetaDataTable getHead();
     void getColumns(ColumnTable& columns) override;
-    void Persist();
+    void persist();
 protected:
     nabu::Database& mDatabase;
 };

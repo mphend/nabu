@@ -22,7 +22,7 @@ namespace client {
  *  Queries the server to find the set of databases being served
  */
 void
-GetDatabases(const cor::Url& url, std::set<std::string>& instances);
+getDatabases(const cor::Url& url, std::set<std::string>& instances);
 
 
 /** class Database : a proxy to a remote database
@@ -38,15 +38,15 @@ public:
     Database(const cor::Url& url, const std::string& instanceName);
     virtual ~Database();
 
-    const std::string& GetInstanceName() const { return mInstance; }
+    const std::string& getInstanceName() const { return mInstance; }
 
-    std::string GetDescriptiveLiteral() const
+    std::string getDescriptiveLiteral() const
     {
-        return mUrl.getLiteral() + "/"  + GetInstanceName();
+        return mUrl.getLiteral() + "/"  + getInstanceName();
     }
 
     // ---- Tags
-    void GetTags(std::set<std::string>& tags);
+    void getTags(std::set<std::string>& tags);
     std::pair<bool, std::shared_ptr<nabu::Tag>> createTagAtVersion(const std::string& tagName,
         const Version& version,
         bool internal,
@@ -62,58 +62,58 @@ public:
        bool internal,
        const cor::TimeRange& limits = cor::TimeRange(cor::Time::negativeInf(), cor::Time::positiveInf()));
     // return the given Tag; if no such tag exists, object will be false
-    std::shared_ptr<nabu::Tag> GetTag(const std::string& tagName);
+    std::shared_ptr<nabu::Tag> getTag(const std::string& tagName);
     // delete the tag of the given name; returns whether tag was found.
     // This puts the root of the tag in the garbage, which will result
     // in all files unique to the tag being deleted.
-    bool DeleteTag(const std::string& tagName);
+    bool deleteTag(const std::string& tagName);
     // remove all tags from this that are not in tagSet
     CopyStats trimTags(const std::set<std::string>& tagSet);
 
 
     // ---- Branches
     std::pair<bool, std::shared_ptr<nabu::Branch>> getBranch(const std::string& branchName, BranchFlag flag = eExists);
-    std::shared_ptr<nabu::Branch> GetMain();
-    void GetBranches(std::set<std::string>& branches);
-    std::shared_ptr<nabu::Branch> CreateBranch(const std::string& newBranchName,
+    std::shared_ptr<nabu::Branch> getMain();
+    void getBranches(std::set<std::string>& branches);
+    std::shared_ptr<nabu::Branch> createBranch(const std::string& newBranchName,
         const std::string& originBranch = MetaKey::MainBranch());
-    std::shared_ptr<nabu::Branch> CreateBranchFromTag(const std::string& newBranchName,
+    std::shared_ptr<nabu::Branch> createBranchFromTag(const std::string& newBranchName,
         const std::string& tagName);
-    bool DeleteBranch(const std::string& branchName);
+    bool deleteBranch(const std::string& branchName);
     // remove all branches from this that are not in branchSet
     CopyStats trimBranches(const std::set<std::string>& branchSet);
 
 
-    nabu::AccessPtr CreateAccess(const std::string& branchName,
+    nabu::AccessPtr createAccess(const std::string& branchName,
                                    const cor::TimeRange& timeRange,
                                    AccessType type);
-    nabu::AccessPtr CreateTagAccess(const std::string& branchName,
+    nabu::AccessPtr createTagAccess(const std::string& branchName,
                                    const cor::TimeRange& timeRange);
 
-    bool VersionInUse(const TableAddress& nodeAddress);
+    bool versionInUse(const TableAddress& nodeAddress);
 
-    void WaitForGarbageEmpty();
+    void waitForGarbageEmpty();
 
     // remove from diffs every entry that exists there but not in the
     // MetaDataMap addressed at ta; used for synchronizing two database
     // instances
-    void GetUnusedVersions(const TableAddress& ta, MetaDataMap diffs);
+    void getUnusedVersions(const TableAddress& ta, MetaDataMap diffs);
 
-    void WriteFile(const std::vector<unsigned char>& data,
+    void writeFile(const std::vector<unsigned char>& data,
                            const TableAddress& tableAddress,
                            FileType fileType);
-    void ReadFile(std::vector<unsigned char>& data,
+    void readFile(std::vector<unsigned char>& data,
                           const TableAddress& tableAddress,
                           FileType fileType) const;
 
-    bool GetMetadata(MetaDataMap metaDataMap, const TableAddress& ta) const;
-    void PersistMetadata(MetaDataMap metaDataMap, const TableAddress& ta) const;
+    bool getMetadata(MetaDataMap metaDataMap, const TableAddress& ta) const;
+    void persistMetadata(MetaDataMap metaDataMap, const TableAddress& ta) const;
 
-    std::vector<unsigned int> GetPeriods() const;
-    muuid::uuid GetFingerprint() const;
+    std::vector<unsigned int> getPeriods() const;
+    muuid::uuid getFingerprint() const;
 
     // return number of seconds for IOOperationPtr and Access timeout
-    int GetTimeout();
+    int getTimeout();
 
 protected:
     const std::string mInstance;

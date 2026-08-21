@@ -35,24 +35,24 @@ public:
            const std::string& branchName);
     virtual ~Branch();
 
-    cor::TimeRange Extents(const MetaKey& column, ExtentsType extentsType);
+    cor::TimeRange extents(const MetaKey& column, ExtentsType extentsType);
 
     // append newData to column, ignoring data that is already present (has
     // identical or later time)
     // Returns number of items appended.
-    size_t Append(const MetaKey& column, const RecordVector& newData);
+    size_t append(const MetaKey& column, const RecordVector& newData);
 
-    void MoveHead(const Version& newHeadVersion);
+    void moveHead(const Version& newHeadVersion);
     void setColumns(const ColumnTable& columns) override;
-    void Persist();
+    void persist();
 
     void getColumns(std::set<MetaKey>& columns) const override;
     // remove the given column from the branch
-    void DeleteColumn(const MetaKey& column);
+    void deleteColumn(const MetaKey& column);
 
     // iterates head, tags, and child branches to return the total node
     // count
-    size_t TotalSize();
+    size_t totalSize();
 
 protected:
 };

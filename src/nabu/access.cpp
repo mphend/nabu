@@ -28,7 +28,7 @@ Access::Access(std::shared_ptr<Branch> branch,
                const muuid::uuid& handle,
                AccessType type,
                const cor::TimeRange& timeRange) :
-               mDatabase(branch->GetDatabase()),
+               mDatabase(branch->getDatabase()),
                mBranch(branch),
                mHandle(handle),
                mType(type),
@@ -36,7 +36,7 @@ Access::Access(std::shared_ptr<Branch> branch,
                mMutex("Access"),
                mIsOpen(false)
 {
-    DEBUG_LOCAL("Access::Access() branch %s id %s\n", branch->GetLiteral().c_str(),
+    DEBUG_LOCAL("Access::Access() branch %s id %s\n", branch->getLiteral().c_str(),
         mHandle.string().c_str());
 }
 
@@ -110,7 +110,7 @@ std::string
 Access::getLabelName() const
 {
     if (isBranch())
-        return mBranch->GetLiteral();
+        return mBranch->getLiteral();
     else
         return mTag->GetLiteral();
 }

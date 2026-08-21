@@ -23,7 +23,7 @@ public:
 
     ~Database();
 
-    AccessPtr CreateAccess(const std::string& branchName,
+    AccessPtr createAccess(const std::string& branchName,
                                    const cor::TimeRange& timeRange,
                                    AccessType type);
 protected:

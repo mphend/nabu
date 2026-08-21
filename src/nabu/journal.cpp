@@ -108,7 +108,7 @@ JournalImp::Append(RecordVector& records)
 
     Version version;
     version.AsNumber(normalVersion);
-    std::string fileName = mBranch->GetDatabaseImp().GetFileNamer().NameOf(mColumnAddress, TimePath(), version, FileType::eJournal);
+    std::string fileName = mBranch->getDatabaseImp().getFileNamer().NameOf(mColumnAddress, TimePath(), version, FileType::eJournal);
 
     // create the file, if necessary
     if (!cor::filesystem::exists(fileName))
@@ -182,7 +182,7 @@ JournalImp::Load()
 {
     GetProfiler().count("JournalImp::Load");
 
-    std::string glob = mBranch->GetDatabaseImp().GetFileNamer().JournalGlob(mBranch->GetLiteral(), mColumnAddress);
+    std::string glob = mBranch->getDatabaseImp().getFileNamer().JournalGlob(mBranch->getLiteral(), mColumnAddress);
 
     std::vector<std::string> fileNames;
     cor::filesystem::findFilenames(glob, fileNames);
@@ -312,7 +312,7 @@ JournalImp::Clear(const cor::Time& final)
     Version version;
     version.AsNumber(copiedVersion);
     std::string fileName =
-            mBranch->GetDatabaseImp().GetFileNamer().NameOf(mColumnAddress,
+            mBranch->getDatabaseImp().getFileNamer().NameOf(mColumnAddress,
                                                          tpIgnored,
                                                          version,
                                                          FileType::eJournal);
@@ -344,7 +344,7 @@ JournalImp::Clear(const cor::Time& final)
 
     version.AsNumber(normalVersion);
     std::string standardName =
-            mBranch->GetDatabaseImp().GetFileNamer().NameOf(mColumnAddress,
+            mBranch->getDatabaseImp().getFileNamer().NameOf(mColumnAddress,
                                                          tpIgnored,
                                                          version,
                                                          FileType::eJournal);

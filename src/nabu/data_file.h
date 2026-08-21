@@ -41,52 +41,52 @@ public:
     DataFile(const std::string& fileName);
     ~DataFile();
 
-    void ReadHeaderOnly();
-    bool CheckIntegrity(std::string& problem);
-    void Read(RecordVector& records, IterationDirection direction);
-    Version Write(const RecordVector& records, IterationDirection direction, CompressionType compress = eZlibCompression);
+    void readHeaderOnly();
+    bool checkIntegrity(std::string& problem);
+    void read(RecordVector& records, IterationDirection direction);
+    Version write(const RecordVector& records, IterationDirection direction, CompressionType compress = eZlibCompression);
 
     // does this file exist
-    bool Exists() const;
+    bool exists() const;
 
     // return version of this file format
-    uint16_t FormatVersion() const { return mFormatVersion; }
+    uint16_t formatVersion() const { return mFormatVersion; }
     // return time range of records held
-    const cor::TimeRange& TimeRange() const { return mTimeRange; }
+    const cor::TimeRange& getTimeRange() const { return mTimeRange; }
     // return number of records held
-    size_t Size() const { return mCount; }
+    size_t size() const { return mCount; }
     // return compression type
-    CompressionType GetCompressionType() const { return mCompressionType; }
-    std::string GetCompressionString() const { return CompressionString(mCompressionType); }
+    CompressionType getCompressionType() const { return mCompressionType; }
+    std::string getCompressionString() const { return CompressionString(mCompressionType); }
     // return uncompressed size
-    size_t GetUncompressedSize() const { return mUncompressedSize; }
+    size_t getUncompressedSize() const { return mUncompressedSize; }
 
-    const std::string& Name() const { return mName; }
+    const std::string& name() const { return mName; }
 
     // rename the file
-    void Rename(const std::string& newName);
+    void rename(const std::string& newName);
 
 protected:
     std::string mName;
 
     // read the header, and only the header, for speed
     // md5 context passed as void* to hide the type in this header file
-    void ReadHeaderOnly(cor::File& file, void* md5Ctx);
+    void readHeaderOnly(cor::File& file, void* md5Ctx);
 
-    void ReadCompressedRecords(cor::File& file,
+    void readCompressedRecords(cor::File& file,
                         MD5_CTX& md5Ctx,
                         RecordVector& records,
                         IterationDirection direction);
-    void ReadUncompressedRecords(cor::File& file,
+    void readUncompressedRecords(cor::File& file,
                           MD5_CTX& md5Ctx,
                           RecordVector& records,
                           IterationDirection direction);
 
-    void WriteCompressedRecords(cor::File& file,
+    void writeCompressedRecords(cor::File& file,
                          MD5_CTX& md5Ctx,
                          const RecordVector& records,
                          IterationDirection direction);
-    void WriteUncompressedRecords(cor::File& file,
+    void writeUncompressedRecords(cor::File& file,
                            MD5_CTX& md5Ctx,
                            const RecordVector& records,
                            IterationDirection direction);

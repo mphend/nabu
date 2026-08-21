@@ -73,7 +73,7 @@ public:
     // will be returned.
     // For Region columns, count and until are ignored, and all regions in
     // the IO time range are returned.
-    virtual void Read(const MetaKey& column,
+    virtual void read(const MetaKey& column,
               RecordVector& records,
               size_t count = 0,
               cor::Time until = cor::Time::positiveInf()) = 0;
@@ -103,17 +103,17 @@ public:
 
     // skip over records, to resume at whence, the next record that will be read
     // returns true if there is data available, false if at end
-    virtual bool ReadSeek(const MetaKey& column,
+    virtual bool readSeek(const MetaKey& column,
                           const cor::Time& whence) = 0;
 
     // ---- Write operations
 
     // data write
-    virtual void Write(const MetaKey& column, const RecordVector& records) = 0;
+    virtual void write(const MetaKey& column, const RecordVector& records) = 0;
     void Write(const MetaKey& column, const Record& record);
 
-    virtual void Commit() = 0;
-    virtual void Abort() = 0;
+    virtual void commit() = 0;
+    virtual void abort() = 0;
 
     // parallel operations
     // write records
@@ -140,12 +140,12 @@ public:
 
     virtual IOOperationImp& getImp()
     {
-        throw nabu::FatalException(cor::Url(), "GetImp() called on a non-concrete IOOperation instance");
+        throw nabu::FatalException(cor::Url(), "getImp() called on a non-concrete IOOperation instance");
     }
 
     virtual const IOOperationImp& getImp() const
     {
-        throw nabu::FatalException(cor::Url(), "GetImp() called on a non-concrete IOOperation instance");
+        throw nabu::FatalException(cor::Url(), "getImp() called on a non-concrete IOOperation instance");
     }
 
 

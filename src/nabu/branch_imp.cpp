@@ -5,7 +5,6 @@
 // https://www.opensource.org/licenses/MIT
 //
 
-
 #include <mcor/mthread.h>
 #include <mcor/profiler.h>
 #include <mcor/thread_analysis.h>
@@ -19,30 +18,26 @@
 #include "leak_detector.h"
 #include "trace.h"
 
-
 #define DEBUG 0
 #define DEBUG_LOCAL(fmt, ...) \
             do { if (DEBUG) fprintf(stderr, fmt, __VA_ARGS__); } while (0)
 
-
 namespace nabu {
-BranchImp::BranchImp(DatabaseImp& database, const std::string& branchName, TagType type) :
-    Branch(database, branchName),
+BranchImp::BranchImp(DatabaseImp &database, const std::string &branchName, TagType type) : Branch(database, branchName),
     mDatabase(database),
     mType(type),
     mHeadMutex("BranchHeadMutex"),
     mDeleted(false),
     mColumnTable(this),
     mAccessTable(branchName),
-    mJournalMutex("BranchJournalMutex")
-{
-    DEBUG_LOCAL("BranchImp constructor '%s'\n", GetLiteral().c_str());
+    mJournalMutex("BranchJournalMutex") {
+    DEBUG_LOCAL("BranchImp constructor '%s'\n", getLiteral().c_str());
     LeakDetector::Get().Increment("Branch");
 }
 
-BranchImp::~BranchImp()
-{
-    DEBUG_LOCAL("BranchImp destructor '%s'\n", GetLiteral().c_str());
+
+BranchImp::~BranchImp() {
+    DEBUG_LOCAL("BranchImp destructor '%s'\n", getLiteral().c_str());
     LeakDetector::Get().Decrement("Branch");
 
     // this object will only be destroyed if the branch has been
@@ -53,23 +48,20 @@ BranchImp::~BranchImp()
     // the data is still around.
     //printf("0x%x: BranchImp::~BranchImp() %s\n", cor::Thread::Self(), GetLiteral().c_str());
 
-    if (IsDeleted())
-    {
-        mDatabase.RemoveBranchInternal(this);
-        TableAddress ta(MetaKey(), TimePath(), GetHead()->GetTableAddress().GetVersion());
-        mDatabase.GetGarbage().Insert(Garbage::Entry(ta, FileType::eRoot));
+    if (isDeleted()) {
+        mDatabase.removeBranchInternal(this);
+        TableAddress ta(MetaKey(), TimePath(), getHead()->GetTableAddress().GetVersion());
+        mDatabase.getGarbage().Insert(Garbage::Entry(ta, FileType::eRoot));
 
-        std::string symlinkName(mDatabase.GetFileNamer().GetRoot() + "/branches/" + GetLiteral() + ".head");
-        if (!cor::filesystem::remove(symlinkName))
-        {
+        std::string symlinkName(mDatabase.getFileNamer().GetRoot() + "/branches/" + getLiteral() + ".head");
+        if (!cor::filesystem::remove(symlinkName)) {
             printf("WARNING: Could not delete %s\n", symlinkName.c_str());
         }
     }
 }
 
-size_t
-BranchImp::Append(const MetaKey& column, const RecordVector& records)
-{
+
+size_t BranchImp::append(const MetaKey &column, const RecordVector &records) {
     if (records.empty())
         return 0;
 
@@ -79,31 +71,27 @@ BranchImp::Append(const MetaKey& column, const RecordVector& records)
                 column.GetLiteral().c_str(),
                 ft.print().c_str(),
                 lt.print().c_str(),
-                mDatabase.GetTimeScheme().GetPath(ft).GetLiteral().c_str(),
-                mDatabase.GetTimeScheme().GetPath(lt).GetLiteral().c_str()
-                );
-    cor::ObjectLocker ol(mJournalMutex, "DB " + mDatabase.GetLiteral() + " Append");
+                mDatabase.getTimeScheme().GetPath(ft).GetLiteral().c_str(),
+                mDatabase.getTimeScheme().GetPath(lt).GetLiteral().c_str()
+    );
+    cor::ObjectLocker ol(mJournalMutex, "DB " + mDatabase.getLiteral() + " Append");
 
-    if (mJournals.find(column) == mJournals.end())
-    {
+    if (mJournals.find(column) == mJournals.end()) {
         mJournals[column] = Journal(new JournalImp(this, column));
     }
-    Journal& journal = mJournals[column];
+    Journal &journal = mJournals[column];
 
     size_t i;
-    for (i = 0; i < records.size(); i++)
-    {
+    for (i = 0; i < records.size(); i++) {
         Record r = records[i];
-        const cor::Time& lastTime = journal->GetLastTime();
-        if (lastTime.valid() && (r.GetTime() <= lastTime))
-        {
+        const cor::Time &lastTime = journal->GetLastTime();
+        if (lastTime.valid() && (r.GetTime() <= lastTime)) {
             printf("Warning: Ignoring non-increasing time value in Append to %s (current = %s, last = %s)\n",
                    column.GetLiteral().c_str(),
                    r.GetTime().print().c_str(),
                    lastTime.print().c_str());
             continue;
-        }
-        else
+        } else
             break; // first valid record means rest are valid (assuming ascending time order!)
     }
     if (i == records.size())
@@ -119,77 +107,72 @@ BranchImp::Append(const MetaKey& column, const RecordVector& records)
     return v.size();
 }
 
-cor::TimeRange
-BranchImp::Extents(const MetaKey& columnName, ExtentsType extentsType)
-{
+
+cor::TimeRange BranchImp::extents(const MetaKey &columnName, ExtentsType extentsType) {
     DEBUG_LOCAL("BranchImp::Extents %s\n", columnName.GetLiteral().c_str());
 
     try {
         // get column
         ColumnPtr columnPtr = getColumn(columnName);
         if (!columnPtr) {
-            throw cor::Exception("Branch %s has no column '%s'", GetLiteral().c_str(), columnName.GetLiteral().c_str());
+            throw cor::Exception("Branch %s has no column '%s'", getLiteral().c_str(), columnName.GetLiteral().c_str());
         }
 
         std::string columnId = columnPtr->getId().string();
 
-        cor::TimeRange tr = GetHead()->RootWriteExtents(mDatabase, columnId);
+        cor::TimeRange tr = getHead()->RootWriteExtents(mDatabase, columnId);
 
         // if looking for readable extents, include any records in the journal
-        if (extentsType == eReadable)
-        {
-            Journal journal = GetJournal(columnId);
-            if (journal)
-            {
+        if (extentsType == eReadable) {
+            Journal journal = getJournal(columnId);
+            if (journal) {
                 tr = tr.superUnion(journal->Extents());
             }
         }
 
         return tr;
-
-    } catch (cor::Exception& err)
-    {
+    } catch (cor::Exception &err) {
         err.setWhat("BranchImp::Extents() -- %s", err.what());
         throw err;
     }
 }
 
-void
-BranchImp::MoveHead(const Version& newHead)
-{
+
+void BranchImp::moveHead(const Version &newHead) {
     DEBUG_LOCAL("BranchImp::MoveHead branch %s moving head to %s\n",
-                GetLiteral().c_str(),
+                getLiteral().c_str(),
                 newHead.GetLiteral().c_str());
 
-    cor::ObjectLocker ol(mHeadMutex, "DB " + mDatabase.GetLiteral() + " MoveHead");
+    cor::ObjectLocker ol(mHeadMutex, "DB " + mDatabase.getLiteral() + " MoveHead");
 
     Version discarded = mHeadVersion;
     mHeadVersion = newHead;
 
     // put contents of old head, if present, into garbage
     // (unless the head didn't move!)
-    if (discarded.Valid() && (discarded != newHead))
-    {
+    if (discarded.Valid() && (discarded != newHead)) {
         TableAddress ta(MetaKey(), TimePath(), discarded);
         Garbage::Entry entry(ta, FileType::eRoot);
-        mDatabase.GetGarbage().Insert(entry);
+        mDatabase.getGarbage().Insert(entry);
     }
 }
 
-void BranchImp::setColumns(const ColumnTable& columns) {
+
+void BranchImp::setColumns(const ColumnTable &columns) {
     cor::ObjectLocker ol(mHeadMutex, "setColumns");
     mColumnTable = columns;
     mColumnTable.persist(columnAliasGlob());
 }
 
-void
-BranchImp::Persist()
-{
-    DEBUG_LOCAL("BranchImp::Persist() branch %s, version %s\n", GetLiteral().c_str(), mHeadVersion.GetLiteral().c_str());
 
-    std::string symlinkName(mDatabase.GetFileNamer().GetRoot() + "/branches/" + GetLiteral() + ".head");
+void BranchImp::persist() {
+    DEBUG_LOCAL("BranchImp::Persist() branch %s, version %s\n", getLiteral().c_str(),
+                mHeadVersion.GetLiteral().c_str());
+
+    std::string symlinkName(mDatabase.getFileNamer().GetRoot() + "/branches/" + getLiteral() + ".head");
     //printf("symlinkName: %s\n", symlinkName.c_str());
-    std::string tempSymlinkName(mDatabase.GetFileNamer().GetRoot() + "/branches/" + ColumnId::random().string() + ".head");
+    std::string tempSymlinkName(
+        mDatabase.getFileNamer().GetRoot() + "/branches/" + ColumnId::random().string() + ".head");
     //printf("tempSymlinkName: %s\n", tempSymlinkName.c_str());
     //std::string newRootPath = mDatabase.GetFileNamer().NameOf(newHead->GetTableAddress(), eMetaData);
     std::string newRootPath = "../root." + mHeadVersion.GetLiteral() + ".met";
@@ -199,13 +182,12 @@ BranchImp::Persist()
     //printf("renamed %s to %s\n", tempSymlinkName.c_str(), symlinkName.c_str());
 }
 
-void
-BranchImp::commit(const ColumnId& columnId,
-            const std::map<TimePath, Garbage::Entry>& writtenLeaves,
-            const cor::TimeRange& extent)
-{
+
+void BranchImp::commit(const ColumnId &columnId,
+                  const std::map<TimePath, Garbage::Entry> &writtenLeaves,
+                  const cor::TimeRange &extent) {
     DEBUG_LOCAL("BranchImp::Commit %s %s\n", columnId.string().c_str(), extent.print().c_str());
-    cor::ObjectLocker ol(mHeadMutex, "DB " + mDatabase.GetLiteral() + " Commit");
+    cor::ObjectLocker ol(mHeadMutex, "DB " + mDatabase.getLiteral() + " Commit");
 
     Context ctx("BranchImp::Commit column %s %s",
                 columnId.string().c_str(),
@@ -213,45 +195,44 @@ BranchImp::commit(const ColumnId& columnId,
 
     // avoid using GetHead here due to recursion being prohibited by RWLock
     TableAddress ta(MetaKey(), TimePath(), mHeadVersion);
-    MetaDataTable head = Cache::Get().Find(mDatabase, ta);
+    MetaDataTable head = Cache::get().find(mDatabase, ta);
 
-    MetaDataTableImp* newHead = head->Replicate();
+    MetaDataTableImp *newHead = head->Replicate();
 
-    Cache::Get().Remove(head);
+    Cache::get().remove(head);
 
     newHead->RootCommit(mDatabase, columnId.string(), writtenLeaves, extent);
     newHead->HashVersion();
     newHead->Persist(mDatabase);
 
     // add new version to cache
-    Cache::Get().Put(MetaDataTable(newHead));
+    Cache::get().put(MetaDataTable(newHead));
 
     // update info about branch, and persist
     mHeadVersion = newHead->GetTableAddress().GetVersion();
-    Persist();
+    persist();
 
     // put old version of this root in garbage
-    mDatabase.GetGarbage().Insert(Garbage::Entry(head->GetTableAddress(), FileType::eMetaData));
+    mDatabase.getGarbage().Insert(Garbage::Entry(head->GetTableAddress(), FileType::eMetaData));
 }
+
 
 void BranchImp::getColumns(std::set<MetaKey> &columns) const {
     try {
-        DEBUG_LOCAL("BranchImp::getColumns%s\n","");
+        DEBUG_LOCAL("BranchImp::getColumns%s\n", "");
 
         cor::ObjectLocker ol(mHeadMutex, "getColumns");
         for (auto ii = mColumnTable.begin(); ii != mColumnTable.end(); ++ii) {
             columns.insert(ii->first);
         }
-    } catch (cor::Exception& err)
-    {
+    } catch (cor::Exception &err) {
         err.setWhat("BranchImp::getColumns() -- %s", err.what());
         throw err;
     }
 }
 
-void
-BranchImp::DeleteColumn(const MetaKey& columnName)
-{
+
+void BranchImp::deleteColumn(const MetaKey &columnName) {
     try {
         DEBUG_LOCAL("BranchImp::DeleteColumn %s\n", columnName.GetLiteral().c_str());
 
@@ -268,18 +249,14 @@ BranchImp::DeleteColumn(const MetaKey& columnName)
         }
         mColumnTable.erase(columnName.GetLiteral());
         mColumnTable.persist(columnAliasGlob());
-
-    } catch (cor::Exception& err)
-    {
+    } catch (cor::Exception &err) {
         err.setWhat("BranchImp::DeleteColumn() -- %s", err.what());
         throw err;
     }
-
 }
 
-void
-BranchImp::deleteColumnImp(Column& column)
-{
+
+void BranchImp::deleteColumnImp(Column &column) {
     try {
         printf("BranchImp::deleteColumnImp %s\n", column.getId().string().c_str());
 
@@ -287,28 +264,27 @@ BranchImp::deleteColumnImp(Column& column)
 
         // grab write access to eternity
         cor::TimeRange tr(cor::Time::negativeInf(), cor::Time::positiveInf());
-        AccessPtr ac = mDatabase.CreateInternalAccess(mBranchName);
+        AccessPtr ac = mDatabase.createInternalAccess(mBranchName);
 
         IOOperationPtr op = ac.createIOOperation(tr, eIterateForwards);
         if (!op)
             return; // should be impossible
 
         op->getImp().Write(column, RecordVector());
-        op->Commit();
-
-    } catch (cor::Exception& err)
-    {
+        op->commit();
+    } catch (cor::Exception &err) {
         err.setWhat("BranchImp::deleteColumn() -- %s", err.what());
         throw err;
     }
 }
 
-void BranchImp::getColumnTable(ColumnTable &columnTable)
-{
-    DEBUG_LOCAL("BranchImp::getColumnTable %s\n", GetLiteral().c_str());
+
+void BranchImp::getColumnTable(ColumnTable &columnTable) {
+    DEBUG_LOCAL("BranchImp::getColumnTable %s\n", getLiteral().c_str());
     cor::ObjectLocker ol(mHeadMutex, "getColumnTable");
     columnTable = mColumnTable;
 }
+
 
 ColumnPtr BranchImp::openColumn(const MetaKey &columnName) {
     DEBUG_LOCAL("BranchImp::openColumn %s\n", columnName.GetLiteral().c_str());
@@ -322,23 +298,22 @@ ColumnPtr BranchImp::openColumn(const MetaKey &columnName) {
     return mColumnTable[columnName];
 }
 
+
 std::string BranchImp::columnAliasGlob() const {
-    return GetDatabaseImp().GetFileNamer().GetRoot() + "/branches/" + mBranchName + "_columns.*.json";
+    return getDatabaseImp().getFileNamer().GetRoot() + "/branches/" + mBranchName + "_columns.*.json";
 }
 
-void
-BranchImp::GetJournals(JournalMap& journals)
-{
-    cor::ObjectLocker ol(mJournalMutex, "DB " + mDatabase.GetLiteral() + " GetJournals");
+
+void BranchImp::getJournals(JournalMap &journals) {
+    cor::ObjectLocker ol(mJournalMutex, "DB " + mDatabase.getLiteral() + " GetJournals");
 
     journals.clear();
     journals = mJournals;
 }
 
-Journal
-BranchImp::GetJournal(const MetaKey& column)
-{
-    cor::ObjectLocker ol(mJournalMutex, "DB " + mDatabase.GetLiteral() + " GetJournal");
+
+Journal BranchImp::getJournal(const MetaKey &column) {
+    cor::ObjectLocker ol(mJournalMutex, "DB " + mDatabase.getLiteral() + " GetJournal");
 
     Journal r;
     JournalMap::iterator i = mJournals.find(column);
@@ -347,28 +322,26 @@ BranchImp::GetJournal(const MetaKey& column)
     return r;
 }
 
-AccessTable&
-BranchImp::GetAccessTable()
-{
+
+AccessTable& BranchImp::getAccessTable() {
     return mAccessTable;
 }
 
-bool
-BranchImp::IsDeleted() const
-{
+
+bool BranchImp::isDeleted() const {
     cor::ObjectLocker ol(mHeadMutex);
     return mDeleted;
 }
 
-void
-BranchImp::Delete()
-{
+
+void BranchImp::remove() {
     cor::ObjectLocker ol(mHeadMutex);
     //printf("Branch %s marked for Delete\n", GetLiteral().c_str());
     mDeleted = true;
 }
 
-ColumnPtr BranchImp::getColumn(const MetaKey& columnName) {
+
+ColumnPtr BranchImp::getColumn(const MetaKey &columnName) {
     DEBUG_LOCAL("BranchImp::getColumn %s\n", columnName.GetLiteral().c_str());
     cor::ObjectLocker ol(mHeadMutex, "getColumn");
 
@@ -376,15 +349,14 @@ ColumnPtr BranchImp::getColumn(const MetaKey& columnName) {
         return ColumnPtr(); // no such column
     }
     return mColumnTable[columnName];
-
 }
-void
-BranchImp::FlushJournals()
-{
+
+
+void BranchImp::flushJournals() {
     DEBUG_LOCAL("[BranchImp::FlushJournals]%s\n", "");
     Context ctx("FlushJournals");
     JournalMap journals;
-    GetJournals(journals);
+    getJournals(journals);
 
     if (journals.empty()) // nothing to do
     {
@@ -412,52 +384,54 @@ BranchImp::FlushJournals()
     DEBUG_LOCAL("[BranchImp::FlushJournals] Producing extents of all journals...%s\n", "");
     {
         JournalMap::const_iterator jmci = journals.begin();
-        for (; jmci != journals.end(); jmci++)
-        {
+        for (; jmci != journals.end(); jmci++) {
             cor::TimeRange tr = jmci->second->Extents();
             DEBUG_LOCAL(
                 "[BranchImp::FlushJournals] Producing extents of journal [%s]: tr is [%s]...\n",
                 jmci->first.GetLiteral().c_str(),
                 tr.print().c_str()
             );
-            if (tr.valid())
-            {
-                DEBUG_LOCAL("[BranchImp::FlushJournals] Producing extents of journal [%s]: tr             valid.\n", jmci->first.GetLiteral().c_str());
+            if (tr.valid()) {
+                DEBUG_LOCAL("[BranchImp::FlushJournals] Producing extents of journal [%s]: tr             valid.\n",
+                            jmci->first.GetLiteral().c_str());
                 if (!writeExtents.valid()) {
-                    DEBUG_LOCAL("[BranchImp::FlushJournals] Producing extents of journal [%s]: writeExtents invalid.\n", jmci->first.GetLiteral().c_str());
-                    DEBUG_LOCAL("[BranchImp::FlushJournals] Producing extents of journal [%s]: writeExtents becoming tr [%s].\n", jmci->first.GetLiteral().c_str(), tr.print().c_str());
+                    DEBUG_LOCAL("[BranchImp::FlushJournals] Producing extents of journal [%s]: writeExtents invalid.\n",
+                                jmci->first.GetLiteral().c_str());
+                    DEBUG_LOCAL(
+                        "[BranchImp::FlushJournals] Producing extents of journal [%s]: writeExtents becoming tr [%s].\n",
+                        jmci->first.GetLiteral().c_str(), tr.print().c_str());
                     writeExtents = tr;
-                }
-                else {
-                    DEBUG_LOCAL("[BranchImp::FlushJournals] Producing extents of journal [%s]: writeExtents invalid.\n", jmci->first.GetLiteral().c_str());
+                } else {
+                    DEBUG_LOCAL("[BranchImp::FlushJournals] Producing extents of journal [%s]: writeExtents invalid.\n",
+                                jmci->first.GetLiteral().c_str());
                     writeExtents = writeExtents.superUnion(tr);
                 }
             } else {
-                DEBUG_LOCAL("[BranchImp::FlushJournals] Producing extents of journal [%s]: tr           invalid.\n", jmci->first.GetLiteral().c_str());
+                DEBUG_LOCAL("[BranchImp::FlushJournals] Producing extents of journal [%s]: tr           invalid.\n",
+                            jmci->first.GetLiteral().c_str());
             }
-            DEBUG_LOCAL("[BranchImp::FlushJournals] Producing extents of journal [%s]: Done.\n", jmci->first.GetLiteral().c_str());
+            DEBUG_LOCAL("[BranchImp::FlushJournals] Producing extents of journal [%s]: Done.\n",
+                        jmci->first.GetLiteral().c_str());
         }
     }
     DEBUG_LOCAL("[BranchImp::FlushJournals] Producing extents of all journals: Done.%s\n", "");
 
-    if (writeExtents.valid())
-    {
+    if (writeExtents.valid()) {
         JournalMap::iterator jmi = journals.begin();
-        for (; jmi != journals.end(); jmi++)
-        {
+        for (; jmi != journals.end(); jmi++) {
             Journal journal = jmi->second;
 
             cor::TimeRange tr = journal->Extents();
-            DEBUG_LOCAL("[BranchImp::FlushJournals] Flushing journal [%s]: [%s]...\n", jmi->first.GetLiteral().c_str(), tr.print().c_str());
+            DEBUG_LOCAL("[BranchImp::FlushJournals] Flushing journal [%s]: [%s]...\n", jmi->first.GetLiteral().c_str(),
+                        tr.print().c_str());
 
             // nothing to write
-            if (!tr.valid())
-            {
+            if (!tr.valid()) {
                 DEBUG_LOCAL("[BranchImp::FlushJournals] Extents empty; nothing to write.%s\n", "");
                 continue;
             }
 
-            AccessPtr ac = mDatabase.CreateAccess(mBranchName, tr, eWrite);
+            AccessPtr ac = mDatabase.createAccess(mBranchName, tr, eWrite);
             ac->open();
 
             DEBUG_LOCAL("[BranchImp::FlushJournals] [%s] flushing [%ld] to [%ld].\n",
@@ -474,26 +448,24 @@ BranchImp::FlushJournals()
                 jmi->first.GetLiteral().c_str(),
                 journal->Extents().print().c_str()
             );
-            if (!records.empty())
-            {
+            if (!records.empty()) {
                 DEBUG_LOCAL("[BranchImp::FlushJournals] Read [%ld] records, [%ld] to [%ld] from journal.\n",
                             records.size(),
                             records.front().GetTime().secondPortion(),
                             records.back().GetTime().secondPortion());
             }
             // sanity
-            if (records.empty())
-            {
+            if (records.empty()) {
                 throw cor::Exception("Non-empty write timerange %s for journal at %s but no data to write",
-                                     tr.print().c_str(),  jmi->first.GetLiteral().c_str());
+                                     tr.print().c_str(), jmi->first.GetLiteral().c_str());
             }
 
             IOOperationPtr op = ac.createIOOperation(tr, eIterateForwards);
             if (!op)
                 return; // branch no longer exists!
 
-            op->Write(jmi->first, records);
-            op->Commit();
+            op->write(jmi->first, records);
+            op->commit();
 
             DEBUG_LOCAL("[BranchImp::FlushJournals] [%s] wrote [%ld] records ending at [%ld], flushing up to [%ld].\n",
                         jmi->first.GetLiteral().c_str(),
@@ -503,129 +475,111 @@ BranchImp::FlushJournals()
 
             journal->Clear(tr.final());
         }
-    }
-    else
-    {
+    } else {
         DEBUG_LOCAL("[BranchImp::FlushJournals] All journals are empty.%s\n", "");
     }
 }
 
-void
-BranchImp::LoadJournals()
-{
-    DEBUG_LOCAL("BranchImp::LoadJournals()%s\n","");
+
+void BranchImp::loadJournals() {
+    DEBUG_LOCAL("BranchImp::LoadJournals()%s\n", "");
 
     // create Journals for each Address
-    MetaDataTable head = GetHead();
+    MetaDataTable head = getHead();
 
     std::vector<MetaKey> columns;
     head->RootGetColumns(MetaKey(), columns);
-    for (size_t i = 0; i < columns.size(); i++)
-    {
+    for (size_t i = 0; i < columns.size(); i++) {
         const MetaKey k = columns[i];
         Journal newJournal = Journal(new JournalImp(this, k));
 
-        try
-        {
+        try {
             newJournal->Load();
 
-            cor::ObjectLocker ol(mJournalMutex, "DB " + mDatabase.GetLiteral() + " LoadJournals");
+            cor::ObjectLocker ol(mJournalMutex, "DB " + mDatabase.getLiteral() + " LoadJournals");
             mJournals[k] = newJournal;
-        }
-        catch (const cor::Exception& err)
-        {
+        } catch (const cor::Exception &err) {
             printf("Error loading journal %s: %s\n", k.GetLiteral().c_str(), err.what());
         }
     }
 }
 
 
-void
-BranchImp::Initialize(const Version& headVersion)
-{
-    DEBUG_LOCAL("BranchImp::Initialize() %s at %s\n", GetLiteral().c_str(), headVersion.GetLiteral().c_str());
+void BranchImp::initialize(const Version &headVersion) {
+    DEBUG_LOCAL("BranchImp::Initialize() %s at %s\n", getLiteral().c_str(), headVersion.GetLiteral().c_str());
 
     {
-        cor::ObjectLocker ol(mHeadMutex, "DB " + mDatabase.GetLiteral() + " Initialize");
+        cor::ObjectLocker ol(mHeadMutex, "DB " + mDatabase.getLiteral() + " Initialize");
         mHeadVersion = headVersion;
     }
 
     try {
         mColumnTable.load(columnAliasGlob());
-        LoadJournals();
-    }
-    catch (cor::Exception& err)
-    {
+        loadJournals();
+    } catch (cor::Exception &err) {
         err.setWhat("BranchImp::Initialize() -- %s", err.what());
         throw err;
     }
 
-    DEBUG_LOCAL("BranchImp::Initialize() -- %s complete\n", GetLiteral().c_str());
+    DEBUG_LOCAL("BranchImp::Initialize() -- %s complete\n", getLiteral().c_str());
 }
 
-MetaDataTable
-BranchImp::GetHead()
-{
-    cor::ObjectLocker ol(mHeadMutex, "DB " + mDatabase.GetLiteral() + " GetHead");
+
+MetaDataTable BranchImp::getHead() {
+    cor::ObjectLocker ol(mHeadMutex, "DB " + mDatabase.getLiteral() + " GetHead");
 
     TableAddress ta(MetaKey(), TimePath(), mHeadVersion);
-    return Cache::Get().Find(mDatabase, ta);
+    return Cache::get().find(mDatabase, ta);
 }
 
-size_t
-BranchImp::TotalSize()
-{
-    DEBUG_LOCAL("BranchImp::TotalSize -- %s\n", GetLiteral().c_str());
+
+size_t BranchImp::totalSize() {
+    DEBUG_LOCAL("BranchImp::TotalSize -- %s\n", getLiteral().c_str());
 
     // head
-    size_t count = GetHead()->TotalSize(mDatabase);
+    size_t count = getHead()->TotalSize(mDatabase);
 
     return count;
 }
 
-void
-BranchImp::CountMissing(AsyncStatus& stats)
-{
-    DEBUG_LOCAL("BranchImp::CountMissing -- %s\n", GetLiteral().c_str());
 
+void BranchImp::countMissing(AsyncStatus &stats) {
+    DEBUG_LOCAL("BranchImp::countMissing -- %s\n", getLiteral().c_str());
 
 
     // check head
-    MetaDataTable head = GetHead();
-    head->RootCountMissing(mDatabase, stats);
+    MetaDataTable head = getHead();
+    head->RootcountMissing(mDatabase, stats);
 }
 
-TagImpPtr
-BranchImp::TagHead(const std::string& tagName, bool temporary)
-{
-    DEBUG_LOCAL("BranchImp::TagHead -- %s, tag %s\n", GetLiteral().c_str(), tagName.c_str());
+
+TagImpPtr BranchImp::tagHead(const std::string &tagName, bool temporary) {
+    DEBUG_LOCAL("BranchImp::TagHead -- %s, tag %s\n", getLiteral().c_str(), tagName.c_str());
 
     // can't let head change during this operation
     cor::ObjectLocker headLock(mHeadMutex);
 
-    Version tagVersion = GetHead()->GetTableAddress().GetVersion();
+    Version tagVersion = getHead()->GetTableAddress().GetVersion();
 
     // DEFENSIVE; do not allow tag of empty branch
-    if (tagVersion.Invalid())
-    {
+    if (tagVersion.Invalid()) {
         printf("Branch::CreateTag (%s) -- branch is empty\n", tagName.c_str());
         return TagImpPtr();
     }
 
     TagImpPtr r = std::shared_ptr<TagImp>(new TagImp(&mDatabase,
-                                                   tagName,
-                                                   tagVersion,
-                                                   GetHead(),
-                                                   temporary ? eTemporary : ePublic
-                                                   ));
+                                                     tagName,
+                                                     tagVersion,
+                                                     getHead(),
+                                                     temporary ? eTemporary : ePublic
+    ));
 
     // this registers the tag with the database and prevents garbage collection of
     // its data; this is done while holding mHeadMutex, so the head will not change
     // and data can not be garbage collected until the end of this function, so it
     // is data safe
-    mDatabase.AddTag(r);
+    mDatabase.addTag(r);
 
     return r;
 }
-
 }

@@ -41,19 +41,19 @@ public:
 
     void ToJson(Json::Value& v);
 
-    virtual MetaDataTable GetHead() = 0;
+    virtual MetaDataTable getHead() = 0;
     // return columns
     virtual void getColumns(ColumnTable& columns) = 0;
-    virtual void Persist() = 0;
+    virtual void persist() = 0;
 
-    virtual TagImp& GetImp()
+    virtual TagImp& getImp()
     {
-        throw nabu::FatalException(mDatabase.GetLiteral(), "GetImp() called on a non-concrete Tag instance");
+        throw nabu::FatalException(mDatabase.getLiteral(), "getImp() called on a non-concrete Tag instance");
     }
 
-    virtual const TagImp& GetImp() const
+    virtual const TagImp& getImp() const
     {
-        throw nabu::FatalException(mDatabase.GetLiteral(), "GetImp() called on a non-concrete Tag instance");
+        throw nabu::FatalException(mDatabase.getLiteral(), "getImp() called on a non-concrete Tag instance");
     }
 
 protected:

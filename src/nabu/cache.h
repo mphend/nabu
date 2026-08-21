@@ -35,51 +35,51 @@ class MetaDataTableImp;
 class Cache
 {
 public:
-    static Cache& Get(); // get the one-and-only instance
+    static Cache& get(); // get the one-and-only instance
 
     // sets the size of the cache -- the number of metadata tables allowed
     // to exist at one time (normally).
     // Not threadsafe, set before using this object.
-    void SetLimit(size_t limit);
-    size_t GetLimit() const;
+    void setLimit(size_t limit);
+    size_t getLimit() const;
 
     // find the MetaDataTable at the given address; if it does not exist, the
     // shared pointer will be NULL
-    std::shared_ptr<MetaDataTableImp> At(const DatabaseImp& database, const TableAddress& ga);
+    std::shared_ptr<MetaDataTableImp> at(const DatabaseImp& database, const TableAddress& ga);
     // find the MetaDataTable at the given address; if it does not exist, a
     // new empty table will be returned
-    std::shared_ptr<MetaDataTableImp> Find(const Database& database, const TableAddress& ga);
+    std::shared_ptr<MetaDataTableImp> find(const Database& database, const TableAddress& ga);
 
     // update the given table to be most recently used
-    void Put(std::shared_ptr<MetaDataTableImp> table);
+    void put(std::shared_ptr<MetaDataTableImp> table);
 
     // remove the table from the cache
     // this does nothing to persistence of the table, it just flushes it from here
-    void Remove(std::shared_ptr<MetaDataTableImp> table);
+    void remove(std::shared_ptr<MetaDataTableImp> table);
 
     // sets the table at global address as locked
-    void Lock(const TableAddress& TableAddress);
-    void Unlock(const TableAddress& TableAddress);
+    void lock(const TableAddress& TableAddress);
+    void unlock(const TableAddress& TableAddress);
 
     // disable the culling of the oldest entries from the cache
-    void Disable();
-    void Enable();
-    bool Enabled() const;
+    void disable();
+    void enable();
+    bool enabled() const;
 
     // print the cache contents
     void print() const;
 
     // return the cache size
-    size_t Size() const;
+    size_t size() const;
 
     // print just the locked addresses
-    void PrintLock() const;
+    void printLock() const;
 
 private:
     Cache();
     ~Cache();
 
-    void CullOldest();
+    void cullOldest();
 
     std::shared_ptr<MetaDataTableImp> FindImp(const Database& database, const TableAddress& ga, bool enableCreate);
     
@@ -106,12 +106,12 @@ class CacheLocker
 public:
     CacheLocker(const MetaDataTableImp* who) : mWho(who)
     {
-        Cache::Get().Lock(mWho->GetTableAddress());
+        Cache::get().lock(mWho->GetTableAddress());
     }
 
     virtual ~CacheLocker()
     {
-        Cache::Get().Unlock(mWho->GetTableAddress());
+        Cache::get().unlock(mWho->GetTableAddress());
     }
 private:
     const MetaDataTableImp* mWho;
@@ -127,12 +127,12 @@ class CacheDisabler
 public:
     CacheDisabler()
     {
-        Cache::Get().Disable();
+        Cache::get().disable();
     }
 
     virtual ~CacheDisabler()
     {
-        Cache::Get().Enable();
+        Cache::get().enable();
     }
 private:
     MetaDataTableImp* mWho;

@@ -55,7 +55,7 @@ IopRead::Process(fcgi::Request& request,
 
     MetaKey column(columnString, ':');
 
-    op->Read(column, records, count, until);
+    op->read(column, records, count, until);
 
     // ---- Data
 
@@ -140,7 +140,7 @@ IopSeek::Process(fcgi::Request& request,
     if (!tr.in(whence))
         throw fcgi::Exception(400, "Cannot seek to %s, outside of IOP time range (%s)", whence.print().c_str(), tr.print().c_str());
 
-    bool b = op->ReadSeek(column, whence);
+    bool b = op->readSeek(column, whence);
 
     // payload
     Json::Value v = b;
@@ -233,7 +233,7 @@ IopWrite::Process(fcgi::Request& request,
 
 
     MetaKey column(columnString, ':');
-    op->Write(column, records);
+    op->write(column, records);
 
     fcgi::Header responseHeader;
     request.Reply(200, responseHeader);
@@ -300,9 +300,9 @@ IopCommit::Process(fcgi::Request& request,
         }
 
         if (abort)
-            op->Abort();
+            op->abort();
         else
-            op->Commit();
+            op->commit();
     }
 
     fcgi::Header responseHeader;

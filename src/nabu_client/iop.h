@@ -35,45 +35,45 @@ public:
                 const muuid::uuid& handle);
     virtual ~IOOperation();
 
-    std::string GetHandle() const { return mHandle.string(); }
+    std::string getHandle() const { return mHandle.string(); }
 
 
     // ==== Read operations
 
     // read up to count records
-    void Read(const MetaKey& column,
+    void read(const MetaKey& column,
               RecordVector& records,
               size_t count,
               cor::Time until = cor::Time::positiveInf());
 
     // next record to read will be at or after whence
-    bool ReadSeek(const MetaKey& column, const cor::Time& whence);
+    bool readSeek(const MetaKey& column, const cor::Time& whence);
 
     //void Search(const MetaKey& column,
     //                  const std::string& predicate,
     //                  nabu::SearchResultVector& results);
 
     // ==== Write Operations
-    void Commit();
-    void Abort();
+    void commit();
+    void abort();
 
     // write records
-    void Write(const MetaKey& column, const RecordVector& records);
+    void write(const MetaKey& column, const RecordVector& records);
 
-    const cor::TimeRange& TimeRange() const { return mTimeRange; }
+    const cor::TimeRange& getTimeRange() const { return mTimeRange; }
 
-    void ToJson(Json::Value& v) const;
+    void toJson(Json::Value& v) const;
 
-    const cor::Url& GetURL()const { return mUrl; }
+    const cor::Url& getURL()const { return mUrl; }
 
     // deletes the proxy on the far end
-    void Close();
+    void close();
 
 protected:
     const cor::Url mUrl;
     nabu::Access* mAccess;
 
-    void CommitImp(bool abort);
+    void commitImp(bool abort);
 
     // XXX make default and copy constructors hidden
     //IOPImp();

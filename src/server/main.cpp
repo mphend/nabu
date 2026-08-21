@@ -27,7 +27,7 @@ void sig_int_handler(int signum)
     cor::ThreadAnalysis::get().dump();
 
     printf("Database context:\n");
-    nabu::DumpContext();
+    nabu::dumpContext();
 
     // Be aware that calling exit() destroys static object, but does not unwind
     // the stack. Threads will continue to run during this.
@@ -37,7 +37,7 @@ void sig_int_handler(int signum)
 void sig_float_exception_handler(int signum)
 {
     printf("Nabu Server: Floating point exception signal caught\nDatabase context:\n");
-    nabu::DumpContext();
+    nabu::dumpContext();
     exit(0);
 }
 
@@ -85,29 +85,29 @@ int main(int argc, const char * argv[])
                 nabu::DatabaseMap::Entry dbe = i->second;
                 try
                 {
-                    dbe.mDatabase->Initialize();
-                    dbe.mDatabase->SetCacheLimit(Options().CacheSizeLimit());
+                    dbe.mDatabase->initialize();
+                    dbe.mDatabase->setCacheLimit(Options().CacheSizeLimit());
 
                     // clean orphans
                     printf("Cleaning orphans...\n");
-                    nabu::AsyncStatus status = dbe.mDatabase->CleanOrphans(std::cout);
-                    if (status.Count() != 0)
-                        printf("\n%ld orphans found in %ld files\n", status.Count(), status.Processed());
+                    nabu::AsyncStatus status = dbe.mDatabase->cleanOrphans(std::cout);
+                    if (status.count() != 0)
+                        printf("\n%ld orphans found in %ld files\n", status.count(), status.processed());
 
                     // check for missing files
                     printf("Checking for missing files...\n");
-                    status = dbe.mDatabase->CountMissing(std::cout);
-                    if (status.Count() != 0)
+                    status = dbe.mDatabase->countMissing(std::cout);
+                    if (status.count() != 0)
                     {
-                        printf("\n%ld missing found in %ld files\n", status.Count(), status.Processed());
+                        printf("\n%ld missing found in %ld files\n", status.count(), status.processed());
                         throw cor::Exception("Database '%s' is corrupted, %ld files missing",
                                              i->first.c_str(),
-                                             status.Count());
+                                             status.count());
                     }
 
                     // flush journals
                     printf("Flushing journals\n");
-                    dbe.mDatabase->FlushJournals();
+                    dbe.mDatabase->flushJournals();
 
                     // start journal flushing thread
                     // XXX journaling not implemented right now; after move to journal per
@@ -117,7 +117,7 @@ int main(int argc, const char * argv[])
 
                     // start garbage collection
                     printf("Starting garbage collection\n");
-                    dbe.mDatabase->GetGarbage().start();
+                    dbe.mDatabase->getGarbage().start();
                 }
                 catch (const cor::Exception& err)
                 {

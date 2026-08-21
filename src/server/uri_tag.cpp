@@ -27,11 +27,11 @@ TagGetHead::Process(fcgi::Request& request,
         throw fcgi::Exception(400, "missing tag name");
     }
 
-    nabu::TagPtr tag = GetDatabase(keyedFields)->GetTag(tagName);
+    nabu::TagPtr tag = GetDatabase(keyedFields)->getTag(tagName);
     if (!tag)
         throw fcgi::Exception(404, "no such tag '%s'", tagName.c_str());
 
-    nabu::MetaDataTable head = tag->GetHead();
+    nabu::MetaDataTable head = tag->getHead();
 
     Json::Value v;
     head->ToJson(v);
@@ -54,10 +54,10 @@ TagPersist::Process(fcgi::Request& request,
         throw fcgi::Exception(400, "missing tag name");
     }
 
-    nabu::TagPtr tag = GetDatabase(keyedFields)->GetTag(tagName);
+    nabu::TagPtr tag = GetDatabase(keyedFields)->getTag(tagName);
     if (!tag)
         throw fcgi::Exception(404, "no such tag '%s'", tagName.c_str());
-    tag->Persist();
+    tag->persist();
 
     fcgi::Header responseHeader;
     request.Reply(200, responseHeader);

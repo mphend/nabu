@@ -64,7 +64,7 @@ IOOperationImp::GetWrittenColumns(WrittenColumnsMap& writtenColumnsMap, cor::Tim
 
 
 void
-IOOperationImp::Write(const MetaKey& columnName, const RecordVector& records) {
+IOOperationImp::write(const MetaKey& columnName, const RecordVector& records) {
     DEBUG_LOCAL("IOOperation::Write %s %zu records\n", columnName.GetLiteral().c_str(), records.size());
 
     // see if there is any such column
@@ -143,7 +143,7 @@ IOOperationImp::WriteImpl(const ColumnId& columnId, const RecordVector& recordsI
                 recordsIn.size(),
                 tr.print().c_str());
 
-    if (!mAccessImp->IsWrite())
+    if (!mAccessImp->isWrite())
         throw cor::Exception("Write() -- Access for operation does not allow writes");
     
     // do not allow write to tag
@@ -186,8 +186,8 @@ IOOperationImp::WriteImpl(const ColumnId& columnId, const RecordVector& recordsI
                     imp->mLastTime.print().c_str());
             }
 
-            cor::Time firstInFile = mDataBase.GetTimeScheme().SnapFirst(records->front().GetTime());
-            finalInFile = mDataBase.GetTimeScheme().SnapFinal(records->front().GetTime());
+            cor::Time firstInFile = mDataBase.getTimeScheme().SnapFirst(records->front().GetTime());
+            finalInFile = mDataBase.getTimeScheme().SnapFinal(records->front().GetTime());
 
             // copy leading data, if necessary
             if (!mTimeRange.in(firstInFile))
@@ -204,7 +204,7 @@ IOOperationImp::WriteImpl(const ColumnId& columnId, const RecordVector& recordsI
 
                 // SANITY
                 if (begin == 0)
-                    throw FatalException(GetBranchImp()->GetLiteral(),
+                    throw FatalException(GetBranchImp()->getLiteral(),
                                          "IOOperation::Write() -- no leading data");
 
                 if (!imp->mLeadingEdge.empty())
@@ -215,13 +215,13 @@ IOOperationImp::WriteImpl(const ColumnId& columnId, const RecordVector& recordsI
                 }
             }
 
-            cor::Time finalInFinalFile = mDataBase.GetTimeScheme().SnapFinal(records->back().GetTime());
+            cor::Time finalInFinalFile = mDataBase.getTimeScheme().SnapFinal(records->back().GetTime());
 
             // copy trailing data, if necessary
             if (!mTimeRange.in(finalInFinalFile))
             {
                 end = begin;
-                cor::Time firstInFinalFile = mDataBase.GetTimeScheme().SnapFirst(records->back().GetTime());
+                cor::Time firstInFinalFile = mDataBase.getTimeScheme().SnapFirst(records->back().GetTime());
                 for (; end != records->size(); end++)
                 {
                     if ((*records)[end].GetTime() >= firstInFinalFile)
@@ -293,7 +293,7 @@ IOOperationImp::WriteImpl(const ColumnId& columnId, const RecordVector& recordsI
                 {
                     FlushToFile(columnId, imp, imp->mWriteBuffer.front().GetTime());
                 }
-                finalInFile = mDataBase.GetTimeScheme().SnapFinal(r.GetTime());
+                finalInFile = mDataBase.getTimeScheme().SnapFinal(r.GetTime());
             }
             imp->UpdateWriteExtents(r);
             imp->mWriteBuffer.push_back(r);
@@ -308,21 +308,21 @@ IOOperationImp::WriteImpl(const ColumnId& columnId, const RecordVector& recordsI
     }
     catch (...)
     {
-        Abort();
+        abort();
         throw;
     }
 }
 
 void
-IOOperationImp::Commit()
+IOOperationImp::commit()
 {
     DEBUG_LOCAL("IOOperation::Commit() -- %s\n", mHandle.string().c_str());
     Context ctx("IOOperation::Commit %s %s, access %s %s",
                 mHandle.string().c_str(),
                 mTimeRange.print().c_str(),
-                mAccessImp->GetHandle().string().c_str(),
-                mAccessImp->GetTimeRange().print().c_str());
-    if (!mAccessImp->IsWrite())
+                mAccessImp->getHandle().string().c_str(),
+                mAccessImp->getTimeRange().print().c_str());
+    if (!mAccessImp->isWrite())
         throw cor::Exception("Commit() -- Access for operation does not allow writes");
     
     //if (!GetTagName().empty())
@@ -396,7 +396,7 @@ IOOperationImp::CommitColumn(const ColumnId& columnId)
     {
         printf("Exception committing column %s\n", columnId.string().c_str());
         printf("IO handle %s\n", mHandle.string().c_str());
-        printf("Access handle %s\n", mAccessImp->GetHandle().string().c_str());
+        printf("Access handle %s\n", mAccessImp->getHandle().string().c_str());
         printf("written range %s\n", imp.mWrittenRange.print().c_str());
         printf("IO range %s\n", mTimeRange.print().c_str());
 
@@ -405,7 +405,7 @@ IOOperationImp::CommitColumn(const ColumnId& columnId)
 
     for (auto j = imp.mOldFiles.begin(); j != imp.mOldFiles.end(); j++)
     {
-        mDataBase.GetGarbage().Insert(j->second);
+        mDataBase.getGarbage().Insert(j->second);
     }
     total += imp.mNewFiles.size();
 
@@ -414,12 +414,12 @@ IOOperationImp::CommitColumn(const ColumnId& columnId)
 
 
 void
-IOOperationImp::Abort()
+IOOperationImp::abort()
 {
     DEBUG_LOCAL("IOOperation::Abort() -- %s\n", mHandle.string().c_str());
     Context ctx("IOOperation::Abort %s", mHandle.string().c_str());
     // do nothing if this was opened as a read; there was no data written anyway
-    if (!mAccessImp->IsWrite())
+    if (!mAccessImp->isWrite())
         return;
 
     size_t total = 0;
@@ -435,7 +435,7 @@ IOOperationImp::Abort()
             std::map<TimePath, Garbage::Entry>::const_iterator j = imp.mNewFiles.begin();
             for (; j != imp.mNewFiles.end(); j++)
             {
-                mDataBase.GetGarbage().Insert(j->second);
+                mDataBase.getGarbage().Insert(j->second);
                 total++;
             }
         }
@@ -450,8 +450,8 @@ IOOperationImp::Abort()
 void
 IOOperationImp::FlushEdges(const ColumnId& columnId)
 {
-    TimePath first = mDataBase.GetTimeScheme().GetPath(mTimeRange.first());
-    TimePath final = mDataBase.GetTimeScheme().GetPath(mTimeRange.final());
+    TimePath first = mDataBase.getTimeScheme().GetPath(mTimeRange.first());
+    TimePath final = mDataBase.getTimeScheme().GetPath(mTimeRange.final());
     DEBUG_LOCAL("FlushEdges: tr = %s, first = %s, final = %s\n",
                 mTimeRange.print().c_str(),
                 first.GetLiteral().c_str(),
@@ -516,8 +516,8 @@ IOOperationImp::WriteAllToFile(WriteImp* imp,
     // taNew is a temporary name at this point, to be changed to the hash of the data file just below
     TableAddress taNew(columnId.string(), timePath, version.New());
     TableAddress taOld(columnId.string(), timePath, version);
-    std::string newFileName = mDataBase.GetFileNamer().NameOf(taNew, FileType::eData);
-    std::string oldFileName = mDataBase.GetFileNamer().NameOf(taOld, FileType::eData);
+    std::string newFileName = mDataBase.getFileNamer().NameOf(taNew, FileType::eData);
+    std::string oldFileName = mDataBase.getFileNamer().NameOf(taOld, FileType::eData);
 
     // add the old file to potential garbage collection
     imp->mOldFiles[taOld.GetTimePath()] = Garbage::Entry(taOld, FileType::eData);
@@ -532,10 +532,10 @@ IOOperationImp::WriteAllToFile(WriteImp* imp,
                     records.back().GetTime().print().c_str());
 
         DataFile dataFile(newFileName);
-        v = dataFile.Write(records, mDirection);
+        v = dataFile.write(records, mDirection);
 
         taNew = TableAddress(columnId.string(), timePath, v);
-        dataFile.Rename( mDataBase.GetFileNamer().NameOf(taNew, FileType::eData));
+        dataFile.rename( mDataBase.getFileNamer().NameOf(taNew, FileType::eData));
 
         imp->mNewFiles[taNew.GetTimePath()] = Garbage::Entry(taNew, FileType::eData);
     }
@@ -564,7 +564,7 @@ IOOperationImp::FlushToFile(const ColumnId& columnId,
     // is violated). So find filename appropriate for first record,
     // and write everything to that file
 
-    TimePath path = mDataBase.GetPath(timeOfData);
+    TimePath path = mDataBase.getPath(timeOfData);
 
     MetaDataTable root = GetHead();
     Version version = root->LookupVersion(mDataBase, columnId.string(), path);
@@ -572,12 +572,12 @@ IOOperationImp::FlushToFile(const ColumnId& columnId,
     // taNew is a temporary name at this point, to be changed to the hash of the data file just below
     TableAddress taNew(columnId.string(), path, version.New());
     TableAddress taOld(columnId.string(), path, version);
-    std::string newFileName = mDataBase.GetFileNamer().NameOf(taNew, FileType::eData);
-    std::string oldFileName = mDataBase.GetFileNamer().NameOf(taOld, FileType::eData);
+    std::string newFileName = mDataBase.getFileNamer().NameOf(taNew, FileType::eData);
+    std::string oldFileName = mDataBase.getFileNamer().NameOf(taOld, FileType::eData);
 
     // need to stitch in data included in the first and final files that
     // are outside the range of the access so that it is not erased
-    cor::TimeRange fileTimeRange = mDataBase.GetTime(path);
+    cor::TimeRange fileTimeRange = mDataBase.getTime(path);
 
     //const ColumnInfo& columnInfo = mDataBase.GetColumnInfo(column);
 
@@ -628,10 +628,10 @@ IOOperationImp::FlushToFile(const ColumnId& columnId,
                 imp->mWriteBuffer.front().GetTime().print().c_str(),
                 imp->mWriteBuffer.back().GetTime().print().c_str());
     DataFile dataFile(newFileName);
-    Version v = dataFile.Write(imp->mWriteBuffer,eIterateForwards);
+    Version v = dataFile.write(imp->mWriteBuffer,eIterateForwards);
 
     taNew = TableAddress(columnId.string(), path, v);
-    dataFile.Rename(mDataBase.GetFileNamer().NameOf(taNew, FileType::eData));
+    dataFile.rename(mDataBase.getFileNamer().NameOf(taNew, FileType::eData));
 
     imp->mNewFiles[taNew.GetTimePath()] = Garbage::Entry(taNew, FileType::eData);
 
@@ -647,10 +647,10 @@ IOOperationImp::FillBefore(const::std::string& oldFileName,
     DataFile existing(oldFileName);
 
     RecordVector existingRecords;
-    if (existing.Exists())
+    if (existing.exists())
     {
         // this is only called by FlushToFile, which has data in positive order
-        existing.Read(existingRecords, eIterateForwards);
+        existing.read(existingRecords, eIterateForwards);
 
         // insert into records until we hit the beginning of the access range
         size_t i;
@@ -683,10 +683,10 @@ IOOperationImp::FillAfter(const::std::string& oldFileName,
 {
     DataFile existing(oldFileName);
     RecordVector existingRecords;
-    if (existing.Exists())
+    if (existing.exists())
     {
         // this is only called by FlushToFile, which has data in positive order
-        existing.Read(existingRecords, eIterateForwards);
+        existing.read(existingRecords, eIterateForwards);
 
         int i;
         size_t end = existingRecords.size();

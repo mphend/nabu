@@ -37,7 +37,7 @@ JournalThread::threadFunction()
     while (!stopNow())
     {
         try {
-            mDataBase.FlushJournals();
+            mDataBase.flushJournals();
         } catch (const cor::Exception& err)
         {
             printf("Error in journal thread: %s\n", err.what());

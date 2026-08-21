@@ -44,27 +44,27 @@ public:
 
     // ---- Branch implementation
 
-    size_t Append(const MetaKey& column, const RecordVector& newData);
+    size_t append(const MetaKey& column, const RecordVector& newData);
 
     // return the extents of readable data for given column, including
     // that currently in a Journal. If there is no data, TimeRange will
     // be Invalid
-    cor::TimeRange Extents(const MetaKey& column, ExtentsType extentsType);
+    cor::TimeRange extents(const MetaKey& column, ExtentsType extentsType);
 
     // move the head version
-    void MoveHead(const Version& newHead);
+    void moveHead(const Version& newHead);
 
     void setColumns(const ColumnTable& columns) override;
 
     // persist head version
-    void Persist();
+    void persist();
 
     // returns true if the node is referenced by any tag or by head
-    bool VersionInUse(const TableAddress& nodeAddress);
+    bool versionInUse(const TableAddress& nodeAddress);
 
     // filter out the versions in 'diffs' that are in use in this database,
     // returning only those that are missing.
-    void GetUnusedVersions(const TableAddress& ta, MetaDataMap diffs);
+    void getUnusedVersions(const TableAddress& ta, MetaDataMap diffs);
 
     // commits pending to current
     void commit(const ColumnId& columnId,
@@ -74,7 +74,7 @@ public:
     // return the columns
     void getColumns(std::set<MetaKey>& columns) const override;
     // remove the given column from the database
-    void DeleteColumn(const MetaKey& columnName);
+    void deleteColumn(const MetaKey& columnName);
 
     // XXX internal use
     void deleteColumnImp(Column& column);
@@ -84,67 +84,67 @@ public:
     std::string columnAliasGlob() const;
 
     // returns the journals
-    void GetJournals(JournalMap& journals);
+    void getJournals(JournalMap& journals);
     // return a specific journal; will be NULL if not found
-    Journal GetJournal(const MetaKey& column);
+    Journal getJournal(const MetaKey& column);
 
-    AccessTable&  GetAccessTable();
+    AccessTable&  getAccessTable();
 
-    bool IsTemporary() const { return mType == eTemporary; }
-    bool IsDeleted() const;
+    bool isTemporary() const { return mType == eTemporary; }
+    bool isDeleted() const;
 
     // send all data in journals to indexed storage; will block
     // until access is available to perform this action based on
     // data contents of all journals. This is not threadsafe, and
     // should only be called by the JournalThread.
-    void FlushJournals();
+    void flushJournals();
 
     // load journals
-    void LoadJournals();
+    void loadJournals();
 
     // find all persistence files for this branch and determine the
     // latest version; flush any journals
-    void Initialize(const Version& headVersion);
+    void initialize(const Version& headVersion);
 
     // fetch the current head of this branch
-    MetaDataTable GetHead();
+    MetaDataTable getHead();
 
     // Returns the database implementation
-    virtual DatabaseImp& GetDatabaseImp()
+    virtual DatabaseImp& getDatabaseImp()
     {
         return mDatabase;
     }
     // Returns the database implementation
-    virtual const DatabaseImp& GetDatabaseImp() const
+    virtual const DatabaseImp& getDatabaseImp() const
     {
         return mDatabase;
     }
 
-    virtual BranchImp& GetImp()
+    virtual BranchImp& getImp()
     {
         return *this;
     }
 
-    virtual const BranchImp& GetImp() const
+    virtual const BranchImp& getImp() const
     {
         return *this;
     }
 
     // iterates head, tags, and child branches to return the total node
     // count
-    size_t TotalSize();
+    size_t totalSize();
 
     // iterates head, tags, and child branches to determine if all files
     // exist, updating stats
-    void CountMissing(AsyncStatus& stats);
+    void countMissing(AsyncStatus& stats);
 
-    void ValidateAccess() { mAccessTable.validate(); }
+    void validateAccess() { mAccessTable.validate(); }
 
     // create a new tag on the head of this branch
-    TagImpPtr TagHead(const std::string& tagName, bool temporary);
+    TagImpPtr tagHead(const std::string& tagName, bool temporary);
 
     // mark the branch to be deleted (potentially deleting data) on destruction
-    void Delete();
+    void remove();
 
 private:
     DatabaseImp& mDatabase;

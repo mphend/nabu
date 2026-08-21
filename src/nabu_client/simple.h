@@ -20,19 +20,19 @@ namespace nabu {
 
 namespace client {
 
-void SimpleExtents(const cor::Url& databaseUrl,
+void simpleExtents(const cor::Url& databaseUrl,
              const std::string& database,
              const std::string& branch,
              std::map<MetaKey, cor::TimeRange>& extents);
 
-void SimpleRead(const cor::Url& databaseUrl,
+void simpleRead(const cor::Url& databaseUrl,
              const std::string& database,
              const std::string& branch,
              MetaKey& column,
              const cor::TimeRange& timeRange,
              RecordVector& recordVector);
 
-void SimpleReadLatest(const cor::Url& databaseUrl,
+void simpleReadLatest(const cor::Url& databaseUrl,
              const std::string& database,
              const std::string& branch,
              MetaKey& column,

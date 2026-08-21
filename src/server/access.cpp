@@ -114,7 +114,7 @@ Access::Access(std::shared_ptr<BranchImp> branch,
         AccessImp(branch, handle, type, timeRange),
         mSelectTimeoutSeconds(selectTimeoutSec)
 {
-    DEBUG_LOCAL("Creating server Access on branch %s\n", branch->GetLiteral().c_str());
+    DEBUG_LOCAL("Creating server Access on branch %s\n", branch->getLiteral().c_str());
 }
 
 Access::~Access()
