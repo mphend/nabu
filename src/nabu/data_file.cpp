@@ -124,7 +124,7 @@ DataFile::ReadHeaderOnly()
 void
 DataFile::ReadHeaderOnly(cor::File& file, void* md5CtxPtr)
 {
-    GetProfiler().Count("DataFile::ReadHeaderOnly");
+    GetProfiler().count("DataFile::ReadHeaderOnly");
 
     MD5_CTX* md5Ctx = (MD5_CTX*)md5CtxPtr;
 
@@ -156,10 +156,10 @@ DataFile::ReadHeaderOnly(cor::File& file, void* md5CtxPtr)
 
             int64_t sec = cor::unpack64(buffer);
             int64_t fsec = cor::unpack64(buffer + 8);
-            mTimeRange.First() = cor::Time(sec, fsec);
+            mTimeRange.first() = cor::Time(sec, fsec);
             sec = cor::unpack64(buffer + 16);
             fsec = cor::unpack64(buffer + 24);
-            mTimeRange.Final() = cor::Time(sec, fsec);
+            mTimeRange.final() = cor::Time(sec, fsec);
 
             //printf("mTimeRange = %s\n", mTimeRange.print().c_str());
 
@@ -173,10 +173,10 @@ DataFile::ReadHeaderOnly(cor::File& file, void* md5CtxPtr)
 
             uint32_t sec = cor::unpack32(buffer);
             uint32_t nsec = cor::unpack32(buffer + 4);
-            mTimeRange.First() = cor::Time(sec, nsec);
+            mTimeRange.first() = cor::Time(sec, nsec);
             sec = cor::unpack32(buffer + 8);
             nsec = cor::unpack32(buffer + 12);
-            mTimeRange.Final() = cor::Time(sec, nsec);
+            mTimeRange.final() = cor::Time(sec, nsec);
 
             MD5_Update(md5Ctx, buffer, 16);
         }
@@ -271,8 +271,8 @@ DataFile::CheckIntegrity(std::string& problem)
             {
                 if (md[i] != (unsigned char)buffer[i])
                 {
-                    //printf("    Read CS %s", cor::HexDump(buffer, MD5_DIGEST_LENGTH).c_str());
-                    //printf("Computed CS %s", cor::HexDump(md, MD5_DIGEST_LENGTH).c_str());
+                    //printf("    Read CS %s", cor::hexDump(buffer, MD5_DIGEST_LENGTH).c_str());
+                    //printf("Computed CS %s", cor::hexDump(md, MD5_DIGEST_LENGTH).c_str());
                     throw cor::Exception("Checksum error");
                 }
             }
@@ -343,7 +343,7 @@ DataFile::CheckIntegrity(std::string& problem)
                 // MD5, and read any remainder directly from the file
                 //printf("%ld bytes remain, copying them to CRC\n", strm.avail_in);
                 memcpy(buffer, strm.next_in, strm.avail_in);
-                //printf("%s\n", cor::HexDump(buffer, strm.avail_in).c_str());
+                //printf("%s\n", cor::hexDump(buffer, strm.avail_in).c_str());
                 size_t n = file.read((char*)buffer + strm.avail_in, MD5_DIGEST_LENGTH - strm.avail_in);
                 //printf("Read %ld CRC bytes\n", n);
 
@@ -357,8 +357,8 @@ DataFile::CheckIntegrity(std::string& problem)
                     if (md[i] != buffer[i])
                     {
                         throw cor::Exception("Checksum error: \n  stored %s\ncomputed %s",
-                                             cor::HexDump(buffer, MD5_DIGEST_LENGTH).c_str(),
-                                             cor::HexDump(md, MD5_DIGEST_LENGTH).c_str());
+                                             cor::hexDump(buffer, MD5_DIGEST_LENGTH).c_str(),
+                                             cor::hexDump(md, MD5_DIGEST_LENGTH).c_str());
                     }
                 }
 
@@ -396,7 +396,7 @@ RecordHeaderSize(int version)
 void
 DataFile::Read(RecordVector& records, IterationDirection direction)
 {
-    GetProfiler().Count("DataFile::Read");
+    GetProfiler().count("DataFile::Read");
 
     // compute md5
     MD5_CTX md5Ctx;
@@ -725,7 +725,7 @@ DataFile::ReadCompressedRecords(cor::File &file,
         // MD5, and read any remainder directly from the file
         //printf("%ld bytes remain, copying them to CRC\n", strm.avail_in);
         memcpy(buffer, strm.next_in, strm.avail_in);
-        //printf("%s\n", cor::HexDump(buffer, strm.avail_in).c_str());
+        //printf("%s\n", cor::hexDump(buffer, strm.avail_in).c_str());
         size_t n = file.read((char*)buffer + strm.avail_in, MD5_DIGEST_LENGTH - strm.avail_in);
         //printf("Read %ld CRC bytes\n", n);
 
@@ -745,8 +745,8 @@ DataFile::ReadCompressedRecords(cor::File &file,
             if (md[i] != buffer[i])
             {
                 throw cor::Exception("Checksum error: \n  stored %s\ncomputed %s",
-                                     cor::HexDump(buffer, MD5_DIGEST_LENGTH).c_str(),
-                                     cor::HexDump(md, MD5_DIGEST_LENGTH).c_str());
+                                     cor::hexDump(buffer, MD5_DIGEST_LENGTH).c_str(),
+                                     cor::hexDump(md, MD5_DIGEST_LENGTH).c_str());
             }
         }
     } catch (...)
@@ -981,7 +981,7 @@ DataFile::Write(const RecordVector& records,
     cor::TimeRange tr;
     if (!records.empty())
     {
-        tr = cor::TimeRange(records.front().mTimeRange.First(), records.back().mTimeRange.Final());
+        tr = cor::TimeRange(records.front().mTimeRange.first(), records.back().mTimeRange.final());
     }
     Context ctx("DataFile::Write %d records, time range %s", records.size(), tr.print().c_str());
 
@@ -989,7 +989,7 @@ DataFile::Write(const RecordVector& records,
     {
         mCompressionType = compress;
 
-        GetProfiler().Count("DataFile::Write");
+        GetProfiler().count("DataFile::Write");
         cor::filesystem::makePath(mName);
         cor::File file(mName, O_WRONLY | O_CREAT | O_TRUNC, S_IRWXU | S_IRWXG | S_IROTH);
 
@@ -1014,18 +1014,18 @@ DataFile::Write(const RecordVector& records,
             printf("!!!! Writing data file with no data in it\n\n");
 
             // make first > final, which is Invalid
-            tr.First() = cor::Time(1);
-            tr.Final() = cor::Time(0);
+            tr.first() = cor::Time(1);
+            tr.final() = cor::Time(0);
         }
         else
         {
-            tr = cor::TimeRange(records.front().mTimeRange.First(), records.back().mTimeRange.Final());
+            tr = cor::TimeRange(records.front().mTimeRange.first(), records.back().mTimeRange.final());
         }
 
-        cor::pack64(buffer, tr.First().secondPortion());
-        cor::pack64(buffer + 8, tr.First().attoSecondPortion());
-        cor::pack64(buffer + 16, tr.Final().secondPortion());
-        cor::pack64(buffer + 24, tr.Final().attoSecondPortion());
+        cor::pack64(buffer, tr.first().secondPortion());
+        cor::pack64(buffer + 8, tr.first().attoSecondPortion());
+        cor::pack64(buffer + 16, tr.final().secondPortion());
+        cor::pack64(buffer + 24, tr.final().attoSecondPortion());
         MD5_Update(&md5Ctx, buffer, 32);
         n = file.write((char*)buffer, 32);
         if (n != 32)
@@ -1056,7 +1056,7 @@ DataFile::Write(const RecordVector& records,
             unsigned char md[MD5_DIGEST_LENGTH];
             MD5_Final(md, &md5Ctx);
             n = file.write((char*)md, MD5_DIGEST_LENGTH);
-            //printf("header MD5: %s\n", cor::HexDump(md, MD5_DIGEST_LENGTH).c_str());
+            //printf("header MD5: %s\n", cor::hexDump(md, MD5_DIGEST_LENGTH).c_str());
             if (n != MD5_DIGEST_LENGTH)
                 throw cor::Exception("EOF writing header checksum");
         }
@@ -1075,7 +1075,7 @@ DataFile::Write(const RecordVector& records,
         unsigned char md[MD5_DIGEST_LENGTH];
         MD5_Final(md, &md5Ctx);
         n = file.write((char*)md, MD5_DIGEST_LENGTH);
-        //printf("File MD5: %s\n", cor::HexDump(md, MD5_DIGEST_LENGTH).c_str());
+        //printf("File MD5: %s\n", cor::hexDump(md, MD5_DIGEST_LENGTH).c_str());
         if (n != MD5_DIGEST_LENGTH)
             throw cor::Exception("EOF writing file checksum");
 
@@ -1131,14 +1131,14 @@ DataFile::WriteCompressedRecords(cor::File &file,
             const Record& r = direction == eIterateForwards ? records[i] : records[records.size() - 1 - i];
 
             // DEFENSIVE -- detect backwards slip in time
-            if (t.valid() && (r.mTimeRange.First() <= t))
+            if (t.valid() && (r.mTimeRange.first() <= t))
             {
                 throw FatalException(cor::Url(), // no specific database
                                      "non-increasing time %s detected after %s",
                                      r.PrintTime().c_str(),
                                      t.print().c_str());
             }
-            t = r.mTimeRange.Final();
+            t = r.mTimeRange.final();
 
 
             strm.avail_in = recordHeaderSize;
@@ -1146,10 +1146,10 @@ DataFile::WriteCompressedRecords(cor::File &file,
 
             unsigned char* bufPtr = buffer;
 
-            cor::pack64(&bufPtr, r.mTimeRange.First().secondPortion());
-            cor::pack64(&bufPtr, r.mTimeRange.First().attoSecondPortion());
-            cor::pack64(&bufPtr, r.mTimeRange.Final().secondPortion());
-            cor::pack64(&bufPtr, r.mTimeRange.Final().attoSecondPortion());
+            cor::pack64(&bufPtr, r.mTimeRange.first().secondPortion());
+            cor::pack64(&bufPtr, r.mTimeRange.first().attoSecondPortion());
+            cor::pack64(&bufPtr, r.mTimeRange.final().secondPortion());
+            cor::pack64(&bufPtr, r.mTimeRange.final().attoSecondPortion());
             cor::pack32(&bufPtr, 0xdeadbeef); // previously 'demarcation'
             
             std::string js;
@@ -1219,10 +1219,10 @@ DataFile::WriteUncompressedRecords(cor::File &file,
     {
         const Record& r = direction == eIterateForwards ? records[i] : records[records.size() - 1 - i];
 
-        cor::pack64(buffer, r.mTimeRange.First().secondPortion());
-        cor::pack64(buffer + 8, r.mTimeRange.First().attoSecondPortion());
-        cor::pack64(buffer + 16, r.mTimeRange.Final().secondPortion());
-        cor::pack64(buffer + 24, r.mTimeRange.Final().attoSecondPortion());
+        cor::pack64(buffer, r.mTimeRange.first().secondPortion());
+        cor::pack64(buffer + 8, r.mTimeRange.first().attoSecondPortion());
+        cor::pack64(buffer + 16, r.mTimeRange.final().secondPortion());
+        cor::pack64(buffer + 24, r.mTimeRange.final().attoSecondPortion());
         size_t n = file.write((char*)buffer, 32);
         MD5_Update(&md5Ctx, buffer, 32);
         if (n != 32)

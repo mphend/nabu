@@ -45,7 +45,7 @@ void ColumnTable::load(const std::string& fileGlob) {
     }
 
     Json::SafeJsonFile file(fileGlob);
-    if (!file.Load()) {
+    if (!file.load()) {
         printf("No column file\n"); // expected for brand-new entity
         return;
     }
@@ -74,7 +74,7 @@ void ColumnTable::persist(const std::string& fileGlob) {
     for (auto it = begin(); it != end(); ++it) {
         file.mRoot[it->first.GetLiteral()] = it->second->getId().string();
     }
-    file.Save();
+    file.save();
 }
 
 void ColumnTable::fromJson(const Json::Value &root) {

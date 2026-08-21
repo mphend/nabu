@@ -51,40 +51,40 @@ class ThreadAnalysis
 public:
 
     // ObjectLocker interface
-    void RegisterTryLock(MMutex* mutex, const std::string& context);
-    void RegisterGotLock(MMutex* mutex, const std::string& context);
-    void RegisterUnLock(MMutex* mutex);
+    void registerTryLock(MMutex* mutex, const std::string& context);
+    void registerGotLock(MMutex* mutex, const std::string& context);
+    void registerUnLock(MMutex* mutex);
 
     // ReadLocker and WriteLocker interface
-    void RegisterTryWriteLock(RWLock* rwLock, const std::string& context);
-    void RegisterTryReadLock(RWLock* rwLock, const std::string& context);
-    void RegisterGotWriteLock(RWLock* rwLock, const std::string& context);
-    void RegisterGotReadLock(RWLock* rwLock, const std::string& context);
-    void RegisterUnLock(RWLock* rwLock);
+    void registerTryWriteLock(RWLock* rwLock, const std::string& context);
+    void registerTryReadLock(RWLock* rwLock, const std::string& context);
+    void registerGotWriteLock(RWLock* rwLock, const std::string& context);
+    void registerGotReadLock(RWLock* rwLock, const std::string& context);
+    void registerUnLock(RWLock* rwLock);
 
     // Thread interface
-    void RegisterThread(Thread* thread);
-    void UnregisterThread(Thread* thread);
+    void registerThread(Thread* thread);
+    void unregisterThread(Thread* thread);
 
     // ContextScope interface
-    bool PushContext(pthread_t thread, const std::string& newContext);
-    void PopContext(pthread_t thread);
+    bool pushContext(pthread_t thread, const std::string& newContext);
+    void popContext(pthread_t thread);
 
     // fetches name of thread
-    std::string GetThreadName(pthread_t) const;
+    std::string getThreadName(pthread_t) const;
 
     // dump the current state to std out
     // if you are looking for the cause of a deadlock, then you want to filter
     // out threads that hold no locks (default).
     // if you are wondering what lock is keeping a particular thread from running
     // then show all the locks.
-    void Dump(bool onlyThreadsThatHoldLocks = true) const;
+    void dump(bool onlyThreadsThatHoldLocks = true) const;
 
     // singleton
-    static ThreadAnalysis& Get();
+    static ThreadAnalysis& get();
 
     enum LockState { eBlocked, eReadBlocked, eWriteBlocked, eLocked, eReadLocked, eWriteLocked };
-    static std::string StateToString(LockState state);
+    static std::string stateToString(LockState state);
 
 private:
     ThreadAnalysis();

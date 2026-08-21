@@ -13,40 +13,39 @@
 #include <mcor/mmutex.h>
 #include "mexception.h"
 
-namespace cor
-{
-
+namespace cor {
 /** class Timer : monotonic timer
  *
  *  This class is threadsafe
  */
 
-class Timer
-{
+class Timer {
 public:
     Timer(double timeoutSec);
 
     // resets the timer; positive numbers are new timeout
-    void Reset(double timeoutSec = 0.0);
+    void reset(double timeoutSec = 0.0);
 
     // returns seconds since last Reset(), or since constructed
-    double ElapsedSeconds();
+    double elapsedSeconds();
+
     // returns true if seconds since last Reset() equal or exceed 'seconds'
-    bool HasElapsedSeconds(double seconds);
+    bool hasElapsedSeconds(double seconds);
+
     // returns seconds remaining.  This will be negative after it IsExpired()
-    double RemainingSeconds();
+    double remainingSeconds();
+
     // returns whether timer has expired (RemainingSeconds() <= 0.0)
-    bool IsExpired();
+    bool isExpired();
 
     // returns current timeout
-    double GetTimeout() const;
+    double getTimeout() const;
 
 private:
     mutable cor::MMutex mMutex;
     double mTimeoutSec;
-	timespec mResetTime;
+    timespec mResetTime;
 };
-
 
 /** class WallClockTimer : a timer that expires on an integer number of
  *  wall-clock based seconds, plus a partial delay within that second.
@@ -70,36 +69,35 @@ private:
  */
 
 #ifndef __APPLE__
-class WallClockTimer
-{
+class WallClockTimer {
 public:
-	WallClockTimer(int periodSec, double delayNsec);
-	virtual ~WallClockTimer();
+    WallClockTimer(int periodSec, double delayNsec);
 
-	// sets timer period; behavior if called while timer is running is undefined
-	void SetPeriod(int periodSec, double delayNsec);
+    virtual ~WallClockTimer();
 
-	void StartTimer();
-	void StopTimer();
+    // sets timer period; behavior if called while timer is running is undefined
+    void setPeriod(int periodSec, double delayNsec);
 
-	int GetOverruns() const { return mOverrunCount; }
+    void startTimer();
 
-	int GetCount() const { return mCount; }
-	void ResetCount() { mCount = 0; }
+    void stopTimer();
 
+    int getOverruns() const { return mOverrunCount; }
+
+    int getCount() const { return mCount; }
+    void resetCount() { mCount = 0; }
 
 private:
-	timer_t mTimerId;
-	int mPeriodSec;
-	double mDelayNsec;
-	int mCount;
+    timer_t mTimerId;
+    int mPeriodSec;
+    double mDelayNsec;
+    int mCount;
 
-	static void SignalHandler(int signal, siginfo_t* sigInfo, void* unused) throw();
+    static void signalHandler(int signal, siginfo_t *sigInfo, void *unused) throw();
 
-	virtual void Expired(struct timespec) throw() = 0;
+    virtual void expired(struct timespec) throw() = 0;
 
-	int mOverrunCount;
+    int mOverrunCount;
 };
 #endif
-    
 }

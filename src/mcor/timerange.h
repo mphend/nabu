@@ -31,90 +31,90 @@ public:
     TimeRange(); // is 'invalid'
     TimeRange(const Time& first, const Time& final);
 
-    static TimeRange Infinity();
+    static TimeRange infinity();
 
     virtual ~TimeRange();
 
-    const Time& First() const;
-    Time& First();
-    const Time& Final() const;
-    Time& Final();
+    const Time& first() const;
+    Time& first();
+    const Time& final() const;
+    Time& final();
 
     // throws if this is invalid object or of infinite length
-    Time Length() const;
+    Time length() const;
     // returns number of integer seconds spanned by the range
     // e.g., span of 1.5 seconds = 1
-    size_t IntegerSecondCount() const;
+    size_t integerSecondCount() const;
     // returns number of UTC seconds spanned by the range
     // e.g., span of 1.5 seconds starting at UTC .75 = 2, starting at UTC .25 = 1
-    size_t UtcSecondCount() const;
+    size_t utcSecondCount() const;
 
     // tests if start == end
-    bool IsDegenerate() const;
+    bool isDegenerate() const;
 
     // test for infinite
-    bool IsInfinite() const;
-    bool GoesToPositiveInfinity() const;
-    bool GoesToNegativeInfinity() const;
+    bool isInfinite() const;
+    bool goesToPositiveInfinity() const;
+    bool goesToNegativeInfinity() const;
 
     // returns if t is within range
-    bool In(const Time& t) const;
+    bool in(const Time& t) const;
 
     // returns if this is within other's range
-    bool Within(const TimeRange& other) const;
+    bool within(const TimeRange& other) const;
 
     // returns if overlapping
-    bool Intersects(const TimeRange& other) const;
+    bool intersects(const TimeRange& other) const;
 
     // returns intersection or an invalid Timerange if there is no overlap
-    TimeRange Intersection(const TimeRange& other) const;
+    TimeRange intersection(const TimeRange& other) const;
     // returns union or invalid Timerange if there is no overlap
-    TimeRange Union(const TimeRange& other) const;
+    TimeRange unionOf(const TimeRange& other) const;
     // returns total extent of the range of this and other
-    TimeRange SuperUnion(const TimeRange& other) const;
+    TimeRange superUnion(const TimeRange& other) const;
 
     // returns all members of 'other' trimmed to be within 'this', and
     // performs Union on them
-    void Intersection(const TimeRangeSet& other, TimeRangeSet& intersection) const;
+    void intersection(const TimeRangeSet& other, TimeRangeSet& intersection) const;
 
     // returns true if this follows other
-    bool Follows(const TimeRange& other) const;
+    bool follows(const TimeRange& other) const;
     // returns true if this precedes other
-    bool Precedes(const TimeRange& other) const;
+    bool precedes(const TimeRange& other) const;
     // returns true if this adjoins other without intersection
-    bool IsAdjacent(const TimeRange& other) const;
+    bool isAdjacent(const TimeRange& other) const;
 
-    static TimeRange SuperUnion(const TimeRangeSet& in);
-    static TimeRange SuperUnion(const std::vector<cor::TimeRange>& in);
+    static TimeRange superUnion(const TimeRangeSet& in);
+    static TimeRange superUnion(const std::vector<cor::TimeRange>& in);
 
     // produce the minimal set of disjoint TimeRange objects
-    static void Union(const std::vector<TimeRange>& in, std::vector<TimeRange>& out);
-    static void Union(const TimeRangeSet& in, std::vector<TimeRange>& out);
-    static void Union(const TimeRangeSet& in, TimeRangeSet& out);
+    static void unionOf(const std::vector<TimeRange>& in, std::vector<TimeRange>& out);
+    static void unionOf(const TimeRangeSet& in, std::vector<TimeRange>& out);
+    static void unionOf(const TimeRangeSet& in, TimeRangeSet& out);
 
     // adjusts all members of in to be included in limit; removes any members
     // which are not valid
-    static void Trim(TimeRangeSet& in, const cor::TimeRange& limit);
+    static void trim(TimeRangeSet& in, const cor::TimeRange& limit);
 
     // produce the set of time ranges that remain after removing all intersections with 'in'
-    void Remove(const std::vector<TimeRange>& in, std::vector<TimeRange>& out) const;
+    void remove(const std::vector<TimeRange>& in, std::vector<TimeRange>& out) const;
 
-    bool Valid() const;
+    bool valid() const;
 
-    operator bool() { return Valid(); }
+    operator bool() { return valid(); }
 
     TimeRange& operator +=(const Time& t);
     TimeRange&  operator -=(const Time& t);
 
     virtual std::string print(bool decimal = false) const;
-    virtual std::string PrintRaw() const;
+    virtual std::string printRaw() const;
     void print(std::ostream&, bool decimal = false) const;
 
     // return the midpoint
-    Time Midpoint() const;
+    Time midpoint() const;
 
     // return the UTC day that contains t
-    static TimeRange UtcDayOf(const cor::Time& t);
+    static TimeRange utcDayOf(const cor::Time& t);
 
 protected:
     Time mFirst;
@@ -125,11 +125,11 @@ class TimeRangeSet : public std::set<TimeRange>
 {
 public:
     // insert all elements of other into this
-    void Merge(const TimeRangeSet& other);
+    void merge(const TimeRangeSet& other);
 
     // make this set a set of step-sized time ranges that starts at 'start'
     // and ends at stop
-    void Span(const Time& start,
+    void span(const Time& start,
               const Time& stop,
               const Time& step);
 };
@@ -161,7 +161,7 @@ std::ostream& operator<<(std::ostream& os, const TimeRange& t);
 // the time within those days, never crossing 24-hour boundaries, of the
 // time in 'source' that are within those day periods
 
-void Projection(const TimeRangeSet& source,
+void projection(const TimeRangeSet& source,
                 const TimeRangeSet& snap,
                 TimeRangeSet& projection,
                 bool unify = true);

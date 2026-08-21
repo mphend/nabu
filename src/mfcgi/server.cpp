@@ -85,12 +85,12 @@ ParseParametersFromURL(const std::string& url, ParameterMap& parameters)
     {
         ps.erase(0, 1); // remove the '?'
         std::vector<std::string> pv;
-        cor::Split(ps, "&", pv);
+        cor::split(ps, "&", pv);
         // pv is vector of key=value
         for (size_t i = 0; i < pv.size(); i++)
         {
             std::vector<std::string> kvv;
-            cor::Split(pv[i], "=", kvv);
+            cor::split(pv[i], "=", kvv);
 
             if (kvv.size() != 2)
                 throw Exception(400, "Bad Request: Ill-formed parameters");
@@ -148,7 +148,7 @@ Server::WorkerThread::threadFunction()
                 //printf("Environment:\n%s\n", e.print().c_str());
                 std::string match = e.readString("SCRIPT_NAME");
                 // remove leading/trailing slashes and spaces
-                match = cor::Trim(match, " /");
+                match = cor::trim(match, " /");
                 std::string method = e.readString("REQUEST_METHOD");
 
                 ParameterMap parameters;

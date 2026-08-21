@@ -32,7 +32,7 @@ SafeFile::~SafeFile() {
 
 
 bool
-SafeFile::Load() {
+SafeFile::load() {
     DEBUG_LOCAL("SafeFile::Load()%s", "");
 
     std::vector<std::string> candidateFiles;
@@ -47,7 +47,7 @@ SafeFile::Load() {
     std::vector<std::string>::iterator ri = candidateFiles.begin();
     while (ri != candidateFiles.end()) {
         try {
-            versions.push_back(ExtractVersion(*ri));
+            versions.push_back(extractVersion(*ri));
         } catch (const cor::Exception &err) {
             DEBUG_LOCAL("SafeFile::Load() -- ignoring versionless-named file %s : %s\n", ri->c_str(), err.what());
             ri = candidateFiles.erase(ri);
@@ -78,8 +78,8 @@ SafeFile::Load() {
         size_t i;
         for (i = 0; i < MD5_DIGEST_LENGTH; i++) {
             if (md[i] != (unsigned char) buffer[fs - MD5_DIGEST_LENGTH + i]) {
-                //printf("    Read CS %s", cor::HexDump(buffer, MD5_DIGEST_LENGTH).c_str());
-                //printf("Computed CS %s", cor::HexDump(md, MD5_DIGEST_LENGTH).c_str());
+                //printf("    Read CS %s", cor::hexDump(buffer, MD5_DIGEST_LENGTH).c_str());
+                //printf("Computed CS %s", cor::hexDump(md, MD5_DIGEST_LENGTH).c_str());
                 DEBUG_LOCAL("SafeFile::Load() -- ignoring file %s with bad CRC\n",
                             ri->c_str());
                 versions.erase(versions.end() - 1);
@@ -147,12 +147,12 @@ SafeFile::Load() {
 
 
 void
-SafeFile::Save() {
+SafeFile::save() {
     DEBUG_LOCAL("SafeFile::Save()%s", "");
 
     uint64_t newVersion = mCurrentVersion + 1;
 
-    cor::File newFile(ProduceVersion(newVersion), O_RDWR | O_CREAT | O_TRUNC, S_IRWXU | S_IRWXG | S_IROTH);
+    cor::File newFile(produceVersion(newVersion), O_RDWR | O_CREAT | O_TRUNC, S_IRWXU | S_IRWXG | S_IROTH);
 
     try {
         render(newFile);
@@ -192,7 +192,7 @@ SafeFile::Save() {
 
 
 uint64_t
-SafeFile::ExtractVersion(const std::string &candidateIn) {
+SafeFile::extractVersion(const std::string &candidateIn) {
     std::string::size_type slash = candidateIn.find_last_of('/');
     if (slash == std::string::npos) {
         slash = 0; // path is optional; if no slash, assume entire string is filename
@@ -224,9 +224,9 @@ SafeFile::ExtractVersion(const std::string &candidateIn) {
 
 
 std::string
-SafeFile::ProduceVersion(uint64_t version) {
+SafeFile::produceVersion(uint64_t version) {
     std::vector<std::string> vs;
-    cor::Split(mPathGlob, "*", vs);
+    cor::split(mPathGlob, "*", vs);
 
     if (vs.size() != 2)
         throw cor::Exception("Search path '%s' does not have exactly one wildcard for version field",

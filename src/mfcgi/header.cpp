@@ -88,7 +88,7 @@ bool
 ValidFields::Find(const std::string& field) const
 {
     // fields are case-insensitive
-    std::string s = cor::ToLower(field);
+    std::string s = cor::toLower(field);
     return find(s) != end();
 }
 
@@ -102,7 +102,7 @@ Header::Set(const std::string& key, const std::string& value)
 {
     if (!validFields.Find(key))
         throw cor::Exception("key '%s' is not a standard response field\n", key.c_str());
-    mImp[cor::ToLower(key)] = value;
+    mImp[cor::toLower(key)] = value;
 }
 
 void
@@ -116,7 +116,7 @@ Header::SetInt(const std::string& key, int value)
 std::string
 Header::Get(const std::string& key)
 {
-    Imp::const_iterator i = mImp.find(cor::ToLower(key));
+    Imp::const_iterator i = mImp.find(cor::toLower(key));
     if (i == mImp.end())
         return "";
     return i->second;
@@ -125,7 +125,7 @@ Header::Get(const std::string& key)
 std::string
 Header::ReadString(const std::string& key) const
 {
-    Imp::const_iterator i = mImp.find(cor::ToLower(key));
+    Imp::const_iterator i = mImp.find(cor::toLower(key));
     if (i == mImp.end())
         throw fcgi::Exception(400, "Failed to find header field '%s'", key.c_str());
     return i->second;

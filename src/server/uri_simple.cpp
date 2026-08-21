@@ -88,9 +88,9 @@ SimpleAPIRead::Process(Request& request,
     IOOperationPtr iop = access.createIOOperation(whence);
 
     RecordVector records;
-    bool b = iop->ReadSeek(column, whence.First());
+    bool b = iop->ReadSeek(column, whence.first());
     if (b) {
-        iop->Read(column, records, 0, whence.Final());
+        iop->Read(column, records, 0, whence.final());
     }
 
     // ---- Data
@@ -124,10 +124,10 @@ SimpleAPIRead::Process(Request& request,
     for (size_t i = 0; i < records.size(); i++)
     {
         Record r = records[i];
-        const cor::Time& tfirst = r.mTimeRange.First();
+        const cor::Time& tfirst = r.mTimeRange.first();
         cor::pack64(&d, tfirst.secondPortion());
         cor::pack64(&d, tfirst.attoSecondPortion());
-        const cor::Time& tfinal = r.mTimeRange.Final();
+        const cor::Time& tfinal = r.mTimeRange.final();
         cor::pack64(&d, tfinal.secondPortion());
         cor::pack64(&d, tfinal.attoSecondPortion());
 
@@ -169,7 +169,7 @@ SimpleAPIReadLatest::Process(Request& request,
     cor::TimeRange tr = branch->Extents(column, Branch::eReadable);
 
     // last data record and one second prior
-    cor::TimeRange whence = cor::TimeRange(tr.Final() - delaySec - cor::Time::oneSecond(), tr.Final() - delaySec);
+    cor::TimeRange whence = cor::TimeRange(tr.final() - delaySec - cor::Time::oneSecond(), tr.final() - delaySec);
     AccessPtr access = database->CreateAccess(branchName, whence, eRead);
 
     if (!access) {
@@ -187,7 +187,7 @@ SimpleAPIReadLatest::Process(Request& request,
     IOOperationPtr iop = access.createIOOperation(whence);
 
     RecordVector records;
-    bool b = iop->ReadSeek(column, whence.Final());
+    bool b = iop->ReadSeek(column, whence.final());
     if (b) {
         iop->Read(column, records, 1);
     }
@@ -223,10 +223,10 @@ SimpleAPIReadLatest::Process(Request& request,
     for (size_t i = 0; i < records.size(); i++)
     {
         Record r = records[i];
-        const cor::Time& tfirst = r.mTimeRange.First();
+        const cor::Time& tfirst = r.mTimeRange.first();
         cor::pack64(&d, tfirst.secondPortion());
         cor::pack64(&d, tfirst.attoSecondPortion());
-        const cor::Time& tfinal = r.mTimeRange.Final();
+        const cor::Time& tfinal = r.mTimeRange.final();
         cor::pack64(&d, tfinal.secondPortion());
         cor::pack64(&d, tfinal.attoSecondPortion());
 

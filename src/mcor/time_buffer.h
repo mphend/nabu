@@ -32,20 +32,20 @@ public:
 
     // add t to container, removing the oldest element if necessary to obey
     // size constraint
-    void Insert(const cor::Time& whence, const T& t);
+    void insert(const cor::Time& whence, const T& t);
 
     // appends all data from 'since' and newer into 'out' without
     // modifying the buffer contents
-    void CopySince(const cor::Time& since, std::vector<T>& out) const;
+    void copySince(const cor::Time& since, std::vector<T>& out) const;
 
     // remove all entries of age t and older; returns number removed
     // if this is nonzero, timeRange will hold the span of item removed
-    size_t DeleteOlder(const cor::Time& t, cor::TimeRange& timeRange);
+    size_t deleteOlder(const cor::Time& t, cor::TimeRange& timeRange);
 
     // returns newest data, throws if empty
-    T& Newest();
+    T& newest();
     // returns oldest data, throws if empty
-    T& Oldest();
+    T& oldest();
 
     void print() const;
 
@@ -73,7 +73,7 @@ TimeBuffer<T>::~TimeBuffer()
 
 template<class T>
 void
-TimeBuffer<T>::Insert(const cor::Time& whence, const T& t)
+TimeBuffer<T>::insert(const cor::Time& whence, const T& t)
 {
     mImp[whence] = t;
     if (mImp.size() > mMaxSize)
@@ -82,7 +82,7 @@ TimeBuffer<T>::Insert(const cor::Time& whence, const T& t)
 
 template<class T>
 void
-TimeBuffer<T>::CopySince(const cor::Time& since, std::vector<T>& out) const
+TimeBuffer<T>::copySince(const cor::Time& since, std::vector<T>& out) const
 {
     typename Imp::const_iterator i = mImp.lower_bound(since);
 
@@ -96,7 +96,7 @@ TimeBuffer<T>::CopySince(const cor::Time& since, std::vector<T>& out) const
 // if this is nonzero, timeRange will hold the span of item removed
 template<class T>
 size_t
-TimeBuffer<T>::DeleteOlder(const cor::Time& t, cor::TimeRange& timeRange)
+TimeBuffer<T>::deleteOlder(const cor::Time& t, cor::TimeRange& timeRange)
 {
     if (empty())
         return 0;
@@ -111,8 +111,8 @@ TimeBuffer<T>::DeleteOlder(const cor::Time& t, cor::TimeRange& timeRange)
     if (i != mImp.end())
     {
         size_t before = mImp.size();
-        timeRange.First() = mImp.begin()->first;
-        timeRange.Final() = i->first;
+        timeRange.first() = mImp.begin()->first;
+        timeRange.final() = i->first;
         mImp.erase(mImp.begin(), ++i);
         n = before - mImp.size();
     }
@@ -121,7 +121,7 @@ TimeBuffer<T>::DeleteOlder(const cor::Time& t, cor::TimeRange& timeRange)
 
 template<class T>
 T&
-TimeBuffer<T>::Newest()
+TimeBuffer<T>::newest()
 {
     if (empty())
         throw cor::Exception("TimeBuffer: Newest() called on empty container");
@@ -131,7 +131,7 @@ TimeBuffer<T>::Newest()
 
 template<class T>
 T&
-TimeBuffer<T>::Oldest()
+TimeBuffer<T>::oldest()
 {
     if (empty())
         throw cor::Exception("TimeBuffer: Oldest() called on empty container");

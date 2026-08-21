@@ -50,14 +50,14 @@ struct Record
     void SetTime(const cor::Time& t);
     void SetTimeRange(const cor::TimeRange& timeRange);
 
-    const cor::Time& GetTime() const { return mTimeRange.First(); }
+    const cor::Time& GetTime() const { return mTimeRange.first(); }
 
     std::string PrintTime(bool decimal = false) const;
 
     // returns true if everything except time is identical, false otherwise
     bool HasIdenticalPayload(const Record& other) const;
 
-    bool Valid() const { return mTimeRange.Valid(); }
+    bool Valid() const { return mTimeRange.valid(); }
 
     // ==== convenience methods for common, generic payload types
 

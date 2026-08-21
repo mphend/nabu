@@ -45,7 +45,7 @@ IopRead::Process(fcgi::Request& request,
 
     IOP op;
     try {
-        op = mIOPCache.Get(iopUuid);
+        op = mIOPCache.get(iopUuid);
     } catch (const cor::Exception&)
     {
         throw fcgi::Exception(404, "unknown or expired operation ID");
@@ -88,10 +88,10 @@ IopRead::Process(fcgi::Request& request,
     for (size_t i = 0; i < records.size(); i++)
     {
         nabu::Record r = records[i];
-        const cor::Time& tfirst = r.mTimeRange.First();
+        const cor::Time& tfirst = r.mTimeRange.first();
         cor::pack64(&d, tfirst.secondPortion());
         cor::pack64(&d, tfirst.attoSecondPortion());
-        const cor::Time& tfinal = r.mTimeRange.Final();
+        const cor::Time& tfinal = r.mTimeRange.final();
         cor::pack64(&d, tfinal.secondPortion());
         cor::pack64(&d, tfinal.attoSecondPortion());
 
@@ -130,14 +130,14 @@ IopSeek::Process(fcgi::Request& request,
 
     IOP op;
     try {
-        op = mIOPCache.Get(iopUuid);
+        op = mIOPCache.get(iopUuid);
     } catch (...)
     {
         throw fcgi::Exception(404, "unknown or expired operation ID");
     }
 
     const cor::TimeRange& tr = op->GetTimeRange();
-    if (!tr.In(whence))
+    if (!tr.in(whence))
         throw fcgi::Exception(400, "Cannot seek to %s, outside of IOP time range (%s)", whence.print().c_str(), tr.print().c_str());
 
     bool b = op->ReadSeek(column, whence);
@@ -167,7 +167,7 @@ IopWrite::Process(fcgi::Request& request,
 
     IOP op;
     try {
-        op = mIOPCache.Get(iopUuid);
+        op = mIOPCache.get(iopUuid);
     } catch (const cor::Exception&)
     {
         throw fcgi::Exception(404, "unknown or expired operation ID");
@@ -184,10 +184,10 @@ IopWrite::Process(fcgi::Request& request,
         Record r;
         int64_t sec = request.GetReader().Read64();
         int64_t asec = request.GetReader().Read64();
-        r.mTimeRange.First() = cor::Time(sec, asec);
+        r.mTimeRange.first() = cor::Time(sec, asec);
         sec = request.GetReader().Read64();
         asec = request.GetReader().Read64();
-        r.mTimeRange.Final() = cor::Time(sec, asec);
+        r.mTimeRange.final() = cor::Time(sec, asec);
         uint32_t jsonSize = request.GetReader().Read32();
         uint32_t dataSize = request.GetReader().Read32();
 
@@ -256,7 +256,7 @@ IopClose::Process(fcgi::Request& request,
     }
 
     try {
-        mIOPCache.Remove(iopUuid);
+        mIOPCache.remove(iopUuid);
     } catch (...)
     {
         throw fcgi::Exception(404, "unknown or expired operation ID");
@@ -283,9 +283,9 @@ IopCommit::Process(fcgi::Request& request,
 
     std::string action = parameters.GetString("action", "commit");
     bool abort = false;
-    if (cor::IEquals(action, "abort"))
+    if (cor::iEquals(action, "abort"))
         abort = true;
-    else if (cor::IEquals(action, "commit"))
+    else if (cor::iEquals(action, "commit"))
         abort = false;
     else
         throw fcgi::Exception(400, "invalid value for parameter 'action', '%s'", action.c_str());
@@ -293,7 +293,7 @@ IopCommit::Process(fcgi::Request& request,
     {
         IOP op;
         try {
-            op = mIOPCache.Get(iopUuid);
+            op = mIOPCache.get(iopUuid);
         } catch (...)
         {
             throw fcgi::Exception(404, "unknown or expired operation ID");

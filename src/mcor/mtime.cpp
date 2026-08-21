@@ -1215,7 +1215,7 @@ Time::durationString(size_t unitMax) const {
     // Years
     size_t years = n.years();
     if (years) {
-        r = Plural(years, "year", "years");
+        r = plural(years, "year", "years");
         conversions++;
         n = n.seconds() % (oneYear().seconds());
     }
@@ -1227,7 +1227,7 @@ Time::durationString(size_t unitMax) const {
     if (months) {
         if (conversions != 0)
             r += ", ";
-        r += Plural(months, "month", "months");
+        r += plural(months, "month", "months");
         conversions++;
         n = n.seconds() % (oneMonth().seconds());
     }
@@ -1239,7 +1239,7 @@ Time::durationString(size_t unitMax) const {
     if (weeks) {
         if (conversions != 0)
             r += ", ";
-        r += Plural(weeks, "week", "weeks");
+        r += plural(weeks, "week", "weeks");
         conversions++;
         n = n.seconds() % (oneWeek().seconds());
     }
@@ -1251,7 +1251,7 @@ Time::durationString(size_t unitMax) const {
     if (days) {
         if (conversions != 0)
             r += ", ";
-        r += Plural(days, "day", "days");
+        r += plural(days, "day", "days");
         conversions++;
         n = n.seconds() % (oneDay().seconds());
     }
@@ -1263,7 +1263,7 @@ Time::durationString(size_t unitMax) const {
     if (hours) {
         if (conversions != 0)
             r += ", ";
-        r += Plural(hours, "hour", "hours");
+        r += plural(hours, "hour", "hours");
         conversions++;
         n = n.seconds() % (oneHour().seconds());
     }
@@ -1275,7 +1275,7 @@ Time::durationString(size_t unitMax) const {
     if (minutes) {
         if (conversions != 0)
             r += ", ";
-        r += Plural(minutes, "minute", "minutes");
+        r += plural(minutes, "minute", "minutes");
         conversions++;
         n = n.seconds() % (oneMinute().seconds());
     }
@@ -1286,7 +1286,7 @@ Time::durationString(size_t unitMax) const {
     if (n.seconds()) {
         if (conversions != 0)
             r += ", ";
-        r += Plural(n.seconds(), "second", "seconds");
+        r += plural(n.seconds(), "second", "seconds");
     }
 
     if (conversions == 0)
@@ -1578,7 +1578,7 @@ std::string LocalTime::print() const {
     char buffer[500];
     asctime_r(&t, buffer);
     std::string r(buffer);
-    r = cor::Trim(r);
+    r = cor::trim(r);
     return r;
 }
 

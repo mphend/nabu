@@ -46,13 +46,13 @@ UrlMatcher::Parse(const std::string& url, const std::string& methods)
     cor::ComponentMap staticComponents;
 
     std::vector<std::string> fields;
-    cor::Split(url, "/", fields);
+    cor::split(url, "/", fields);
     for (size_t i = 0; i < fields.size(); i++)
     {
         std::string key;
-        if (cor::Bookended(fields[i], "<>", key))
+        if (cor::bookended(fields[i], "<>", key))
         {
-            keyed[i] = cor::ToLower(key);
+            keyed[i] = cor::toLower(key);
         }
         else
         {
@@ -65,11 +65,11 @@ UrlMatcher::Parse(const std::string& url, const std::string& methods)
     if (!methods.empty())
     {
         std::vector<std::string> m;
-        cor::Split(methods, "/", m);
+        cor::split(methods, "/", m);
 
         for (size_t i = 0; i < m.size(); i++)
         {
-            mMethods.insert(cor::ToUpper(m[i]));
+            mMethods.insert(cor::toUpper(m[i]));
         }
     }
 }
@@ -85,7 +85,7 @@ UrlMatcher::Equals(const std::string& url, const std::string& method, fcgi::Keye
     }
 
     std::vector<std::string> fields;
-    cor::Split(url,"/", fields);
+    cor::split(url,"/", fields);
 
     return mFieldMatcher.equals(fields, keyed);
 }

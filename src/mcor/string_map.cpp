@@ -15,44 +15,45 @@
 
 namespace cor {
 
-StringMap::StringMap()
-{}
+StringMap::StringMap() {
+}
 
-StringMap::~StringMap()
-{}
+
+StringMap::~StringMap() {
+}
+
 
 void
-StringMap::InsertString(const std::string& key, const std::string& value)
-{
+StringMap::insertString(const std::string &key, const std::string &value) {
     (*this)[key] = value;
 }
 
-void
-StringMap::InsertInt(const std::string& key, int& value)
-{
-    std::ostringstream oss;
-    oss << value;
-    InsertString(key, oss.str());
-}
 
 void
-StringMap::InsertBool(const std::string& key, bool& value)
-{
-    InsertString(key, value ? "1" : "0");
-}
-
-void
-StringMap::InsertDouble(const std::string& key, double& value)
-{
+StringMap::insertInt(const std::string &key, int &value) {
     std::ostringstream oss;
     oss << value;
-    InsertString(key, oss.str());
+    insertString(key, oss.str());
 }
+
+
+void
+StringMap::insertBool(const std::string &key, bool &value) {
+    insertString(key, value ? "1" : "0");
+}
+
+
+void
+StringMap::insertDouble(const std::string &key, double &value) {
+    std::ostringstream oss;
+    oss << value;
+    insertString(key, oss.str());
+}
+
 
 int
-StringMap::ReadInt(const std::string& key) const
-{
-    std::istringstream iss(ReadString(key));
+StringMap::readInt(const std::string &key) const {
+    std::istringstream iss(readString(key));
     int r;
     iss >> r;
     if (iss.fail())
@@ -60,10 +61,10 @@ StringMap::ReadInt(const std::string& key) const
     return r;
 }
 
+
 bool
-StringMap::ReadBool(const std::string& key) const
-{
-    std::istringstream iss(ReadString(key));
+StringMap::readBool(const std::string &key) const {
+    std::istringstream iss(readString(key));
     int r;
     iss >> r;
     if (iss.fail())
@@ -71,10 +72,10 @@ StringMap::ReadBool(const std::string& key) const
     return r != 0;
 }
 
+
 double
-StringMap::ReadDouble(const std::string& key) const
-{
-    std::istringstream iss(ReadString(key));
+StringMap::readDouble(const std::string &key) const {
+    std::istringstream iss(readString(key));
     double r;
     iss >> r;
     if (iss.fail())
@@ -82,9 +83,9 @@ StringMap::ReadDouble(const std::string& key) const
     return r;
 }
 
+
 std::string
-StringMap::ReadString(const std::string& key) const
-{
+StringMap::readString(const std::string &key) const {
     const_iterator i = find(key);
     if (i == end())
         throw Exception("Missing value for '%s'", key.c_str());
@@ -92,14 +93,13 @@ StringMap::ReadString(const std::string& key) const
     return i->second;
 }
 
+
 std::string
-StringMap::print() const
-{
+StringMap::print() const {
     std::string r;
 
     const_iterator i = begin();
-    for (; i != end(); i++)
-    {
+    for (; i != end(); i++) {
         char buffer[i->first.size() + i->second.size() + 30]; // one line
         snprintf(buffer, sizeof(buffer), "%20s = %s\n", i->first.c_str(), i->second.c_str());
         r += buffer;
@@ -108,17 +108,16 @@ StringMap::print() const
     return r;
 }
 
+
 std::string
-StringMap::ToQuasiJson() const
-{
+StringMap::toQuasiJson() const {
     if (empty()) {
         return "[]";
     }
 
     std::string s = "[";
     const_iterator i = begin();
-    while (true)
-    {
+    while (true) {
         // these are illegal for environment variables
         if (i->first.empty())
             throw cor::Exception("StringMap::ToQuasiJson() -- empty key");
@@ -127,22 +126,19 @@ StringMap::ToQuasiJson() const
 
         s += "\"" + i->first + "=" + i->second + "\"";
         i++;
-        if (i == end())
-        {
+        if (i == end()) {
             s += "]";
             break;
-        }
-        else
-        {
+        } else {
             s += ", ";
         }
     }
     return s;
 }
 
+
 void
-StringMap::InsertQuasiJson(const std::string& item)
-{
+StringMap::insertQuasiJson(const std::string &item) {
     if (item.empty())
         throw cor::Exception("StringMap::InsertQuasiJson() -- empty item");
 
@@ -151,8 +147,7 @@ StringMap::InsertQuasiJson(const std::string& item)
         throw cor::Exception("StringMap::InsertQuasiJson() -- Illegal 'key=value' format in %s\n", item.c_str());
 
     std::string key = item.substr(0, n);
-    std::string value = item.substr(n+1);
-    InsertString(key, value);
+    std::string value = item.substr(n + 1);
+    insertString(key, value);
 }
-
 }

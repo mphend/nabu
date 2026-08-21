@@ -37,9 +37,9 @@ ParameterMap::GetBool(const std::string& key, bool def) const
     if (i == end())
         return def;
 
-    if (cor::IEquals(i->second, "true"))
+    if (cor::iEquals(i->second, "true"))
         return true;
-    if (cor::IEquals(i->second, "false"))
+    if (cor::iEquals(i->second, "false"))
         return false;
 
     std::istringstream iss(i->second);

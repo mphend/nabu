@@ -112,7 +112,7 @@ FileNamer::Parse(const std::string& filePath, TableAddress& ta, FileType& type) 
 
     // split filename into directory components, including final filename
     std::vector<std::string> pathFields;
-    cor::Split(cor::Trim(filePath, "/"), "/", pathFields);
+    cor::split(cor::trim(filePath, "/"), "/", pathFields);
 
     // DEFENSIVE; make sure the file is under the root directory
     if (pathFields.size() <= mRootDepth)
@@ -145,7 +145,7 @@ FileNamer::Parse(const std::string& filePath, TableAddress& ta, FileType& type) 
 
     std::vector<std::string> dotFields;
     DEBUG_LOCAL("   splitting %s with '.'\n", pathFields.back().c_str());
-    cor::Split(pathFields.back(), ".", dotFields);
+    cor::split(pathFields.back(), ".", dotFields);
 
     // DEFENSIVE
     if (dotFields.size() != 3)
@@ -171,7 +171,7 @@ FileNamer::Parse(const std::string& filePath, TableAddress& ta, FileType& type) 
     {
         std::vector<std::string> timeFields;
         DEBUG_LOCAL("   splitting %s with '_'\n", dotFields.front().c_str());
-        cor::Split(dotFields.front(), "_", timeFields);
+        cor::split(dotFields.front(), "_", timeFields);
 
         DEBUG_LOCAL("   %ld '_' fields\n", timeFields.size());
 
@@ -186,7 +186,7 @@ FileNamer::Parse(const std::string& filePath, TableAddress& ta, FileType& type) 
             if (i == 0)
             {
                 std::vector<std::string> colonFields;
-                cor::Split(timeFields[i], ":", colonFields);
+                cor::split(timeFields[i], ":", colonFields);
                 DEBUG_LOCAL("   %ld ':' fields in timefield %d, '%s'\n", colonFields.size(), i, timeFields[i].c_str());
                 if (colonFields.size() == 2)
                 {
@@ -392,17 +392,17 @@ FileNamer::ValidateLabelName(const std::string& candidate, std::string& problem)
         problem = "non alphanumeric, underscore, or hyphen character(s)";
         return false;
     }
-    if (cor::IEquals(candidate, "main"))
+    if (cor::iEquals(candidate, "main"))
     {
         problem = "label 'main' not allowed";
         return false;
     }
-    if (cor::IEquals(candidate, "null"))
+    if (cor::iEquals(candidate, "null"))
     {
         problem = "label 'null' not allowed";
         return false;
     }
-    if (cor::IEquals(candidate, "nabu"))
+    if (cor::iEquals(candidate, "nabu"))
     {
         problem = "label 'nabu' not allowed";
         return false;
@@ -445,13 +445,13 @@ FileNamer::Extension(FileType t)
 FileType
 FileNamer::TypeOf(const std::string& extension)
 {
-    if (cor::IEquals(extension, "dat"))
+    if (cor::iEquals(extension, "dat"))
         return eData;
-    else if (cor::IEquals(extension, "gar"))
+    else if (cor::iEquals(extension, "gar"))
         return eGarbage;
-    else if (cor::IEquals(extension, "jou"))
+    else if (cor::iEquals(extension, "jou"))
         return eJournal;
-    else if (cor::IEquals(extension, "met"))
+    else if (cor::iEquals(extension, "met"))
         return eMetaData;
 
     throw cor::Exception("Type of extension '%s' is not known", extension.c_str());

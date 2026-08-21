@@ -52,7 +52,7 @@ public:
     // data hash interface
     void FromHash(const unsigned char (*hash)[16]);
     const unsigned char* Bytes() const { return mUuid.Bytes(); }
-    size_t Length() const { return mUuid.Size(); }
+    size_t Length() const { return mUuid.size(); }
 
     bool gt(const Version& other) const;
     bool ge(const Version& other) const;

@@ -185,14 +185,14 @@ MetaDataTableImp::Extents(const DatabaseImp& database, const Version& version, S
                                                                    firstEntry->second.mPath,
                                                                    firstEntry->second.mVersion),
                                                                    FileType::eData);
-                    GetProfiler().Start("Extents.ReadData");
+                    GetProfiler().start("Extents.ReadData");
                     DataFile dataFile(fileName);
 
                     dataFile.ReadHeaderOnly();
-                    if (dataFile.TimeRange().Valid())
+                    if (dataFile.TimeRange().valid())
                     {
-                        first = dataFile.TimeRange().First();
-                        final = dataFile.TimeRange().Final();
+                        first = dataFile.TimeRange().first();
+                        final = dataFile.TimeRange().final();
                     }
                     else
                     {
@@ -202,7 +202,7 @@ MetaDataTableImp::Extents(const DatabaseImp& database, const Version& version, S
                         first = records.front().GetTime();
                         final = records.back().GetTime();
                     }
-                    GetProfiler().Stop("Extents.ReadData");
+                    GetProfiler().stop("Extents.ReadData");
                 }
 
                 if (side != eEarliest)
@@ -211,13 +211,13 @@ MetaDataTableImp::Extents(const DatabaseImp& database, const Version& version, S
                                                                    finalEntry->second.mPath,
                                                                    finalEntry->second.mVersion),
                                                                    FileType::eData);
-                    GetProfiler().Start("Extents.ReadData");
+                    GetProfiler().start("Extents.ReadData");
                     DataFile dataFile(fileName);
                     dataFile.ReadHeaderOnly();
 
-                    if (dataFile.TimeRange().Valid())
+                    if (dataFile.TimeRange().valid())
                     {
-                        final = dataFile.TimeRange().Final();
+                        final = dataFile.TimeRange().final();
                     }
                     else
                     {
@@ -227,7 +227,7 @@ MetaDataTableImp::Extents(const DatabaseImp& database, const Version& version, S
                         final = records.back().GetTime();
                     }
 
-                    GetProfiler().Stop("Extents.ReadData");
+                    GetProfiler().stop("Extents.ReadData");
                 }
             }
 
@@ -253,8 +253,8 @@ MetaDataTableImp::Extents(const DatabaseImp& database, const Version& version, S
 
             if (side == eBoth)
                 return cor::TimeRange(
-                        firstSub->Extents(database, firstEntry->second.mVersion, eEarliest).First(),
-                        finalSub->Extents(database, finalEntry->second.mVersion, eLatest).Final());
+                        firstSub->Extents(database, firstEntry->second.mVersion, eEarliest).first(),
+                        finalSub->Extents(database, finalEntry->second.mVersion, eLatest).final());
             else if (side == eEarliest)
                 return firstSub->Extents(database, firstEntry->second.mVersion, eEarliest);
             // eLatest
@@ -351,15 +351,15 @@ MetaDataTableImp::RootCommit(DatabaseImp& database,
         }*/
 
         TimePath timePath;
-        if (RootFind(database, timePath, column, eIterateForwards, extent.First()))
+        if (RootFind(database, timePath, column, eIterateForwards, extent.first()))
         {
             //printf("initial timePath = %s\n", timePath.GetLiteral().c_str());
             while (timePath.Valid())
             {
                 // check for going past the extents
-                cor::Time tpBegin = database.GetTimeScheme().GetTime(timePath).First();
+                cor::Time tpBegin = database.GetTimeScheme().GetTime(timePath).first();
                 //printf("tpBegin = %s, extent = %s\n", tpBegin.print().c_str(), extent.print().c_str());
-                if (tpBegin > extent.Final())
+                if (tpBegin > extent.final())
                 {
                     break;
                 }

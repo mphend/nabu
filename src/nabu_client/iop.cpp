@@ -102,10 +102,10 @@ IOOperation::Read(const MetaKey& column,
                 throw cor::Exception("Bad response: parse error reading record header at record %ld (remaining size %ld)", n, dSize);
             uint64_t seconds = cor::unpack64(&d);
             uint64_t attoseconds = cor::unpack64(&d);
-            records[i].mTimeRange.First() = cor::Time(seconds, attoseconds);
+            records[i].mTimeRange.first() = cor::Time(seconds, attoseconds);
             seconds = cor::unpack64(&d);
             attoseconds = cor::unpack64(&d);
-            records[i].mTimeRange.Final() = cor::Time(seconds, attoseconds);
+            records[i].mTimeRange.final() = cor::Time(seconds, attoseconds);
 
             uint32_t jsonSize = cor::unpack32(&d);
             uint32_t recordSize = cor::unpack32(&d);
@@ -287,10 +287,10 @@ IOOperation::Write(const MetaKey& column, const RecordVector& records)
             s->resize(s->size() + headerSize + jsonString.size() + sz);
 
             unsigned char* c = s->data() + n;
-            cor::pack64(&c, r.mTimeRange.First().secondPortion());
-            cor::pack64(&c, r.mTimeRange.First().attoSecondPortion());
-            cor::pack64(&c, r.mTimeRange.Final().secondPortion());
-            cor::pack64(&c, r.mTimeRange.Final().attoSecondPortion());
+            cor::pack64(&c, r.mTimeRange.first().secondPortion());
+            cor::pack64(&c, r.mTimeRange.first().attoSecondPortion());
+            cor::pack64(&c, r.mTimeRange.final().secondPortion());
+            cor::pack64(&c, r.mTimeRange.final().attoSecondPortion());
             cor::pack32(&c, jsonString.size());
             cor::pack32(&c, r.mData->size());
             n += headerSize;

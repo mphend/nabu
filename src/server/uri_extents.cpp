@@ -27,7 +27,7 @@ ExtentsHandler::Process(fcgi::Request& request,
     nabu::MetaKey branchPath;
     try {
         std::string branchPathStr = keyedFields.at("branch_path");
-        if (!cor::IEquals(branchPathStr, "null")) // 'null' means invalid
+        if (!cor::iEquals(branchPathStr, "null")) // 'null' means invalid
             branchPath = branchPathStr;
     } catch (const cor::Exception&)
     {
@@ -44,9 +44,9 @@ ExtentsHandler::Process(fcgi::Request& request,
 
     std::string type = parameters.GetString("type", "read");
     bool write;
-    if (cor::IEquals(type, "read"))
+    if (cor::iEquals(type, "read"))
         write = false;
-    else if (cor::IEquals(type, "write"))
+    else if (cor::iEquals(type, "write"))
         write = true;
     else
         throw fcgi::Exception(400, "invalid value for parameter 'type', '%s'", type.c_str());

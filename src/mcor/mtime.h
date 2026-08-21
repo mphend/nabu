@@ -180,7 +180,7 @@ public:
     // produces 32 hex digits as a string representing time
     std::string hexDump() const;
 
-    // set time based on hex digit string in same format as HexDump output
+    // set time based on hex digit string in same format as hexDump output
     void fromHexDump(const std::string &hex);
 
     // round to nearest second

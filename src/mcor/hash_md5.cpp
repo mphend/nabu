@@ -22,7 +22,7 @@ HashValue::HashValue(const HashValue &other) {
 
 
 std::string HashValue::print() const {
-    return cor::ToHex(mValue, MD5_DIGEST_LENGTH);
+    return cor::toHex(mValue, MD5_DIGEST_LENGTH);
 }
 
 

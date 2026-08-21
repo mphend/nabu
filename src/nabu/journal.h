@@ -46,7 +46,7 @@ public:
     void Append(RecordVector& records);
 
     cor::TimeRange Extents() const;
-    cor::Time GetLastTime() const { return Extents().Final(); }
+    cor::Time GetLastTime() const { return Extents().final(); }
 
     // loads journal from disk, dealing with possibly interrupted
     // clear

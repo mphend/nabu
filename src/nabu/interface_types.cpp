@@ -18,9 +18,9 @@ namespace nabu {
 TagType
 StringToTagType(const std::string& s)
 {
-    if (cor::IEquals(s, "public"))
+    if (cor::iEquals(s, "public"))
         return ePublic;
-    if (cor::IEquals(s, "temporary"))
+    if (cor::iEquals(s, "temporary"))
         return eTemporary;
     throw cor::Exception("StringToTagType -- '%s' not valid", s.c_str());
 }
@@ -38,9 +38,9 @@ TagTypeToString(TagType policy)
 BranchFlag
 StringToBranchFlag(const std::string& s)
 {
-    if (cor::IEquals(s, "exists"))
+    if (cor::iEquals(s, "exists"))
         return eExists;
-    if (cor::IEquals(s, "create"))
+    if (cor::iEquals(s, "create"))
         return eCreate;
     throw cor::Exception("StringToBranchFlag -- '%s' not valid", s.c_str());
 }
@@ -58,9 +58,9 @@ BranchFlagToString(BranchFlag flag)
 AccessType
 StringToAccessType(const std::string& s)
 {
-    if (cor::IEquals(s, "read"))
+    if (cor::iEquals(s, "read"))
         return eRead;
-    if (cor::IEquals(s, "write"))
+    if (cor::iEquals(s, "write"))
         return eWrite;
     throw cor::Exception("StringToAccessType -- '%s' not valid", s.c_str());
 }

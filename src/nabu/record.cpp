@@ -105,8 +105,8 @@ Record::~Record()
 void
 Record::SetTime(const cor::Time& t)
 {
-    mTimeRange.First() = t;
-    mTimeRange.Final() = t;
+    mTimeRange.first() = t;
+    mTimeRange.final() = t;
 }
 
 void
@@ -118,8 +118,8 @@ Record::SetTimeRange(const cor::TimeRange& timeRange)
 std::string
 Record::PrintTime(bool decimal) const
 {
-    if (mTimeRange.IsDegenerate())
-        return mTimeRange.First().print(decimal);
+    if (mTimeRange.isDegenerate())
+        return mTimeRange.first().print(decimal);
     else
         return mTimeRange.print(decimal);
 }
@@ -286,14 +286,14 @@ RecordVector::TestNonOverlap() const
     for (size_t i = 0; i < size(); i++)
     {
         const Record& r = (*this)[i];
-        if (!tr.Valid())
+        if (!tr.valid())
         {
             tr = r.mTimeRange;
             last = i;
         }
         else
         {
-            if (tr.Final() >= r.mTimeRange.First()) // overlap
+            if (tr.final() >= r.mTimeRange.first()) // overlap
             {
                 throw cor::Exception("record %ld (%s) overlaps prior record %ld (%s)",
                                      i, r.mTimeRange.print().c_str(),
@@ -367,10 +367,10 @@ RecordMap::Extents() const
         if (!i->second.empty())
         {
             cor::TimeRange ctr = cor::TimeRange(i->second.front().GetTime(), i->second.back().GetTime());
-            if (!tr.Valid())
+            if (!tr.valid())
                 tr = ctr;
             else
-                tr = tr.Union(ctr);
+                tr = tr.unionOf(ctr);
         }
     }
     return tr;
@@ -404,8 +404,8 @@ RecordMap::PrintSummary() const
            oss << "(empty)" << std::endl;
         else
         {
-            cor::TimeRange tr(i->second.front().mTimeRange.First(),
-                              i->second.back().mTimeRange.Final());
+            cor::TimeRange tr(i->second.front().mTimeRange.first(),
+                              i->second.back().mTimeRange.final());
             printf(" [%ld] - %s\n", i->second.size(), tr.print().c_str());
             oss << " [" << i->second.size() << "] - " << tr.print() << std::endl;
         }

@@ -69,18 +69,18 @@ JournalImp::Read(const cor::TimeRange& timeRange, RecordVector& records, bool ex
     DEBUG_LOCAL("[JournalImp::Read] Printing all records: Done.%s\n", "");
 
     // DEFENSIVE
-    if (!timeRange.Valid())
+    if (!timeRange.valid())
         throw cor::Exception("JournalImp::Read() -- 'Invalid' time range passed");
 
     records.clear();
 
-    RecordMap::const_iterator i = mRecords.lower_bound(timeRange.First());
+    RecordMap::const_iterator i = mRecords.lower_bound(timeRange.first());
     if (i == mRecords.end())
         return;
     if (exclusiveBeginning)
         i++;
 
-    RecordMap::const_iterator end = mRecords.upper_bound(timeRange.Final());
+    RecordMap::const_iterator end = mRecords.upper_bound(timeRange.final());
 
     // can't tell how many records exist between iterators, so add them
     // individually
@@ -180,7 +180,7 @@ JournalImp::Extents() const
 void
 JournalImp::Load()
 {
-    GetProfiler().Count("JournalImp::Load");
+    GetProfiler().count("JournalImp::Load");
 
     std::string glob = mBranch->GetDatabaseImp().GetFileNamer().JournalGlob(mBranch->GetLiteral(), mColumnAddress);
 
@@ -305,7 +305,7 @@ JournalImp::Clear(const cor::Time& final)
         mRecords.erase(mRecords.begin(), fi);
     }
 
-    GetProfiler().Count("JournalImp::Clear");
+    GetProfiler().count("JournalImp::Clear");
 
     // render a new journal file of the remaining records
     TimePath tpIgnored;

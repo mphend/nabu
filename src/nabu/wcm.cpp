@@ -59,7 +59,7 @@ WrittenColumnsMap::Merge()
         // this might add a new, empty member
         cor::TimeRangeSet &value = (*this)[i->first];
         // merge them into a minimal set of spanning timeranges
-        cor::TimeRange::Union(value, value);
+        cor::TimeRange::unionOf(value, value);
     }
 }
 
@@ -76,7 +76,7 @@ WrittenColumnsMap::Merge(const WrittenColumnsMap &other)
         value.insert(i->second.begin(), i->second.end());
 
         // merge them into a minimal set of spanning timeranges
-        cor::TimeRange::Union(value, value);
+        cor::TimeRange::unionOf(value, value);
     }
 }
 
@@ -99,8 +99,8 @@ WrittenColumnsMap::Merge(const WrittenColumnsMap &other,
         value.insert(i->second.begin(), i->second.end());
 
         // merge them into a minimal set of spanning timeranges
-        cor::TimeRange::Union(value, value);
-        cor::TimeRange::Trim(value, limit);
+        cor::TimeRange::unionOf(value, value);
+        cor::TimeRange::trim(value, limit);
     }
     //printf("Merged %ld from other (%ld) into this, limited by %s\n", size(), other.size(), limit.print().c_str());
 }
@@ -138,10 +138,10 @@ WrittenColumnsMap::Extents() const
 
     const_iterator i = begin();
     if (i != end())
-        t = cor::TimeRange::SuperUnion(i++->second);
+        t = cor::TimeRange::superUnion(i++->second);
 
     for (; i != end(); i++)
-        t = t.SuperUnion(cor::TimeRange::SuperUnion(i->second));
+        t = t.superUnion(cor::TimeRange::superUnion(i->second));
 
     return t;
 }

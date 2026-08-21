@@ -29,7 +29,7 @@ Thread::~Thread() {
         cor::ObjectLocker ol(mStopMutex);
         mStopCondition.signal();
     }
-    ThreadAnalysis::Get().UnregisterThread(this);
+    ThreadAnalysis::get().unregisterThread(this);
     //    assert(!IsRunning());
 }
 
@@ -50,7 +50,7 @@ Thread::start() {
             throw cor::ErrException(n, "Thread '%s' Start", mThreadName.c_str());
 
         // thread ID is now valid
-        ThreadAnalysis::Get().RegisterThread(this);
+        ThreadAnalysis::get().registerThread(this);
 
         pthread_attr_destroy(&attr);
     }

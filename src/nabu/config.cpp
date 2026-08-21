@@ -149,7 +149,7 @@ Config::TryCreate(const UtcTimeScheme& timeScheme, const muuid::uuid& fingerprin
         ofs << tab + "\"TimeScheme\" : ";
         Json::FastWriter jssw;
         std::string s =  jssw.write(ts);
-        s = cor::Trim(s);
+        s = cor::trim(s);
         ofs << s << "," << std::endl;
         ofs << std::endl;
 

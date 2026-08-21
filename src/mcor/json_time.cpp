@@ -45,11 +45,11 @@ cor::Time timeFromJson(const Json::Value &v) {
 
 
 void timeRangeToJson(const cor::TimeRange &tr, Json::Value &v) {
-    if (!tr.Valid()) {
+    if (!tr.valid()) {
         v["invalid"] = true;
     } else {
-        timeToJson(tr.First(), v["first"]);
-        timeToJson(tr.Final(), v["final"]);
+        timeToJson(tr.first(), v["first"]);
+        timeToJson(tr.final(), v["final"]);
     }
 }
 

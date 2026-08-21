@@ -24,7 +24,7 @@
 void sig_int_handler(int signum)
 {
     printf("\nNabu Server: stopping\nThreads:");
-    cor::ThreadAnalysis::Get().Dump();
+    cor::ThreadAnalysis::get().dump();
 
     printf("Database context:\n");
     nabu::DumpContext();

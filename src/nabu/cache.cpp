@@ -232,7 +232,7 @@ Cache::CullOldest()
         }
         mList.erase(oI);
 
-        GetProfiler().Count("Unload Table");
+        GetProfiler().count("Unload Table");
         DEBUG_LOCAL("Unloaded %s\n", oldest->GetTableAddress().GetLiteral().c_str());
 
         // DEFENSIVE

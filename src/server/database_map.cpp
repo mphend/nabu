@@ -33,7 +33,7 @@ DatabaseMap::Load()
 
     Json::SafeJsonFile file(mRootDirectory + "/publish.*.json");
 
-    if (!file.Load())
+    if (!file.load())
         throw cor::Exception("DatabaseMap::Load() -- no publish file loadable at %s\n", mRootDirectory.c_str());
 
     Json::ValueIterator i = file.mRoot.begin();
@@ -62,7 +62,7 @@ DatabaseMap::Deduce()
         cor::filesystem::canonicalPath(v[i], path);
         path.pop_back(); // remove ".instance.cfg"
         path.pop_back(); // remove ".nabu"
-        std::string rootPath = "/" + cor::Join(path, '/');
+        std::string rootPath = "/" + cor::join(path, '/');
         // SANITY
         if (path.size() < 2)
             throw cor::Exception("DatabaseMap::Discover() -- path '%s' too short", v[0].c_str());
@@ -98,7 +98,7 @@ DatabaseMap::Save()
     cor::ObjectLocker ol(mMutex, "DatabaseMap::Save");
 
     Json::SafeJsonFile file(mRootDirectory + "/publish.*.json");
-    file.Load(); // discard contents; just needs to find next version to write
+    file.load(); // discard contents; just needs to find next version to write
 
     Imp::const_iterator i = mImp.begin();
     for (; i != mImp.end(); i++)
@@ -107,7 +107,7 @@ DatabaseMap::Save()
         file.mRoot[i->first] = "/" + url.GetResource();
     }
 
-    file.Save();
+    file.save();
 }
 
 DatabaseState

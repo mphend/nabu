@@ -82,7 +82,7 @@ TimePath::Parse(const std::string& s, char delimiter)
     std::vector<std::string> v;
     std::string ds;
     ds.push_back(delimiter);
-    cor::Split(s, ds, v);
+    cor::split(s, ds, v);
 
     if ((v.size() == 1) && (v[0] == "root"))
         return;

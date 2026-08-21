@@ -105,10 +105,10 @@ void SimpleRead(const cor::Url& databaseUrl,
                 throw cor::Exception("Bad response: parse error reading record header at record %ld (remaining size %ld)", n, dSize);
             uint64_t seconds = cor::unpack64(&d);
             uint64_t attoseconds = cor::unpack64(&d);
-            recordVector[i].mTimeRange.First() = cor::Time(seconds, attoseconds);
+            recordVector[i].mTimeRange.first() = cor::Time(seconds, attoseconds);
             seconds = cor::unpack64(&d);
             attoseconds = cor::unpack64(&d);
-            recordVector[i].mTimeRange.Final() = cor::Time(seconds, attoseconds);
+            recordVector[i].mTimeRange.final() = cor::Time(seconds, attoseconds);
 
             uint32_t jsonSize = cor::unpack32(&d);
             uint32_t recordSize = cor::unpack32(&d);
@@ -193,10 +193,10 @@ void SimpleReadLatest(const cor::Url& databaseUrl,
                 throw cor::Exception("Bad response: parse error reading record header at record %ld (remaining size %ld)", n, dSize);
             uint64_t seconds = cor::unpack64(&d);
             uint64_t attoseconds = cor::unpack64(&d);
-            recordVector[i].mTimeRange.First() = cor::Time(seconds, attoseconds);
+            recordVector[i].mTimeRange.first() = cor::Time(seconds, attoseconds);
             seconds = cor::unpack64(&d);
             attoseconds = cor::unpack64(&d);
-            recordVector[i].mTimeRange.Final() = cor::Time(seconds, attoseconds);
+            recordVector[i].mTimeRange.final() = cor::Time(seconds, attoseconds);
 
             uint32_t jsonSize = cor::unpack32(&d);
             uint32_t recordSize = cor::unpack32(&d);

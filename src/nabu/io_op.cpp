@@ -183,9 +183,9 @@ ReadIOPThread::threadFunction()
             std::set<cor::TimeRange>::const_iterator i = mTimeRangeSet.begin();
             for (; i != mTimeRangeSet.end(); i++)
             {
-                mReadIOP->ReadSeek(mColumn, i->First());
+                mReadIOP->ReadSeek(mColumn, i->first());
                 RecordVector rv;
-                mReadIOP->Read(mColumn, rv, 0, i->Final());
+                mReadIOP->Read(mColumn, rv, 0, i->final());
                 mRecordVector.Append(rv);
             }
         }
@@ -339,8 +339,8 @@ IOOperation::Read(const MetaKey& column,
 {
     for (size_t i = 0; i < which.size(); i++)
     {
-        ReadSeek(column, which[i].mTimeRange.First());
-        Read(column, records, 0, which[i].mTimeRange.Final());
+        ReadSeek(column, which[i].mTimeRange.first());
+        Read(column, records, 0, which[i].mTimeRange.final());
     }
 }
 

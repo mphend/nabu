@@ -26,7 +26,7 @@ void ComponentVector::setByLiteral(const std::string& literal, const char delimi
     clear();
     std::string s;
     s.push_back(delimiter);
-    cor::Split(literal, s, *this);
+    cor::split(literal, s, *this);
 }
 
 
@@ -55,7 +55,7 @@ void KeyedFieldMap::print() const
 
 const std::string &KeyedFieldMap::at(const std::string &key) const {
     try {
-        return std::map<std::string, std::string>::at(cor::ToLower(key));
+        return std::map<std::string, std::string>::at(cor::toLower(key));
     } catch (const std::exception &err) {
         throw cor::Exception("Missing keyed field '%s'", key.c_str());
     }

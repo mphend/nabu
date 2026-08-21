@@ -60,10 +60,10 @@ class CacheInterface
 {
 public:
     // resets the age of the item; throws if it does not exist
-    virtual void Reset(const std::string& key) = 0;
+    virtual void reset(const std::string& key) = 0;
 
     // remove multiple items, ignoring those that do not exist
-    virtual void Remove(const std::set<std::string>& keys) = 0;
+    virtual void remove(const std::set<std::string>& keys) = 0;
 };
 
 
@@ -82,30 +82,30 @@ public:
     ResourceCache(const std::string& name, unsigned int maxAgeSeconds);
     ~ResourceCache();
 
-    void SetMaxAgeSeconds(unsigned int seconds);
+    void setMaxAgeSeconds(unsigned int seconds);
 
     // return a resource already in the cache; will throw if it does not exist
     // this action resets the age of the item
-    ResourceAccessor<Resource> Get(const std::string& key);
+    ResourceAccessor<Resource> get(const std::string& key);
 
     // insert a new item into the cache; will throw if the item already exists
-    void Put(const std::string& key,
+    void put(const std::string& key,
              Resource value,
              const std::string& parentKey = "",
              CacheInterface* parentCache = NULL,
              CacheInterface* childCache = NULL);
 
     // gets all the items
-    void GetAll(std::vector<ResourceAccessor<Resource>>& resources);
+    void getAll(std::vector<ResourceAccessor<Resource>>& resources);
 
     // resets the age of the item; throws if it does not exist
-    void Reset(const std::string& key);
+    void reset(const std::string& key);
 
     // remove an item; throws if it does not exist
-    void Remove(const std::string& key);
+    void remove(const std::string& key);
 
     // remove multiple items, ignoring those that do not exist
-    void Remove(const std::set<std::string>& keys);
+    void remove(const std::set<std::string>& keys);
 
     // print cache to standard out, for debugging
     void print();
@@ -132,7 +132,7 @@ protected:
     typedef std::map<std::string, typename List::iterator > Map;
     Map mMap;
 
-    void PutItem(const std::string& key, std::shared_ptr<ItemImp<Resource>> value);
+    void putItem(const std::string& key, std::shared_ptr<ItemImp<Resource>> value);
 
     void threadFunction();
 
@@ -175,7 +175,7 @@ public:
             for (; i != childKeys.end(); i++)
                 printf("   %s\n", i->c_str());*/
 
-            mChildCache->Remove(childKeys);
+            mChildCache->remove(childKeys);
         }
     }
 
@@ -277,7 +277,7 @@ ResourceCache<Resource>::~ResourceCache()
 
 template <class Resource>
 void
-ResourceCache<Resource>::SetMaxAgeSeconds(unsigned int seconds)
+ResourceCache<Resource>::setMaxAgeSeconds(unsigned int seconds)
 {
     cor::ObjectLocker ol(mMutex);
     mMaxAgeSeconds = seconds;
@@ -285,7 +285,7 @@ ResourceCache<Resource>::SetMaxAgeSeconds(unsigned int seconds)
 
 template <class Resource>
 ResourceAccessor<Resource>
-ResourceCache<Resource>::Get(const std::string& key)
+ResourceCache<Resource>::get(const std::string& key)
 {
     ResourceAccessor<Resource> r;
     std::shared_ptr<ItemImp<Resource>> item;
@@ -299,7 +299,7 @@ ResourceCache<Resource>::Get(const std::string& key)
                                  mName.c_str(),
                                  key.c_str());
         }
-        Reset(key);
+        reset(key);
 
         r = ResourceAccessor<Resource>(*(oi->second));
         item = *(oi->second);
@@ -312,7 +312,7 @@ ResourceCache<Resource>::Get(const std::string& key)
     // as well
     if (item->mParentCache != NULL)
     {
-        item->mParentCache->Reset(item->mParentKey);
+        item->mParentCache->reset(item->mParentKey);
     }
 
     return r;
@@ -320,7 +320,7 @@ ResourceCache<Resource>::Get(const std::string& key)
 
 template <class Resource>
 void
-ResourceCache<Resource>::PutItem(const std::string& key, std::shared_ptr<ItemImp<Resource>> value)
+ResourceCache<Resource>::putItem(const std::string& key, std::shared_ptr<ItemImp<Resource>> value)
 {
     cor::ObjectLocker ol(mMutex);
 
@@ -333,7 +333,7 @@ ResourceCache<Resource>::PutItem(const std::string& key, std::shared_ptr<ItemImp
         //printf("Added %s to %s ResourceCache\n", key.c_str(), mName.c_str());
     }
 
-    value->mTimer.Reset(mMaxAgeSeconds);
+    value->mTimer.reset(mMaxAgeSeconds);
     mList.push_back(value);
     typename List::iterator i = mList.end();
     i--;
@@ -342,7 +342,7 @@ ResourceCache<Resource>::PutItem(const std::string& key, std::shared_ptr<ItemImp
 
 template <class Resource>
 void
-ResourceCache<Resource>::Put(const std::string& key,
+ResourceCache<Resource>::put(const std::string& key,
                              Resource value,
                              const std::string& parentKey,
                              CacheInterface* parentCache,
@@ -350,12 +350,12 @@ ResourceCache<Resource>::Put(const std::string& key,
 {
     //printf("Put -- new %s resource %s\n", mName.c_str(), key.c_str());
     std::shared_ptr<ItemImp<Resource>> item(new ItemImp<Resource>(key, value, parentKey, parentCache, childCache));
-    PutItem(key, item);
+    putItem(key, item);
 }
 
 template <class Resource>
 void
-ResourceCache<Resource>::GetAll(std::vector<ResourceAccessor<Resource>>& resources)
+ResourceCache<Resource>::getAll(std::vector<ResourceAccessor<Resource>>& resources)
 {
     resources.clear();
 
@@ -370,7 +370,7 @@ ResourceCache<Resource>::GetAll(std::vector<ResourceAccessor<Resource>>& resourc
 // resets the age of the item; throws if it does not exist
 template <class Resource>
 void
-ResourceCache<Resource>::Reset(const std::string& key)
+ResourceCache<Resource>::reset(const std::string& key)
 {
     cor::ObjectLocker ol(mMutex);
 
@@ -388,7 +388,7 @@ ResourceCache<Resource>::Reset(const std::string& key)
     mList.erase(li);
     mList.push_back(value);
 
-    value->mTimer.Reset(mMaxAgeSeconds);
+    value->mTimer.reset(mMaxAgeSeconds);
 
     // update map to point to new list entry
     typename List::iterator i = mList.end();
@@ -398,16 +398,16 @@ ResourceCache<Resource>::Reset(const std::string& key)
 
 template <class Resource>
 void
-ResourceCache<Resource>::Remove(const std::string& key)
+ResourceCache<Resource>::remove(const std::string& key)
 {
-    //printf("Remove -- removing %s resource %s\n", mName.c_str(), key.c_str());
+    //printf("remove -- removing %s resource %s\n", mName.c_str(), key.c_str());
     cor::ObjectLocker ol(mMutex);
 
     typename Map::iterator mi = mMap.find(key);
 
     if (mi == mMap.end())
     {
-        throw cor::Exception("ResourceCache::Remove() %s : Item %s not in cache",
+        throw cor::Exception("ResourceCache::remove() %s : Item %s not in cache",
                              mName.c_str(),
                              key.c_str());
     }
@@ -420,7 +420,7 @@ ResourceCache<Resource>::Remove(const std::string& key)
 
 template <class Resource>
 void
-ResourceCache<Resource>::Remove(const std::set<std::string>& keys)
+ResourceCache<Resource>::remove(const std::set<std::string>& keys)
 {
     cor::ObjectLocker ol(mMutex);
 
@@ -459,7 +459,7 @@ ResourceCache<Resource>::threadFunction()
                 // hold while accessing item's mBusyCount and mTimer; cannot let
                 // object go from !busy -> busy while we are deleting it.
                 cor::ObjectLocker ool(item->mMutex);
-                if (item->mTimer.IsExpired())
+                if (item->mTimer.isExpired())
                 {
                     if (item->mBusyCount > 0)
                         continue; // in use; skip this
@@ -467,7 +467,7 @@ ResourceCache<Resource>::threadFunction()
                     printf("%s %s aged %d seconds (>%d); deleting it\n",
                            mName.c_str(),
                            (*i)->mKey.c_str(),
-                           (int)item->mTimer.ElapsedSeconds(),
+                           (int)item->mTimer.elapsedSeconds(),
                            mMaxAgeSeconds);
 
                     // the list owns the instance (and the map only has an iterator to the list);

@@ -9,9 +9,7 @@
 
 #include "profiler.h"
 
-namespace cor
-{
-
+namespace cor {
 
 /** Timespec utility functions and operators
  *
@@ -19,14 +17,13 @@ namespace cor
 
 const unsigned long oneBillion = 1000000000L;
 
+
 struct timespec
-operator-(const struct timespec &later, const struct timespec &earlier)
-{
+operator-(const struct timespec &later, const struct timespec &earlier) {
     struct timespec r;
     if ((later.tv_nsec - earlier.tv_nsec) < 0) {
         r.tv_nsec = oneBillion + later.tv_nsec - earlier.tv_nsec;
         r.tv_sec = later.tv_sec - earlier.tv_sec - 1;
-
     } else {
         r.tv_sec = later.tv_sec - earlier.tv_sec;
         r.tv_nsec = later.tv_nsec - earlier.tv_nsec;
@@ -35,16 +32,15 @@ operator-(const struct timespec &later, const struct timespec &earlier)
     return r;
 }
 
+
 struct timespec
-operator+(const struct timespec &t1, const struct timespec &t2)
-{
+operator+(const struct timespec &t1, const struct timespec &t2) {
     struct timespec r = t1;
     r.tv_nsec += t2.tv_nsec;
-    r.tv_sec  += t2.tv_sec;
+    r.tv_sec += t2.tv_sec;
 
     // normalize
-    if (r.tv_nsec > oneBillion)
-    {
+    if (r.tv_nsec > oneBillion) {
         r.tv_nsec -= oneBillion;
         r.tv_sec += 1;
     }
@@ -52,17 +48,16 @@ operator+(const struct timespec &t1, const struct timespec &t2)
     return r;
 }
 
+
 void
-operator+=(struct timespec &t1, const struct timespec &t2)
-{
+operator+=(struct timespec &t1, const struct timespec &t2) {
     t1 = t1 + t2;
 }
 
 
-std::ostream& operator<<(std::ostream& os, const timespec& ts)
-{
+std::ostream &operator<<(std::ostream &os, const timespec &ts) {
     char b[30];
-    snprintf(b, sizeof(b), "%lld.%.9lld", (long long)ts.tv_sec, (long long)ts.tv_nsec);
+    snprintf(b, sizeof(b), "%lld.%.9lld", (long long) ts.tv_sec, (long long) ts.tv_nsec);
     os << b;
     return os;
 }
@@ -72,22 +67,23 @@ std::ostream& operator<<(std::ostream& os, const timespec& ts)
  *
  */
 
-Profiler::Profiler() : mMutex("Profiler")
-{}
+Profiler::Profiler() : mMutex("Profiler") {
+}
 
-Profiler::~Profiler()
-{}
 
-void Profiler::Start(const std::string& what)
-{
+Profiler::~Profiler() {
+}
+
+
+void Profiler::start(const std::string &what) {
     cor::ObjectLocker ol(mMutex);
     clock_gettime(CLOCK_REALTIME, &(mTally[what].mStart));
 }
 
-void Profiler::Stop(const std::string& what)
-{
+
+void Profiler::stop(const std::string &what) {
     cor::ObjectLocker ol(mMutex);
-    imp& entry = mTally[what];
+    imp &entry = mTally[what];
     struct timespec now;
     clock_gettime(CLOCK_REALTIME, &now);
     entry.mDuration += (now - entry.mStart);
@@ -95,22 +91,21 @@ void Profiler::Stop(const std::string& what)
 
 
 void
-Profiler::Count(const std::string& what)
-{
+Profiler::count(const std::string &what) {
     cor::ObjectLocker ol(mMutex);
     mCounts[what]++;
 }
 
+
 void
-Profiler::Clear()
-{
+Profiler::clear() {
     cor::ObjectLocker ol(mMutex);
     mTally.clear();
     mCounts.clear();
 }
 
-std::ostream& operator<<(std::ostream& os, const Profiler& p)
-{
+
+std::ostream &operator<<(std::ostream &os, const Profiler &p) {
     cor::ObjectLocker ol(p.mMutex);
     Profiler::BaseMap::const_iterator ci = p.mTally.begin();
     if (!p.mTally.empty())
@@ -118,8 +113,7 @@ std::ostream& operator<<(std::ostream& os, const Profiler& p)
     struct timespec total;
     total.tv_nsec = 0;
     total.tv_sec = 0;
-    for (; ci != p.mTally.end(); ci++)
-    {
+    for (; ci != p.mTally.end(); ci++) {
         struct timespec d = ci->second.mDuration;
         total += d;
         os << ci->first << " : " << d << std::endl;
@@ -128,12 +122,10 @@ std::ostream& operator<<(std::ostream& os, const Profiler& p)
     os << "total: " << total << std::endl;
     if (!p.mCounts.empty())
         os << "Counts:" << std::endl;
-    Profiler::CountMap ::const_iterator cmi = p.mCounts.begin();
-    for (; cmi != p.mCounts.end(); cmi++)
-    {
+    Profiler::CountMap::const_iterator cmi = p.mCounts.begin();
+    for (; cmi != p.mCounts.end(); cmi++) {
         os << cmi->first << " : " << cmi->second << std::endl;
     }
     return os;
 }
-
 } // end namespace

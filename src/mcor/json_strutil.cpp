@@ -22,7 +22,7 @@ std::string escape(const std::string &in) {
 
     std::string ve;
     Json::FastWriter writer;
-    return cor::Trim(writer.write(in), " \n\t\r\"");
+    return cor::trim(writer.write(in), " \n\t\r\"");
 }
 
 

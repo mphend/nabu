@@ -5,16 +5,12 @@
 // https://www.opensource.org/licenses/MIT
 //
 
-
 #pragma once
 
 #include <pthread.h>
 #include <string>
 
-
 namespace cor {
-
-    
 /** class RWLock
  *  Wraps a pthread read write lock.
  *
@@ -22,61 +18,66 @@ namespace cor {
  *
  */
 
-class RWLock
-{
+class RWLock {
 public:
-    RWLock(const std::string& name);
-    virtual ~RWLock();
-    
-    void WriteLock();
-    void ReadLock();
-    void Unlock();
+    RWLock(const std::string &name);
 
-    const std::string& GetName() const { return mName; }
-    
+    virtual ~RWLock();
+
+    // take out the write lock
+    void writeLock();
+
+    // take out the read lock
+    void readLock();
+
+    // unlock (either write or read)
+    void unlock();
+
+    const std::string &getName() const { return mName; }
+
 private:
     const std::string mName;
     pthread_rwlock_t mRWLock;
 };
 
-
 /** class ReadLocker
  *
  */
-    
-class ReadLocker
-{
+
+class ReadLocker {
 public:
     ReadLocker();
-    ReadLocker(RWLock& rWLock, const std::string& context = "");
+
+    ReadLocker(RWLock &rWLock, const std::string &context = "");
+
     virtual ~ReadLocker();
 
-    void Subsume(RWLock& rWLock);
+    // take over unlock ownership of rWLock
+    void subsume(RWLock &rWLock);
 
 private:
-    RWLock* mRWLock;
+    RWLock *mRWLock;
     std::string mContext;
     bool mLocked;
 };
-
 
 /** class WriteLocker
  *
  */
 
-class WriteLocker
-{
+class WriteLocker {
 public:
     WriteLocker();
-    WriteLocker(RWLock& rWLock, const std::string& context = "");
+
+    WriteLocker(RWLock &rWLock, const std::string &context = "");
+
     virtual ~WriteLocker();
 
-    void Subsume(RWLock& rWLock);
+    void Subsume(RWLock &rWLock);
+
 private:
-    RWLock* mRWLock;
+    RWLock *mRWLock;
     std::string mContext;
     bool mLocked;
 };
-    
-    
 }

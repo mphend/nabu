@@ -35,14 +35,14 @@ AccessCreateIop::Process(fcgi::Request& request,
 
     IOAccess ac;
     try {
-        ac = mAccessCache.Get(accessUuid);
+        ac = mAccessCache.get(accessUuid);
     } catch (...)
     {
         throw fcgi::Exception(404, "unknown or expired access '%s'", accessUuid.c_str());
     }
 
     IOOperationPtr iop = (*ac).createIOOperation(tr, direction);
-    mIOPCache.Put(iop->GetHandle().string(), iop, ac->getHandle().string(), &mAccessCache);
+    mIOPCache.put(iop->GetHandle().string(), iop, ac->getHandle().string(), &mAccessCache);
 
     Json::Value newUuid = iop->GetHandle().string();
 
@@ -71,7 +71,7 @@ AccessQuery::Process(fcgi::Request& request,
 
     IOAccess ac;
     try {
-        ac = mAccessCache.Get(accessHandle);
+        ac = mAccessCache.get(accessHandle);
     } catch (const cor::Exception&)
     {
         throw fcgi::Exception(404, "unknown or expired access ID");
@@ -103,7 +103,7 @@ AccessSelect::Process(fcgi::Request& request,
 
     IOAccess ac;
     try {
-        ac = mAccessCache.Get(iopUuid);
+        ac = mAccessCache.get(iopUuid);
     } catch (const cor::Exception&)
     {
         throw fcgi::Exception(404, "unknown or expired access ID");
@@ -164,7 +164,7 @@ AccessAbortSelect::Process(fcgi::Request& request,
 
     IOAccess ac;
     try {
-        ac = mAccessCache.Get(iopUuid);
+        ac = mAccessCache.get(iopUuid);
     } catch (const cor::Exception&)
     {
         throw fcgi::Exception(404, "unknown or expired access ID");
@@ -193,7 +193,7 @@ AccessGetColumns::Process(fcgi::Request& request,
 
     IOAccess ac;
     try {
-        ac = mAccessCache.Get(iopUuid);
+        ac = mAccessCache.get(iopUuid);
     } catch (const cor::Exception&)
     {
         throw fcgi::Exception(404, "unknown or expired access ID");
@@ -228,7 +228,7 @@ AccessHasColumn::Process(fcgi::Request& request,
 
     IOAccess ac;
     try {
-        ac = mAccessCache.Get(iopUuid);
+        ac = mAccessCache.get(iopUuid);
     } catch (const cor::Exception&)
     {
         throw fcgi::Exception(404, "unknown or expired access ID");
@@ -267,7 +267,7 @@ AccessExtents::Process(fcgi::Request& request,
 
     IOAccess ac;
     try {
-        ac = mAccessCache.Get(iopUuid);
+        ac = mAccessCache.get(iopUuid);
     } catch (const cor::Exception&)
     {
         throw fcgi::Exception(404, "unknown or expired access ID");
@@ -319,7 +319,7 @@ AccessTick::Process(fcgi::Request& request,
     IOAccess ac;
     try {
         // fetching from the cache itself refreshes the timeout
-        ac = mAccessCache.Get(accessUuid);
+        ac = mAccessCache.get(accessUuid);
     } catch (const cor::Exception&)
     {
         throw fcgi::Exception(404, "unknown or expired access ID");
@@ -344,7 +344,7 @@ AccessEnableGC::Process(fcgi::Request& request,
 
     IOAccess ac;
     try {
-        ac = mAccessCache.Get(accessUuid);
+        ac = mAccessCache.get(accessUuid);
     } catch (const cor::Exception&)
     {
         throw fcgi::Exception(404, "unknown or expired access ID");
@@ -374,7 +374,7 @@ AccessClose::Process(fcgi::Request& request,
     }
 
     try {
-        mAccessCache.Remove(iopUuid);
+        mAccessCache.remove(iopUuid);
     } catch (...)
     {
         throw fcgi::Exception(404, "unknown or expired access handle");

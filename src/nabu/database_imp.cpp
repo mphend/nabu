@@ -124,14 +124,14 @@ DatabaseImp::createTagAtVersion(const std::string& tagName,
     TagImpPtr r;
 
     // if this tag is limited in time, remove out-of-bound data
-    if (!limits.IsInfinite())
+    if (!limits.isInfinite())
     {
         const std::string tempBranchName = tagName + "_branch";
         nabu::BranchPtr tempBranch = CreateBranch(tempBranchName);
 
-        if (limits.First() != cor::Time::negativeInf())
+        if (limits.first() != cor::Time::negativeInf())
         {
-            cor::TimeRange deleteTr(cor::Time::negativeInf(), limits.First());
+            cor::TimeRange deleteTr(cor::Time::negativeInf(), limits.first());
             AccessPtr access = CreateAccess(tempBranchName, deleteTr, eWrite);
             access->open();
             IOOperationPtr op = access.createIOOperation(deleteTr, eIterateForwards);
@@ -147,9 +147,9 @@ DatabaseImp::createTagAtVersion(const std::string& tagName,
                 op->Commit();
             }
         }
-        if (limits.Final() != cor::Time::positiveInf())
+        if (limits.final() != cor::Time::positiveInf())
         {
-            cor::TimeRange deleteTr(limits.Final(), cor::Time::positiveInf());
+            cor::TimeRange deleteTr(limits.final(), cor::Time::positiveInf());
             AccessPtr access = CreateAccess(tempBranchName, deleteTr, eWrite);
             access->open();
             IOOperationPtr op = access.createIOOperation(deleteTr, eIterateForwards);
@@ -240,15 +240,15 @@ DatabaseImp::createTagFromTag(const std::string& tagName,
     TagImpPtr r;
 
     // if this tag is limited in time, remove out-of-bound data
-    if (!limits.IsInfinite())
+    if (!limits.isInfinite())
     {
         const std::string tempBranchName = tagName + "_branch";
         nabu::BranchPtr tempBranch = CreateBranch(tempBranchName);
         tempBranch->MoveHead(tagHead->GetTableAddress().GetVersion());
 
-        if (limits.First() != cor::Time::negativeInf())
+        if (limits.first() != cor::Time::negativeInf())
         {
-            cor::TimeRange deleteTr(cor::Time::negativeInf(), limits.First() - cor::Time::iota());
+            cor::TimeRange deleteTr(cor::Time::negativeInf(), limits.first() - cor::Time::iota());
             AccessPtr access = CreateAccess(tempBranchName, deleteTr, eWrite);
             access->open();
             IOOperationPtr op = access.createIOOperation(deleteTr, eIterateForwards);
@@ -264,9 +264,9 @@ DatabaseImp::createTagFromTag(const std::string& tagName,
                 op->Commit();
             }
         }
-        if (limits.Final() != cor::Time::positiveInf())
+        if (limits.final() != cor::Time::positiveInf())
         {
-            cor::TimeRange deleteTr(limits.Final() + cor::Time::iota(), cor::Time::positiveInf());
+            cor::TimeRange deleteTr(limits.final() + cor::Time::iota(), cor::Time::positiveInf());
             AccessPtr access = CreateAccess(tempBranchName, deleteTr, eWrite);
             access->open();
             IOOperationPtr op = access.createIOOperation(deleteTr, eIterateForwards);
@@ -350,14 +350,14 @@ DatabaseImp::createTagOfBranchHead(const std::string& tagName,
     TagImpPtr r;
 
     // if this tag is limited in time, remove out-of-bound data
-    if (!limits.IsInfinite())
+    if (!limits.isInfinite())
     {
         const std::string tempBranchName = tagName + "_branch";
         nabu::BranchPtr tempBranch = CreateBranch(tempBranchName);
 
-        if (limits.First() != cor::Time::negativeInf())
+        if (limits.first() != cor::Time::negativeInf())
         {
-            cor::TimeRange deleteTr(cor::Time::negativeInf(), limits.First());
+            cor::TimeRange deleteTr(cor::Time::negativeInf(), limits.first());
             AccessPtr access = CreateAccess(tempBranchName, deleteTr, eWrite);
             access->open();
             IOOperationPtr op = access.createIOOperation(deleteTr, eIterateForwards);
@@ -373,9 +373,9 @@ DatabaseImp::createTagOfBranchHead(const std::string& tagName,
                 op->Commit();
             }
         }
-        if (limits.Final() != cor::Time::positiveInf())
+        if (limits.final() != cor::Time::positiveInf())
         {
-            cor::TimeRange deleteTr(limits.Final(), cor::Time::positiveInf());
+            cor::TimeRange deleteTr(limits.final(), cor::Time::positiveInf());
             AccessPtr access = CreateAccess(tempBranchName, deleteTr, eWrite);
             access->open();
             IOOperationPtr op = access.createIOOperation(deleteTr, eIterateForwards);

@@ -90,7 +90,7 @@ ParameterMap::BuildURI(const std::string& baseUrl) const
         {
             std::string v = i->second;
             // replace spaces with '%20'
-            cor::ReplaceSubstring(v, " ", "%20");
+            cor::replaceSubstring(v, " ", "%20");
             r += i->first + "=" + v;
             i++;
             if (i == end())

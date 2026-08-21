@@ -114,12 +114,12 @@ IOOperationImp::Read(const MetaKey& columnName,
     // FetchLastRecord is iteration-direction aware, so 'last' is really
     // 'next' for a backwards-iterating IOP
     if (imp->mReadBuffer.empty() &&
-        FetchLastRecord(columnPtr->getId(), mTimeRange.First(), r, eExclusive))
+        FetchLastRecord(columnPtr->getId(), mTimeRange.first(), r, eExclusive))
     {
         if (mDirection == eIterateForwards)
         {
-            if ((r.mTimeRange.First() < mTimeRange.First()) &&
-                (r.mTimeRange.Intersects(mTimeRange)))
+            if ((r.mTimeRange.first() < mTimeRange.first()) &&
+                (r.mTimeRange.intersects(mTimeRange)))
             {
                 records.push_back(r);
 
@@ -129,14 +129,14 @@ IOOperationImp::Read(const MetaKey& columnName,
                         return; // done
                     count--;
                 }
-                if (r.mTimeRange.Final() >= until)
+                if (r.mTimeRange.final() >= until)
                     return; // done
             }
         }
         else // backwards iteration
         {
-            if ((r.mTimeRange.Final() > mTimeRange.Final()) &&
-                (r.mTimeRange.Intersects(mTimeRange)))
+            if ((r.mTimeRange.final() > mTimeRange.final()) &&
+                (r.mTimeRange.intersects(mTimeRange)))
             {
                 records.push_back(r);
 
@@ -146,7 +146,7 @@ IOOperationImp::Read(const MetaKey& columnName,
                         return; // done
                     count--;
                 }
-                if (r.mTimeRange.First() < until)
+                if (r.mTimeRange.first() < until)
                     return; // done
             }
         }
@@ -176,17 +176,17 @@ IOOperationImp::ReadImpl(const ColumnId& columnId,
         MetaDataTable root = GetHead();
         TimePath begin;
         if (!root->RootFind(mDataBase, begin, columnId.string(), mDirection,
-            mDirection == eIterateForwards ? mTimeRange.First() : mTimeRange.Final()))
+            mDirection == eIterateForwards ? mTimeRange.first() : mTimeRange.final()))
         {
             if (mDirection == eIterateForwards)
             {
                 DEBUG_LOCAL("IOOperationImp::ReadImpl() -- Could find no data at or before %s\n",
-                       mTimeRange.First().print().c_str());
+                       mTimeRange.first().print().c_str());
             }
             else
             {
                 DEBUG_LOCAL("IOOperationImp::ReadImpl() -- Could find no data at or after %s\n",
-                       mTimeRange.Final().print().c_str());
+                       mTimeRange.final().print().c_str());
             }
             // note we leave mReadPathValid == false here deliberately; the path
             // is not valid, because nothing was there
@@ -196,21 +196,21 @@ IOOperationImp::ReadImpl(const ColumnId& columnId,
         // XXX exclusive
         if (IsForward())
         {
-            if (mDataBase.GetTimeScheme().GetTime(begin).First() > mTimeRange.Final())
+            if (mDataBase.GetTimeScheme().GetTime(begin).first() > mTimeRange.final())
             {
                 DEBUG_LOCAL("IOOperationImp::ReadImpl() -- First data at %s is after IOP, beginning at %s\n",
-                       mDataBase.GetTimeScheme().GetTime(begin).First().print().c_str(),
-                       mTimeRange.Final().print().c_str());
+                       mDataBase.GetTimeScheme().GetTime(begin).first().print().c_str(),
+                       mTimeRange.final().print().c_str());
                 return;
             }
         }
         else
         {
-            if (mDataBase.GetTimeScheme().GetTime(begin).Final() <= mTimeRange.First())
+            if (mDataBase.GetTimeScheme().GetTime(begin).final() <= mTimeRange.first())
             {
                 DEBUG_LOCAL("IOOperationImp::ReadImpl() -- First data at %s is before backwards-iterating IOP, beginning at %s\n",
-                            mDataBase.GetTimeScheme().GetTime(begin).First().print().c_str(),
-                            mTimeRange.First().print().c_str());
+                            mDataBase.GetTimeScheme().GetTime(begin).first().print().c_str(),
+                            mTimeRange.first().print().c_str());
                 return;
             }
         }
@@ -237,14 +237,14 @@ IOOperationImp::ReadImpl(const ColumnId& columnId,
         r = imp->mReadBuffer[imp->mReadIndex];
         if (IsForward())
         {
-            if ((r.GetTime() > until) || (r.GetTime() > mTimeRange.Final()))
+            if ((r.GetTime() > until) || (r.GetTime() > mTimeRange.final()))
                 break; // past the 'until' marker or end of IO range; the read is done
         }
         else // backwards
         {
             //printf("ReadImpl -- final time record read is at %s\n", r.GetTime().print().c_str());
             //printf("mTimeRange = %s, until = %s\n", mTimeRange.print().c_str(), until.print().c_str());
-            if ((r.GetTime() < until) || (r.GetTime() < mTimeRange.First()))
+            if ((r.GetTime() < until) || (r.GetTime() < mTimeRange.first()))
                 break; // past the 'until' marker or end of IO range; the read is done
         }
         imp->mReadIndex++;
@@ -252,12 +252,12 @@ IOOperationImp::ReadImpl(const ColumnId& columnId,
         // if record is before the time range for the read, skip it
         if (IsForward())
         {
-            if (mTimeRange.First() > r.GetTime())
+            if (mTimeRange.first() > r.GetTime())
                 continue;
         }
         else // backwards
         {
-            if (mTimeRange.Final() < r.GetTime())
+            if (mTimeRange.final() < r.GetTime())
                 continue;
         }
 
@@ -277,7 +277,7 @@ IOOperationImp::ReadSeek(const MetaKey& columnName,
                 whence.print().c_str(),
                 mDirection == eIterateBackwards ? " (backwards)" : "");
 
-    if (!mTimeRange.In(whence))
+    if (!mTimeRange.in(whence))
     {
         throw cor::Exception("IOOperationImp : ReadSeek attempted to seek out of range");
     }
@@ -417,11 +417,11 @@ IOOperationImp::FetchFromFile(const ColumnId& columnId, ReadImp* imp)
 
     // do not read anything at all if this is already out of range; this will be
     // the case when file boundaries fall on top of range boundaries
-    if (IsForward() && (fetchTr.First() > mTimeRange.Final()))
+    if (IsForward() && (fetchTr.first() > mTimeRange.final()))
     {
         return false;
     }
-    if (IsBackward() && (fetchTr.Final() < mTimeRange.First()))
+    if (IsBackward() && (fetchTr.final() < mTimeRange.first()))
     {
         return false;
     }
@@ -523,7 +523,7 @@ IOOperationImp::FetchLastRecord(const ColumnId& columnId,
     // if exclusive, then if this is not 'before' then advance (backwards) one
     if (inclusivity == eExclusive)
     {
-        if (mDataBase.GetTimeScheme().GetTime(timePath).First() == mark)
+        if (mDataBase.GetTimeScheme().GetTime(timePath).first() == mark)
         {
             if (!root->RootAdvance(mDataBase, timePath, columnId.string(), OppositeIteration()))
                 return false;
@@ -555,7 +555,7 @@ IOOperationImp::FetchLastRecord(const ColumnId& columnId,
             //for (; i < records.size(); i++)
             for (; i != records.end(); i++)
             {
-                if (i->mTimeRange.First() > mark)
+                if (i->mTimeRange.first() > mark)
                     break;
             }
         }
@@ -564,7 +564,7 @@ IOOperationImp::FetchLastRecord(const ColumnId& columnId,
             //for (; i < records.size(); i++)
             for (; i != records.end(); i++)
             {
-                if (i->mTimeRange.First() >= mark)
+                if (i->mTimeRange.first() >= mark)
                     break;
             }
         }
@@ -586,7 +586,7 @@ IOOperationImp::FetchLastRecord(const ColumnId& columnId,
             //for (; i < records.size(); i++)
             for (; i != records.rend(); i++)
             {
-                if (i->mTimeRange.First() > mark)
+                if (i->mTimeRange.first() > mark)
                     break;
             }
         }
@@ -595,7 +595,7 @@ IOOperationImp::FetchLastRecord(const ColumnId& columnId,
             //for (; i < records.size(); i++)
             for (; i != records.rend(); i++)
             {
-                if (i->mTimeRange.First() >= mark)
+                if (i->mTimeRange.first() >= mark)
                     break;
             }
         }
@@ -628,9 +628,9 @@ IOOperationImp::FetchFromJournal(const ColumnId& columnId, ReadImp* imp)
 
     cor::Time readStart = imp->mLastTimeRead;
     if (!readStart.valid())
-        readStart = mTimeRange.First();
+        readStart = mTimeRange.first();
 
-    if (readStart == mTimeRange.Final())
+    if (readStart == mTimeRange.final())
         return false; // done
 
     if (imp->DataRemaining())
@@ -646,8 +646,8 @@ IOOperationImp::FetchFromJournal(const ColumnId& columnId, ReadImp* imp)
 
     DEBUG_LOCAL("Reading from journal %ld to %ld\n",
                 readStart.secondPortion(),
-                mTimeRange.Final().secondPortion());
-    j->Read(cor::TimeRange(readStart, mTimeRange.Final()), imp->mReadBuffer);
+                mTimeRange.final().secondPortion());
+    j->Read(cor::TimeRange(readStart, mTimeRange.final()), imp->mReadBuffer);
 
     if (!imp->mReadBuffer.empty())
     {

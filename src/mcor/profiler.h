@@ -13,9 +13,7 @@
 
 #include <mcor/mmutex.h>
 
-namespace cor
-{
-
+namespace cor {
 /** Class profiler : use to roughly figure out where time is going; counts
     wall clock time, not CPU time.
 
@@ -26,52 +24,51 @@ namespace cor
 
      cor::Profiler p;
 
-     p.Start("t1");
+     p.start("t1");
      for( size_t i = 0; i < 100000000; i++);
-     p.Stop("t1");
+     p.stop("t1");
 
-     p.Start("a");
-     for( size_t i = 0; i < 100000000; i++);
-     p.Switch("b"); // avoids Stop("a");
-     sleep(1);
-     p.Stop("b");
- 
      // note nesting is OK; but not with same key
 
-     p.Start("t2");
+     p.start("t2");
      for( size_t i = 0; i < 200000000; i++)
          if (( i % 1000) == 0)
              p.Count("Millennium");
-     p.Start("t3");
+     p.start("t3");
      for( size_t i = 0; i < 200000000; i++);
-     p.Stop("t2");
-     p.Stop("t3");
+     p.stop("t2");
+     p.stop("t3");
 
      std::cout << p << std::endl;
  */
 
-class Profiler
-{
+class Profiler {
 public:
     Profiler();
+
     virtual ~Profiler();
 
-    void Start(const std::string& what);
-    void Stop(const std::string& what);
+    // start profiling 'what'
+    void start(const std::string &what);
 
-    void Count(const std::string& what);
+    // stop profiling 'what'
+    void stop(const std::string &what);
 
-    void Clear();
+    // increment count of 'what'
+    void count(const std::string &what);
+
+    // clear counts and times
+    void clear();
 
     // dump the results
-    friend std::ostream& operator<<(std::ostream&, const Profiler& p);
+    friend std::ostream &operator<<(std::ostream &, const Profiler &p);
 
 private:
     struct timespec mClock;
 
     // bookkeeping
     struct imp {
-        timespec mStart;    // when we started last
+        timespec mStart; // when we started last
         timespec mDuration; // total so far
     };
 
@@ -83,7 +80,5 @@ private:
     CountMap mCounts;
 };
 
-std::ostream& operator<<(std::ostream&, const Profiler& p);
-
+std::ostream &operator<<(std::ostream &, const Profiler &p);
 }
-

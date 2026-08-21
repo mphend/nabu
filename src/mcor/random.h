@@ -12,7 +12,7 @@ namespace cor
 {
 
 // produce a number in [min, max)
-double Random(double min, double max);
+double random(double min, double max);
     
 }
 

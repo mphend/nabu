@@ -52,8 +52,6 @@ add_executable(
         src/mcor/mfile.h
         src/mcor/mmutex.cpp
         src/mcor/mmutex.h
-        src/mcor/mru_cache.cpp
-        src/mcor/mru_cache.h
         src/mcor/mthread.cpp
         src/mcor/mthread.h
         src/mcor/mtimer.cpp
@@ -235,4 +233,9 @@ add_executable(
         src/mcor/json_strutil.h
         src/mcor/json_time.cpp
         src/mcor/json_time.h
+        src/mcor/muuid.cpp
+        src/mcor/string_map.h
+        src/nabu/column.cpp
+        src/nabu/column.h
+        src/nabu/interface_types.cpp
 )

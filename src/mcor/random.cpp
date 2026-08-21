@@ -13,7 +13,7 @@
 namespace cor {
 
 // source: https://stackoverflow.com/questions/33058848/generate-a-random-double-between-1-and-1
-double Random(double min, double max)
+double random(double min, double max)
 {
     double range = (max - min);
     double div = RAND_MAX / range;

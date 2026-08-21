@@ -406,7 +406,7 @@ ColumnName::Parse(std::istream& is)
     std::getline(is, s, '"');
 
     std::vector<std::string> v;
-    cor::Split(s, " ", v);
+    cor::split(s, " ", v);
 
     Parse(v);
 }
@@ -416,7 +416,7 @@ ColumnName::Parse(const std::string &string, char delimiter)
 {
     std::vector<std::string> path;
     std::string del(1, delimiter);
-    cor::Split(string, del, path);
+    cor::split(string, del, path);
 
     Parse(path);
 }

@@ -39,7 +39,7 @@ FileTypeToString(nabu::FileType type)
 FileType
 StringToFileType(const std::string& s)
 {
-    std::string sc = cor::ToLower(s);
+    std::string sc = cor::toLower(s);
     if (sc == "garbage")
         return eGarbage;
     else if (sc == "data")

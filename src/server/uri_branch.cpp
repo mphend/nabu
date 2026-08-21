@@ -40,9 +40,9 @@ BranchExtents::Process(fcgi::Request& request,
 
     std::string type = parameters.GetString("type", "read");
     bool write;
-    if (cor::IEquals(type, "read"))
+    if (cor::iEquals(type, "read"))
         write = false;
-    else if (cor::IEquals(type, "write"))
+    else if (cor::iEquals(type, "write"))
         write = true;
     else
         throw fcgi::Exception(400, "invalid value for parameter 'type', '%s'", type.c_str());

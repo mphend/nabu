@@ -264,7 +264,7 @@ AccessTable::removeAccess(AccessImp* accessImp)
 
         // Nothing might have been written (for instance, because of an Abort or
         // just closing the access after opening it), so extents can be Invalid
-        if (extents.Valid())
+        if (extents.valid())
         {
             // move any access in the select state that have intersection
             // with the writes that occurred into Pending
@@ -535,7 +535,7 @@ AccessTable::consumeSelected(const WrittenColumnsMap& wcm, const cor::TimeRange&
         // this is an optimization to avoid more lengthy checks if the
         // Access that is Selecting() does not even overlap in time with
         // anything in the WrittenColumnsMap
-        if (!item->mTimeRange.Intersects(extents))
+        if (!item->mTimeRange.intersects(extents))
         {
             //printf("no intersection between %s and %s\n", item->mTimeRange.print().c_str(), extents.print().c_str());
             ami++;
@@ -550,8 +550,8 @@ AccessTable::consumeSelected(const WrittenColumnsMap& wcm, const cor::TimeRange&
             if (item->mSelectColumns.empty() ||
                (item->mSelectColumns.find(j->first) != item->mSelectColumns.end()))
             {
-                cor::TimeRange ctr = cor::TimeRange::SuperUnion(j->second);
-                if (item->mTimeRange.Intersects(ctr))
+                cor::TimeRange ctr = cor::TimeRange::superUnion(j->second);
+                if (item->mTimeRange.intersects(ctr))
                 {
                     item->mWrittenColumnMap[j->first] = j->second;
                 }
@@ -661,7 +661,7 @@ AccessTable::intersectsActive(const cor::TimeRange& tr, const AccessStateMap& se
     {
         if (amci->second->isActive())
         {
-            if (amci->second->mTimeRange.Intersects(tr))
+            if (amci->second->mTimeRange.intersects(tr))
                 return true;
         }
     }
@@ -674,7 +674,7 @@ AccessTable::intersectsAny(const cor::TimeRange& tr, const AccessStateMap& set)
     AccessStateMap::const_iterator amci = set.begin();
     for (; amci != set.end(); amci++)
     {
-        if (amci->second->mTimeRange.Intersects(tr))
+        if (amci->second->mTimeRange.intersects(tr))
             return true;
     }
     return false;
@@ -688,7 +688,7 @@ AccessTable::intersectsNewer(std::list<AccessState>::iterator& iter)
     {
         if ((*iter)->isWrite() || (*cli)->isWrite())
         {
-            if ((*cli)->mTimeRange.Intersects((*iter)->mTimeRange))
+            if ((*cli)->mTimeRange.intersects((*iter)->mTimeRange))
             {
                 return true;
             }
@@ -778,7 +778,7 @@ AccessTable::validate() const
             if (!j->second->isActive())
                 continue;
 
-            if (j->second->mTimeRange.Intersects(i->second->mTimeRange))
+            if (j->second->mTimeRange.intersects(i->second->mTimeRange))
                 throw cor::Exception("Write %s and %s intersect",
                                      i->second->print().c_str(),
                                      j->second->print().c_str());
@@ -790,7 +790,7 @@ AccessTable::validate() const
             if (!j->second->isActive())
                 continue;
 
-            if (j->second->mTimeRange.Intersects(i->second->mTimeRange))
+            if (j->second->mTimeRange.intersects(i->second->mTimeRange))
                 throw cor::Exception("Write %s and read %s intersect",
                                      i->second->print().c_str(),
                                      j->second->print().c_str());

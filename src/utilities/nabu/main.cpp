@@ -189,11 +189,11 @@ std::string rootOfCurrentNabu()
     bool valid = false;
     try {
         std::vector<std::string> pathComponents;
-        cor::filesystem::canonicalPath(cor::File::CWD(), pathComponents);
+        cor::filesystem::canonicalPath(cor::filesystem::CWD(), pathComponents);
         while (!pathComponents.empty())
         {
             // note Join will not create leading slash, so prepend it
-            root = "/" + cor::Join(pathComponents, '/');
+            root = "/" + cor::join(pathComponents, '/');
             if (nabu::Config::Exists(root))
             {
                 valid = true;
@@ -222,7 +222,7 @@ DatabasePtr getRemoteDatabase() {
     std::string instance;
     if (remoteUrl.empty()) {
         Json::SafeJsonFile jsonFile(rootOfCurrentNabu() + localConfigFileName);
-        if (!jsonFile.Load()) {
+        if (!jsonFile.load()) {
             throw cor::Exception("Could not load local configuration; set remote with\n\n"
                 "   nabu --set-remote <url>\n"
                 "                ex)  http://127.0.0.1\n");
@@ -306,14 +306,14 @@ void execute() {
 	if (mName.empty()) {
 		mName = instance;
 	}
-	DatabaseImpPtr localImp(new DatabaseImp(cor::File::CWD() + "/" + mName));
+	DatabaseImpPtr localImp(new DatabaseImp(cor::filesystem::CWD() + "/" + mName));
 	localImp->clone(remote);
 
 	Json::SafeJsonFile jsonFile(localImp->GetFileNamer().GetRoot() + "/" + localConfigFileName);
-	jsonFile.Load();
+	jsonFile.load();
 	jsonFile.mRoot["remote"]["url"] = mUrl;
 	jsonFile.mRoot["remote"]["instance"] = instance;
-	jsonFile.Save();
+	jsonFile.save();
 }
 
 }
@@ -443,10 +443,10 @@ void setRemote(const std::string& url) {
 	}
 
 	Json::SafeJsonFile jsonFile(rootOfCurrentNabu() + localConfigFileName);
-	jsonFile.Load();
+	jsonFile.load();
 	jsonFile.mRoot["remote"]["url"] = url;
 	jsonFile.mRoot["remote"]["instance"] = instance;
-	jsonFile.Save();
+	jsonFile.save();
 }
 
 void syncPull() {
@@ -462,7 +462,7 @@ void syncPull() {
 		std::set<std::string> branches;
 		remote->GetBranches(branches);
 		for (auto branch: branches) {
-			if (cor::GlobMatch(branch, branchName)) {
+			if (cor::globMatch(branch, branchName)) {
 				printf("Pulling branch '%s'\n", branch.c_str());
 				cs += localImp->pull(remote, branch);
 			}
@@ -485,7 +485,7 @@ void syncPush() {
 		std::set<std::string> branches;
 		remote->GetBranches(branches);
 		for (auto branch: branches) {
-			if (cor::GlobMatch(branch, branchName)) {
+			if (cor::globMatch(branch, branchName)) {
 				printf("Pushing branch '%s'\n", branch.c_str());
 				cs += localImp->push(remote, branch);
 			}
@@ -507,7 +507,7 @@ void dataExtents() {
 	}
 	branch->getColumns(allColumns);
 	for (auto ii = allColumns.begin(); ii != allColumns.end(); ++ii) {
-		if (columnGlob.empty() || cor::GlobMatch(ii->GetLiteral(), columnGlob)) {
+		if (columnGlob.empty() || cor::globMatch(ii->GetLiteral(), columnGlob)) {
 			cor::TimeRange tr = branch->Extents(*ii, nabu::Branch::eReadable);
 			printf("%-60s %s\n", ii->GetLiteral().c_str(), tr.print().c_str());
 		}
@@ -525,7 +525,7 @@ void deleteColumns() {
     }
     branch->getColumns(allColumns);
     for (auto ii = allColumns.begin(); ii != allColumns.end(); ++ii) {
-        if (cor::GlobMatch(ii->GetLiteral(), columnGlob)) {
+        if (cor::globMatch(ii->GetLiteral(), columnGlob)) {
             cor::TimeRange tr = branch->Extents(*ii, nabu::Branch::eReadable);
 
 

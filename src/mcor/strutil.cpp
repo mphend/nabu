@@ -17,14 +17,12 @@
 #include "mexception.h"
 #include "strutil.h"
 
+namespace cor {
 
-namespace cor
-{
 
 // source: https://stackoverflow.com/questions/1798112/removing-leading-and-trailing-spaces-from-a-string
-std::string Trim(const std::string& str,
-                 const std::string& whitespace)
-{
+std::string trim(const std::string &str,
+                 const std::string &whitespace) {
     const std::string::size_type strBegin = str.find_first_not_of(whitespace);
     if (strBegin == std::string::npos)
         return ""; // no content
@@ -35,18 +33,17 @@ std::string Trim(const std::string& str,
     return str.substr(strBegin, strRange);
 }
 
+
 // source: https://stackoverflow.com/questions/1798112/removing-leading-and-trailing-spaces-from-a-string
-std::string Reduce(const std::string& str,
-                   const std::string& fill,
-                   const std::string& whitespace)
-{
+std::string reduce(const std::string &str,
+                   const std::string &fill,
+                   const std::string &whitespace) {
     // trim first
-    std::string result = Trim(str, whitespace);
+    std::string result = trim(str, whitespace);
 
     // replace sub ranges
     std::string::size_type beginSpace = result.find_first_of(whitespace);
-    while (beginSpace != std::string::npos)
-    {
+    while (beginSpace != std::string::npos) {
         const std::string::size_type endSpace = result.find_first_not_of(whitespace, beginSpace);
         const std::string::size_type range = endSpace - beginSpace;
 
@@ -59,18 +56,17 @@ std::string Reduce(const std::string& str,
     return result;
 }
 
+
 //source: https://stackoverflow.com/questions/14265581/parse-split-a-string-in-c-using-string-delimiter-standard-c
-void Split(const std::string& str,
-           const std::string& delimiter,
-           std::vector<std::string>& results,
-           size_t maxSplits)
-{
+void split(const std::string &str,
+           const std::string &delimiter,
+           std::vector<std::string> &results,
+           size_t maxSplits) {
     size_t pos = 0;
     std::string s = str;
     std::string d = delimiter;
     results.clear();
-    while ((pos = s.find(d)) != std::string::npos)
-    {
+    while ((pos = s.find(d)) != std::string::npos) {
         // if the number of splits has been found, do no more
         if (maxSplits && (results.size() >= maxSplits))
             break;
@@ -83,15 +79,14 @@ void Split(const std::string& str,
     results.push_back(s);
 }
 
+
 std::string
-Join(const std::vector<std::string>& v, char delimiter)
-{
+join(const std::vector<std::string> &v, char delimiter) {
     if (v.size() == 1)
         return v[0];
 
     std::string r;
-    for (size_t i = 0; i < v.size(); i++)
-    {
+    for (size_t i = 0; i < v.size(); i++) {
         r += v[i];
         // note that it is known here that v.size() must be >= 2
         if (i <= v.size() - 2)
@@ -100,8 +95,9 @@ Join(const std::vector<std::string>& v, char delimiter)
     return r;
 }
 
+
 //source: https://stackoverflow.com/questions/440133/how-do-i-create-a-random-alpha-numeric-string-in-c
-std::string RandomString(size_t length) {
+std::string randomString(size_t length) {
     static const char alphanum[] =
             "0123456789"
             "ABCDEFGHIJKLMNOPQRSTUVWXYZ"
@@ -116,9 +112,9 @@ std::string RandomString(size_t length) {
     return tmp_s;
 }
 
+
 // source: https://stackoverflow.com/questions/11635/case-insensitive-string-comparison-in-c
-bool IEquals(const std::string& s1, const std::string& s2)
-{
+bool iEquals(const std::string &s1, const std::string &s2) {
     unsigned int sz = s1.size();
     if (s2.size() != sz)
         return false;
@@ -128,22 +124,21 @@ bool IEquals(const std::string& s1, const std::string& s2)
     return true;
 }
 
+
 bool
-IContains(const std::string& source, const std::string& pattern)
-{
-    std::string sourceLower = ToLower(source);
-    std::string patternLower = ToLower(pattern);
+iContains(const std::string &source, const std::string &pattern) {
+    std::string sourceLower = toLower(source);
+    std::string patternLower = toLower(pattern);
     return sourceLower.find(patternLower) != std::string::npos;
 }
 
+
 // source: https://stackoverflow.com/questions/20406744/how-to-find-and-replace-all-occurrences-of-a-substring-in-a-string
 size_t
-ReplaceSubstring(std::string& s, const std::string& pattern, const std::string& substitution)
-{
+replaceSubstring(std::string &s, const std::string &pattern, const std::string &substitution) {
     std::string::size_type n = 0;
     size_t count = 0;
-    while ((n = s.find(pattern, n)) != std::string::npos)
-    {
+    while ((n = s.find(pattern, n)) != std::string::npos) {
         count++;
         s.replace(n, pattern.size(), substitution);
         n += substitution.size();
@@ -152,27 +147,25 @@ ReplaceSubstring(std::string& s, const std::string& pattern, const std::string& 
     return count;
 }
 
-bool Bookended(const std::string& s, const std::string& bookends, std::string& interior)
-{
+
+bool bookended(const std::string &s, const std::string &bookends, std::string &interior) {
     if (s.size() < 2)
         return false;
 
     if (bookends.size() != 2)
         throw cor::Exception("Bookended -- bookends not valid");
-    if (s[0] == bookends[0])
-    {
-        if (s[s.size() - 1] == bookends[bookends.size() - 1])
-        {
-            interior = s.substr(1,s.length()-2);
+    if (s[0] == bookends[0]) {
+        if (s[s.size() - 1] == bookends[bookends.size() - 1]) {
+            interior = s.substr(1, s.length() - 2);
             return true;
         }
     }
     return false;
 }
 
+
 std::string
-ToUpper(const std::string& s)
-{
+toUpper(const std::string &s) {
     std::string r = s;
     for (size_t i = 0; i < r.size(); i++)
         r[i] = toupper(r[i]);
@@ -180,9 +173,9 @@ ToUpper(const std::string& s)
     return r;
 }
 
+
 std::string
-ToLower(const std::string& s)
-{
+toLower(const std::string &s) {
     std::string r = s;
     for (size_t i = 0; i < r.size(); i++)
         r[i] = tolower(r[i]);
@@ -190,25 +183,20 @@ ToLower(const std::string& s)
     return r;
 }
 
+
 std::string
-ToCamel(const std::string& str, const std::string delimiter)
-{
+toCamel(const std::string &str, const std::string delimiter) {
     size_t pos = 0;
     bool armed = true;
 
     std::string s = str;
-    for (size_t i = 0; i < s.size(); i++)
-    {
+    for (size_t i = 0; i < s.size(); i++) {
         if (delimiter.find(s[i]) != std::string::npos)
             armed = true;
-        else
-        {
-            if (armed)
-            {
+        else {
+            if (armed) {
                 s[i] = toupper(s[i]);
-            }
-            else
-            {
+            } else {
                 s[i] = tolower(s[i]);
             }
             armed = false;
@@ -217,50 +205,46 @@ ToCamel(const std::string& str, const std::string delimiter)
     return s;
 }
 
+
 bool
-IsAlpha(const std::string& s)
-{
-    for (size_t i = 0; i < s.size(); i++)
-    {
+isAlpha(const std::string &s) {
+    for (size_t i = 0; i < s.size(); i++) {
         if (!isalpha(s[i]))
             return false;
     }
     return true;
 }
 
+
 bool
-IsAlphaNumericPlus(const std::string& s, const std::string& valid)
-{
-    for (size_t i = 0; i < s.size(); i++)
-    {
-        if ((!isalnum(s[i])) && (valid.find_first_of(s[i]) == std::string::npos))
-        {
+isAlphaNumericPlus(const std::string &s, const std::string &valid) {
+    for (size_t i = 0; i < s.size(); i++) {
+        if ((!isalnum(s[i])) && (valid.find_first_of(s[i]) == std::string::npos)) {
             return false;
         }
     }
     return true;
 }
 
+
 std::string
-ToHex(const void* data, size_t length)
-{
+toHex(const void *data, size_t length) {
     char bufferLine[(length * 2) + 2];
 
     size_t i;
 
     size_t n = 0;
-    for (i = 0; i < length; ++i)
-    {
-        n += snprintf(bufferLine + n, sizeof(bufferLine), "%02x", ((unsigned char*)data)[i]);
+    for (i = 0; i < length; ++i) {
+        n += snprintf(bufferLine + n, sizeof(bufferLine), "%02x", ((unsigned char *) data)[i]);
     }
     bufferLine[n] = 0;
     return bufferLine;
 }
 
+
 // source: https://gist.github.com/ccbrown/9722406, modified to render into a string
 std::string
-HexDump(const void* data, size_t length)
-{
+hexDump(const void *data, size_t length) {
     std::string r;
 
     char bufferLine[100];
@@ -269,34 +253,25 @@ HexDump(const void* data, size_t length)
     ascii[16] = '\0';
 
     size_t n = 0;
-    for (i = 0; i < length; ++i)
-    {
-        n += snprintf(bufferLine + n, sizeof(bufferLine), "%02X ", ((unsigned char*)data)[i]);
-        if (((unsigned char*)data)[i] >= ' ' && ((unsigned char*)data)[i] <= '~')
-        {
-            ascii[i % 16] = ((unsigned char*)data)[i];
-        } else
-        {
+    for (i = 0; i < length; ++i) {
+        n += snprintf(bufferLine + n, sizeof(bufferLine), "%02X ", ((unsigned char *) data)[i]);
+        if (((unsigned char *) data)[i] >= ' ' && ((unsigned char *) data)[i] <= '~') {
+            ascii[i % 16] = ((unsigned char *) data)[i];
+        } else {
             ascii[i % 16] = '.';
         }
-        if ((i+1) % 8 == 0 || i+1 == length)
-        {
+        if ((i + 1) % 8 == 0 || i + 1 == length) {
             n += snprintf(bufferLine + n, sizeof(bufferLine), " ");
-            if ((i+1) % 16 == 0)
-            {
+            if ((i + 1) % 16 == 0) {
                 n += snprintf(bufferLine + n, sizeof(bufferLine), "|  %s \n", ascii);
                 r.append(bufferLine);
                 n = 0;
-            }
-            else if (i+1 == length)
-            {
-                ascii[(i+1) % 16] = '\0';
-                if ((i+1) % 16 <= 8)
-                {
+            } else if (i + 1 == length) {
+                ascii[(i + 1) % 16] = '\0';
+                if ((i + 1) % 16 <= 8) {
                     n += snprintf(bufferLine + n, sizeof(bufferLine), " ");
                 }
-                for (j = (i+1) % 16; j < 16; ++j)
-                {
+                for (j = (i + 1) % 16; j < 16; ++j) {
                     n += snprintf(bufferLine + n, sizeof(bufferLine), "   ");
                 }
                 n += snprintf(bufferLine + n, sizeof(bufferLine), "|  %s \n", ascii);
@@ -309,9 +284,9 @@ HexDump(const void* data, size_t length)
     return r;
 }
 
+
 std::string
-PadRight(const std::string& s, char c, size_t length)
-{
+padRight(const std::string &s, char c, size_t length) {
     if (s.size() >= length)
         return s;
 
@@ -322,9 +297,9 @@ PadRight(const std::string& s, char c, size_t length)
     return r;
 }
 
+
 std::string
-PadLeft(const std::string& s, char c, size_t length)
-{
+padLeft(const std::string &s, char c, size_t length) {
     if (s.size() >= length)
         return s;
 
@@ -335,21 +310,21 @@ PadLeft(const std::string& s, char c, size_t length)
     return r;
 }
 
+
 std::string
-HexDump(const std::vector<unsigned char>& data)
-{
-    return HexDump(data.data(), data.size());
+hexDump(const std::vector<unsigned char> &data) {
+    return hexDump(data.data(), data.size());
 }
+
 
 // source: https://www.partow.net/programming/wildcardmatching/index.html
 // also credited in globmatch.hpp
-bool GlobMatch(const std::string& s, const std::string& pattern)
-{
+bool globMatch(const std::string &s, const std::string &pattern) {
     return glob::match(s, pattern);
 }
 
-class SuffixMap : public std::map<size_t, std::string>
-{
+
+class SuffixMap : public std::map<size_t, std::string> {
 public:
     SuffixMap() {
         size_t i = 0;
@@ -362,16 +337,15 @@ public:
     }
 } suffix;
 
+
 std::string
-HumanReadableMemory(size_t bytes)
-{
+humanReadableMemory(size_t bytes) {
     // source: https://gist.github.com/dgoguerra/7194777
 
     int i = 0;
     double dblBytes = bytes;
 
-    if (bytes > 1024)
-    {
+    if (bytes > 1024) {
         for (i = 0; (bytes / 1024) > 0 && i < suffix.size() - 1; i++, bytes /= 1024)
             dblBytes = bytes / 1024.0;
     }
@@ -381,9 +355,9 @@ HumanReadableMemory(size_t bytes)
     return output;
 }
 
+
 std::string
-PhoneNumber(const std::string& in)
-{
+phoneNumber(const std::string &in) {
     std::string out;
     for (std::string::size_type i = 0; i < in.size(); i++)
         if (isdigit(in[i]))
@@ -397,9 +371,9 @@ PhoneNumber(const std::string& in)
     return out;
 }
 
+
 std::string
-Plural(size_t count, const std::string& unitSingular, const std::string& unitPlural)
-{
+plural(size_t count, const std::string &unitSingular, const std::string &unitPlural) {
     std::string r;
     std::ostringstream oss;
     oss << count << " " << std::string(count == 1 ? unitSingular : unitPlural);
@@ -407,12 +381,12 @@ Plural(size_t count, const std::string& unitSingular, const std::string& unitPlu
     return oss.str();
 }
 
+
 // A, B, and C
 // A and B
 // A
 std::string
-OxfordList(const std::vector<std::string>& words)
-{
+OxfordList(const std::vector<std::string> &words) {
     std::string r;
     if (words.empty())
         return r;
@@ -433,33 +407,31 @@ OxfordList(const std::vector<std::string>& words)
     return r;
 }
 
+
 void
-ToString(const std::vector<unsigned char>& v, std::string& s)
-{
+ToString(const std::vector<unsigned char> &v, std::string &s) {
     s.resize(v.size());
-    memcpy((void*)s.data(), v.data(), v.size());
+    memcpy((void *) s.data(), v.data(), v.size());
 }
 
+
 void
-ToString(const std::vector<char>& v, std::string& s)
-{
+toString(const std::vector<char> &v, std::string &s) {
     s.resize(v.size());
-    memcpy((void*)s.data(), v.data(), v.size());
+    memcpy((void *) s.data(), v.data(), v.size());
 }
+
 
 void
-ToVector(const std::string& s, std::vector<unsigned char>& v)
-{
+ToVector(const std::string &s, std::vector<unsigned char> &v) {
     v.resize(s.size());
-    memcpy((void*)v.data(), s.data(), s.size());
+    memcpy((void *) v.data(), s.data(), s.size());
 }
+
 
 void
-ToVector(const std::string& s, std::vector<char>& v)
-{
+toVector(const std::string &s, std::vector<char> &v) {
     v.resize(s.size());
-    memcpy((void*)v.data(), s.data(), s.size());
-
+    memcpy((void *) v.data(), s.data(), s.size());
 }
-
 }

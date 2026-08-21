@@ -112,7 +112,7 @@ bool makePath(const std::string &path) {
 
 std::string canonicalPath(const std::string &path, std::vector<std::string> &components) {
     std::vector<std::string> v;
-    cor::Split(path, "/", v);
+    cor::split(path, "/", v);
     bool absolutePath = !path.empty() && (path[0] == '/');
 
     std::string r;

@@ -23,7 +23,7 @@ IStringMap::~IStringMap() {
 
 void IStringMap::insertString(const std::string &key, const std::string &value) {
     // to make this case-insensitive, always use upper case for implementation
-    (*this)[cor::ToUpper(key)] = value;
+    (*this)[cor::toUpper(key)] = value;
 }
 
 
@@ -63,7 +63,7 @@ double IStringMap::readDouble(const std::string &key) const {
 
 std::string IStringMap::readString(const std::string &key) const {
     // case-insensitive lookup
-    std::string lookup = cor::ToUpper(key);
+    std::string lookup = cor::toUpper(key);
 
     const_iterator i = find(lookup);
     if (i == end())

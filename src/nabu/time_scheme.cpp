@@ -138,11 +138,11 @@ UtcTimeScheme::GetTime(const nabu::TimePath& timePath) const
 void
 UtcTimeScheme::GetPaths(std::vector<TimePath>& paths, const cor::TimeRange& timeRange) const
 {
-    if (!timeRange.Valid() || timeRange.IsInfinite() || timeRange.Length() == cor::Time(0))
+    if (!timeRange.valid() || timeRange.isInfinite() || timeRange.length() == cor::Time(0))
         return;
 
-    TimePath i = GetPath(timeRange.First());
-    TimePath end = GetPath(timeRange.Final());
+    TimePath i = GetPath(timeRange.first());
+    TimePath end = GetPath(timeRange.final());
 
     paths.push_back(i);
 
@@ -176,7 +176,7 @@ UtcTimeScheme::GetPaths(std::vector<TimePath>& paths, const cor::TimeRange& time
 cor::TimeRange
 UtcTimeScheme::Snap(const cor::TimeRange& in) const
 {
-    return cor::TimeRange(SnapFirst(in.First()), SnapFinal(in.Final()));
+    return cor::TimeRange(SnapFirst(in.first()), SnapFinal(in.final()));
 }
 
 cor::Time
@@ -203,11 +203,11 @@ UtcTimeScheme::SnapFinal(const cor::Time& in) const
 cor::TimeRange
 UtcTimeScheme::SnapDown(const cor::TimeRange& in) const
 {
-    if (in.IsInfinite())
+    if (in.isInfinite())
         return in;
 
-    cor::Time t1 = SnapFirst(in.First());
-    cor::Time t2 = GetTime(GetPath(in.Final())).First();
+    cor::Time t1 = SnapFirst(in.first());
+    cor::Time t2 = GetTime(GetPath(in.final())).first();
     // because t1 is inclusive and t2 is exclusive, they can't be the
     // same moment
     if (t1 == t2)

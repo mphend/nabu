@@ -43,7 +43,7 @@ HeaderMap::Parse(const std::string& headers)
     }
 
     std::vector<std::string> lines;
-    cor::Split(headers, "\n", lines);
+    cor::split(headers, "\n", lines);
 
     // some lines are of form
     //    HTTP/1.1 <code> <message>
@@ -55,7 +55,7 @@ HeaderMap::Parse(const std::string& headers)
 
     for (size_t i = 0; i < lines.size(); i++)
     {
-        std::string line = cor::Trim(lines[i]);
+        std::string line = cor::trim(lines[i]);
 
         if (line.empty())
             continue;
@@ -65,11 +65,11 @@ HeaderMap::Parse(const std::string& headers)
         if (colon == std::string::npos)
         {
             std::vector<std::string> clumps;
-            std::string line = cor::Trim(lines[i]);
+            std::string line = cor::trim(lines[i]);
             if (line.empty())
                 continue; // ignore all-whitespace leading line(s)
 
-            cor::Split(line, " ", clumps);
+            cor::split(line, " ", clumps);
             if (clumps.size() >= 2)
             {
                 std::istringstream iss(clumps[1]);
@@ -94,7 +94,7 @@ HeaderMap::Parse(const std::string& headers)
         if (colon == line.size()-1)
             throw cor::Exception("Error parsing header line '%s'", line.c_str());
         std::string value = line.substr(colon + 1);
-        value = cor::Trim(value);
+        value = cor::trim(value);
 
         insertString(key, value);
     }

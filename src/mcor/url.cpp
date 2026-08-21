@@ -187,13 +187,13 @@ Url::Set(const std::string& sIn)
 
     // replace all subsequent '//' with '/'
     std::string s = sIn.substr(doubleSlash + 2);
-    while(cor::ReplaceSubstring(s, "//", "/"));
+    while(cor::replaceSubstring(s, "//", "/"));
 
     s = sIn.substr(0, doubleSlash + 2) + s;
 
     //printf("Input: %s\n", s.c_str());
     std::vector<std::string> v;
-    cor::Split(s, "//", v);
+    cor::split(s, "//", v);
     if (v.size() < 2)
         throw cor::Exception("Could not find at least one '//' separator in URL '%s'", s.c_str());
 
@@ -205,22 +205,22 @@ Url::Set(const std::string& sIn)
     // C++98
     //r.mProtocol.pop_back(); // remove ':'
     r.mProtocolLiteral.erase(r.mProtocolLiteral.size() - 1);
-    if (!cor::IsAlpha(r.mProtocolLiteral))
+    if (!cor::isAlpha(r.mProtocolLiteral))
         throw cor::Exception("Bad protocol '%s'\n", v[0].c_str());
     // the protocol is case-insensitive; make it lower case for correct
     // comparisons, etc.
-    r.mProtocolLiteral = cor::ToLower(r.mProtocolLiteral);
+    r.mProtocolLiteral = cor::toLower(r.mProtocolLiteral);
     r.mProtocol = protocolMap.Get(r.mProtocolLiteral);
 
     // if protocol is file, then there is no host field
     if (r.mProtocol != eFile)
     {
         //printf("remainder: %s\n", v[1].c_str());
-        cor::Split(v[1], "/", v);
+        cor::split(v[1], "/", v);
         r.mHost = v[0];
 
         std::vector<std::string> hostV;
-        cor::Split(r.mHost, ":", hostV);
+        cor::split(r.mHost, ":", hostV);
         if (hostV.size() == 2)
         {
             r.mHost = hostV[0];
@@ -245,7 +245,7 @@ Url::Set(const std::string& sIn)
         r.mResource.erase(r.mResource.size() - 1);
     }
 
-    if (!cor::IsAlphaNumericPlus(r.mHost, ".-"))
+    if (!cor::isAlphaNumericPlus(r.mHost, ".-"))
         throw cor::Exception("Invalid host '%s'", r.mHost.c_str());
     // C++98
     //if (!isalnum(r.mHost.front()) || !isalnum(r.mHost.back()))

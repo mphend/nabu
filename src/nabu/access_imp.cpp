@@ -43,7 +43,7 @@ AccessImp::AccessImp(std::shared_ptr<BranchImp> branchImp,
 }
 
 AccessImp::AccessImp(std::shared_ptr<BranchImp> branchImp, const muuid::uuid& handle) :
-        Access(branchImp, handle, eWrite, cor::TimeRange::Infinity()),
+        Access(branchImp, handle, eWrite, cor::TimeRange::infinity()),
         mBranchImp(branchImp),
         mIsInternal(true),
         mColumnTable(branchImp.get()) {
@@ -93,7 +93,7 @@ AccessImp::AddOperation(IOOperationImp* iop)
     cor::ObjectLocker ol(mMutex);
 
     // verify time range of IOP
-    if (!iop->GetTimeRange().Within(mTimeRange))
+    if (!iop->GetTimeRange().within(mTimeRange))
     {
         throw cor::Exception("Access::AddOperation() -- IOOperation time range (%s) extends outside that of access (%s)",
                              iop->GetTimeRange().print().c_str(),
@@ -131,13 +131,13 @@ AccessImp::RemoveOperation(IOOperationImp* iop)
 
     iop->GetWrittenColumns(wcm, wtr);
     mWrittenColumnsMap.Merge(wcm);
-    if (!wtr.Valid())
+    if (!wtr.valid())
     {
         wtr = mWrittenTimeRange;
     }
     else
     {
-        mWrittenTimeRange = mWrittenTimeRange.SuperUnion(wtr);
+        mWrittenTimeRange = mWrittenTimeRange.superUnion(wtr);
     }
     /*printf("RemoveOperation() -- %s Access %s has %ld written columns\n",
            mType == eWrite ? "Write" : "Read",
@@ -333,9 +333,9 @@ AccessImp::extents(const std::set<MetaKey>& selectColumns, WrittenColumnsMap& wc
     for (; i != selectColumns.end(); i++)
     {
         if (mBranchImp)
-            wcm[*i].insert(mBranchImp->Extents(*i, Branch::eReadable).Intersection(mTimeRange));
+            wcm[*i].insert(mBranchImp->Extents(*i, Branch::eReadable).intersection(mTimeRange));
         else
-            wcm[*i].insert(mTagImp->GetHead()->RootWriteExtents(mDatabase.GetImp(), *i).Intersection(mTimeRange));
+            wcm[*i].insert(mTagImp->GetHead()->RootWriteExtents(mDatabase.GetImp(), *i).intersection(mTimeRange));
     }
 }
 

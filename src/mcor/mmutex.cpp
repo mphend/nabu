@@ -94,10 +94,10 @@ ObjectLocker::ObjectLocker() : mMutex(NULL), mLocked(false) {
 
 ObjectLocker::ObjectLocker(MMutex &mutex, const std::string &context) : mMutex(&mutex),
                                                                         mContext(context) {
-    ThreadAnalysis::Get().RegisterTryLock(mMutex, mContext);
+    ThreadAnalysis::get().registerTryLock(mMutex, mContext);
     mMutex->lock();
     //printf("---- 0x%lx : %s at %s\n", cor::Thread::Self(), mMutex->GetName().c_str(), mContext.c_str());
-    ThreadAnalysis::Get().RegisterGotLock(mMutex, mContext);
+    ThreadAnalysis::get().registerGotLock(mMutex, mContext);
     mLocked = true;
 }
 
@@ -105,10 +105,10 @@ ObjectLocker::ObjectLocker(MMutex &mutex, const std::string &context) : mMutex(&
 ObjectLocker::ObjectLocker(MMutexPtr mutexPtr, const std::string &context) : mMutex(NULL),
                                                                              mMutexPtr(mutexPtr),
                                                                              mContext(context) {
-    ThreadAnalysis::Get().RegisterTryLock(mMutexPtr.get(), mContext);
+    ThreadAnalysis::get().registerTryLock(mMutexPtr.get(), mContext);
     mMutexPtr->lock();
     //printf("---- 0x%lx : %s at %s\n", cor::Thread::Self(), mMutexPtr->GetName().c_str(), mContext.c_str());
-    ThreadAnalysis::Get().RegisterGotLock(mMutexPtr.get(), mContext);
+    ThreadAnalysis::get().registerGotLock(mMutexPtr.get(), mContext);
     mLocked = true;
 }
 
@@ -116,10 +116,10 @@ ObjectLocker::ObjectLocker(MMutexPtr mutexPtr, const std::string &context) : mMu
 void
 ObjectLocker::subsume(MMutex &mutex) {
     mMutex = &mutex;
-    ThreadAnalysis::Get().RegisterTryLock(mMutexPtr.get(), mContext);
+    ThreadAnalysis::get().registerTryLock(mMutexPtr.get(), mContext);
     mMutex->lock();
     //printf("---- 0x%lx : %s at %s\n", cor::Thread::Self(), mMutex->GetName().c_str(), mContext.c_str());
-    ThreadAnalysis::Get().RegisterGotLock(mMutexPtr.get(), mContext);
+    ThreadAnalysis::get().registerGotLock(mMutexPtr.get(), mContext);
     mLocked = true;
 }
 
@@ -133,10 +133,10 @@ void
 ObjectLocker::unlock() {
     if (mLocked) {
         if (mMutex != NULL) {
-            ThreadAnalysis::Get().RegisterUnLock(mMutex);
+            ThreadAnalysis::get().registerUnLock(mMutex);
             mMutex->unlock();
         } else {
-            ThreadAnalysis::Get().RegisterUnLock(mMutexPtr.get());
+            ThreadAnalysis::get().registerUnLock(mMutexPtr.get());
             mMutexPtr->unlock();
         }
         mLocked = false;

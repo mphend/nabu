@@ -180,13 +180,13 @@ MetaDataMapImp::Hash(unsigned char (*hash)[16]) const
 
     memcpy(hash, md, MD5_DIGEST_LENGTH);
     //printf("MetadataMap:\n%s", print().c_str());
-    //printf("Computed MetadataMap hash: %s", cor::HexDump(hash, 16).c_str());
+    //printf("Computed MetadataMap hash: %s", cor::hexDump(hash, 16).c_str());
 }
 
 void
 MetaDataMapImp::LoadImp(const std::string& filename, bool permissive)
 {
-    GetProfiler().Count("MetaDataMap::Read");
+    GetProfiler().count("MetaDataMap::Read");
     DEBUG_LOCAL("MetaDataMapImp::Load -- loading '%s'\n", filename.c_str());
     std::ifstream ifs(filename);
 

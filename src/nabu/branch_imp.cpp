@@ -141,7 +141,7 @@ BranchImp::Extents(const MetaKey& columnName, ExtentsType extentsType)
             Journal journal = GetJournal(columnId);
             if (journal)
             {
-                tr = tr.SuperUnion(journal->Extents());
+                tr = tr.superUnion(journal->Extents());
             }
         }
 
@@ -420,17 +420,17 @@ BranchImp::FlushJournals()
                 jmci->first.GetLiteral().c_str(),
                 tr.print().c_str()
             );
-            if (tr.Valid())
+            if (tr.valid())
             {
                 DEBUG_LOCAL("[BranchImp::FlushJournals] Producing extents of journal [%s]: tr             valid.\n", jmci->first.GetLiteral().c_str());
-                if (!writeExtents.Valid()) {
+                if (!writeExtents.valid()) {
                     DEBUG_LOCAL("[BranchImp::FlushJournals] Producing extents of journal [%s]: writeExtents invalid.\n", jmci->first.GetLiteral().c_str());
                     DEBUG_LOCAL("[BranchImp::FlushJournals] Producing extents of journal [%s]: writeExtents becoming tr [%s].\n", jmci->first.GetLiteral().c_str(), tr.print().c_str());
                     writeExtents = tr;
                 }
                 else {
                     DEBUG_LOCAL("[BranchImp::FlushJournals] Producing extents of journal [%s]: writeExtents invalid.\n", jmci->first.GetLiteral().c_str());
-                    writeExtents = writeExtents.SuperUnion(tr);
+                    writeExtents = writeExtents.superUnion(tr);
                 }
             } else {
                 DEBUG_LOCAL("[BranchImp::FlushJournals] Producing extents of journal [%s]: tr           invalid.\n", jmci->first.GetLiteral().c_str());
@@ -440,7 +440,7 @@ BranchImp::FlushJournals()
     }
     DEBUG_LOCAL("[BranchImp::FlushJournals] Producing extents of all journals: Done.%s\n", "");
 
-    if (writeExtents.Valid())
+    if (writeExtents.valid())
     {
         JournalMap::iterator jmi = journals.begin();
         for (; jmi != journals.end(); jmi++)
@@ -451,7 +451,7 @@ BranchImp::FlushJournals()
             DEBUG_LOCAL("[BranchImp::FlushJournals] Flushing journal [%s]: [%s]...\n", jmi->first.GetLiteral().c_str(), tr.print().c_str());
 
             // nothing to write
-            if (!tr.Valid())
+            if (!tr.valid())
             {
                 DEBUG_LOCAL("[BranchImp::FlushJournals] Extents empty; nothing to write.%s\n", "");
                 continue;
@@ -462,10 +462,10 @@ BranchImp::FlushJournals()
 
             DEBUG_LOCAL("[BranchImp::FlushJournals] [%s] flushing [%ld] to [%ld].\n",
                         jmi->first.GetLiteral().c_str(),
-                        tr.First().secondPortion(),
-                        tr.Final().secondPortion());
+                        tr.first().secondPortion(),
+                        tr.final().secondPortion());
             RecordVector records;
-            bool exclusiveBeginning = tr.First() == tr.Final() ? false : true;
+            bool exclusiveBeginning = tr.first() == tr.final() ? false : true;
             journal->Read(tr, records, exclusiveBeginning);
             DEBUG_LOCAL("[BranchImp::FlushJournals] [%s] has [%ld] records to flush.\n",
                         jmi->first.GetLiteral().c_str(), records.size());
@@ -499,9 +499,9 @@ BranchImp::FlushJournals()
                         jmi->first.GetLiteral().c_str(),
                         records.size(),
                         records.back().GetTime().secondPortion(),
-                        tr.Final().secondPortion());
+                        tr.final().secondPortion());
 
-            journal->Clear(tr.Final());
+            journal->Clear(tr.final());
         }
     }
     else

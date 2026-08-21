@@ -505,10 +505,10 @@ Database::CreateTagAccess(const std::string& branchName,
     DEBUG_LOCAL("Database(client)::CreateTagAccess %s\n", branchName.c_str());
     try {
         http::ParameterMap p;
-        if (timeRange.First().isOrdinary())
-            p.SetTime("start", timeRange.First());
-        if (timeRange.Final().isOrdinary())
-            p.SetTime("end", timeRange.Final());
+        if (timeRange.first().isOrdinary())
+            p.SetTime("start", timeRange.first());
+        if (timeRange.final().isOrdinary())
+            p.SetTime("end", timeRange.final());
 
         http::Request rq;
         http::RequestPtr response = rq.Post(mUrl +
