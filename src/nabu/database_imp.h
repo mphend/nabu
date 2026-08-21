@@ -38,7 +38,7 @@ public:
 
     std::string GetDescriptiveLiteral() const
     {
-        return mUrl.GetLiteral();
+        return mUrl.getLiteral();
     }
 
     // ---- Tags

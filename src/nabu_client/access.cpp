@@ -452,7 +452,7 @@ Access::getHandle() const
 void
 Access::toJson(Json::Value& v) const
 {
-    v["url"] = mBranch->GetDatabase().GetUrl().GetLiteral();
+    v["url"] = mBranch->GetDatabase().GetUrl().getLiteral();
     v["uuid"] = mHandle.string();
     v["type"] = mType == eRead ? "read" : "write";
     Json::timeRangeToJson(mTimeRange, v["timerange"]);

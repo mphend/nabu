@@ -104,7 +104,7 @@ DatabaseMap::Save()
     for (; i != mImp.end(); i++)
     {
         cor::Url url(i->second.mDatabase->GetUrl());
-        file.mRoot[i->first] = "/" + url.GetResource();
+        file.mRoot[i->first] = "/" + url.getResource();
     }
 
     file.save();

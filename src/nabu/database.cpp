@@ -37,7 +37,7 @@ Database::~Database()
 std::string
 Database::GetLiteral() const
 {
-    return GetUrl().GetLiteral();
+    return GetUrl().getLiteral();
 }
 
 bool
@@ -116,7 +116,7 @@ Database::CopyFileTo(Database& destination,
                         FileType fileType) const
 {
     DEBUG_LOCAL("Database::CopyFileTo : to %s from %s (%s)\n",
-                destination.GetUrl().GetLiteral().c_str(),
+                destination.GetUrl().getLiteral().c_str(),
                 tableAddress.GetLiteral().c_str(),
                 FileTypeToString(fileType).c_str());
     std::vector<unsigned char> buffer;
@@ -130,7 +130,7 @@ Database::CopyFileFrom(const Database& source,
                           FileType fileType)
 {
     DEBUG_LOCAL("Database::CopyFileFrom : from %s to %s (%s)\n",
-                source.GetUrl().GetLiteral().c_str(),
+                source.GetUrl().getLiteral().c_str(),
                 tableAddress.GetLiteral().c_str(),
                 FileTypeToString(fileType).c_str());
     std::vector<unsigned char> buffer;

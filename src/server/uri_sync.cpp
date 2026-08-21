@@ -31,18 +31,18 @@ SyncHandler::Process(fcgi::Request& request,
     DatabaseImpPtr database = GetDatabase(keyedFields);
     DatabasePtr remote;
     cor::Url url(destination);
-    if (url.GetProtocol() == cor::Url::eFile)
+    if (url.getProtocol() == cor::Url::eFile)
     {
-        remote.reset(new DatabaseImp(url.GetResource()));
+        remote.reset(new DatabaseImp(url.getResource()));
     }
-    else if ((url.GetProtocol() == cor::Url::eHttp) ||
-             (url.GetProtocol() == cor::Url::eHttps))
+    else if ((url.getProtocol() == cor::Url::eHttp) ||
+             (url.getProtocol() == cor::Url::eHttps))
     {
         remote.reset(new client::Database(destination));
     }
     else
         throw fcgi::Exception(400, "Unsupported remote protocol '%s'",
-                              url.GetProtocolLiteral().c_str());
+                              url.getProtocolLiteral().c_str());
 
     // XXX not sure if this should be supported; maybe only for
     // 'file' (local) type operation?

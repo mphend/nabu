@@ -33,7 +33,7 @@ void SimpleExtents(const cor::Url& databaseUrl,
              const std::string& database,
              const std::string& branch,
              std::map<MetaKey, cor::TimeRange>& extents) {
-    DEBUG_LOCAL("SimpleExtents %s:%s:%s\n", databaseUrl.GetLiteral().c_str(),
+    DEBUG_LOCAL("SimpleExtents %s:%s:%s\n", databaseUrl.getLiteral().c_str(),
         database.c_str(),
         branch.c_str());
     try {
@@ -67,7 +67,7 @@ void SimpleRead(const cor::Url& databaseUrl,
              const cor::TimeRange& timeRange,
              RecordVector& recordVector) {
 
-    DEBUG_LOCAL("SimpleRead %s:%s:%s:%s\n", databaseUrl.GetLiteral().c_str(),
+    DEBUG_LOCAL("SimpleRead %s:%s:%s:%s\n", databaseUrl.getLiteral().c_str(),
         database.c_str(),
         branch.c_str(),
         column.GetLiteral().c_str());
@@ -156,7 +156,7 @@ void SimpleReadLatest(const cor::Url& databaseUrl,
              const std::string& branch,
              MetaKey& column,
              RecordVector& recordVector) {
-        DEBUG_LOCAL("SimpleReadLatest %s:%s:%s:%s\n", databaseUrl.GetLiteral().c_str(),
+        DEBUG_LOCAL("SimpleReadLatest %s:%s:%s:%s\n", databaseUrl.getLiteral().c_str(),
         database.c_str(),
         branch.c_str(),
         column.GetLiteral().c_str());

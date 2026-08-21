@@ -151,7 +151,7 @@ IOOperation::Read(const MetaKey& column,
 void
 IOOperation::ToJson(Json::Value& v) const
 {
-    v["url"] = mUrl.GetLiteral();
+    v["url"] = mUrl.getLiteral();
     v["uuid"] = mHandle.string();
     v["access_uuid"] = mAccess->getHandle().string();
     Json::timeRangeToJson(mTimeRange, v["timerange"]);

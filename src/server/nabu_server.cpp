@@ -73,14 +73,14 @@ Server::ExecuteHandler(fcgi::Handler* handler,
         // if the database URL is empty, then it is the cache or another
         // non-database-specific fatal exception, and the entire server
         // should stop
-        if (!err.mDatabaseUrl.Valid())
+        if (!err.mDatabaseUrl.valid())
         {
             printf("\n**** Fatal exception");
             fcgi::Server::StopNow();
             throw;
         }
 
-        printf("\n**** Fatal exception in database at %s:\n", err.mDatabaseUrl.GetLiteral().c_str());
+        printf("\n**** Fatal exception in database at %s:\n", err.mDatabaseUrl.getLiteral().c_str());
         // for fatal exceptions, take the database offline
         std::string key;
         if (mDatabases.FindByUrl(err.mDatabaseUrl, key))

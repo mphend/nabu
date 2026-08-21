@@ -241,7 +241,7 @@ DatabasePtr getRemoteDatabase() {
         if (dbs.size() == 1)  // exactly one
             instance = *dbs.begin();
         else
-            throw cor::Exception("Multiple database instances served at %s", url.GetLiteral().c_str());
+            throw cor::Exception("Multiple database instances served at %s", url.getLiteral().c_str());
     }
 
 	DatabasePtr remote(new client::Database(url + "/nabu/v1", instance));

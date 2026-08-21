@@ -14,75 +14,73 @@
 
 #include "url.h"
 
-namespace cor
-{
+namespace cor {
 
-Url::Url(const std::string& s) : mValid(false), mPort(0), mProtocol(eUnknown)
-{
-    Set(s);
+Url::Url(const std::string &s) : mValid(false), mPort(0), mProtocol(eUnknown) {
+    set(s);
 }
 
-Url::Url() : mValid(false), mPort(0), mProtocol(eUnknown)
-{
+
+Url::Url() : mValid(false), mPort(0), mProtocol(eUnknown) {
 }
 
-Url::~Url()
-{
+
+Url::~Url() {
 }
+
 
 bool
-Url::Valid() const
-{
+Url::valid() const {
     return mValid;
 }
 
+
 std::string
-Url::GetProtocolLiteral() const
-{
+Url::getProtocolLiteral() const {
     if (!mValid)
         throw cor::Exception("Url::GetProtocolLiteral() -- object is invalid");
 
     return mProtocolLiteral;
 }
 
+
 Url::Protocol
-Url::GetProtocol() const
-{
+Url::getProtocol() const {
     if (!mValid)
         throw cor::Exception("Url::GetProtocol() -- object is invalid");
 
     return mProtocol;
 }
 
+
 std::string
-Url::GetHost() const
-{
+Url::getHost() const {
     if (!mValid)
         throw cor::Exception("Url::GetHost() -- object is invalid");
 
     return mHost;
 }
 
+
 int
-Url::GetPort() const
-{
+Url::getPort() const {
     if (!mValid)
         throw cor::Exception("Url::GetPort() -- object is invalid");
     return mPort;
 }
 
+
 std::string
-Url::GetResource() const
-{
+Url::getResource() const {
     if (!mValid)
         throw cor::Exception("Url::GetResource() -- object is invalid");
 
     return mResource;
 }
 
+
 std::string
-Url::GetHostAndResource() const
-{
+Url::getHostAndResource() const {
     if (!mValid)
         throw cor::Exception("Url::GetHostAndResource() -- object is invalid");
 
@@ -91,8 +89,7 @@ Url::GetHostAndResource() const
 
 
 std::string
-Url::print() const
-{
+Url::print() const {
     if (!mValid)
         return "invalid";
 
@@ -105,10 +102,10 @@ Url::print() const
     return oss.str();
 }
 
+
 // return reconstituted URL
 std::string
-Url::GetLiteral() const
-{
+Url::getLiteral() const {
     if (!mValid)
         return "invalid";
 
@@ -117,19 +114,19 @@ Url::GetLiteral() const
     return mProtocolLiteral + "://" + mHost + ":" + oss.str() + "/" + mResource;
 }
 
+
 /** class ProtocolMap : helper class to decode protocol literal
  *  into enumeration
  */
-class ProtocolMap : public std::map<std::string, cor::Url::Protocol>
-{
+class ProtocolMap : public std::map<std::string, cor::Url::Protocol> {
 public:
     ProtocolMap();
 
-    cor::Url::Protocol Get(const std::string& key);
+    cor::Url::Protocol Get(const std::string &key);
 } protocolMap;
 
-ProtocolMap::ProtocolMap()
-{
+
+ProtocolMap::ProtocolMap() {
     (*this)["file"] = cor::Url::eFile;
     (*this)["http"] = cor::Url::eHttp;
     (*this)["https"] = cor::Url::eHttps;
@@ -137,9 +134,9 @@ ProtocolMap::ProtocolMap()
     (*this)["s3"] = cor::Url::eS3;
 }
 
+
 Url::Protocol
-ProtocolMap::Get(const std::string& key)
-{
+ProtocolMap::Get(const std::string &key) {
     // there are not a fixed sets of schemes, so anything might be
     // valid; if not one of the keys of the map, just return "unknown"
     // rather than throwing an exception
@@ -149,9 +146,9 @@ ProtocolMap::Get(const std::string& key)
     return cor::Url::eUnknown;
 }
 
+
 std::string
-Url::ProtocolLiteral(Url::Protocol protocol)
-{
+Url::protocolLiteral(Url::Protocol protocol) {
     if (protocol == cor::Url::eFile)
         return "file";
     else if (protocol == cor::Url::eHttps)
@@ -166,9 +163,9 @@ Url::ProtocolLiteral(Url::Protocol protocol)
     return "unknown";
 }
 
+
 void
-Url::Set(const std::string& sIn)
-{
+Url::set(const std::string &sIn) {
     // expect
     // protocol://<host>[:port=80]/<resource>
 
@@ -187,7 +184,7 @@ Url::Set(const std::string& sIn)
 
     // replace all subsequent '//' with '/'
     std::string s = sIn.substr(doubleSlash + 2);
-    while(cor::replaceSubstring(s, "//", "/"));
+    while (cor::replaceSubstring(s, "//", "/"));
 
     s = sIn.substr(0, doubleSlash + 2) + s;
 
@@ -213,31 +210,26 @@ Url::Set(const std::string& sIn)
     r.mProtocol = protocolMap.Get(r.mProtocolLiteral);
 
     // if protocol is file, then there is no host field
-    if (r.mProtocol != eFile)
-    {
+    if (r.mProtocol != eFile) {
         //printf("remainder: %s\n", v[1].c_str());
         cor::split(v[1], "/", v);
         r.mHost = v[0];
 
         std::vector<std::string> hostV;
         cor::split(r.mHost, ":", hostV);
-        if (hostV.size() == 2)
-        {
+        if (hostV.size() == 2) {
             r.mHost = hostV[0];
             std::istringstream iss(hostV[1]);
             iss >> r.mPort;
             if (iss.fail())
                 throw cor::Exception("Invalid port number, '%s' in URL '%s'", hostV[1].c_str(), s.c_str());
-        }
-        else
+        } else
             r.mPort = 80;
     }
 
     // remainder of URL is slash-delimited resource
-    if (v.size() > 1)
-    {
-        for (size_t i = 1; i < v.size(); i++)
-        {
+    if (v.size() > 1) {
+        for (size_t i = 1; i < v.size(); i++) {
             r.mResource += v[i] + '/';
         }
         // C++98
@@ -256,40 +248,39 @@ Url::Set(const std::string& sIn)
     mValid = true;
 }
 
+
 void
-Url::operator+=(const std::string& s)
-{
+Url::operator+=(const std::string &s) {
     mResource += s;
 }
 
+
 bool
-operator==(const Url& u1, const Url& u2)
-{
-    if (u1.GetPort() != u2.GetPort())
+operator==(const Url &u1, const Url &u2) {
+    if (u1.getPort() != u2.getPort())
         return false;
-    if (u1.GetResource() != u2.GetResource())
+    if (u1.getResource() != u2.getResource())
         return false;
-    if (u1.GetProtocol() != u2.GetProtocol())
+    if (u1.getProtocol() != u2.getProtocol())
         return false;
-    if (u1.GetHost() != u2.GetHost())
+    if (u1.getHost() != u2.getHost())
         return false;
 
     return true;
 }
 
+
 bool
-operator!=(const Url& u1, const Url& u2)
-{
+operator!=(const Url &u1, const Url &u2) {
     return !(u1 == u2);
 }
 
+
 Url
-operator+(const Url& u1, const std::string& u2)
-{
+operator+(const Url &u1, const std::string &u2) {
     Url r = u1;
     r += u2;
 
     return r;
 }
-
 }

@@ -958,7 +958,7 @@ MetaDataTableImp::RootPullUniqueNodes(const Database& source,
                                       DatabaseImp& destination)
 {
     DEBUG_LOCAL("MetaDataTableImp::RootPullUniqueNodes() remote '%s'\n",
-                destination.GetUrl().GetLiteral().c_str());
+                destination.GetUrl().getLiteral().c_str());
 
     // DEFENSIVE
     if (!IsRoot())

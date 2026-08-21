@@ -746,7 +746,7 @@ void DatabaseImp::clone(const DatabasePtr remote)
 {
     DEBUG_LOCAL("DatabaseImp::Clone() -- cloning new database at root directory %s from %s\n",
                 mFileNamer.GetRoot().c_str(),
-                remote->GetUrl().GetLiteral().c_str());
+                remote->GetUrl().getLiteral().c_str());
 
      try {
         if (Exists())
@@ -1490,7 +1490,7 @@ CopyStats DatabaseImp::pull(const DatabasePtr remote, const std::string& label)
     if (remote->GetFingerprint() != GetFingerprint())
     {
         throw cor::Exception("DatabaseImp::pull() -- The remote database at %s is not related to %s",
-                             remote->GetUrl().GetLiteral().c_str(),
+                             remote->GetUrl().getLiteral().c_str(),
                              GetLiteral().c_str());
     }
 
@@ -1570,7 +1570,7 @@ CopyStats DatabaseImp::pullAll(const DatabasePtr remote, bool trim)
     if (remote->GetFingerprint() != GetFingerprint())
     {
         throw cor::Exception("DatabaseImp::pull() -- The remote database at %s is not related to %s",
-                             remote->GetUrl().GetLiteral().c_str(),
+                             remote->GetUrl().getLiteral().c_str(),
                              GetLiteral().c_str());
     }
 
@@ -1667,7 +1667,7 @@ CopyStats DatabaseImp::push(const DatabasePtr remote, const std::string& label)
     DEBUG_LOCAL("DatabaseImp::push() -- pushing %s on %s to %s\n",
                 label.c_str(),
                 GetLiteral().c_str(),
-                remote->GetUrl().GetLiteral().c_str());
+                remote->GetUrl().getLiteral().c_str());
 
     VerifyInitialized();
 
@@ -1675,7 +1675,7 @@ CopyStats DatabaseImp::push(const DatabasePtr remote, const std::string& label)
     if (remote->GetFingerprint() != GetFingerprint())
     {
         throw cor::Exception("DatabaseImp::push() -- The remote database at %s is not related to %s",
-                             remote->GetUrl().GetLiteral().c_str(),
+                             remote->GetUrl().getLiteral().c_str(),
                              GetLiteral().c_str());
     }
 
@@ -1736,7 +1736,7 @@ CopyStats DatabaseImp::pushAll(const DatabasePtr remote, bool trim)
 {
     DEBUG_LOCAL("DatabaseImp::pushAll() -- pushing %s to %s%s\n",
                 GetLiteral().c_str(),
-                remote->GetUrl().GetLiteral().c_str(),
+                remote->GetUrl().getLiteral().c_str(),
                 trim ? " (trimming)" : "");
 
     VerifyInitialized();
@@ -1745,7 +1745,7 @@ CopyStats DatabaseImp::pushAll(const DatabasePtr remote, bool trim)
     if (remote->GetFingerprint() != GetFingerprint())
     {
         throw cor::Exception("DatabaseImp::pushAll() -- The remote database at %s is not related to %s",
-                             remote->GetUrl().GetLiteral().c_str(),
+                             remote->GetUrl().getLiteral().c_str(),
                              GetLiteral().c_str());
     }
 

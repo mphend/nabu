@@ -47,7 +47,7 @@ GetDatabases(const cor::Url& url, std::set<std::string>& instances)
     }
     catch (const std::exception& err)
     {
-        printf("URL = %s\n", (url + "/databases").GetLiteral().c_str());
+        printf("URL = %s\n", (url + "/databases").getLiteral().c_str());
         throw cor::Exception("GetDatabases() -- %s", err.what());
         throw err;
     }

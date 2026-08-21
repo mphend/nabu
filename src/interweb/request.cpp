@@ -611,7 +611,7 @@ Request::Transmit(const cor::Url& url,
                   long timeoutSec)
 {
     DEBUG_LOCAL("Request::Transmit()%s\n", "");
-    DEBUG_LOCAL("   url = %s %s\n", MethodString(method).c_str(), url.GetLiteral().c_str());
+    DEBUG_LOCAL("   url = %s %s\n", MethodString(method).c_str(), url.getLiteral().c_str());
     DEBUG_LOCAL("   type = %s\n", mBinary ? GetContentTypeString(mType).c_str() : "NA");
     DEBUG_LOCAL("   binary size() = %ld\n", mBinary ? mBinary->size() : 0);
     DEBUG_LOCAL("   headers.size() = %ld\n", mHeaders.size());
@@ -663,7 +663,7 @@ Request::Transmit(const cor::Url& url,
         /* the DEBUGFUNCTION has no effect until we enable VERBOSE */
         curl_easy_setopt(mHandle, CURLOPT_VERBOSE, 0L);
 
-        std::string urlString = parameterMap.BuildURI(url.GetHostAndResource());
+        std::string urlString = parameterMap.BuildURI(url.getHostAndResource());
         if ((cr = curl_easy_setopt(mHandle, CURLOPT_URL, urlString.c_str())) != CURLE_OK)
             throw cor::Exception("CURLOPT_URL");
 
@@ -704,7 +704,7 @@ Request::Transmit(const cor::Url& url,
         if ((cr = curl_easy_setopt(mHandle, CURLOPT_HTTPHEADER, headersCurl)) != CURLE_OK)
             throw cor::Exception("CURLOPT_HTTPHEADER");
 
-        if ((cr = curl_easy_setopt(mHandle, CURLOPT_PORT, url.GetPort())) != CURLE_OK)
+        if ((cr = curl_easy_setopt(mHandle, CURLOPT_PORT, url.getPort())) != CURLE_OK)
             throw cor::Exception("CURLOPT_PORT");
 
         // set up read callback iff there is anything to send
@@ -787,7 +787,7 @@ Request::Transmit(const cor::Url& url,
         if (cr != CURLE_OK) // CURL error
         {
             err.setWhat("error (URL %s) %s: %s %s",
-                        url.GetLiteral().c_str(),
+                        url.getLiteral().c_str(),
                         err.what(),
                         curl_easy_strerror(cr),
                         errorBuffer);
@@ -795,7 +795,7 @@ Request::Transmit(const cor::Url& url,
         else  // some other error
         {
             err.setWhat("error (URL %s) %s",
-                        url.GetLiteral().c_str(),
+                        url.getLiteral().c_str(),
                         err.what());
         }
         throw err;

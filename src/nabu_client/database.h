@@ -42,7 +42,7 @@ public:
 
     std::string GetDescriptiveLiteral() const
     {
-        return mUrl.GetLiteral() + "/"  + GetInstanceName();
+        return mUrl.getLiteral() + "/"  + GetInstanceName();
     }
 
     // ---- Tags
