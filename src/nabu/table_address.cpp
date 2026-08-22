@@ -55,19 +55,19 @@ TableAddress::IsRoot() const
 }
 
 void
-TableAddress::ToJson(Json::Value& v) const
+TableAddress::toJson(Json::Value& v) const
 {
     v["column"] = mColumn.GetLiteral();
-    mTimePath.ToJson(v["timepath"]);
-    mVersion.ToJson(v["version"]);
+    mTimePath.toJson(v["timepath"]);
+    mVersion.toJson(v["version"]);
 }
 
 void
-TableAddress::FromJson(const Json::Value& v)
+TableAddress::fromJson(const Json::Value& v)
 {
     mColumn.Parse(v["column"].asString(), '/');
-    mTimePath.FromJson(v["timepath"]);
-    mVersion.FromJson(v["version"]);
+    mTimePath.fromJson(v["timepath"]);
+    mVersion.fromJson(v["version"]);
     Rehash();
 }
 

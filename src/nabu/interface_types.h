@@ -15,21 +15,21 @@ namespace nabu
 
 // type of tag; a normal, public tag, or a temporary one for database internals
 enum TagType { ePublic, eTemporary };
-TagType StringToTagType(const std::string& s);
-std::string TagTypeToString(TagType type);
+TagType stringToTagType(const std::string& s);
+std::string tagTypeToString(TagType type);
 
 // branch flags; assert that it already exist, or allow it to be created if missing
 enum BranchFlag { eExists, eCreate };
-BranchFlag StringToBranchFlag(const std::string& s);
-std::string BranchFlagToString(BranchFlag flag);
+BranchFlag stringToBranchFlag(const std::string& s);
+std::string branchFlagToString(BranchFlag flag);
 
 // compression types
 enum CompressionType { eNoCompression = 0, eZlibCompression = 1 };
 
 // read vs write data access
 enum AccessType { eRead, eWrite, eInvalid };
-AccessType StringToAccessType(const std::string& s);
-std::string AccessTypeToString(AccessType flag);
+AccessType stringToAccessType(const std::string& s);
+std::string accessTypeToString(AccessType flag);
 
 // access policy
 // read-write  : reads cannot be simultaneous with writes
@@ -56,7 +56,7 @@ enum TRRType { eEvent, eAttribute };
 //    Select should wait again
 //    Select was aborted by the system
 enum SelectResult { eComplete, eWaitAgain, eTimeout, eAbort };
-std::string SelectResultToString(SelectResult r);
+std::string selectResultToString(SelectResult r);
 
 struct CopyStats
 {

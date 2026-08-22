@@ -19,24 +19,18 @@
 #define DEBUG_LOCAL(fmt, ...) \
             do { if (DEBUG) fprintf(stderr, fmt, __VA_ARGS__); } while (0)
 
-namespace nabu
-{
-
-FileNamer::FileNamer(const std::string& root) : mRoot(root)
-{
+namespace nabu {
+FileNamer::FileNamer(const std::string &root) : mRoot(root) {
     // validate the root
     if (root.empty())
         throw cor::Exception("FileNamer: empty root");
 
     // make sure this exists as a directory, or not at all
-    if (!cor::filesystem::exists(root))
-    {
+    if (!cor::filesystem::exists(root)) {
         cor::filesystem::makePath(root + "/"); // create it
-    }
-    else
-    {
+    } else {
         if (!cor::filesystem::isDirectory(root))
-            throw  cor::Exception("FileNamer: Root '%s' exists but is not a directory", root.c_str());
+            throw cor::Exception("FileNamer: Root '%s' exists but is not a directory", root.c_str());
     }
 
     std::vector<std::string> v;
@@ -48,63 +42,58 @@ FileNamer::FileNamer(const std::string& root) : mRoot(root)
     mRootDepth = v.size();
 }
 
-FileNamer::~FileNamer()
-{
+
+FileNamer::~FileNamer() {
 }
 
 
-std::string
-FileNamer::NameOf(const TableAddress& ta, FileType type, int fileVersion) const
-{
+std::string FileNamer::nameOf(const TableAddress &ta, FileType type, int fileVersion) const {
     // DEFENSIVE
     if (mRoot.empty())
         throw cor::Exception("FileNamer used before initialization");
 
-    if (type == eJournal)
-    {
+    if (type == eJournal) {
         if (ta.GetColumn().IsUnknown())
-            throw cor::Exception("FileNamer::NameOf() -- 'Invalid' column");
+            throw cor::Exception("FileNamer::nameOf() -- 'Invalid' column");
 
         // XXX journal names will need to include more to support per-branch and
         // per-column appending
         return mRoot + "/" + ta.GetColumn().GetLiteral('/') + "/" +
-                "journal." +
-                ta.GetVersion().GetLiteral() + "." + Extension(eJournal);
+               "journal." +
+               ta.GetVersion().GetLiteral() + "." + extension(eJournal);
     }
 
     // for the one root node, avoid an empty name, so 'root.1.met' instead of '.1.met'
     if (ta.GetColumn().IsUnknown())
-        return mRoot + "/root." + ta.GetVersion().GetLiteral() + "." + Extension(type);
+        return mRoot + "/root." + ta.GetVersion().GetLiteral() + "." + extension(type);
 
     std::string pathName = ta.GetTimePath().GetLiteral('_');
 
     return mRoot + "/" + ta.GetColumn().GetLiteral('/') + "/" + pathName + "." +
-        ta.GetVersion().GetLiteral() + "." + Extension(type);
+           ta.GetVersion().GetLiteral() + "." + extension(type);
 }
 
-std::string
-FileNamer::NameOf(const MetaKey& column, const TimePath& timePath, const Version& version, FileType type, int fileVersion) const
-{
+
+std::string FileNamer::nameOf(const MetaKey &column, const TimePath &timePath, const Version &version, FileType type,
+                  int fileVersion) const {
     TableAddress ta(column, timePath, version);
-    return NameOf(ta, type, fileVersion);
+    return nameOf(ta, type, fileVersion);
 }
 
-std::string
-FileNamer::FindADataFile(const MetaKey& column) const
-{
+
+std::string FileNamer::findADataFile(const MetaKey &column) const {
     if (column.IsUnknown())
         return "";
 
     std::vector<std::string> files;
-    std::string pattern = mRoot + "/" + column.GetLiteral() + "/*." + Extension(eData);
+    std::string pattern = mRoot + "/" + column.GetLiteral() + "/*." + extension(eData);
     cor::filesystem::findFilenames(pattern, files);
 
     return files.empty() ? "" : files.front();
 }
 
-bool
-FileNamer::Parse(const std::string& filePath, TableAddress& ta, FileType& type) const
-{
+
+bool FileNamer::parse(const std::string &filePath, TableAddress &ta, FileType &type) const {
     DEBUG_LOCAL("FileNamer::Parse() %s\n", filePath.c_str());
     // DEFENSIVE
     if (mRoot.empty())
@@ -115,16 +104,13 @@ FileNamer::Parse(const std::string& filePath, TableAddress& ta, FileType& type) 
     cor::split(cor::trim(filePath, "/"), "/", pathFields);
 
     // DEFENSIVE; make sure the file is under the root directory
-    if (pathFields.size() <= mRootDepth)
-    {
+    if (pathFields.size() <= mRootDepth) {
         printf("%s is not inside database root '%s'\n", filePath.c_str(), mRoot.c_str());
     }
 
     // ignore all files that have '.nabu' as part of their path; they are internal
-    for (size_t i = 0; i < pathFields.size(); i++)
-    {
-        if (pathFields[i] == ".nabu")
-        {
+    for (size_t i = 0; i < pathFields.size(); i++) {
+        if (pathFields[i] == ".nabu") {
             DEBUG_LOCAL("This is a database internal file; ignoring\n%s", "");
             return false;
         }
@@ -136,8 +122,7 @@ FileNamer::Parse(const std::string& filePath, TableAddress& ta, FileType& type) 
 
     MetaKey column;
     // use the rest minus the final clump (filename) to produce the Address
-    for (size_t i = 0; i < pathFields.size() - 1; i++)
-    {
+    for (size_t i = 0; i < pathFields.size() - 1; i++) {
         column += pathFields[i];
     }
 
@@ -148,8 +133,7 @@ FileNamer::Parse(const std::string& filePath, TableAddress& ta, FileType& type) 
     cor::split(pathFields.back(), ".", dotFields);
 
     // DEFENSIVE
-    if (dotFields.size() != 3)
-    {
+    if (dotFields.size() != 3) {
         printf("Could not find data/metadata filename components in '%s'", pathFields.back().c_str());
         return false;
     }
@@ -158,17 +142,16 @@ FileNamer::Parse(const std::string& filePath, TableAddress& ta, FileType& type) 
         return false;
 
     // final clump is extension and determines how to parse what precedes it
-    type = TypeOf(dotFields.back());
+    type = typeOf(dotFields.back());
 
-    DEBUG_LOCAL("   type = %s\n", Extension(type).c_str());
+    DEBUG_LOCAL("   type = %s\n", extension(type).c_str());
 
     // parse
     //    root.7.met, 0.7.met, 0_0.7.met, 0_0_0.7.dat
 
     Version version;
     TimePath timePath;
-    if ((type == eData) || (type == eMetaData))
-    {
+    if ((type == eData) || (type == eMetaData)) {
         std::vector<std::string> timeFields;
         DEBUG_LOCAL("   splitting %s with '_'\n", dotFields.front().c_str());
         cor::split(dotFields.front(), "_", timeFields);
@@ -176,39 +159,31 @@ FileNamer::Parse(const std::string& filePath, TableAddress& ta, FileType& type) 
         DEBUG_LOCAL("   %ld '_' fields\n", timeFields.size());
 
         // DEFENSIVE -- sanity
-        if (timeFields.empty())
-        {
+        if (timeFields.empty()) {
             throw cor::Exception("Split returned empty");
         }
 
-        for (int i = timeFields.size() - 1; i >= 0; i--)
-        {
-            if (i == 0)
-            {
+        for (int i = timeFields.size() - 1; i >= 0; i--) {
+            if (i == 0) {
                 std::vector<std::string> colonFields;
                 cor::split(timeFields[i], ":", colonFields);
                 DEBUG_LOCAL("   %ld ':' fields in timefield %d, '%s'\n", colonFields.size(), i, timeFields[i].c_str());
-                if (colonFields.size() == 2)
-                {
+                if (colonFields.size() == 2) {
                     //version.mBranch = colonFields[0];
                 }
-                if (colonFields.size() == 1)
-                {
+                if (colonFields.size() == 1) {
                     DEBUG_LOCAL("   this is on 'main'%s\n", "");
                     //version.mBranch = "main";
-                    if (colonFields[0] == "root")
-                    {
+                    if (colonFields[0] == "root") {
                         DEBUG_LOCAL("   this is a root%s\n", "");
                         // DEFENSIVE
-                        if (timeFields.size() != 1)
-                        {
-                            printf("Unexpected filename component 'root' appearing in '%s'\n", dotFields.front().c_str());
+                        if (timeFields.size() != 1) {
+                            printf("Unexpected filename component 'root' appearing in '%s'\n",
+                                   dotFields.front().c_str());
                             return false;
                         }
                         timePath = TimePath();
-                    }
-                    else
-                    {
+                    } else {
                         DEBUG_LOCAL("   parsing timefield '%s' into integer\n", timeFields[i].c_str());
                         //uint32_t chunk = std::stoul(timeFields[i]);
                         // stoul not available before C++11
@@ -218,15 +193,11 @@ FileNamer::Parse(const std::string& filePath, TableAddress& ta, FileType& type) 
                         timePath.push_back(chunk);
                         DEBUG_LOCAL("      %u\n", chunk);
                     }
-                }
-                else
-                {
+                } else {
                     printf("Illegal branch component '%s' in filename '%s'\n", timeFields[0].c_str(), filePath.c_str());
                     return false;
                 }
-            }
-            else
-            {
+            } else {
                 try {
                     DEBUG_LOCAL("   parsing timefield %d (%s) into integer\n", i, timeFields[i].c_str());
                     //uint32_t chunk = std::stoul(timeFields[i]);
@@ -236,9 +207,7 @@ FileNamer::Parse(const std::string& filePath, TableAddress& ta, FileType& type) 
                     iss >> chunk;
                     timePath.push_back(chunk);
                     DEBUG_LOCAL("      %u\n", chunk);
-                }
-                catch (...)
-                {
+                } catch (...) {
                     printf("Could not parse chunk '%s' in '%s'\n", timeFields[i].c_str(), pathFields.front().c_str());
                     return false;
                 }
@@ -246,21 +215,15 @@ FileNamer::Parse(const std::string& filePath, TableAddress& ta, FileType& type) 
         }
 
         // get version
-        try
-        {
+        try {
             DEBUG_LOCAL("   parsing dot field 1 (%s) into integer\n", dotFields[1].c_str());
-            if (!muuid::uuid::is_valid(dotFields[1]))
-            {
+            if (!muuid::uuid::is_valid(dotFields[1])) {
                 throw cor::Exception("Invalid UUID");
-            }
-            else
-            {
+            } else {
                 version.Parse(dotFields[1]);
             }
             DEBUG_LOCAL("      %s\n", version.GetLiteral().c_str());
-        }
-        catch (...)
-        {
+        } catch (...) {
             printf("Could not parse version field '%s' in '%s'\n", dotFields[1].c_str(), filePath.c_str());
             return false;
         }
@@ -268,37 +231,31 @@ FileNamer::Parse(const std::string& filePath, TableAddress& ta, FileType& type) 
         //printf("Parse: %s\n", filePath.c_str());
         //printf("   timepath = %s\n", timePath.GetLiteral().c_str());
         //printf("    version = %s\n", version.GetLiteral().c_str());
-    }
-    else if (type == eJournal)
-    {
+    } else if (type == eJournal) {
         // parsing "journal.00000000-0000-0001-0000-000000000000.jou" or
         //         "journal.00000000-0000-0002-0000-000000000000.jou"
         // and nothing else
 
         // DEFENSIVE
-        if (dotFields[0] != "journal")
-        {
-            printf("Unexpected filename '%s' for journal file '%s'\n", dotFields[0].c_str(), pathFields.front().c_str());
+        if (dotFields[0] != "journal") {
+            printf("Unexpected filename '%s' for journal file '%s'\n", dotFields[0].c_str(),
+                   pathFields.front().c_str());
             return false;
         }
 
         // get version
-        try
-        {
+        try {
             if (!muuid::uuid::is_valid(dotFields[1]))
                 throw cor::Exception("Invalid version field '%s' in %s", dotFields[1].c_str(), filePath.c_str());
 
             version.Parse(dotFields[1]);
             uint64_t n = version.ToNumber();
             // DEFENSIVE
-            if ((n < 1) || (n > 2))
-            {
+            if ((n < 1) || (n > 2)) {
                 printf("Unexpected version %lu in journal file '%s'\n", n, pathFields.front().c_str());
                 return false;
             }
-        }
-        catch (...)
-        {
+        } catch (...) {
             printf("Could not parse version field '%s' in '%s'\n", dotFields[1].c_str(), filePath.c_str());
             return false;
         }
@@ -307,23 +264,21 @@ FileNamer::Parse(const std::string& filePath, TableAddress& ta, FileType& type) 
     return true;
 }
 
-std::string
-FileNamer::BranchDescriptor(const Version& version) const
-{
+
+std::string FileNamer::branchDescriptor(const Version &version) const {
     std::ostringstream oss;
     oss << mRoot << "/.nabu/labels." << version.ToNumber() << ".json";
     return oss.str();
 }
 
-std::string
-FileNamer::JournalGlob(const MetaKey& branchPath, const MetaKey& column) const
-{
+
+std::string FileNamer::journalGlob(const MetaKey &branchPath, const MetaKey &column) const {
     // DEFENSIVE
     if (mRoot.empty())
         throw cor::Exception("FileNamer used before initialization");
 
     if (column.IsUnknown())
-        throw cor::Exception("FileNamer::NameOf() -- 'Invalid' column");
+        throw cor::Exception("FileNamer::nameOf() -- 'Invalid' column");
 
     if (branchPath.IsUnknown())
         return mRoot + "/" + column.GetLiteral('/') + "/journal." + branchPath.GetLiteral('.') + "*.jou";
@@ -332,11 +287,10 @@ FileNamer::JournalGlob(const MetaKey& branchPath, const MetaKey& column) const
     return mRoot + "/" + column.GetLiteral('/') + "/journal.*.jou";
 }
 
+
 // produce the glob for all root files on the given branch
 // should return "/opt/mag_nabu/root.BRANCH_A.*.met", etc.
-std::string
-FileNamer::GetBranchGlob(const MetaKey& branchPath) const
-{
+std::string FileNamer::getBranchGlob(const MetaKey &branchPath) const {
     // DEFENSIVE
     if (mRoot.empty())
         throw cor::Exception("FileNamer used before initialization");
@@ -348,11 +302,10 @@ FileNamer::GetBranchGlob(const MetaKey& branchPath) const
     return mRoot + "/branches/null.head";
 }
 
+
 // produce the glob for all the label description files
 // should return "/opt/mag_nabu/labels.*.json", etc.
-std::string
-FileNamer::GetLabelFileGlob() const
-{
+std::string FileNamer::getLabelFileGlob() const {
     // DEFENSIVE
     if (mRoot.empty())
         throw cor::Exception("FileNamer used before initialization");
@@ -360,11 +313,10 @@ FileNamer::GetLabelFileGlob() const
     return mRoot + "/.nabu/labels.*.json";
 }
 
+
 // produce the glob for all column description files
 // should return "/opt/mag_nabu/.nabu/columns.*.json", etc.
-std::string
-FileNamer::GetColumnInfoFileGlob() const
-{
+std::string FileNamer::getColumnInfoFileGlob() const {
     // DEFENSIVE
     if (mRoot.empty())
         throw cor::Exception("FileNamer used before initialization");
@@ -372,43 +324,37 @@ FileNamer::GetColumnInfoFileGlob() const
     return mRoot + "/.nabu/columns.*.json";
 }
 
+
 // return name of JSON file that describes all columns in the database
-std::string
-FileNamer::ColumnDescriptor(const Version& version) const
-{
+std::string FileNamer::columnDescriptor(const Version &version) const {
     std::ostringstream oss;
     oss << mRoot << "/.nabu/columns." << version.ToNumber() << ".json";
     return oss.str();
 }
 
-bool
-FileNamer::ValidateLabelName(const std::string& candidate, std::string& problem)
-{
+
+bool FileNamer::validateLabelName(const std::string &candidate, std::string &problem) {
     // this is not a file name itself, but expectations about it are related
     // to the naming scheme encoded by this class
 
-    if (candidate.find_first_not_of("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_-") != std::string::npos)
-    {
+    if (candidate.find_first_not_of("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_-") !=
+        std::string::npos) {
         problem = "non alphanumeric, underscore, or hyphen character(s)";
         return false;
     }
-    if (cor::iEquals(candidate, "main"))
-    {
+    if (cor::iEquals(candidate, "main")) {
         problem = "label 'main' not allowed";
         return false;
     }
-    if (cor::iEquals(candidate, "null"))
-    {
+    if (cor::iEquals(candidate, "null")) {
         problem = "label 'null' not allowed";
         return false;
     }
-    if (cor::iEquals(candidate, "nabu"))
-    {
+    if (cor::iEquals(candidate, "nabu")) {
         problem = "label 'nabu' not allowed";
         return false;
     }
-    if (candidate.empty())
-    {
+    if (candidate.empty()) {
         problem = "empty label not allowed";
         return false;
     }
@@ -416,22 +362,20 @@ FileNamer::ValidateLabelName(const std::string& candidate, std::string& problem)
     return true;
 }
 
-std::string
-FileNamer::UniqueLabelName()
-{
+
+std::string FileNamer::uniqueLabelName() {
     cor::Time t;
     // want 2PM on March 15, 1971 to be:
     // Mon_Mar_15_1971_2PM_00_00
     const std::string format = "%a_%b_%d_%Y_%I%p_%M_%S";
     std::string s = t.toString(format.c_str());
     muuid::uuid random = muuid::uuid::random();
-    s += "_" + random.string().substr(0,7);
+    s += "_" + random.string().substr(0, 7);
     return s;
 }
 
-std::string
-FileNamer::Extension(FileType t)
-{
+
+std::string FileNamer::extension(FileType t) {
     if (t == eData)
         return "dat";
     else if (t == eGarbage)
@@ -442,9 +386,8 @@ FileNamer::Extension(FileType t)
         return "met";
 }
 
-FileType
-FileNamer::TypeOf(const std::string& extension)
-{
+
+FileType FileNamer::typeOf(const std::string &extension) {
     if (cor::iEquals(extension, "dat"))
         return eData;
     else if (cor::iEquals(extension, "gar"))
@@ -457,30 +400,25 @@ FileNamer::TypeOf(const std::string& extension)
     throw cor::Exception("Type of extension '%s' is not known", extension.c_str());
 }
 
-std::string
-FileNamer::GetRoot() const
-{
+
+std::string FileNamer::getRoot() const {
     return mRoot;
 }
 
-Version
-FileNamer::ExtractVersion(const std::string& candidate)
-{
+
+Version FileNamer::extractVersion(const std::string &candidate) {
     std::string::size_type slash = candidate.find_last_of('/');
-    if (slash == std::string::npos)
-    {
+    if (slash == std::string::npos) {
         slash = 0; // path is optional; if no slash, assume entire string is filename
     }
     // find first '.' after the path
     std::string::size_type dot1 = candidate.find('.', slash);
-    if (dot1 == std::string::npos)
-    {
+    if (dot1 == std::string::npos) {
         throw cor::Exception("Ill-formed file name '%s', ignoring", candidate.c_str());
     }
     // find second '.'
     std::string::size_type dot2 = candidate.find('.', dot1 + 1);
-    if (dot2 == std::string::npos)
-    {
+    if (dot2 == std::string::npos) {
         throw cor::Exception("Ill-formed file name '%s', ignoring", candidate.c_str());
     }
     //printf("dot1=%d, dot2=%d\n", dot1, dot2);
@@ -488,14 +426,11 @@ FileNamer::ExtractVersion(const std::string& candidate)
     // extract version
     Version r;
     std::string versionString(candidate.substr(dot1 + 1, dot2 - dot1 - 1));
-    if (muuid::uuid::is_valid(versionString))
-    {
+    if (muuid::uuid::is_valid(versionString)) {
         //printf("Candidate version = '%s'\n", iss.str().c_str());
         r.Parse(versionString);
         //printf("Candidate version = %d\n", version);
-    }
-    else
-    {
+    } else {
         std::istringstream iss(candidate.substr(dot1 + 1, dot2 - dot1 - 1));
         //printf("Candidate version = '%s'\n", iss.str().c_str());
         uint64_t version = 0;
@@ -506,5 +441,4 @@ FileNamer::ExtractVersion(const std::string& candidate)
     }
     return r;
 }
-
 } //  end namespace

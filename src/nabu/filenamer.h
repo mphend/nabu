@@ -30,8 +30,8 @@ public:
 
     // produce name of given node; if path or version are not applicable for
     // the particular file type, they are ignored.
-    std::string NameOf(const TableAddress& ga, FileType type, int fileVersion = 2) const;
-    std::string NameOf(const MetaKey& column,
+    std::string nameOf(const TableAddress& ga, FileType type, int fileVersion = 2) const;
+    std::string nameOf(const MetaKey& column,
                        const TimePath& timePath,
                        const Version& version,
                        FileType type,
@@ -40,51 +40,51 @@ public:
     // return the name of a random datafile in the given column; returns empty
     // string if no such file exists
     // (this is used to deduce column information if the column file is missing)
-    std::string FindADataFile(const MetaKey& column) const;
+    std::string findADataFile(const MetaKey& column) const;
 
-    // inverse of NameOf; parse filename into column, path, version, and type
-    bool Parse(const std::string& fileName, TableAddress& ga, FileType& type) const;
+    // inverse of nameOf; parse filename into column, path, version, and type
+    bool parse(const std::string& fileName, TableAddress& ga, FileType& type) const;
 
     // return name of JSON file that describes all branches and tags in the database
-    std::string BranchDescriptor(const Version& version) const;
+    std::string branchDescriptor(const Version& version) const;
 
     // produce the glob of the journal file for the given branch and column
-    std::string JournalGlob(const MetaKey& branchPath, const MetaKey& column) const;
+    std::string journalGlob(const MetaKey& branchPath, const MetaKey& column) const;
 
     // produce the glob for all root files on the given branch
     // should return "/opt/mag_nabu/root.BRANCH_A.*.met", etc.
-    std::string GetBranchGlob(const MetaKey& branchPath) const;
+    std::string getBranchGlob(const MetaKey& branchPath) const;
 
     // produce the glob for all the label description files
     // should return "/opt/mag_nabu/.nabu/labels.*.json", etc.
-    std::string GetLabelFileGlob() const;
+    std::string getLabelFileGlob() const;
 
     // produce the glob for all column description files
     // should return "/opt/mag_nabu/.nabu/columns.*.json", etc.
-    std::string GetColumnInfoFileGlob() const;
+    std::string getColumnInfoFileGlob() const;
 
     // return name of JSON file that describes all columns in the database
-    std::string ColumnDescriptor(const Version& version) const;
+    std::string columnDescriptor(const Version& version) const;
 
     // returns true if candidate is a valid tag or branch label, or false
     // if not and provides reason in 'problem'
-    static bool ValidateLabelName(const std::string& candidate, std::string& problem);
+    static bool validateLabelName(const std::string& candidate, std::string& problem);
 
     // create a unique tag name that complies with label restrictions
-    static std::string UniqueLabelName();
+    static std::string uniqueLabelName();
 
     // return the extension of the given type
-    static std::string Extension(FileType t);
+    static std::string extension(FileType t);
 
     // inverse of Extension; return Type based on string
-    static FileType TypeOf(const std::string& extension);
+    static FileType typeOf(const std::string& extension);
 
     // return the root directory
-    std::string GetRoot() const;
+    std::string getRoot() const;
 
     // returns the version expressed in the filename at path, or throws if
     // the path does not contain such a version
-    static Version ExtractVersion(const std::string& path);
+    static Version extractVersion(const std::string& path);
 
 
 private:

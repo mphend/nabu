@@ -37,7 +37,7 @@ public:
     virtual std::string print() const;
 
 private:
-    // don't allow public use of this operator; instead, use the Insert*
+    // don't allow public use of this operator; instead, use the insert*
     // methods to enforce case
     std::string &operator[](const std::string &key) {
         return std::map<std::string, std::string>::operator[](key);

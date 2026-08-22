@@ -21,7 +21,6 @@
 #include "profiler.h"
 #include "version.h"
 
-
 #define DEBUG 0
 #define DEBUG_LOCAL(fmt, ...) \
             do { if (DEBUG) fprintf(stderr, fmt, __VA_ARGS__); } while (0)
@@ -30,47 +29,45 @@ const uint32_t normalVersion = 1;
 const uint32_t copiedVersion = 2;
 
 namespace nabu {
-
 const unsigned char magic[] = {0x4d, 0x49, 0x4e, 0x41};
 
-JournalImp::JournalImp(BranchImp* branch, const MetaKey& column) :
-    mColumnAddress(column),
-    mBranch(branch),
-    mMutex("JournalImp")
-{
-    LeakDetector::Get().Increment("JournalImp");
+
+JournalImp::JournalImp(BranchImp *branch, const MetaKey &column) : mColumnAddress(column),
+                                                                   mBranch(branch),
+                                                                   mMutex("JournalImp") {
+    LeakDetector::get().increment("JournalImp");
 }
+
 
 // again, this constructor only used for utility of parsing a file
-JournalImp::JournalImp(const std::string& fileName) :
-    mBranch(NULL),
-    mMutex("JournalImp")
-{
-    LeakDetector::Get().Increment("JournalImp");
-    ParseFile(fileName);
+JournalImp::JournalImp(const std::string &fileName) : mBranch(NULL),
+                                                      mMutex("JournalImp") {
+    LeakDetector::get().increment("JournalImp");
+    parseFile(fileName);
 }
 
-JournalImp::~JournalImp()
-{
-    LeakDetector::Get().Decrement("JournalImp");
+
+JournalImp::~JournalImp() {
+    LeakDetector::get().decrement("JournalImp");
 }
 
-void
-JournalImp::Read(const cor::TimeRange& timeRange, RecordVector& records, bool exclusiveBeginning) {
+
+void JournalImp::read(const cor::TimeRange &timeRange, RecordVector &records, bool exclusiveBeginning) {
     cor::ObjectLocker ol(mMutex);
 
-    DEBUG_LOCAL("[JournalImp::Read] Printing all records...%s\n", "");
+    DEBUG_LOCAL("[JournalImp::read] Printing all records...%s\n", "");
     if (DEBUG) {
         RecordMap::const_iterator rr = mRecords.cbegin();
-        for(; rr != mRecords.cend(); rr++) {
-            DEBUG_LOCAL("[JournalImp::Read] Record [%s]: [%s]\n", rr->first.print().c_str(), rr->second.ToString().c_str());
+        for (; rr != mRecords.cend(); rr++) {
+            DEBUG_LOCAL("[JournalImp::read] Record [%s]: [%s]\n", rr->first.print().c_str(),
+                        rr->second.ToString().c_str());
         }
     }
-    DEBUG_LOCAL("[JournalImp::Read] Printing all records: Done.%s\n", "");
+    DEBUG_LOCAL("[JournalImp::read] Printing all records: Done.%s\n", "");
 
     // DEFENSIVE
     if (!timeRange.valid())
-        throw cor::Exception("JournalImp::Read() -- 'Invalid' time range passed");
+        throw cor::Exception("JournalImp::read() -- 'Invalid' time range passed");
 
     records.clear();
 
@@ -88,9 +85,8 @@ JournalImp::Read(const cor::TimeRange& timeRange, RecordVector& records, bool ex
         records.push_back(i->second);
 }
 
-bool
-JournalImp::Read(const cor::Time& time, Record& records)
-{
+
+bool JournalImp::read(const cor::Time &time, Record &records) {
     cor::ObjectLocker ol(mMutex);
 
     RecordMap::const_iterator i = mRecords.find(time);
@@ -100,56 +96,52 @@ JournalImp::Read(const cor::Time& time, Record& records)
     return true;
 }
 
-void
-JournalImp::Append(RecordVector& records)
-{
-    DEBUG_LOCAL("JournalImp::Append() -- appending %ld records to %s\n", records.size(), mColumnAddress.GetLiteral().c_str());
+
+void JournalImp::append(RecordVector &records) {
+    DEBUG_LOCAL("JournalImp::append() -- appending %ld records to %s\n", records.size(),
+                mColumnAddress.GetLiteral().c_str());
     cor::ObjectLocker ol(mMutex);
 
     Version version;
     version.AsNumber(normalVersion);
-    std::string fileName = mBranch->getDatabaseImp().getFileNamer().NameOf(mColumnAddress, TimePath(), version, FileType::eJournal);
+    std::string fileName = mBranch->getDatabaseImp().getFileNamer().nameOf(
+        mColumnAddress, TimePath(), version, FileType::eJournal);
 
     // create the file, if necessary
-    if (!cor::filesystem::exists(fileName))
-    {
+    if (!cor::filesystem::exists(fileName)) {
         DEBUG_LOCAL("JournalImp::Append() -- creating new file '%s'\n", fileName.c_str());
         cor::filesystem::makePath(fileName);
         cor::File file(fileName, O_CREAT | O_RDWR, S_IRWXU | S_IRWXG | S_IROTH);
-        WriteHeader(file);
+        writeHeader(file);
     }
 
     size_t skipped = 0;
     {
         cor::File file(fileName, O_WRONLY | O_APPEND);
 
-        cor::Time last = GetLastTime();
-        for (size_t i = 0; i < records.size(); i++)
-        {
+        cor::Time last = getLastTime();
+        for (size_t i = 0; i < records.size(); i++) {
             // DEFENSIVE -- ignore any records newer than the last one held already
-            if (last.valid() && (records[i].GetTime() <= last))
-            {
+            if (last.valid() && (records[i].GetTime() <= last)) {
                 skipped++;
                 continue;
             }
             mRecords[records[i].GetTime()] = records[i];
-            WriteRecord(file, records[i]);
+            writeRecord(file, records[i]);
         }
 
-        DEBUG_LOCAL("JournalImp::Append() -- wrote %ld records, skipped %ld\n", records.size() - skipped, skipped);
+        DEBUG_LOCAL("JournalImp::append() -- wrote %ld records, skipped %ld\n", records.size() - skipped, skipped);
         file.sync();
     }
 
-    if (skipped != 0)
-    {
-        printf("JournalImp::Write() -- Warning, skipped %ld stale records writing to %s\n",
+    if (skipped != 0) {
+        printf("JournalImp::append() -- Warning, skipped %ld stale records writing to %s\n",
                skipped, mColumnAddress.GetLiteral().c_str());
     }
 }
 
-cor::TimeRange
-JournalImp::Extents() const
-{
+
+cor::TimeRange JournalImp::extents() const {
     cor::ObjectLocker ol(mMutex);
     if (mRecords.empty())
         return cor::TimeRange(); // invalid
@@ -158,6 +150,7 @@ JournalImp::Extents() const
     back--;
     return cor::TimeRange(mRecords.begin()->first, back->first);
 }
+
 
 /* File format
  *
@@ -177,67 +170,59 @@ JournalImp::Extents() const
  *
  */
 
-void
-JournalImp::Load()
-{
-    GetProfiler().count("JournalImp::Load");
+void JournalImp::load() {
+    GetProfiler().count("JournalImp::load");
 
-    std::string glob = mBranch->getDatabaseImp().getFileNamer().JournalGlob(mBranch->getLiteral(), mColumnAddress);
+    std::string glob = mBranch->getDatabaseImp().getFileNamer().journalGlob(mBranch->getLiteral(), mColumnAddress);
 
     std::vector<std::string> fileNames;
     cor::filesystem::findFilenames(glob, fileNames);
 
-    if (fileNames.empty())
-    {
+    if (fileNames.empty()) {
         DEBUG_LOCAL("No files found for journal '%s'", mColumnAddress.GetLiteral().c_str());
         return;
     }
 
-    for (size_t j = 0; j < fileNames.size(); j++)
-    {
-        ParseFile(fileNames[j]);
+    for (size_t j = 0; j < fileNames.size(); j++) {
+        parseFile(fileNames[j]);
     }
 
-    DEBUG_LOCAL("JournalImp::Read %ld records for %s from %ld files\n",
+    DEBUG_LOCAL("JournalImp::load() -- read %ld records for %s from %ld files\n",
                 mRecords.size(), mColumnAddress.GetLiteral().c_str(), fileNames.size());
 }
 
-void
-JournalImp::ParseFile(const std::string& filename)
-{
+
+void JournalImp::parseFile(const std::string &filename) {
     cor::File file(filename, O_RDONLY);
 
     size_t i = 0;
 
-    try
-    {
+    try {
         unsigned char buffer[20];
-        size_t n = file.read((char*)buffer, 4);
+        size_t n = file.read((char *) buffer, 4);
 
-        if ((n != 4) || (strncmp((char*)buffer, (char*)magic, sizeof(magic)) != 0))
+        if ((n != 4) || (strncmp((char *) buffer, (char *) magic, sizeof(magic)) != 0))
             throw cor::Exception("Invalid MAGIC");
 
-        n = file.read((char*)buffer, 2);
+        n = file.read((char *) buffer, 2);
         if ((n != 2))
             throw cor::Exception("EOF encountered reading VERSION");
         unsigned int version = cor::unpack16(buffer);
         if (version != 1)
             throw cor::Exception("Unsupported data file version %d", version);
 
-        while (true)
-        {
+        while (true) {
             // compute md5
             MD5_CTX md5Ctx;
             MD5_Init(&md5Ctx);
 
             // read timestamp
             const size_t timeStampSize = 16; // two 64-bit values, sec and asec
-            n = file.read((char*)buffer, timeStampSize);
+            n = file.read((char *) buffer, timeStampSize);
 
             // if journal is complete and written cleanly, this is the expected
             // EOF
-            if (n == 0)
-            {
+            if (n == 0) {
                 break;
             }
 
@@ -248,7 +233,7 @@ JournalImp::ParseFile(const std::string& filename)
             int64_t asec = cor::unpack64(buffer + 8);
             MD5_Update(&md5Ctx, buffer, timeStampSize);
 
-            n = file.read((char*)buffer, 4);
+            n = file.read((char *) buffer, 4);
             if (n != 4)
                 throw cor::Exception("EOF encountered reading size for record %d", i);
             size_t recordSize = cor::unpack32(buffer);
@@ -260,78 +245,69 @@ JournalImp::ParseFile(const std::string& filename)
             record.mData.reset(new std::vector<unsigned char>);
             record.mData->resize(recordSize);
 
-            n = file.read((char*)record.mData->data(), recordSize);
+            n = file.read((char *) record.mData->data(), recordSize);
             if (n != recordSize)
                 throw cor::Exception("EOF encountered reading data for record %d", i);
             MD5_Update(&md5Ctx, record.mData->data(), recordSize);
 
-            n = file.read((char*)buffer, 16);
+            n = file.read((char *) buffer, 16);
             if (n != 16)
                 throw cor::Exception("EOF encountered reading checksum");
 
             unsigned char md[MD5_DIGEST_LENGTH];
             MD5_Final(md, &md5Ctx);
-            for (size_t i = 0; i < MD5_DIGEST_LENGTH; i++)
-            {
-                if (md[i] != buffer[i])
-                {
+            for (size_t i = 0; i < MD5_DIGEST_LENGTH; i++) {
+                if (md[i] != buffer[i]) {
                     printf("Checksum error in record %ld, skipping\n", i);
                 }
             }
 
             mRecords[record.GetTime()] = record;
         }
-    } catch (const cor::Exception& err)
-    {
+    } catch (const cor::Exception &err) {
         printf("Incomplete or corrupted journal file '%s': %s\n", filename.c_str(), err.what());
         printf("%ld records recovered\n", i);
     }
 }
 
+
 // clear all records up to and including final, rendering a new
 // journal file
-void
-JournalImp::Clear(const cor::Time& final)
-{
+void JournalImp::clear(const cor::Time &final) {
     cor::ObjectLocker ol(mMutex);
 
     // remove the records from the collection
     {
         RecordMap::iterator fi = mRecords.upper_bound(final);
-        if (fi == mRecords.end())
-        {
-            DEBUG_LOCAL("JournalImp::Clear() -- no records to clear from %s", mColumnAddress.GetLiteral().c_str());
+        if (fi == mRecords.end()) {
+            DEBUG_LOCAL("JournalImp::clear() -- no records to clear from %s", mColumnAddress.GetLiteral().c_str());
         }
         mRecords.erase(mRecords.begin(), fi);
     }
 
-    GetProfiler().count("JournalImp::Clear");
+    GetProfiler().count("JournalImp::clear");
 
     // render a new journal file of the remaining records
     TimePath tpIgnored;
     Version version;
     version.AsNumber(copiedVersion);
     std::string fileName =
-            mBranch->getDatabaseImp().getFileNamer().NameOf(mColumnAddress,
-                                                         tpIgnored,
-                                                         version,
-                                                         FileType::eJournal);
+            mBranch->getDatabaseImp().getFileNamer().nameOf(mColumnAddress,
+                                                            tpIgnored,
+                                                            version,
+                                                            FileType::eJournal);
 
     cor::filesystem::makePath(fileName);
     cor::File file(fileName, O_WRONLY | O_CREAT, S_IRWXU | S_IRWXG | S_IROTH);
 
-    WriteHeader(file);
+    writeHeader(file);
 
     RecordMap::const_iterator i = mRecords.begin();
-    for (size_t n = 0; i != mRecords.end(); i++, n++)
-    {
-        const Record& r = i->second;
-        try
-        {
-            WriteRecord(file, r);
-        }
-        catch (const cor::Exception& err)
-        {
+    for (size_t n = 0; i != mRecords.end(); i++, n++) {
+        const Record &r = i->second;
+        try {
+            writeRecord(file, r);
+        } catch (const cor::Exception &err) {
             // append record number and re-throw
             throw cor::Exception("%s : journal record %ld in %s",
                                  err.what(),
@@ -344,10 +320,10 @@ JournalImp::Clear(const cor::Time& final)
 
     version.AsNumber(normalVersion);
     std::string standardName =
-            mBranch->getDatabaseImp().getFileNamer().NameOf(mColumnAddress,
-                                                         tpIgnored,
-                                                         version,
-                                                         FileType::eJournal);
+            mBranch->getDatabaseImp().getFileNamer().nameOf(mColumnAddress,
+                                                            tpIgnored,
+                                                            version,
+                                                            FileType::eJournal);
     // remove the old journal file
     cor::filesystem::remove(standardName);
 
@@ -355,50 +331,47 @@ JournalImp::Clear(const cor::Time& final)
     file.rename(standardName);
 }
 
-void
-JournalImp::WriteHeader(cor::File& file)
-{
-    size_t n = file.write((char*)magic, 4);
+
+void JournalImp::writeHeader(cor::File &file) {
+    size_t n = file.write((char *) magic, 4);
     if (n != 4)
         throw cor::Exception("EOF writing magic");
 
     unsigned char buffer[20];
     cor::pack16(buffer, 1);
-    n = file.write((char*)buffer, 2);
+    n = file.write((char *) buffer, 2);
     if ((n != 2))
         throw cor::Exception("EOF writing VERSION");
 }
 
-void
-JournalImp::WriteRecord(cor::File &file, Record r)
-{
+
+void JournalImp::writeRecord(cor::File &file, Record r) {
     MD5_CTX md5Ctx;
     MD5_Init(&md5Ctx);
 
     unsigned char buffer[20];
     cor::pack64(buffer, r.GetTime().secondPortion());
     cor::pack64(buffer + 8, r.GetTime().attoSecondPortion());
-    size_t n = file.write((char*)buffer, 8);
+    size_t n = file.write((char *) buffer, 8);
     if (n != 8)
         throw cor::Exception("EOF writing timestamp in record");
     MD5_Update(&md5Ctx, buffer, 8);
 
     cor::pack32(buffer, r.mData->size());
-    n = file.write((char*)buffer, 4);
+    n = file.write((char *) buffer, 4);
     if (n != 4)
         throw cor::Exception("EOF writing size for record");
     MD5_Update(&md5Ctx, buffer, 4);
 
-    n = file.write((char*)r.mData->data(), r.mData->size());
+    n = file.write((char *) r.mData->data(), r.mData->size());
     if (n != r.mData->size())
         throw cor::Exception("EOF writing data for record");
     MD5_Update(&md5Ctx, r.mData->data(), r.mData->size());
 
     unsigned char md[MD5_DIGEST_LENGTH];
     MD5_Final(md, &md5Ctx);
-    n = file.write((char*)md, MD5_DIGEST_LENGTH);
+    n = file.write((char *) md, MD5_DIGEST_LENGTH);
     if (n != MD5_DIGEST_LENGTH)
         throw cor::Exception("EOF writing checksum");
 }
-    
 }

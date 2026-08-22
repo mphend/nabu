@@ -18,67 +18,58 @@
 #define DEBUG_LOCAL(fmt, ...) \
             do { if (DEBUG) fprintf(stderr, fmt, __VA_ARGS__); } while (0)
 
+namespace nabu {
 
-namespace nabu
-{
 
-MetaData::MetaData(const TimePath& path, const Version& version) :
-    mPath(path),
-    mVersion(version)
-{}
-
-MetaData::MetaData()
-{}
-
-MetaData::~MetaData()
-{
+MetaData::MetaData(const TimePath &path, const Version &version) : mPath(path),
+                                                                   mVersion(version) {
 }
 
-void
-MetaData::MD5Update(MD5_CTX& ctx) const
-{
-    for (size_t i = 0; i < mPath.size(); i++)
-    {
+
+MetaData::MetaData() {
+}
+
+
+MetaData::~MetaData() {
+}
+
+
+void MetaData::MD5Update(MD5_CTX &ctx) const {
+    for (size_t i = 0; i < mPath.size(); i++) {
         ::MD5_Update(&ctx, &(mPath[i]), sizeof(Chunk));
     }
 
     ::MD5_Update(&ctx, mVersion.Bytes(), mVersion.Length());
 }
 
-std::string
-MetaData::print() const
-{
+
+std::string MetaData::print() const {
     std::ostringstream oss;
-    oss << "Path " << mPath  << ", Version " << mVersion;
+    oss << "Path " << mPath << ", Version " << mVersion;
     return oss.str();
 }
 
-void
-MetaData::ToJson(Json::Value& v) const
-{
-    mPath.ToJson(v["path"]);
-    mVersion.ToJson(v["version"]);
+
+void MetaData::toJson(Json::Value &v) const {
+    mPath.toJson(v["path"]);
+    mVersion.toJson(v["version"]);
 }
 
-void
-MetaData::FromJson(const Json::Value& v)
-{
-    mPath.FromJson(v["path"]);
-    mVersion.FromJson(v["version"]);
+
+void MetaData::fromJson(const Json::Value &v) {
+    mPath.fromJson(v["path"]);
+    mVersion.fromJson(v["version"]);
 }
 
-bool
-MetaData::operator==(const MetaData& other) const
-{
+
+bool MetaData::operator==(const MetaData &other) const {
     if (other.mPath != mPath)
         return false;
     return (other.mVersion == mVersion);
 }
 
-bool
-MetaData::operator!=(const MetaData& other) const
-{
+
+bool MetaData::operator!=(const MetaData &other) const {
     return !((*this) == other);
 }
-
 } //  end namespace

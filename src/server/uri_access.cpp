@@ -42,9 +42,9 @@ AccessCreateIop::Process(fcgi::Request& request,
     }
 
     IOOperationPtr iop = (*ac).createIOOperation(tr, direction);
-    mIOPCache.put(iop->GetHandle().string(), iop, ac->getHandle().string(), &mAccessCache);
+    mIOPCache.put(iop->getHandle().string(), iop, ac->getHandle().string(), &mAccessCache);
 
-    Json::Value newUuid = iop->GetHandle().string();
+    Json::Value newUuid = iop->getHandle().string();
 
     fcgi::Header responseHeader;
     request.Reply(200, responseHeader, newUuid);
@@ -135,7 +135,7 @@ AccessSelect::Process(fcgi::Request& request,
     Json::Value v;
     if (r == eComplete)
     {
-        wcm.ToJson(v);
+        wcm.toJson(v);
     }
 
     fcgi::Header responseHeader;
@@ -296,7 +296,7 @@ AccessExtents::Process(fcgi::Request& request,
     (*ac)->extents(selectColumns, wcm);
 
     Json::Value v;
-    wcm.ToJson(v);
+    wcm.toJson(v);
 
     fcgi::Header responseHeader;
     request.Reply(200, responseHeader, v);

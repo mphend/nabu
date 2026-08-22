@@ -94,14 +94,14 @@ DatabaseCreateTagAtVersion::Process(fcgi::Request& request,
 
     Json::Value v;
     if (tag) {
-        tag->GetVersion().ToJson(v["version"]);
+        tag->GetVersion().toJson(v["version"]);
         v["isNew"] = isNew;
     }
     else
     {
         // XXX this should be impossible, I think
         printf("!!! DatabaseCreateTagAtVersion() -- Returning NULL tag!\n");
-        Version().ToJson(v["version"]);
+        Version().toJson(v["version"]);
         v["isNew"] = false;
     }
 
@@ -131,13 +131,13 @@ DatabaseCreateTagFromTag::Process(fcgi::Request& request,
 
     Json::Value v;
     if (tag) {
-        tag->GetVersion().ToJson(v["version"]);
+        tag->GetVersion().toJson(v["version"]);
         v["isNew"] = isNew;
     }
     else
     {
         printf("!!! DatabaseCreateTagFromTag() -- Returning NULL tag!\n");
-        Version().ToJson(v["version"]);
+        Version().toJson(v["version"]);
         v["isNew"] = false;
     }
 
@@ -167,13 +167,13 @@ DatabaseCreateTagOfBranchHead::Process(fcgi::Request& request,
 
     Json::Value v;
     if (tag) {
-        tag->GetVersion().ToJson(v["version"]);
+        tag->GetVersion().toJson(v["version"]);
         v["isNew"] = isNew;
     }
     else
     {
         printf("!!! DatabaseCreateTagOfBranchHead() -- Returning NULL tag!\n");
-        Version().ToJson(v["version"]);
+        Version().toJson(v["version"]);
         v["isNew"] = false;
     }
 
@@ -199,11 +199,11 @@ DatabaseGetTag::Process(fcgi::Request& request,
 
     Json::Value v;
     if (tag)
-        tag->GetVersion().ToJson(v);
+        tag->GetVersion().toJson(v);
     else
     {
         printf("!!! DatabaseGetTag() -- Returning NULL for %s!\n", tagName.c_str());
-        Version().ToJson(v);
+        Version().toJson(v);
     }
 
     fcgi::Header responseHeader;
@@ -274,7 +274,7 @@ DatabaseGetBranch::Process(fcgi::Request& request,
         throw fcgi::Exception(400, "missing branch name");
     }
 
-    BranchFlag flag = StringToBranchFlag(parameters.GetString("flag"));
+    BranchFlag flag = stringToBranchFlag(parameters.GetString("flag"));
     auto [isNew, branch] = GetDatabase(keyedFields)->getBranch(branchName, flag);
 
     // force to boolean
@@ -339,7 +339,7 @@ DatabaseCreateBranch::Process(fcgi::Request& request,
     std::string originBranchName = parameters.GetString("origin", MetaKey::MainBranch());
 
     std::string problem;
-    if (!FileNamer::ValidateLabelName(branchName, problem))
+    if (!FileNamer::validateLabelName(branchName, problem))
     {
         throw fcgi::Exception(400, "illegal branch name, '%s': %s", branchName.c_str(), problem.c_str());
     }
@@ -365,7 +365,7 @@ DatabaseCreateBranchFromTag::Process(fcgi::Request& request,
     }
 
     std::string problem;
-    if (!FileNamer::ValidateLabelName(branchName, problem))
+    if (!FileNamer::validateLabelName(branchName, problem))
     {
         throw fcgi::Exception(400, "illegal branch name, '%s': %s", branchName.c_str(), problem.c_str());
     }
@@ -436,7 +436,7 @@ DatabaseVersionInUse::Process(fcgi::Request& request,
 {
     nabu::TableAddress ta;
     Json::Value v = parameters.GetJson("tableAddress");
-    ta.FromJson(v);
+    ta.fromJson(v);
 
     bool inUse = GetDatabase(keyedFields)->versionInUse(ta);
 
@@ -453,7 +453,7 @@ DatabaseGetUnusedVersions::Process(fcgi::Request& request,
 {
     nabu::TableAddress ta;
 
-    ta.FromJson(parameters.GetJson("address"));
+    ta.fromJson(parameters.GetJson("address"));
 
     // payload is a metadata table of the versions at ta at the client
     Json::Value jv;
@@ -461,12 +461,12 @@ DatabaseGetUnusedVersions::Process(fcgi::Request& request,
     request.GetReader().Read(jv);
     nabu::MetaDataMap diff(new nabu::MetaDataMapImp);
 
-    diff->FromJson(jv);
+    diff->fromJson(jv);
     GetDatabase(keyedFields)->getUnusedVersions(ta, diff);
 
     // reply is the versions trimmed
     jv = Json::Value(); // clear
-    diff->ToJson(jv);
+    diff->toJson(jv);
 
     fcgi::Header responseHeader;
     request.Reply(200, responseHeader, jv);
@@ -589,7 +589,7 @@ DatabaseCreateAccess::Process(fcgi::Request& request,
     }
 
     cor::TimeRange tr = parameters.GetTimeRange("timerange");
-    AccessType accessType = StringToAccessType(parameters.GetString("type"));
+    AccessType accessType = stringToAccessType(parameters.GetString("type"));
 
     AccessPtr newAccess = GetDatabase(keyedFields)->createAccess(branchName, tr, accessType);
     if (!newAccess)

@@ -95,8 +95,8 @@ public:
     void Parse(const std::string& s, char delimiter);
     void Parse(const std::vector<std::string>& path);
 
-    void ToJson(Json::Value& json) const;
-    void FromJson(const Json::Value& json);
+    void toJson(Json::Value& json) const;
+    void fromJson(const Json::Value& json);
 
     // mPath comparisons
     bool gt(const MetaKey& other) const;

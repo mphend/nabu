@@ -67,9 +67,9 @@ struct Record
     void FromString(const std::string& s);
 
     // convert payload to JSON
-    void ToJson(Json::Value& v) const;
+    void toJson(Json::Value& v) const;
     // create payload from JSON
-    void FromJson(const Json::Value& v);
+    void fromJson(const Json::Value& v);
 
     // convert payload to double
     double ToDouble() const;

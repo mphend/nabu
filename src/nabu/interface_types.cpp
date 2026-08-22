@@ -15,9 +15,7 @@
 
 namespace nabu {
 
-TagType
-StringToTagType(const std::string& s)
-{
+TagType stringToTagType(const std::string &s) {
     if (cor::iEquals(s, "public"))
         return ePublic;
     if (cor::iEquals(s, "temporary"))
@@ -25,19 +23,17 @@ StringToTagType(const std::string& s)
     throw cor::Exception("StringToTagType -- '%s' not valid", s.c_str());
 }
 
-std::string
-TagTypeToString(TagType policy)
-{
+
+std::string tagTypeToString(TagType policy) {
     if (policy == eTemporary)
         return "temporary";
     if (policy == ePublic)
         return "public";
-    throw cor::Exception("TagTypeToString -- '%d' not valid", (int)policy);
+    throw cor::Exception("TagTypeToString -- '%d' not valid", (int) policy);
 }
 
-BranchFlag
-StringToBranchFlag(const std::string& s)
-{
+
+BranchFlag stringToBranchFlag(const std::string &s) {
     if (cor::iEquals(s, "exists"))
         return eExists;
     if (cor::iEquals(s, "create"))
@@ -45,19 +41,17 @@ StringToBranchFlag(const std::string& s)
     throw cor::Exception("StringToBranchFlag -- '%s' not valid", s.c_str());
 }
 
-std::string
-BranchFlagToString(BranchFlag flag)
-{
+
+std::string branchFlagToString(BranchFlag flag) {
     if (flag == eExists)
         return "exists";
     if (flag == eCreate)
         return "create";
-    throw cor::Exception("BranchFlagToString -- '%d' not valid", (int)flag);
+    throw cor::Exception("BranchFlagToString -- '%d' not valid", (int) flag);
 }
 
-AccessType
-StringToAccessType(const std::string& s)
-{
+
+AccessType stringToAccessType(const std::string &s) {
     if (cor::iEquals(s, "read"))
         return eRead;
     if (cor::iEquals(s, "write"))
@@ -65,19 +59,17 @@ StringToAccessType(const std::string& s)
     throw cor::Exception("StringToAccessType -- '%s' not valid", s.c_str());
 }
 
-std::string
-AccessTypeToString(AccessType policy)
-{
+
+std::string accessTypeToString(AccessType policy) {
     if (policy == eRead)
         return "read";
     if (policy == eWrite)
         return "write";
-    throw cor::Exception("AccessTypeToString -- '%d' not valid", (int)policy);
+    throw cor::Exception("AccessTypeToString -- '%d' not valid", (int) policy);
 }
 
-std::string
-SelectResultToString(SelectResult r)
-{
+
+std::string selectResultToString(SelectResult r) {
     if (r == eAbort)
         return "abort";
     else if (r == eTimeout)
@@ -88,9 +80,8 @@ SelectResultToString(SelectResult r)
         return "complete";
 }
 
-void
-CopyStats::operator+=(const nabu::CopyStats &other)
-{
+
+void CopyStats::operator+=(const nabu::CopyStats &other) {
     mCopied += other.mCopied;
     mCompared += other.mCompared;
     mBranchesAdded += other.mBranchesAdded;
@@ -99,9 +90,8 @@ CopyStats::operator+=(const nabu::CopyStats &other)
     mTagsRemoved += other.mTagsRemoved;
 }
 
-std::string
-CopyStats::print() const
-{
+
+std::string CopyStats::print() const {
     std::ostringstream oss;
     oss << mCompared << " compared, " << mCopied << " copied\n";
     oss << mBranchesAdded << " branches added, " << mBranchesRemoved << " removed\n";
@@ -109,7 +99,8 @@ CopyStats::print() const
     return oss.str();
 }
 
-void CopyStats::toJson(Json::Value& root) const {
+
+void CopyStats::toJson(Json::Value &root) const {
     root["copied"] = static_cast<int>(mCopied);
     root["compared"] = static_cast<int>(mCompared);
     root["branches_added"] = static_cast<int>(mBranchesAdded);
@@ -118,7 +109,8 @@ void CopyStats::toJson(Json::Value& root) const {
     root["tags_removed"] = static_cast<int>(mTagsRemoved);
 }
 
-void CopyStats::fromJson(const Json::Value& root) {
+
+void CopyStats::fromJson(const Json::Value &root) {
     mCopied = root["copied"].asInt();
     mCompared = root["compared"].asInt();
     mBranchesAdded = root["branches_added"].asInt();
@@ -126,5 +118,4 @@ void CopyStats::fromJson(const Json::Value& root) {
     mTagsAdded = root["tags_added"].asInt();
     mTagsRemoved = root["tags_removed"].asInt();
 }
-
 } // end namespace

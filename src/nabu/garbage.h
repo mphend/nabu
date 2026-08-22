@@ -44,26 +44,26 @@ public:
     };
     typedef std::map<TableAddress, Garbage::Entry> EntryMap;
 
-    void Insert(const Entry& entry);
-    void Insert(const std::set<Entry>& entries);
+    void insert(const Entry& entry);
+    void insert(const std::set<Entry>& entries);
 
-    size_t Size() const;
-    bool IsEmpty() const;
+    size_t size() const;
+    bool isEmpty() const;
 
     // waits until all garbage is emptied
-    void WaitUntilEmpty();
+    void waitUntilEmpty();
 
     // synchronous call to empty garbage in the context of caller's thread;
     // this thread must not be running
-    size_t EmptyAll();
+    size_t emptyAll();
 
     // EmptyAll() and print progress to os
-    void EmptyAllInteractive();
+    void emptyAllInteractive();
 
     // for debug use only, this is not threadsafe
     void print(std::ostream& os);
 
-    void PrintHistory() const;
+    void printHistory() const;
 
     // cor::Lockout
     void onLock();
@@ -85,11 +85,11 @@ private:
 
     void threadFunction();
 
-    // returns the number of items actually deleted, up to maxDelete
-    // if nonzero
-    size_t Delete(size_t maxDelete);
-
-    bool DeleteFile(const Entry& entry);
+    // deletes up to maxDelete files and returns the number of items actually deleted
+    size_t deleteEntries(size_t maxDelete);
+\
+    // deletes file for the given entry
+    bool deleteSingleEntry(const Entry& entry);
 
     // list of some recently deleted files, for debugging use only
     typedef std::list<std::string> HistoryList;

@@ -28,9 +28,9 @@ Tag::~Tag()
 }
 
 void
-Tag::ToJson(Json::Value& v)
+Tag::toJson(Json::Value& v)
 {
-    mVersion.ToJson(v);
+    mVersion.toJson(v);
 }
 
 

@@ -43,12 +43,12 @@ public:
 
     virtual ~IOOperationImp();
 
-    BranchImpPtr GetBranchImp() const { return mAccessImp->getBranchImp(); }
+    BranchImpPtr getBranchImp() const { return mAccessImp->getBranchImp(); }
 
     // ---- Read operations
 
     // returns whether the given column exists on the Branch
-    bool HasColumn(const MetaKey& column);
+    bool hasColumn(const MetaKey& column);
 
     // Read up to count records into records up to and including 'until'
     // If count is zero, then all valid records up to and including 'until'
@@ -73,17 +73,17 @@ public:
     void write(const MetaKey& column, const RecordVector& records);
 
     // imp use only
-    void Write(Column& column, const RecordVector& records);
+    void write(Column& column, const RecordVector& records);
 
     void commit();
     void abort();
 
     // return the map of all columns, and the time range within, written
     // returns the time extents of the map
-    void GetWrittenColumns(WrittenColumnsMap& writtenColumnsMap, cor::TimeRange& extents);
+    void getWrittenColumns(WrittenColumnsMap& writtenColumnsMap, cor::TimeRange& extents);
 
     // this needs to be defined for template in proc/nabu_server/resource_cache.h
-    void GetChildKeys(std::set<std::string>& keys) {}
+    void getChildKeys(std::set<std::string>& keys) {}
 
     virtual IOOperationImp& getImp()
     {
@@ -120,8 +120,8 @@ protected:
         cor::Time mLastTimeRead;
         size_t mReadIndex;
 
-        size_t DataRemaining() const { return mReadBuffer.size() - mReadIndex; }
-        void Read(Record& r)
+        size_t dataRemaining() const { return mReadBuffer.size() - mReadIndex; }
+        void read(Record& r)
         {
             r = mReadBuffer[mReadIndex++];
         }
@@ -164,7 +164,7 @@ protected:
         cor::Time mLastRegionEnd;
 
         // update write extents for given incoming record
-        void UpdateWriteExtents(const Record& r);
+        void updateWriteExtents(const Record& r);
     };
 
     // this must be held to access mWriteImpMap and before locking a node
@@ -181,17 +181,17 @@ protected:
 
     // ---- Read implementation functions
 
-    void ReadImpl(const ColumnId& columnId,
+    void readImpl(const ColumnId& columnId,
               RecordVector& records,
               size_t count,
               cor::Time until);
 
     // Reads next file from disk into mReadBuffer
     // returns true if successful, false if end of data was reached
-    bool FetchFromFile(const ColumnId& columnId, ReadImp* imp);
+    bool fetchFromFile(const ColumnId& columnId, ReadImp* imp);
 
     // Reads all records in file described by column and timepath
-    void FetchAllInFile(const ColumnId& columnId,
+    void fetchAllInFile(const ColumnId& columnId,
                    const TimePath& timePath,
                    RecordVector& records);
 
@@ -199,47 +199,47 @@ protected:
     // respective of the direction of iteration for the IOOperation;
     // returns true if any such record exists, false otherwise
     enum Inclusivity { eInclusive, eExclusive };
-    bool FetchLastRecord(const ColumnId& columnId,
+    bool fetchLastRecord(const ColumnId& columnId,
                         const cor::Time& mark,
                         nabu::Record& record,
                         Inclusivity inclusivity);
 
     // Read from journal into mReadBuffer
     // returns true if successful, false if no records were found
-    bool FetchFromJournal(const ColumnId& columnId, ReadImp* imp);
+    bool fetchFromJournal(const ColumnId& columnId, ReadImp* imp);
 
     // ---- Write implementation functions
 
-    void WriteImpl(const ColumnId& columnId, const RecordVector& records);
+    void writeImpl(const ColumnId& columnId, const RecordVector& records);
 
-    void CommitColumn(const ColumnId& columnId);
+    void commitColumn(const ColumnId& columnId);
 
     // if necessary, write the edges of the column if they have not been
     // already written with new data.
     // This handles the case where part of the edge file should be deleted,
     // but not the part which is outside the IO time range.
-    void FlushEdges(const ColumnId& columnId);
+    void flushEdges(const ColumnId& columnId);
 
     // Writes all records described by column and timepath, and updates
     // newFiles/oldFiles for persistence
-    void WriteAllToFile(WriteImp* imp,
+    void writeAllToFile(WriteImp* imp,
                         const ColumnId& columnId,
                         const TimePath& timePath,
                         RecordVector& records);
 
     // Write everything in mWriteBuffer to disk
-    void FlushToFile(const ColumnId& columnId, WriteImp* imp, const cor::Time& timeOfData);
+    void flushToFile(const ColumnId& columnId, WriteImp* imp, const cor::Time& timeOfData);
 
     // put all records up to but excluding 'first' that exist in file into 'records'
     // if 'start' is Valid, records earlier than it from the file are ignored
-    void FillBefore(const::std::string& fileName,
+    void fillBefore(const::std::string& fileName,
                     //const ColumnInfo& columnInfo,
                     RecordVector& records,
                     const cor::Time& first,
                     const cor::Time& start);
     // put all records after and including 'final' that exist in file into 'records'
     // if 'stop'is Valid, records later than it from the file are ignored
-    void FillAfter(const::std::string& fileName,
+    void fillAfter(const::std::string& fileName,
                    //const ColumnInfo& columnInfo,
                    RecordVector& records,
                    const cor::Time& final,
@@ -248,7 +248,7 @@ protected:
     friend class DatabaseImp;
 
     // return head table
-    MetaDataTable GetHead();
+    MetaDataTable getHead();
 };
 
 typedef std::shared_ptr<IOOperationImp> IOOperationImpPtr;

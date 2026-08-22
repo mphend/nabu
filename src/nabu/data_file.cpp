@@ -49,12 +49,12 @@ DataFile::DataFile(const std::string &name) : mName(name),
                                               mCount(0),
                                               mCompressionType(eZlibCompression),
                                               mUncompressedSize(0) {
-    LeakDetector::Get().Increment("DataFile");
+    LeakDetector::get().increment("DataFile");
 }
 
 
 DataFile::~DataFile() {
-    LeakDetector::Get().Decrement("DataFile");
+    LeakDetector::get().decrement("DataFile");
 }
 
 

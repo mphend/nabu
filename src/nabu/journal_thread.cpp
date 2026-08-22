@@ -15,35 +15,30 @@
 #define DEBUG_LOCAL(fmt, ...) \
             do { if (DEBUG) fprintf(stderr, fmt, __VA_ARGS__); } while (0)
 
-namespace nabu
-{
+namespace nabu {
 
-JournalThread::JournalThread(DatabaseImp& database) :
-    cor::Thread("JournalThread"),
-    mDataBase(database)
-{}
 
-JournalThread::~JournalThread()
-{
-    if (isRunning())
-    {
+JournalThread::JournalThread(DatabaseImp &database) : cor::Thread("JournalThread"),
+                                                      mDataBase(database) {
+}
+
+
+JournalThread::~JournalThread() {
+    if (isRunning()) {
         stop();
     }
 }
 
+
 void
-JournalThread::threadFunction()
-{
-    while (!stopNow())
-    {
+JournalThread::threadFunction() {
+    while (!stopNow()) {
         try {
             mDataBase.flushJournals();
-        } catch (const cor::Exception& err)
-        {
+        } catch (const cor::Exception &err) {
             printf("Error in journal thread: %s\n", err.what());
         }
         sleep(1);
     }
 }
-
 } //  end namespace

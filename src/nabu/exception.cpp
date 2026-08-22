@@ -12,38 +12,18 @@
 #include "exception.h"
 
 namespace nabu {
-    
-FatalException::FatalException(const cor::Url& databaseUrl, const char* format, ... ) :
-        mDatabaseUrl(databaseUrl)
-{
-    char buffer[4056]; // lame length assumption
-    
-    va_list args;
-    va_start(args, format);
-    vsnprintf(buffer, sizeof(buffer), format, args);
-    mWhat = buffer;
-    va_end (args);
-}
-
-FatalException::~FatalException() throw()
-{
-}
-
-
-SearchException::SearchException(const char* format, ... )
-{
+FatalException::FatalException(const cor::Url &databaseUrl, const char *format, ...) : mDatabaseUrl(databaseUrl) {
     char buffer[4056]; // lame length assumption
 
     va_list args;
     va_start(args, format);
     vsnprintf(buffer, sizeof(buffer), format, args);
     mWhat = buffer;
-    va_end (args);
+    va_end(args);
 }
 
-SearchException::~SearchException() throw()
-{
+
+FatalException::~FatalException() throw() {
 }
-    
-    
+
 }

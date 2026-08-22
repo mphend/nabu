@@ -23,9 +23,8 @@
 #define DEBUG_LOCAL(fmt, ...) \
             do { if (DEBUG) fprintf(stderr, fmt, __VA_ARGS__); } while (0)
 
+namespace nabu {
 
-namespace nabu
-{
 
 const uint16_t currentVersion = 4;
 
@@ -54,35 +53,33 @@ const uint16_t currentVersion = 4;
  *
  */
 
-MetaDataMapImp::MetaDataMapImp() : mType(MetaKey::eNone)
-{
-    LeakDetector::Get().Increment("MetaDataMapImp");
+MetaDataMapImp::MetaDataMapImp() : mType(MetaKey::eNone) {
+    LeakDetector::get().increment("MetaDataMapImp");
 }
 
-MetaDataMapImp::MetaDataMapImp(MetaKey::Type type) : mType(type)
-{
-    LeakDetector::Get().Increment("MetaDataMapImp");
+
+MetaDataMapImp::MetaDataMapImp(MetaKey::Type type) : mType(type) {
+    LeakDetector::get().increment("MetaDataMapImp");
 }
 
-MetaDataMapImp::~MetaDataMapImp()
-{
-    LeakDetector::Get().Decrement("MetaDataMapImp");
+
+MetaDataMapImp::~MetaDataMapImp() {
+    LeakDetector::get().decrement("MetaDataMapImp");
 }
+
 
 const std::string magic = "aeieo";
 
-void
-MetaDataMapImp::PersistDocument(std::string& document) const
-{
+
+void MetaDataMapImp::persistDocument(std::string &document) const {
     std::ostringstream oss(document);
 
-    PersistDocument(oss);
+    persistDocument(oss);
     document = oss.str();
 }
 
-void
-MetaDataMapImp::Persist(const std::string& filename) const
-{
+
+void MetaDataMapImp::persist(const std::string &filename) const {
     // create any necessary directories
     cor::filesystem::makePath(filename);
 
@@ -95,10 +92,8 @@ MetaDataMapImp::Persist(const std::string& filename) const
             throw cor::Exception("Could not open file '%s'", filename.c_str());
 
         try {
-            PersistDocument(ofs);
-        }
-        catch (cor::Exception& err)
-        {
+            persistDocument(ofs);
+        } catch (cor::Exception &err) {
             err.setWhat("Error with %s: %s", filename.c_str(), err.what());
             throw err;
         }
@@ -114,9 +109,8 @@ MetaDataMapImp::Persist(const std::string& filename) const
     cor::filesystem::sync(filename);
 }
 
-void
-MetaDataMapImp::PersistDocument(std::ostream& os) const
-{
+
+void MetaDataMapImp::persistDocument(std::ostream &os) const {
     os << magic << std::endl;
     os << currentVersion << std::endl;
     os << Base::size() << " " << std::string(mType == MetaKey::eChunk ? "chunk" : "address") << std::endl;
@@ -130,8 +124,7 @@ MetaDataMapImp::PersistDocument(std::ostream& os) const
 
     size_t line = 4;
     Base::const_iterator i = Base::begin();
-    for (; i != Base::end(); i++, line++)
-    {
+    for (; i != Base::end(); i++, line++) {
         os << i->first << " " << i->second.mVersion.GetLiteral() << std::endl;
         if (os.fail() || os.bad())
             throw cor::Exception("Could not write line %ld", line);
@@ -142,9 +135,8 @@ MetaDataMapImp::PersistDocument(std::ostream& os) const
 
     MD5_Final(md, &md5Ctx);
     char md5buffer[MD5_DIGEST_LENGTH * 2];
-    char* md5ptr = md5buffer;
-    for (size_t i = 0; i < MD5_DIGEST_LENGTH; i++)
-    {
+    char *md5ptr = md5buffer;
+    for (size_t i = 0; i < MD5_DIGEST_LENGTH; i++) {
         snprintf(md5ptr, 3, "%02x", md[i]);
         md5ptr += 2;
     }
@@ -152,25 +144,21 @@ MetaDataMapImp::PersistDocument(std::ostream& os) const
 
     if (os.fail() || os.bad())
         throw cor::Exception("Could not write file  line %ld (md5)", line);
-
 }
 
-void
-MetaDataMapImp::LoadDocument(const std::string &document)
-{
+
+void MetaDataMapImp::loadDocument(const std::string &document) {
     std::istringstream iss(document);
-    LoadDocument(iss, false);
+    loadDocument(iss, false);
 }
 
-void
-MetaDataMapImp::Hash(unsigned char (*hash)[16]) const
-{
+
+void MetaDataMapImp::hash(unsigned char (*hash)[16]) const {
     MD5_CTX md5Ctx;
     MD5_Init(&md5Ctx);
 
     const_iterator i = begin();
-    for (; i != end(); i++)
-    {
+    for (; i != end(); i++) {
         i->first.MD5Update(md5Ctx);
         i->second.MD5Update(md5Ctx);
     }
@@ -183,20 +171,17 @@ MetaDataMapImp::Hash(unsigned char (*hash)[16]) const
     //printf("Computed MetadataMap hash: %s", cor::hexDump(hash, 16).c_str());
 }
 
-void
-MetaDataMapImp::LoadImp(const std::string& filename, bool permissive)
-{
+
+void MetaDataMapImp::loadImp(const std::string &filename, bool permissive) {
     GetProfiler().count("MetaDataMap::Read");
     DEBUG_LOCAL("MetaDataMapImp::Load -- loading '%s'\n", filename.c_str());
     std::ifstream ifs(filename);
 
-    LoadDocument(ifs, permissive);
+    loadDocument(ifs, permissive);
 }
 
 
-void
-MetaDataMapImp::LoadDocument(std::istream& ifs, bool permissive)
-{
+void MetaDataMapImp::loadDocument(std::istream &ifs, bool permissive) {
     int formatVersion;
     std::string clump;
     ifs >> clump;
@@ -209,8 +194,7 @@ MetaDataMapImp::LoadDocument(std::istream& ifs, bool permissive)
         throw cor::Exception("incomplete (or corrupted) line %ld", lineNo);
 
     size_t size;
-    if (clump == magic)
-    {
+    if (clump == magic) {
         ifs >> formatVersion;
         lineNo++;
         if (ifs.fail() || ifs.bad())
@@ -220,8 +204,7 @@ MetaDataMapImp::LoadDocument(std::istream& ifs, bool permissive)
 
         // type is on same line as size, like:
         //    13 address
-        if (formatVersion >= 4)
-        {
+        if (formatVersion >= 4) {
             std::string s;
             ifs >> s;
             if (s == "chunk")
@@ -235,12 +218,10 @@ MetaDataMapImp::LoadDocument(std::istream& ifs, bool permissive)
         lineNo++;
         if (ifs.fail() || ifs.bad())
             throw cor::Exception("incomplete (or corrupted) size on line %ld", lineNo);
-    }
-    else
-    {
+    } else {
         formatVersion = 1;
         // 'clump' contains length rather than magic, so parse it
-        std::istringstream  iss(clump);
+        std::istringstream iss(clump);
         iss >> size;
         if (iss.fail() || iss.bad())
             throw cor::Exception("bad length on line %ld", lineNo);
@@ -251,18 +232,14 @@ MetaDataMapImp::LoadDocument(std::istream& ifs, bool permissive)
     MD5_CTX md5Ctx;
     MD5_Init(&md5Ctx);
 
-    if (permissive)
-    {
+    if (permissive) {
         char c;
         std::string whitespace(" \n\r\t");
-        while(true) {
+        while (true) {
             c = ifs.peek();
-            if (whitespace.find(c) != std::string::npos)
-            {
+            if (whitespace.find(c) != std::string::npos) {
                 c = ifs.get(); // consume it
-            }
-            else
-            {
+            } else {
                 break;
             }
         }
@@ -274,31 +251,25 @@ MetaDataMapImp::LoadDocument(std::istream& ifs, bool permissive)
     }
 
     std::map<MetaKey, MetaData> incoming;
-    for (size_t i = 0; i < size; ++lineNo, i++)
-    {
+    for (size_t i = 0; i < size; ++lineNo, i++) {
         MetaKey key;
 
         Version version;
 
         key.Parse(ifs, mType);
 
-        if (formatVersion == 1)
-        {
+        if (formatVersion == 1) {
             uint32_t n;
             ifs >> n;
             version.AsNumber(n);
             MD5_Update(&md5Ctx, &n, sizeof(uint32_t));
-        }
-        else if (formatVersion == 2)
-        {
+        } else if (formatVersion == 2) {
             uint32_t n;
             std::string branchIgnored;
             ifs >> branchIgnored >> n;
             version.AsNumber(n);
             MD5_Update(&md5Ctx, &n, sizeof(uint32_t));
-        }
-        else if (formatVersion == 3)
-        {
+        } else if (formatVersion == 3) {
             std::string suuid;
             std::string branchIgnored;
             ifs >> branchIgnored >> suuid;
@@ -306,9 +277,7 @@ MetaDataMapImp::LoadDocument(std::istream& ifs, bool permissive)
                 throw cor::Exception("line %d: invalid GUID '%s'", lineNo, suuid.c_str());
             version.Parse(suuid);
             version.MD5_Update(md5Ctx);
-        }
-        else
-        {
+        } else {
             std::string suuid;
             ifs >> suuid;
             if (!muuid::uuid::is_valid(suuid))
@@ -343,11 +312,9 @@ MetaDataMapImp::LoadDocument(std::istream& ifs, bool permissive)
     printf("\n");
     */
 
-    if (!permissive)
-    {
-        const char* md5ptr = md5check.c_str();
-        for (size_t i = 0; i < MD5_DIGEST_LENGTH; i++)
-        {
+    if (!permissive) {
+        const char *md5ptr = md5check.c_str();
+        for (size_t i = 0; i < MD5_DIGEST_LENGTH; i++) {
             unsigned int digit;
             sscanf(md5ptr, "%02x", &digit);
             md5ptr += 2;
@@ -361,42 +328,36 @@ MetaDataMapImp::LoadDocument(std::istream& ifs, bool permissive)
     Base::swap(incoming);
 }
 
-void
-MetaDataMapImp::ToJson(Json::Value& v) const
-{
+
+void MetaDataMapImp::toJson(Json::Value &v) const {
     const_iterator i = begin();
-    for (; i != end(); i++)
-    {
+    for (; i != end(); i++) {
         Json::Value entry;
-        i->first.ToJson(entry["key"]);
-        i->second.ToJson(entry["value"]);
+        i->first.toJson(entry["key"]);
+        i->second.toJson(entry["value"]);
         v.append(entry);
     }
 }
 
-void
-MetaDataMapImp::FromJson(const Json::Value& v)
-{
+
+void MetaDataMapImp::fromJson(const Json::Value &v) {
     clear();
     Json::ValueConstIterator i = v.begin();
-    for (; i != v.end(); i++)
-    {
+    for (; i != v.end(); i++) {
         MetaKey key;
-        key.FromJson((*i)["key"]);
+        key.fromJson((*i)["key"]);
         MetaData value;
-        value.FromJson((*i)["value"]);
+        value.fromJson((*i)["value"]);
 
         (*this)[key] = value;
     }
 }
 
-std::string
-MetaDataMapImp::print() const
-{
+
+std::string MetaDataMapImp::print() const {
     std::ostringstream oss;
     std::map<MetaKey, MetaData>::const_iterator i = begin();
-    for (; i != end(); i++)
-    {
+    for (; i != end(); i++) {
         oss << i->first.GetLiteral() << " : " << i->second.print() << std::endl;
         //printf("%s : %s\n", i->first.GetLiteral().c_str(), i->second.GetLiteral().c_str());
     }

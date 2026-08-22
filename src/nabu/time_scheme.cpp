@@ -287,17 +287,17 @@ UtcTimeScheme::InSameLeaf(const cor::Time& t1, const cor::Time& t2) const
 }
 
 void
-UtcTimeScheme::FromJson(const Json::Value& v)
+UtcTimeScheme::fromJson(const Json::Value& v)
 {
     if (!v.isArray())
-        throw cor::Exception("UtcTimeScheme::FromJson() -- not an Array");
+        throw cor::Exception("UtcTimeScheme::fromJson() -- not an Array");
     std::vector<unsigned int> periods;
     Json::ValueConstIterator i = v.begin();
     for(; i != v.end(); i++)
     {
         if (!(*i).isInt())
         {
-            throw cor::Exception("UtcTimeScheme::FromJson() -- array element is not an unsigned integer");
+            throw cor::Exception("UtcTimeScheme::fromJson() -- array element is not an unsigned integer");
         }
         periods.push_back((*i).asInt());
     }
@@ -305,7 +305,7 @@ UtcTimeScheme::FromJson(const Json::Value& v)
 }
 
 void
-UtcTimeScheme::ToJson(Json::Value& v) const
+UtcTimeScheme::toJson(Json::Value& v) const
 {
     for (int i = 0; i < mPeriods.size(); i++)
     {

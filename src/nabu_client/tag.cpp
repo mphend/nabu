@@ -44,7 +44,7 @@ MetaDataTable Tag::getHead() {
         response->AssertNonErrorCode();
 
         MetaDataTable r(new MetaDataTableImp);
-        r->FromJson(*(response->GetJsonPtr()));
+        r->fromJson(*(response->GetJsonPtr()));
         return r;
     } catch (const std::exception &err) {
         throw cor::Exception("Tag::GetHead() -- %s", err.what());

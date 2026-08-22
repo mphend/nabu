@@ -140,11 +140,11 @@ StringMap::toQuasiJson() const {
 void
 StringMap::insertQuasiJson(const std::string &item) {
     if (item.empty())
-        throw cor::Exception("StringMap::InsertQuasiJson() -- empty item");
+        throw cor::Exception("StringMap::insertQuasiJson() -- empty item");
 
     std::string::size_type n = item.find('=');
     if ((n == std::string::npos) || (n == 0))
-        throw cor::Exception("StringMap::InsertQuasiJson() -- Illegal 'key=value' format in %s\n", item.c_str());
+        throw cor::Exception("StringMap::insertQuasiJson() -- Illegal 'key=value' format in %s\n", item.c_str());
 
     std::string key = item.substr(0, n);
     std::string value = item.substr(n + 1);

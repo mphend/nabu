@@ -41,20 +41,20 @@ public:
     // The first record to be returned will be the second after the beginning
     // of timeRange if exclusiveBeginning is true.  Some use-cases assume
     // exclusive beginning of timeRange, because it was already read.
-    void Read(const cor::TimeRange& timeRange, RecordVector& records, bool exclusiveBeginning = true);
-    bool Read(const cor::Time& time, Record& records);
-    void Append(RecordVector& records);
+    void read(const cor::TimeRange& timeRange, RecordVector& records, bool exclusiveBeginning = true);
+    bool read(const cor::Time& time, Record& records);
+    void append(RecordVector& records);
 
-    cor::TimeRange Extents() const;
-    cor::Time GetLastTime() const { return Extents().final(); }
+    cor::TimeRange extents() const;
+    cor::Time getLastTime() const { return extents().final(); }
 
     // loads journal from disk, dealing with possibly interrupted
     // clear
-    void Load();
+    void load();
 
     // clear all records up to and including final, rendering a new
     // journal file
-    void Clear(const cor::Time& final);
+    void clear(const cor::Time& final);
 
 protected:
     BranchImp* mBranch;
@@ -64,9 +64,9 @@ protected:
     typedef std::map<cor::Time, Record> RecordMap;
     RecordMap mRecords;
 
-    void ParseFile(const std::string& filename);
-    void WriteRecord(cor::File& file, Record record);
-    void WriteHeader(cor::File& file);
+    void parseFile(const std::string& filename);
+    void writeRecord(cor::File& file, Record record);
+    void writeHeader(cor::File& file);
 
 };
 

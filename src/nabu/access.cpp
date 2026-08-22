@@ -154,7 +154,7 @@ AccessPtr::createIOOperation(const cor::TimeRange& timeRange,
                              IterationDirection direction)
 {
     IOOperationPtr iop = operator->()->createIOOperation(timeRange, direction);
-    iop->SetAccessLifetime(*this);
+    iop->setAccessLifetime(*this);
 
     return iop;
 }

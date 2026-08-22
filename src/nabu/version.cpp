@@ -44,13 +44,13 @@ Version::AsNumber(uint64_t n)
 }
 
 void
-Version::ToJson(Json::Value& v) const
+Version::toJson(Json::Value& v) const
 {
     v = mUuid.string();
 }
 
 void
-Version::FromJson(const Json::Value& v)
+Version::fromJson(const Json::Value& v)
 {
     mUuid.set(v.asString());
 }

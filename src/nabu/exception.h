@@ -25,18 +25,6 @@ public:
 
     const cor::Url mDatabaseUrl;
 };
-
-
-/** class SearchException : an exception caused by a badly-formatted search query
- *
- */
-class SearchException : public cor::Exception
-{
-public:
-    SearchException() {}
-    SearchException(const char* format, ... );
-    virtual ~SearchException() throw();
-};
     
     
 }

@@ -12,23 +12,19 @@
 
 #define DISABLE
 
-namespace nabu
-{
-
-LeakDetector&
-LeakDetector::Get()
-{
-    static LeakDetector* singleton = 0;
-    if (singleton == 0)
-    {
+namespace nabu {
+LeakDetector &
+LeakDetector::get() {
+    static LeakDetector *singleton = 0;
+    if (singleton == 0) {
         singleton = new LeakDetector;
     }
     return *singleton;
 }
 
+
 void
-LeakDetector::Increment(const std::string& type)
-{
+LeakDetector::increment(const std::string &type) {
 #ifdef DISABLE
     return;
 #endif
@@ -36,9 +32,9 @@ LeakDetector::Increment(const std::string& type)
     mImp[type]++;
 }
 
+
 void
-LeakDetector::Decrement(const std::string& type)
-{
+LeakDetector::decrement(const std::string &type) {
 #ifdef DISABLE
     return;
 #endif
@@ -55,27 +51,26 @@ LeakDetector::Decrement(const std::string& type)
     i->second--;
 }
 
+
 // print all counts
 void
-LeakDetector::Dump()
-{
+LeakDetector::dump() {
 #ifdef DISABLE
     return;
 #endif
     cor::ObjectLocker ol(mMutex);
     printf("ReferenceCounts:\n");
     Imp::iterator i = mImp.begin();
-    for (; i != mImp.end(); i++)
-    {
+    for (; i != mImp.end(); i++) {
         printf("   %s : %ld\n", i->first.c_str(), i->second);
     }
 }
 
 
-LeakDetector::LeakDetector() : mMutex("LeakDetector")
-{}
+LeakDetector::LeakDetector() : mMutex("LeakDetector") {
+}
 
-LeakDetector::~LeakDetector()
-{}
 
+LeakDetector::~LeakDetector() {
+}
 } //  end namespace

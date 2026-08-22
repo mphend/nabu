@@ -260,7 +260,7 @@ Access::select(const std::set<nabu::MetaKey>& columns,
             {
                 response->AssertNonErrorCode();
                 // parse WCM
-                wcm.FromJson(response->GetJson());
+                wcm.fromJson(response->GetJson());
                 return eComplete;
             }
 
@@ -373,7 +373,7 @@ Access::extents(const std::set<MetaKey>& columns, WrittenColumnsMap& wcm)
         http::RequestPtr response = rq.Post(mBranch->getDatabase().getUrl() + "/access/" + mHandle.string() + "/extents", p);
         response->AssertNonErrorCode();
 
-        wcm.FromJson(response->GetJson());
+        wcm.fromJson(response->GetJson());
     }
     catch (cor::Exception& err)
     {

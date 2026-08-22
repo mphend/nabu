@@ -19,13 +19,13 @@ namespace nabu
 class LeakDetector
 {
 public:
-    static LeakDetector& Get();
+    static LeakDetector& get();
 
-    void Increment(const std::string& type);
-    void Decrement(const std::string& type);
+    void increment(const std::string& type);
+    void decrement(const std::string& type);
 
     // print all counts
-    void Dump();
+    void dump();
 
 private:
     LeakDetector();

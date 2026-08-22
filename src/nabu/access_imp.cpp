@@ -34,7 +34,7 @@ AccessImp::AccessImp(std::shared_ptr<BranchImp> branchImp,
 
     mBranchImp->getAccessTable().addAccess(this);
     mBranchImp->getColumnTable(mColumnTable);
-    LeakDetector::Get().Increment("Access");
+    LeakDetector::get().increment("Access");
 }
 
 
@@ -49,7 +49,7 @@ AccessImp::AccessImp(std::shared_ptr<BranchImp> branchImp, const muuid::uuid &ha
         throw cor::Exception("AccessImp::AccessImp() -- BranchImp is null");
     // note comments in header about not copying access table here
     mIsOpen = true;
-    LeakDetector::Get().Increment("Access");
+    LeakDetector::get().increment("Access");
 }
 
 
@@ -64,7 +64,7 @@ AccessImp::AccessImp(TagImpPtr tagImp,
     if (!mTagImp)
         throw cor::Exception("AccessImp::AccessImp() -- TagImp is null");
 
-    LeakDetector::Get().Increment("Access");
+    LeakDetector::get().increment("Access");
 }
 
 
@@ -77,49 +77,49 @@ AccessImp::~AccessImp() {
 
     // this does not actually enable GC unless it is the final access out
     enableGarbageCollection();
-    LeakDetector::Get().Decrement("Access");
+    LeakDetector::get().decrement("Access");
 }
 
 
 void AccessImp::addOperation(IOOperationImp *iop) {
-    DEBUG_LOCAL("AccessImp::AddOperation %s\n", iop->GetHandle().string().c_str());
+    DEBUG_LOCAL("AccessImp::AddOperation %s\n", iop->getHandle().string().c_str());
     cor::ObjectLocker ol(mMutex);
 
     // verify time range of IOP
-    if (!iop->GetTimeRange().within(mTimeRange)) {
+    if (!iop->getTimeRange().within(mTimeRange)) {
         throw cor::Exception(
             "Access::AddOperation() -- IOOperation time range (%s) extends outside that of access (%s)",
-            iop->GetTimeRange().print().c_str(),
+            iop->getTimeRange().print().c_str(),
             mTimeRange.print().c_str());
     }
 
     // DEFENSIVE
-    if (mIOOperations.find(iop->GetHandle()) != mIOOperations.end()) {
+    if (mIOOperations.find(iop->getHandle()) != mIOOperations.end()) {
         throw cor::Exception("AccessImp::AddOperation() -- IOP has already been added");
     }
 
-    mIOOperations[iop->GetHandle()] = iop;
+    mIOOperations[iop->getHandle()] = iop;
 }
 
 
 void AccessImp::removeOperation(IOOperationImp *iop) {
-    DEBUG_LOCAL("AccessImp::RemoveOperation %s\n", iop->GetHandle().string().c_str());
+    DEBUG_LOCAL("AccessImp::RemoveOperation %s\n", iop->getHandle().string().c_str());
     cor::ObjectLocker ol(mMutex);
 
-    IOOperationMap::iterator i = mIOOperations.find(iop->GetHandle());
+    IOOperationMap::iterator i = mIOOperations.find(iop->getHandle());
 
     // DEFENSIVE
     if (i == mIOOperations.end()) {
         printf("\n\n\n!!!!!!!!!!!!!!!!!!!!!!!\n\nAccessImp::RemoveOperation() -- IOP '%s' not found\n\n\n",
-               iop->GetHandle().string().c_str());
+               iop->getHandle().string().c_str());
         throw cor::Exception("AccessImp::RemoveOperation() -- IOP '%s' not found\n",
-                             iop->GetHandle().string().c_str());
+                             iop->getHandle().string().c_str());
     }
 
     WrittenColumnsMap wcm;
     cor::TimeRange wtr;
 
-    iop->GetWrittenColumns(wcm, wtr);
+    iop->getWrittenColumns(wcm, wtr);
     mWrittenColumnsMap.Merge(wcm);
     if (!wtr.valid()) {
         wtr = mWrittenTimeRange;

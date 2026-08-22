@@ -315,7 +315,7 @@ MetaKey::GetLiteral(char delimeter) const
 }
 
 void
-MetaKey::ToJson(Json::Value& v) const
+MetaKey::toJson(Json::Value& v) const
 {
     v["type"] = TypeName();
     v["wildcard"] = mWildcard;
@@ -329,7 +329,7 @@ MetaKey::ToJson(Json::Value& v) const
 }
 
 void
-MetaKey::FromJson(const Json::Value& v)
+MetaKey::fromJson(const Json::Value& v)
 {
     mType = FromName(v["type"].asString());
     mWildcard = v["wildcard"].asBool();

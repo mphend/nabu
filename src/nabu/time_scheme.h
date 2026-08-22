@@ -78,8 +78,8 @@ public:
     // returns if times are within the same leaf
     bool InSameLeaf(const cor::Time& t1, const cor::Time& t2) const;
 
-    void FromJson(const Json::Value& v);
-    void ToJson(Json::Value& v) const;
+    void fromJson(const Json::Value& v);
+    void toJson(Json::Value& v) const;
 
     std::string print() const;
 

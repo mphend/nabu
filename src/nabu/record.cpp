@@ -31,7 +31,7 @@ const uint16_t currentVersion = 2;
 Record::Record() :
     mTimeRange(cor::Time::eInvalid, cor::Time::eInvalid)
 {
-    LeakDetector::Get().Increment("Record");
+    LeakDetector::get().increment("Record");
     mData.reset(new std::vector<unsigned char>);
 }
 
@@ -40,13 +40,13 @@ Record::Record(const Record& other) :
     mDataObject(other.mDataObject),
     mData(other.mData)
 {
-    LeakDetector::Get().Increment("Record");
+    LeakDetector::get().increment("Record");
 }
 
 Record::Record(const cor::Time &time, size_t size) :\
     mTimeRange(time, time)
 {
-    LeakDetector::Get().Increment("Record");
+    LeakDetector::get().increment("Record");
     mData.reset(new std::vector<unsigned char>);
     mData->resize(size);
 }
@@ -54,7 +54,7 @@ Record::Record(const cor::Time &time, size_t size) :\
 Record::Record(const cor::Time &time, const std::vector<unsigned char> &data) :
     mTimeRange(time, time)
 {
-    LeakDetector::Get().Increment("Record");
+    LeakDetector::get().increment("Record");
     mData.reset(new std::vector<unsigned char>);
     mData->resize(data.size());
     for (size_t i = 0; i < mData->size(); i++)
@@ -64,7 +64,7 @@ Record::Record(const cor::Time &time, const std::vector<unsigned char> &data) :
 Record::Record(const cor::Time &time, unsigned char *data, size_t size) :
     mTimeRange(time, time)
 {
-    LeakDetector::Get().Increment("Record");
+    LeakDetector::get().increment("Record");
     mData.reset(new std::vector<unsigned char>(size));
     for (size_t i = 0; i < size; i++)
         (*mData)[i] = data[i];
@@ -73,7 +73,7 @@ Record::Record(const cor::Time &time, unsigned char *data, size_t size) :
 Record::Record(const cor::TimeRange &timeRange, size_t size) :
     mTimeRange(timeRange)
 {
-    LeakDetector::Get().Increment("Record");
+    LeakDetector::get().increment("Record");
     mData.reset(new std::vector<unsigned char>);
     mData->resize(size);
 }
@@ -81,7 +81,7 @@ Record::Record(const cor::TimeRange &timeRange, size_t size) :
 Record::Record(const cor::TimeRange &timeRange, const std::vector<unsigned char> &data) :
     mTimeRange(timeRange)
 {
-    LeakDetector::Get().Increment("Record");
+    LeakDetector::get().increment("Record");
     mData.reset(new std::vector<unsigned char>);
     mData->resize(data.size());
     for (size_t i = 0; i < mData->size(); i++)
@@ -91,7 +91,7 @@ Record::Record(const cor::TimeRange &timeRange, const std::vector<unsigned char>
 Record::Record(const cor::TimeRange &timeRange, unsigned char *data, size_t size) :
     mTimeRange(timeRange)
 {
-    LeakDetector::Get().Increment("Record");
+    LeakDetector::get().increment("Record");
     mData.reset(new std::vector<unsigned char>(size));
     for (size_t i = 0; i < size; i++)
         (*mData)[i] = data[i];
@@ -99,7 +99,7 @@ Record::Record(const cor::TimeRange &timeRange, unsigned char *data, size_t size
 
 Record::~Record()
 {
-    LeakDetector::Get().Decrement("Record");
+    LeakDetector::get().decrement("Record");
 }
 
 void
@@ -151,7 +151,7 @@ Record::FromString(const std::string &s)
 
 // convert payload to JSON
 void
-Record::ToJson(Json::Value &v) const
+Record::toJson(Json::Value &v) const
 {
     Json::Reader reader;
     if (!reader.parse(reinterpret_cast<const char *>(mData->data()),
@@ -165,7 +165,7 @@ Record::ToJson(Json::Value &v) const
 
 // create payload from JSON
 void
-Record::FromJson(const Json::Value &v)
+Record::fromJson(const Json::Value &v)
 {
     Json::FastWriter writer;
     FromString(writer.write(v));
@@ -205,23 +205,23 @@ operator!=(const Record& r1, const Record& r2)
 
 RecordVector::RecordVector() : std::vector<Record>()
 {
-    LeakDetector::Get().Increment("RecordVector");
+    LeakDetector::get().increment("RecordVector");
 }
 
 RecordVector::RecordVector(const RecordVector& other) :
     std::vector<Record>(other)
 {
-    LeakDetector::Get().Increment("RecordVector");
+    LeakDetector::get().increment("RecordVector");
 }
 
 RecordVector::RecordVector(size_t size) : std::vector<Record>(size)
 {
-    LeakDetector::Get().Increment("RecordVector");
+    LeakDetector::get().increment("RecordVector");
 }
 
 RecordVector::~RecordVector()
 {
-    LeakDetector::Get().Decrement("RecordVector");
+    LeakDetector::get().decrement("RecordVector");
 }
 
 void
@@ -343,18 +343,18 @@ RecordVector::FromTimeRanges(const cor::TimeRangeSet& timeRangeSet)
 
 RecordMap::RecordMap()
 {
-    LeakDetector::Get().Increment("RecordMap");
+    LeakDetector::get().increment("RecordMap");
 }
 
 RecordMap::RecordMap(const RecordMap& other) :
     std::map<MetaKey, RecordVector>(other)
 {
-    LeakDetector::Get().Increment("RecordMap");
+    LeakDetector::get().increment("RecordMap");
 }
 
 RecordMap::~RecordMap()
 {
-    LeakDetector::Get().Decrement("RecordMap");
+    LeakDetector::get().decrement("RecordMap");
 }
 
 cor::TimeRange

@@ -20,7 +20,7 @@ namespace nabu
 {
 
 void
-TimePath::ToJson(Json::Value& v) const
+TimePath::toJson(Json::Value& v) const
 {
     if (empty())
     {
@@ -34,7 +34,7 @@ TimePath::ToJson(Json::Value& v) const
 }
 
 void
-TimePath::FromJson(const Json::Value& v)
+TimePath::fromJson(const Json::Value& v)
 {
     if (v.isNull())
     {
@@ -43,7 +43,7 @@ TimePath::FromJson(const Json::Value& v)
     else
     {
         if (!v.isArray())
-            throw cor::Exception("TimePath::FromJson -- JSON is not an array");
+            throw cor::Exception("TimePath::fromJson -- JSON is not an array");
         resize(v.size());
         for (size_t i = 0; i < size(); i++)
             (*this)[i] = v[(int)i].asUInt();

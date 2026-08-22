@@ -24,12 +24,12 @@ namespace nabu {
 
 WrittenColumnsMap::WrittenColumnsMap()
 {
-    LeakDetector::Get().Increment("WrittenColumnsMap");
+    LeakDetector::get().increment("WrittenColumnsMap");
 }
 
 WrittenColumnsMap::~WrittenColumnsMap()
 {
-    LeakDetector::Get().Decrement("WrittenColumnsMap");
+    LeakDetector::get().decrement("WrittenColumnsMap");
 }
 
 std::string
@@ -157,7 +157,7 @@ WrittenColumnsMap::GetKeys(std::vector<nabu::MetaKey>& v) const
 }
 
 void
-WrittenColumnsMap::FromJson(const Json::Value& v)
+WrittenColumnsMap::fromJson(const Json::Value& v)
 {
     // DEFENSIVE; check type
     if (!v.isObject())
@@ -186,7 +186,7 @@ WrittenColumnsMap::FromJson(const Json::Value& v)
 }
 
 void
-WrittenColumnsMap::ToJson(Json::Value& v) const
+WrittenColumnsMap::toJson(Json::Value& v) const
 {
     // iterate all columns and insert into JSON object
     const_iterator i = begin();

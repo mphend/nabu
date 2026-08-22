@@ -19,12 +19,12 @@
 
 namespace nabu {
 Config::Config(const std::string &rootDirectory) : mRootDirectory(rootDirectory) {
-    LeakDetector::Get().Increment("Config");
+    LeakDetector::get().increment("Config");
 }
 
 
 Config::~Config() {
-    LeakDetector::Get().Decrement("Config");
+    LeakDetector::get().decrement("Config");
 }
 
 

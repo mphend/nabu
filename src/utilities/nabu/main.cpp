@@ -309,7 +309,7 @@ void execute() {
 	DatabaseImpPtr localImp(new DatabaseImp(cor::filesystem::CWD() + "/" + mName));
 	localImp->clone(remote);
 
-	Json::SafeJsonFile jsonFile(localImp->getFileNamer().GetRoot() + "/" + localConfigFileName);
+	Json::SafeJsonFile jsonFile(localImp->getFileNamer().getRoot() + "/" + localConfigFileName);
 	jsonFile.load();
 	jsonFile.mRoot["remote"]["url"] = mUrl;
 	jsonFile.mRoot["remote"]["instance"] = instance;

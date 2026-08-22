@@ -39,7 +39,7 @@ public:
     Version GetVersion() const { return mVersion; }
     void MoveVersion(const Version& version) { mVersion = version; }
 
-    void ToJson(Json::Value& v);
+    void toJson(Json::Value& v);
 
     virtual MetaDataTable getHead() = 0;
     // return columns

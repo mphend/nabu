@@ -58,9 +58,9 @@ public:
     void GetKeys(std::vector<nabu::MetaKey>&) const;
 
     // construct from JSON
-    void FromJson(const Json::Value& v);
+    void fromJson(const Json::Value& v);
     // render to JSON
-    void ToJson(Json::Value& v) const;
+    void toJson(Json::Value& v) const;
 };
 
 }

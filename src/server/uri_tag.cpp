@@ -34,7 +34,7 @@ TagGetHead::Process(fcgi::Request& request,
     nabu::MetaDataTable head = tag->getHead();
 
     Json::Value v;
-    head->ToJson(v);
+    head->toJson(v);
 
     fcgi::Header responseHeader;
     request.Reply(200, responseHeader, v);

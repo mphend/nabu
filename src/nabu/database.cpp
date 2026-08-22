@@ -19,12 +19,12 @@
 
 namespace nabu {
 Database::Database(const cor::Url &url) : mUrl(url) {
-    LeakDetector::Get().Increment("Database");
+    LeakDetector::get().increment("Database");
 }
 
 
 Database::~Database() {
-    LeakDetector::Get().Decrement("Database");
+    LeakDetector::get().decrement("Database");
 }
 
 

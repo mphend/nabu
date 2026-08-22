@@ -136,7 +136,7 @@ IopSeek::Process(fcgi::Request& request,
         throw fcgi::Exception(404, "unknown or expired operation ID");
     }
 
-    const cor::TimeRange& tr = op->GetTimeRange();
+    const cor::TimeRange& tr = op->getTimeRange();
     if (!tr.in(whence))
         throw fcgi::Exception(400, "Cannot seek to %s, outside of IOP time range (%s)", whence.print().c_str(), tr.print().c_str());
 

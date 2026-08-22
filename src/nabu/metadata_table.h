@@ -143,8 +143,8 @@ public:
     // not exist
     bool Load(const Database& database);
 
-    void FromJson(const Json::Value& root);
-    void ToJson(Json::Value& root) const;
+    void fromJson(const Json::Value& root);
+    void toJson(Json::Value& root) const;
     void LoadDocument(const std::string& document);
     void SaveDocument(std::string& document) const;
 

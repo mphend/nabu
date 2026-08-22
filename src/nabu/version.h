@@ -31,8 +31,8 @@ public:
     uint64_t ToNumber() const;
     void AsNumber(uint64_t n);
 
-    void ToJson(Json::Value& v) const;
-    void FromJson(const Json::Value& v);
+    void toJson(Json::Value& v) const;
+    void fromJson(const Json::Value& v);
 
     void MD5_Update(struct MD5state_st& ctx) const;
 

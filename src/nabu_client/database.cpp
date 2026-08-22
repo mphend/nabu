@@ -141,7 +141,7 @@ Database::createTagFromTag(const std::string &tagName,
         {
             Json::Value jv;
             response->GetJson(jv);
-            v.FromJson(jv["version"]);
+            v.fromJson(jv["version"]);
             isNew = jv["isNew"].asBool();
         }
         if (!v.Valid())
@@ -179,7 +179,7 @@ Database::createTagOfBranchHead(const std::string &tagName,
         {
             Json::Value jv;
             response->GetJson(jv);
-            v.FromJson(jv["version"]);
+            v.fromJson(jv["version"]);
             isNew = jv["isNew"].asBool();
         }
         if (!v.Valid())
@@ -209,7 +209,7 @@ Database::getTag(const std::string &tagName) {
         {
             Json::Value jv;
             response->GetJson(jv);
-            v.FromJson(jv);
+            v.fromJson(jv);
         }
         if (!v.Valid())
             return TagPtr(); // no such tag
@@ -277,7 +277,7 @@ Database::getBranch(const std::string &branchName, BranchFlag flag) {
     try {
         http::Request rq;
         http::ParameterMap p;
-        p.SetString("flag", BranchFlagToString(flag));
+        p.SetString("flag", branchFlagToString(flag));
 
         http::RequestPtr response = rq.Get(mUrl +
                                            "/database/" + getInstanceName() +
@@ -434,7 +434,7 @@ Database::createAccess(const std::string &branchName,
         http::ParameterMap p;
 
         p.SetTimeRange("timerange", timeRange);
-        p.SetString("type", AccessTypeToString(type));
+        p.SetString("type", accessTypeToString(type));
 
         http::Request rq;
 
@@ -501,7 +501,7 @@ Database::versionInUse(const TableAddress &nodeAddress) {
 
         // encode tableAddress as JSON in body
         Json::Value v;
-        nodeAddress.ToJson(v);
+        nodeAddress.toJson(v);
         p.SetJson("tableAddress", v);
 
         http::RequestPtr response = rq.Get(mUrl +
@@ -524,7 +524,7 @@ Database::getUnusedVersions(const TableAddress &ta, MetaDataMap diffs) {
         http::ParameterMap p;
         {
             Json::Value v;
-            ta.ToJson(v);
+            ta.toJson(v);
             p.SetJson("address", v);
         }
 
@@ -532,7 +532,7 @@ Database::getUnusedVersions(const TableAddress &ta, MetaDataMap diffs) {
         {
             Json::Value jv;
             //printf("sent:\n%s\n", diffs->print().c_str());
-            diffs->ToJson(jv);
+            diffs->toJson(jv);
             //std::cout << "(as JSON): " << jv << std::endl;
             rq.SetJson(jv);
         }
@@ -547,7 +547,7 @@ Database::getUnusedVersions(const TableAddress &ta, MetaDataMap diffs) {
         {
             Json::Value jv;
             response->GetJson(jv);
-            diffs->FromJson(jv);
+            diffs->fromJson(jv);
         }
     } catch (const std::exception &err) {
         throw cor::Exception("Database::GetUnusedVersions() -- %s", err.what());
@@ -617,7 +617,7 @@ Database::getMetadata(MetaDataMap metaDataMap, const TableAddress &ta) const {
             return false;
 
         std::string doc(data->begin(), data->end());
-        metaDataMap->LoadDocument(doc);
+        metaDataMap->loadDocument(doc);
 
         return true;
     } catch (const std::exception &err) {
@@ -638,7 +638,7 @@ Database::persistMetadata(MetaDataMap metaDataMap, const TableAddress &ta) const
 
         http::Request rq;
         std::string s;
-        metaDataMap->PersistDocument(s);
+        metaDataMap->persistDocument(s);
         rq.SetText(s);
 
         http::RequestPtr response = rq.Post(mUrl +

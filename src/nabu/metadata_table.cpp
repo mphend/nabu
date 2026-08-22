@@ -69,14 +69,14 @@ MetaDataTableImp::MetaDataTableImp(const UtcTimeScheme& timeScheme, const TableA
         mTableAddress(address),
         mMetaDataMap(new MetaDataMapImp(address.IsRoot() ? MetaKey::eAddress : MetaKey::eChunk))
 {
-    LeakDetector::Get().Increment("MetaDataTableImp");
+    LeakDetector::get().increment("MetaDataTableImp");
     DEBUG_LOCAL("MetaDataTableImp constructor -- %s layer %ld\n", mTableAddress.GetLiteral().c_str(), mLayer);
 }
 
 
 MetaDataTableImp::~MetaDataTableImp()
 {
-    LeakDetector::Get().Decrement("MetaDataTableImp");
+    LeakDetector::get().decrement("MetaDataTableImp");
     DEBUG_LOCAL("MetaDataTableImp destructor -- %s layer %ld\n", mTableAddress.GetLiteral().c_str(), mLayer);
 }
 
@@ -181,7 +181,7 @@ MetaDataTableImp::Extents(const DatabaseImp& database, const Version& version, S
             {
                 if (side != eLatest)
                 {
-                    std::string fileName = database.getFileNamer().NameOf(TableAddress(mTableAddress.GetColumn(),
+                    std::string fileName = database.getFileNamer().nameOf(TableAddress(mTableAddress.GetColumn(),
                                                                    firstEntry->second.mPath,
                                                                    firstEntry->second.mVersion),
                                                                    FileType::eData);
@@ -207,7 +207,7 @@ MetaDataTableImp::Extents(const DatabaseImp& database, const Version& version, S
 
                 if (side != eEarliest)
                 {
-                    std::string fileName = database.getFileNamer().NameOf(TableAddress(mTableAddress.GetColumn(),
+                    std::string fileName = database.getFileNamer().nameOf(TableAddress(mTableAddress.GetColumn(),
                                                                    finalEntry->second.mPath,
                                                                    finalEntry->second.mVersion),
                                                                    FileType::eData);
@@ -522,7 +522,7 @@ MetaDataTableImp::RootCommit(DatabaseImp& database,
 
         // safe to delete garbage created by this commit
         // XXX is this safe? the root has not been updated yet...
-        database.getGarbage().Insert(garbage);
+        database.getGarbage().insert(garbage);
 
     } catch (cor::Exception& err)
     {
@@ -921,7 +921,7 @@ MetaDataTableImp::DeleteUnused(DatabaseImp& database)
                 //if (sub->Empty())
                 {
                     //printf("table %s is empty, deleting it\n");
-                    std::string s = database.getFileNamer().NameOf(sub->mTableAddress, FileType::eMetaData);
+                    std::string s = database.getFileNamer().nameOf(sub->mTableAddress, FileType::eMetaData);
                     //printf("deleting '%s'\n", s.c_str());
                     removed += cor::filesystem::remove(s);
                     // remove the table from the cache
@@ -940,7 +940,7 @@ MetaDataTableImp::DeleteUnused(DatabaseImp& database)
             if (!database.versionInUse(ta))
             {
                 //printf("   leaf is not used, deleting\n");
-                std::string s = database.getFileNamer().NameOf(ta, FileType::eData);
+                std::string s = database.getFileNamer().nameOf(ta, FileType::eData);
                 //printf("deleting '%s'\n", s.c_str());
                 removed += cor::filesystem::remove(s);
             }
@@ -1095,7 +1095,7 @@ MetaDataTableImp::RootcountMissing(const DatabaseImp& database, AsyncStatus& sta
         throw cor::Exception("MetaDataTable::RootcountMissing -- table '%s' is not root", GetLiteral().c_str());
     }
 
-    std::string s = database.getFileNamer().NameOf(GetTableAddress(), FileType::eMetaData);
+    std::string s = database.getFileNamer().nameOf(GetTableAddress(), FileType::eMetaData);
     stats.processedInc(1); // ++
     if (cor::filesystem::exists(s))
     {
@@ -1119,7 +1119,7 @@ MetaDataTableImp::countMissing(const DatabaseImp& database, AsyncStatus& stats)
     {
         if (!IsLeaf())
         {
-            std::string s = database.getFileNamer().NameOf(IsRoot() ? i->first : mTableAddress.GetColumn(),
+            std::string s = database.getFileNamer().nameOf(IsRoot() ? i->first : mTableAddress.GetColumn(),
                                                             i->second.mPath,
                                                             i->second.mVersion,
                                                             FileType::eMetaData);
@@ -1146,7 +1146,7 @@ MetaDataTableImp::countMissing(const DatabaseImp& database, AsyncStatus& stats)
         else
         {
             TableAddress ta(mTableAddress.GetColumn(), i->second.mPath, i->second.mVersion);
-            std::string s = database.getFileNamer().NameOf(ta, FileType::eData);
+            std::string s = database.getFileNamer().nameOf(ta, FileType::eData);
             if (!cor::filesystem::exists(s))
             {
                 printf("MetaDataTableImp::countMissing() -- missing data '%s'\n", s.c_str());
@@ -1161,7 +1161,7 @@ void
 MetaDataTableImp::Hash(Version &version) const
 {
     unsigned char hash[16];
-    mMetaDataMap->Hash(&hash);
+    mMetaDataMap->hash(&hash);
     version.FromHash(&hash);
 }
 
@@ -1549,7 +1549,7 @@ MetaDataTableImp::Replicate()
 {
     MetaDataTableImp* copy = new MetaDataTableImp(mTimeScheme, mTableAddress, mLayer);
     // do not just copy the smart pointer, allocate new table and copy contents
-    copy->mMetaDataMap.reset(new MetaDataMapImp(mMetaDataMap->GetType()));
+    copy->mMetaDataMap.reset(new MetaDataMapImp(mMetaDataMap->getType()));
     *(copy->mMetaDataMap) = *mMetaDataMap;
     return copy;
 }
@@ -1625,28 +1625,28 @@ MetaDataTableImp::LoadDocument(const std::string& document)
     if (!reader.parse(document, v))
         throw cor::Exception("MetaDataTableImp::LoadDocument() -- document is not JSON");
 
-    FromJson(v);
+    fromJson(v);
 }
 
 void
-MetaDataTableImp::FromJson(const Json::Value &root)
+MetaDataTableImp::fromJson(const Json::Value &root)
 {
     mLayer = cor::readInt("layer", root);
-    mTableAddress.FromJson(root["table"]);
-    mTimeScheme.FromJson(root["periods"]);
+    mTableAddress.fromJson(root["table"]);
+    mTimeScheme.fromJson(root["periods"]);
 
     mMetaDataMap.reset(new MetaDataMapImp(mTableAddress.IsRoot() ? MetaKey::eAddress : MetaKey::eChunk));
-    mMetaDataMap->LoadDocument(root["metadata"].asString());
+    mMetaDataMap->loadDocument(root["metadata"].asString());
 }
 
 void
-MetaDataTableImp::ToJson(Json::Value &root) const
+MetaDataTableImp::toJson(Json::Value &root) const
 {
     root["layer"] = (unsigned int)mLayer;
-    mTableAddress.ToJson(root["table"]);
-    mTimeScheme.ToJson(root["periods"]);
+    mTableAddress.toJson(root["table"]);
+    mTimeScheme.toJson(root["periods"]);
     std::string s;
-    mMetaDataMap->PersistDocument(s);
+    mMetaDataMap->persistDocument(s);
     root["metadata"] = s;
 }
 
@@ -1654,7 +1654,7 @@ void
 MetaDataTableImp::SaveDocument(std::string& document) const
 {
     Json::Value v;
-    ToJson(v);
+    toJson(v);
     Json::FastWriter writer;
     document = writer.write(v);
 }

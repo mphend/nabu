@@ -635,7 +635,7 @@ Request::Transmit(const cor::Url& url,
         }
     }
 
-    //headers.InsertString("Accept", type);
+    //headers.insertString("Accept", type);
     if (mBinary)
         mHeaders.insertString("Content-Type", GetContentTypeString(mType));
     mHeaders.insertString("Charsets", "utf-8");

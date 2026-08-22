@@ -33,8 +33,8 @@ public:
     bool Valid() const { return !empty(); }
     operator bool() const { return Valid(); }
 
-    void ToJson(Json::Value& v) const;
-    void FromJson(const Json::Value& v);
+    void toJson(Json::Value& v) const;
+    void fromJson(const Json::Value& v);
 
     uint32_t mRemainder;
 

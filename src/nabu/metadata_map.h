@@ -31,31 +31,31 @@ public:
     virtual ~MetaDataMapImp();
 
     // used for persisting on local filesystem
-    void Persist(const std::string& filename) const;
-    void PersistDocument(std::string& document) const;
-    void Load(const std::string& filename) { LoadImp(filename, false); }
-    void LoadDocument(const std::string& document);
-    MetaKey::Type GetType() const { return mType; }
+    void persist(const std::string& filename) const;
+    void persistDocument(std::string& document) const;
+    void load(const std::string& filename) { loadImp(filename, false); }
+    void loadDocument(const std::string& document);
+    MetaKey::Type getType() const { return mType; }
 
     // compute the hash of the contents
-    void Hash(unsigned char (*hash)[16]) const;
+    void hash(unsigned char (*hash)[16]) const;
 
     // serialization over network
-    void ToJson(Json::Value& json) const;
-    void FromJson(const Json::Value& json);
+    void toJson(Json::Value& json) const;
+    void fromJson(const Json::Value& json);
 
     // used for metadata file repair; infers key type from file,
     // and ignores the MD5
-    void LoadPermissive(const std::string& filename)  { LoadImp(filename, true); }
+    void loadPermissive(const std::string& filename)  { loadImp(filename, true); }
 
     std::string print() const;
 
 protected:
     typedef std::map<MetaKey, MetaData> Base;
 
-    void PersistDocument(std::ostream& os) const;
-    void LoadDocument(std::istream& is, bool permissive);
-    void LoadImp(const std::string& filename, bool permissive);
+    void persistDocument(std::ostream& os) const;
+    void loadDocument(std::istream& is, bool permissive);
+    void loadImp(const std::string& filename, bool permissive);
 
     MetaKey::Type mType;
 };

@@ -37,7 +37,7 @@ IOOperation::IOOperation(const cor::Url &url,
     mUrl = v["url"].asString();
     mAccessHandle = v["access_uuid"].asString();
     mHandle.set(v["uuid"].asString());
-    mTimeRange = Json::TimeRangeFromJson(v["timerange"]);
+    mTimeRange = Json::TimeRangefromJson(v["timerange"]);
 }*/
 
 IOOperation::~IOOperation() {

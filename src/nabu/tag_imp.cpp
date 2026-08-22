@@ -46,9 +46,9 @@ TagImp::~TagImp()
     {
         mDatabaseImp->removeTagInternal(this);
         TableAddress ta(MetaKey(), TimePath(), GetVersion());
-        mDatabaseImp->getGarbage().Insert(Garbage::Entry(ta, FileType::eRoot));
+        mDatabaseImp->getGarbage().insert(Garbage::Entry(ta, FileType::eRoot));
 
-        std::string symlinkName(mDatabaseImp->getFileNamer().GetRoot() + "/snapshots/" + GetLiteral() + ".head");
+        std::string symlinkName(mDatabaseImp->getFileNamer().getRoot() + "/snapshots/" + GetLiteral() + ".head");
         if (!cor::filesystem::remove(symlinkName))
         {
             printf("WARNING: Could not delete %s\n", symlinkName.c_str());
@@ -72,7 +72,7 @@ void TagImp::initialize() {
 }
 
 std::string TagImp::columnAliasGlob() const {
-    return GetDatabaseImp()->getFileNamer().GetRoot() + "/tags/" + mTagName + "_columns.*.json";
+    return GetDatabaseImp()->getFileNamer().getRoot() + "/tags/" + mTagName + "_columns.*.json";
 }
 
 MetaDataTable
@@ -105,11 +105,11 @@ TagImp::persist()
 {
     DEBUG_LOCAL("TagImp::Persist %s %s\n", GetLiteral().c_str(), mVersion.GetLiteral().c_str());
 
-    std::string symlinkName(mDatabaseImp->getFileNamer().GetRoot() + "/snapshots/" + GetLiteral() + ".head");
+    std::string symlinkName(mDatabaseImp->getFileNamer().getRoot() + "/snapshots/" + GetLiteral() + ".head");
     //printf("symlinkName: %s\n", symlinkName.c_str());
-    std::string tempSymlinkName(mDatabaseImp->getFileNamer().GetRoot() + "/snapshots/" + mVersion.GetLiteral() + ".head");
+    std::string tempSymlinkName(mDatabaseImp->getFileNamer().getRoot() + "/snapshots/" + mVersion.GetLiteral() + ".head");
     //printf("tempSymlinkName: %s\n", tempSymlinkName.c_str());
-    //std::string newRootPath = mDatabase.GetFileNamer().NameOf(newHead->GetTableAddress(), eMetaData);
+    //std::string newRootPath = mDatabase.GetFileNamer().nameOf(newHead->GetTableAddress(), eMetaData);
     std::string newRootPath = "../root." + mVersion.GetLiteral() + ".met";
     //printf("newRootPath: %s\n", newRootPath.c_str());
     cor::filesystem::createSymlink(tempSymlinkName, newRootPath);
