@@ -34,22 +34,22 @@ AppendHandler::Process(fcgi::Request& request,
 
     // read number of records sent
     uint32_t size;
-    size = request.GetReader().Read32();
+    size = request.getReader().read32();
     RecordVector records;
     records.resize(size);
 
     for (size_t i = 0; i < size; i++)
     {
-        int64_t sec = request.GetReader().Read64();
-        int64_t asec = request.GetReader().Read64();
-        uint32_t length = request.GetReader().Read32();
+        int64_t sec = request.getReader().read64();
+        int64_t asec = request.getReader().read64();
+        uint32_t length = request.getReader().read32();
 
         Record r;
-        r.SetTime(cor::Time(sec, asec));
+        r.setTime(cor::Time(sec, asec));
         r.mData.reset(new std::vector<unsigned char>);
         r.mData->resize(length);
 
-        size_t n = request.GetReader().read((char*)r.mData->data(), length);
+        size_t n = request.getReader().read((char*)r.mData->data(), length);
         if (n != length)
             throw fcgi::Exception(400, "Unexpected EOF");
         records[i] = r;
@@ -59,7 +59,7 @@ AppendHandler::Process(fcgi::Request& request,
     MetaKey column(columnString, ':');
     size_t r = 0;
     {
-        auto [isNew, master] = GetDatabase(keyedFields)->getBranch(nabu::MetaKey::MainBranch());
+        auto [isNew, master] = getDatabase(keyedFields)->getBranch(nabu::MetaKey::mainBranch());
         r = master->append(column, records);
     }
 
@@ -67,7 +67,7 @@ AppendHandler::Process(fcgi::Request& request,
     v = (int)r;
     fcgi::Header responseHeader;
 
-    request.Reply(200, responseHeader, v);
+    request.reply(200, responseHeader, v);
 }
 
 

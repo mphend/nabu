@@ -78,7 +78,7 @@ Version::New() const
 }
 
 std::string
-Version::GetLiteral() const
+Version::getLiteral() const
 {
     std::ostringstream oss;
     oss << mUuid.string();
@@ -86,7 +86,7 @@ Version::GetLiteral() const
 }
 
 void
-Version::Parse(const std::string& s)
+Version::parse(const std::string& s)
 {
     mUuid.set(s);
 }
@@ -141,6 +141,6 @@ bool operator<=(const Version& v1, const Version& v2) { return v1.le(v2); }
 bool operator==(const Version& v1, const Version& v2) { return v1.eq(v2); }
 bool operator!=(const Version& v1, const Version& v2) { return v1.ne(v2); }
 
-std::ostream& operator<<(std::ostream& os, const Version& v) { return os << v.GetLiteral(); }
+std::ostream& operator<<(std::ostream& os, const Version& v) { return os << v.getLiteral(); }
 
 } //  end namespace

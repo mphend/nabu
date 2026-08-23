@@ -22,7 +22,7 @@ public:
     TableAddress(const TableAddress& other);
     ~TableAddress();
 
-    std::string GetLiteral() const;
+    std::string getLiteral() const;
     bool IsRoot() const;
 
     void toJson(Json::Value& v) const;
@@ -32,10 +32,10 @@ public:
     //bool IsBrandNewRoot() const;
 
     // component access
-    const MetaKey& GetColumn() const { return mColumn; }
-    const TimePath& GetTimePath() const { return mTimePath; }
-    const Version& GetVersion() const { return mVersion; }
-    uint64_t GetHash() const;
+    const MetaKey& getColumn() const { return mColumn; }
+    const TimePath& getTimePath() const { return mTimePath; }
+    const Version& getVersion() const { return mVersion; }
+    uint64_t getHash() const;
 
     void SetColumn(const MetaKey& m);
     void SetTimePath(const TimePath& tp);

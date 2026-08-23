@@ -12,7 +12,7 @@
 namespace nabu
 {
 
-cor::Profiler& GetProfiler();
+cor::Profiler& getProfiler();
 
 } // end namespace
 

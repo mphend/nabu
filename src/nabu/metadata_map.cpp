@@ -125,7 +125,7 @@ void MetaDataMapImp::persistDocument(std::ostream &os) const {
     size_t line = 4;
     Base::const_iterator i = Base::begin();
     for (; i != Base::end(); i++, line++) {
-        os << i->first << " " << i->second.mVersion.GetLiteral() << std::endl;
+        os << i->first << " " << i->second.mVersion.getLiteral() << std::endl;
         if (os.fail() || os.bad())
             throw cor::Exception("Could not write line %ld", line);
 
@@ -173,7 +173,7 @@ void MetaDataMapImp::hash(unsigned char (*hash)[16]) const {
 
 
 void MetaDataMapImp::loadImp(const std::string &filename, bool permissive) {
-    GetProfiler().count("MetaDataMap::Read");
+    getProfiler().count("MetaDataMap::Read");
     DEBUG_LOCAL("MetaDataMapImp::Load -- loading '%s'\n", filename.c_str());
     std::ifstream ifs(filename);
 
@@ -256,7 +256,7 @@ void MetaDataMapImp::loadDocument(std::istream &ifs, bool permissive) {
 
         Version version;
 
-        key.Parse(ifs, mType);
+        key.parse(ifs, mType);
 
         if (formatVersion == 1) {
             uint32_t n;
@@ -275,14 +275,14 @@ void MetaDataMapImp::loadDocument(std::istream &ifs, bool permissive) {
             ifs >> branchIgnored >> suuid;
             if (!muuid::uuid::is_valid(suuid))
                 throw cor::Exception("line %d: invalid GUID '%s'", lineNo, suuid.c_str());
-            version.Parse(suuid);
+            version.parse(suuid);
             version.MD5_Update(md5Ctx);
         } else {
             std::string suuid;
             ifs >> suuid;
             if (!muuid::uuid::is_valid(suuid))
                 throw cor::Exception("line %d: invalid GUID '%s'", lineNo, suuid.c_str());
-            version.Parse(suuid);
+            version.parse(suuid);
             version.MD5_Update(md5Ctx);
         }
         if (ifs.fail() || ifs.bad())
@@ -358,8 +358,8 @@ std::string MetaDataMapImp::print() const {
     std::ostringstream oss;
     std::map<MetaKey, MetaData>::const_iterator i = begin();
     for (; i != end(); i++) {
-        oss << i->first.GetLiteral() << " : " << i->second.print() << std::endl;
-        //printf("%s : %s\n", i->first.GetLiteral().c_str(), i->second.GetLiteral().c_str());
+        oss << i->first.getLiteral() << " : " << i->second.print() << std::endl;
+        //printf("%s : %s\n", i->first.getLiteral().c_str(), i->second.getLiteral().c_str());
     }
 
     return oss.str();;

@@ -32,19 +32,19 @@ Tag::~Tag() {
 
 
 MetaDataTable Tag::getHead() {
-    DEBUG_LOCAL("Tag(client)::GetHead() tag=%s\n", GetLiteral().c_str());
+    DEBUG_LOCAL("Tag(client)::GetHead() tag=%s\n", getLiteral().c_str());
     try {
         http::ParameterMap p;
         http::Request rq;
 
-        http::RequestPtr response = rq.Get(mDatabase.getUrl() +
+        http::RequestPtr response = rq.get(mDatabase.getUrl() +
                                            "/database/" + mDatabase.getInstanceName() +
                                            "/tag/" + mTagName +
                                            "/head", p);
-        response->AssertNonErrorCode();
+        response->assertNonErrorCode();
 
         MetaDataTable r(new MetaDataTableImp);
-        r->fromJson(*(response->GetJsonPtr()));
+        r->fromJson(*(response->getJsonPtr()));
         return r;
     } catch (const std::exception &err) {
         throw cor::Exception("Tag::GetHead() -- %s", err.what());
@@ -54,18 +54,18 @@ MetaDataTable Tag::getHead() {
 
 
 void Tag::getColumns(ColumnTable &columns) {
-    DEBUG_LOCAL("Tag(client)::getColumns() tag=%s\n", GetLiteral().c_str());
+    DEBUG_LOCAL("Tag(client)::getColumns() tag=%s\n", getLiteral().c_str());
     try {
         http::ParameterMap p;
         http::Request rq;
 
-        http::RequestPtr response = rq.Get(mDatabase.getUrl() +
+        http::RequestPtr response = rq.get(mDatabase.getUrl() +
                                            "/database/" + mDatabase.getInstanceName() +
                                            "/tag/" + mTagName +
                                            "/columns", p);
-        response->AssertNonErrorCode();
+        response->assertNonErrorCode();
 
-        columns.fromJson(*(response->GetJsonPtr()));
+        columns.fromJson(*(response->getJsonPtr()));
     } catch (const std::exception &err) {
         throw cor::Exception("Tag::getColumns() -- %s", err.what());
         throw err;
@@ -74,16 +74,16 @@ void Tag::getColumns(ColumnTable &columns) {
 
 
 void Tag::persist() {
-    DEBUG_LOCAL("Tag(client)::Persist tag=%s\n", GetLiteral().c_str());
+    DEBUG_LOCAL("Tag(client)::Persist tag=%s\n", getLiteral().c_str());
     try {
         http::ParameterMap p;
         http::Request rq;
 
-        http::RequestPtr response = rq.Post(mDatabase.getUrl() +
+        http::RequestPtr response = rq.post(mDatabase.getUrl() +
                                             "/database/" + mDatabase.getInstanceName() +
                                             "/tag/" + mTagName +
                                             "/persist", p);
-        response->AssertNonErrorCode();
+        response->assertNonErrorCode();
     } catch (const std::exception &err) {
         throw cor::Exception("Tag::Persist() -- %s", err.what());
         throw err;

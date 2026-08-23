@@ -38,8 +38,8 @@ public:
 
     uint32_t mRemainder;
 
-    std::string GetLiteral(char delimiter = '_') const;
-    void Parse(const std::string& s, char delimiter = '_');
+    std::string getLiteral(char delimiter = '_') const;
+    void parse(const std::string& s, char delimiter = '_');
 
     TimePath operator+(unsigned int) const;
 

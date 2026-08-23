@@ -77,7 +77,7 @@ void ColumnTable::persist(const std::string &fileGlob) {
 
     Json::SafeJsonFile file(fileGlob);
     for (auto it = begin(); it != end(); ++it) {
-        file.mRoot[it->first.GetLiteral()] = it->second->getId().string();
+        file.mRoot[it->first.getLiteral()] = it->second->getId().string();
     }
     file.save();
 }
@@ -103,7 +103,7 @@ void ColumnTable::toJson(Json::Value &root) const {
 
     Json::Value r;
     for (auto it = begin(); it != end(); ++it) {
-        r[it->first.GetLiteral()] = it->second->getId().string();
+        r[it->first.getLiteral()] = it->second->getId().string();
     }
     root = r;
 }
@@ -112,7 +112,7 @@ void ColumnTable::toJson(Json::Value &root) const {
 std::string ColumnTable::print() const {
     std::string r;
     for (auto it = begin(); it != end(); ++it) {
-        r += it->first.GetLiteral() + " " + it->second->getId().string() + "\n";
+        r += it->first.getLiteral() + " " + it->second->getId().string() + "\n";
     }
     return r;
 }

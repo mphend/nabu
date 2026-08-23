@@ -43,13 +43,13 @@ Branch::extents(const MetaKey &column, ExtentsType extentsType) {
             p.SetString("type", "write");
         http::Request rq;
 
-        http::RequestPtr response = rq.Get(mDatabase.getUrl() +
+        http::RequestPtr response = rq.get(mDatabase.getUrl() +
                                            "/database/" + mDatabase.getInstanceName() +
                                            "/branch/" + getLiteral() +
-                                           "/extents/" + column.GetLiteral(':'), p);
-        response->AssertNonErrorCode();
+                                           "/extents/" + column.getLiteral(':'), p);
+        response->assertNonErrorCode();
 
-        return Json::timeRangeFromJson(response->GetJson());
+        return Json::timeRangeFromJson(response->getJson());
     } catch (const std::exception &err) {
         throw cor::Exception("Branch::Extents() -- %s", err.what());
     }
@@ -58,7 +58,7 @@ Branch::extents(const MetaKey &column, ExtentsType extentsType) {
 
 size_t
 Branch::append(const MetaKey &column, const RecordVector &data) {
-    DEBUG_LOCAL("Branch(client)::Append %s\n", column.GetLiteral().c_str());
+    DEBUG_LOCAL("Branch(client)::Append %s\n", column.getLiteral().c_str());
     try {
         http::Request rq;
 
@@ -67,13 +67,13 @@ Branch::append(const MetaKey &column, const RecordVector &data) {
         // 4 bytes for size
         // 20 bytes for record header, per record
         // data itself
-        body->resize(4 + (20 * data.size()) + data.TotalSize());
+        body->resize(4 + (20 * data.size()) + data.totalSize());
         unsigned char *d = body->data();
 
         cor::pack32(&d, data.size());
         for (size_t i = 0; i < data.size(); i++) {
-            cor::pack64(&d, data[i].GetTime().secondPortion());
-            cor::pack64(&d, data[i].GetTime().attoSecondPortion());
+            cor::pack64(&d, data[i].getTime().secondPortion());
+            cor::pack64(&d, data[i].getTime().attoSecondPortion());
             cor::pack32(&d, data[i].mData->size());
             std::vector<unsigned char> &v = *(data[i].mData);
             for (size_t j = 0; j < v.size(); j++, d++)
@@ -81,14 +81,14 @@ Branch::append(const MetaKey &column, const RecordVector &data) {
         }
 
         http::ParameterMap p;
-        rq.SetBinary(body);
-        http::RequestPtr response = rq.Post(mDatabase.getUrl() +
+        rq.setBinary(body);
+        http::RequestPtr response = rq.post(mDatabase.getUrl() +
                                             "/database/" + mDatabase.getInstanceName() +
                                             "/branch/" + getLiteral() +
-                                            "/append/" + column.GetLiteral(':'), p);
-        response->AssertNonErrorCode();
+                                            "/append/" + column.getLiteral(':'), p);
+        response->assertNonErrorCode();
 
-        return response->GetJson().asUInt();
+        return response->getJson().asUInt();
     } catch (const std::exception &err) {
         throw cor::Exception("Branch::Append() -- %s", err.what());
     }
@@ -101,13 +101,13 @@ Branch::moveHead(const Version &newHeadVersion) {
     try {
         http::ParameterMap p;
         http::Request rq;
-        p.SetString("version", newHeadVersion.GetLiteral());
+        p.SetString("version", newHeadVersion.getLiteral());
 
-        http::RequestPtr response = rq.Post(mDatabase.getUrl() +
+        http::RequestPtr response = rq.post(mDatabase.getUrl() +
                                             "/database/" + mDatabase.getInstanceName() +
                                             "/branch/" + getLiteral() +
                                             "/move_head", p);
-        response->AssertNonErrorCode();
+        response->assertNonErrorCode();
     } catch (const std::exception &err) {
         throw cor::Exception("Branch::MoveHead() -- %s", err.what());
     }
@@ -122,13 +122,13 @@ void Branch::setColumns(const ColumnTable &columns) {
 
         Json::Value columnTableV;
         columns.toJson(columnTableV);
-        rq.SetJson(columnTableV);
+        rq.setJson(columnTableV);
 
-        http::RequestPtr response = rq.Post(mDatabase.getUrl() +
+        http::RequestPtr response = rq.post(mDatabase.getUrl() +
                                             "/database/" + mDatabase.getInstanceName() +
                                             "/branch/" + getLiteral() +
                                             "/columns", p);
-        response->AssertNonErrorCode();
+        response->assertNonErrorCode();
     } catch (const std::exception &err) {
         throw cor::Exception("Branch::MoveHead() -- %s", err.what());
     }
@@ -142,11 +142,11 @@ Branch::persist() {
         http::ParameterMap p;
         http::Request rq;
 
-        http::RequestPtr response = rq.Post(mDatabase.getUrl() +
+        http::RequestPtr response = rq.post(mDatabase.getUrl() +
                                             "/database/" + mDatabase.getInstanceName() +
                                             "/branch/" + getLiteral() +
                                             "/persist", p);
-        response->AssertNonErrorCode();
+        response->assertNonErrorCode();
     } catch (const std::exception &err) {
         throw cor::Exception("Branch::Persist() -- %s", err.what());
     }
@@ -159,14 +159,14 @@ void Branch::getColumns(std::set<MetaKey> &columns) const {
         http::Request rq;
 
         http::ParameterMap p;
-        http::RequestPtr response = rq.Get(mDatabase.getUrl() +
+        http::RequestPtr response = rq.get(mDatabase.getUrl() +
                                            "/database/" + mDatabase.getInstanceName() +
                                            "/branch/" + getLiteral() +
                                            "/columns", p);
-        response->AssertNonErrorCode();
+        response->assertNonErrorCode();
 
         columns.clear();
-        http::JsonPtr columnSetV = response->GetJsonPtr();
+        http::JsonPtr columnSetV = response->getJsonPtr();
         for (auto it = columnSetV->begin(); it != columnSetV->end(); it++) {
             columns.insert(it.key().asString());
         }
@@ -178,7 +178,7 @@ void Branch::getColumns(std::set<MetaKey> &columns) const {
 
 void
 Branch::deleteColumn(const MetaKey &column) {
-    DEBUG_LOCAL("Branch(client)::DeleteColumn %s\n", column.GetLiteral().c_str());
+    DEBUG_LOCAL("Branch(client)::DeleteColumn %s\n", column.getLiteral().c_str());
     try {
         http::Request rq;
 
@@ -186,8 +186,8 @@ Branch::deleteColumn(const MetaKey &column) {
         http::RequestPtr response = rq.Delete(mDatabase.getUrl() +
                                               "/database/" + mDatabase.getInstanceName() +
                                               "/branch/" + getLiteral() +
-                                              "/column/" + column.GetLiteral(':'), p);
-        response->AssertNonErrorCode();
+                                              "/column/" + column.getLiteral(':'), p);
+        response->assertNonErrorCode();
     } catch (const std::exception &err) {
         throw cor::Exception("Branch::DeleteColumn() -- %s", err.what());
     }
@@ -201,13 +201,13 @@ Branch::totalSize() {
         http::Request rq;
 
         http::ParameterMap p;
-        http::RequestPtr response = rq.Get(mDatabase.getUrl() +
+        http::RequestPtr response = rq.get(mDatabase.getUrl() +
                                            "/database/" + mDatabase.getInstanceName() +
                                            "/branch/" + getLiteral() +
                                            "/size", p);
-        response->AssertNonErrorCode();
+        response->assertNonErrorCode();
 
-        return response->GetJson().asUInt();
+        return response->getJson().asUInt();
     } catch (const std::exception &err) {
         throw cor::Exception("Branch::TotalSize() -- %s", err.what());
     }

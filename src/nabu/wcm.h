@@ -55,7 +55,7 @@ public:
     cor::TimeRange Extents() const;
 
     // return the keys of the map
-    void GetKeys(std::vector<nabu::MetaKey>&) const;
+    void getKeys(std::vector<nabu::MetaKey>&) const;
 
     // construct from JSON
     void fromJson(const Json::Value& v);

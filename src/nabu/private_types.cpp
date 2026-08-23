@@ -5,7 +5,6 @@
 // https://www.opensource.org/licenses/MIT
 //
 
-
 #include <mcor/mexception.h>
 #include <mcor/strutil.h>
 
@@ -15,13 +14,10 @@
 #define DEBUG_LOCAL(fmt, ...) \
             do { if (DEBUG) fprintf(stderr, fmt, __VA_ARGS__); } while (0)
 
-namespace nabu
-{
+namespace nabu {
 
 
-std::string
-FileTypeToString(nabu::FileType type)
-{
+std::string fileTypeToString(nabu::FileType type) {
     if (type == eGarbage)
         return "garbage";
     else if (type == eData)
@@ -33,12 +29,11 @@ FileTypeToString(nabu::FileType type)
     else if (type == eRoot)
         return "root";
 
-    throw cor::Exception("FileTypeToString -- type %d unknown", (int)type);
+    throw cor::Exception("FileTypeToString -- type %d unknown", (int) type);
 }
 
-FileType
-StringToFileType(const std::string& s)
-{
+
+FileType stringToFileType(const std::string &s) {
     std::string sc = cor::toLower(s);
     if (sc == "garbage")
         return eGarbage;
@@ -53,6 +48,4 @@ StringToFileType(const std::string& s)
 
     throw cor::Exception("StringToFileType -- string '%s' unknown", s.c_str());
 }
-
-
 } //  end namespace

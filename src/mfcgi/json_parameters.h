@@ -31,29 +31,29 @@ public:
     virtual ~JsonParameterMap();
 
     // return bool; if missing, throw 400
-    bool GetBool(const std::string& key) const;
+    bool getBool(const std::string& key) const;
     // return bool; if missing, use default
-    bool GetBool(const std::string& key, bool def) const;
+    bool getBool(const std::string& key, bool def) const;
 
     // return integer; if missing, throw 400
-    int GetInteger(const std::string& key) const;
+    int getInteger(const std::string& key) const;
     // return bool; if missing, use default
-    int GetInteger(const std::string& key, int def) const;
+    int getInteger(const std::string& key, int def) const;
 
     // return string; if missing, throw 400
-    std::string GetString(const std::string& key) const;
+    std::string getString(const std::string& key) const;
     // return string; if missing, use default
-    std::string GetString(const std::string& key, const std::string& def) const;
+    std::string getString(const std::string& key, const std::string& def) const;
 
     // return time; if missing, throw 400
-    cor::Time GetTime(const std::string& key) const;
+    cor::Time getTime(const std::string& key) const;
     // return time; if missing, use default
-    cor::Time GetTime(const std::string& key, const cor::Time& def) const;
+    cor::Time getTime(const std::string& key, const cor::Time& def) const;
 
     // return timerange; if missing, throw 400
-    cor::TimeRange GetTimeRange(const std::string& key) const;
+    cor::TimeRange getTimeRange(const std::string& key) const;
     // return time; if missing, use default
-    cor::TimeRange GetTimeRange(const std::string& key, const cor::TimeRange& def) const;
+    cor::TimeRange getTimeRange(const std::string& key, const cor::TimeRange& def) const;
 
 protected:
     cor::JsonConfig mConfig;

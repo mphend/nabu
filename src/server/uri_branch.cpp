@@ -38,7 +38,7 @@ BranchExtents::Process(fcgi::Request& request,
         throw fcgi::Exception(400, "missing column name");
     }
 
-    std::string type = parameters.GetString("type", "read");
+    std::string type = parameters.getString("type", "read");
     bool write;
     if (cor::iEquals(type, "read"))
         write = false;
@@ -48,14 +48,14 @@ BranchExtents::Process(fcgi::Request& request,
         throw fcgi::Exception(400, "invalid value for parameter 'type', '%s'", type.c_str());
 
     MetaKey column(columnString, ':');
-    auto [isNew, branch] = GetDatabase(keyedFields)->getBranch(branchName);
+    auto [isNew, branch] = getDatabase(keyedFields)->getBranch(branchName);
     cor::TimeRange tr = branch->extents(column, write ? Branch::eWriteable : Branch::eReadable);
 
     Json::Value v;
     Json::timeRangeToJson(tr, v);
 
     fcgi::Header responseHeader;
-    request.Reply(200, responseHeader, v);
+    request.reply(200, responseHeader, v);
 }
 
 void
@@ -79,28 +79,28 @@ BranchAppend::Process(fcgi::Request& request,
         throw fcgi::Exception(400, "missing column name");
     }
 
-    auto [isNew, branch] = GetDatabase(keyedFields)->getBranch(branchName);
+    auto [isNew, branch] = getDatabase(keyedFields)->getBranch(branchName);
     if (!branch)
         throw fcgi::Exception(404, "no such branch '%s'", branchName.c_str());
 
     // read number of records sent
     uint32_t size;
-    size = request.GetReader().Read32();
+    size = request.getReader().read32();
     RecordVector records;
     records.resize(size);
 
     for (size_t i = 0; i < size; i++)
     {
-        int64_t sec = request.GetReader().Read64();
-        int64_t asec = request.GetReader().Read64();
-        uint32_t length = request.GetReader().Read32();
+        int64_t sec = request.getReader().read64();
+        int64_t asec = request.getReader().read64();
+        uint32_t length = request.getReader().read32();
 
         Record r;
-        r.SetTime(cor::Time(sec, asec));
+        r.setTime(cor::Time(sec, asec));
         r.mData.reset(new std::vector<unsigned char>);
         r.mData->resize(length);
 
-        size_t n = request.GetReader().read((char*)r.mData->data(), length);
+        size_t n = request.getReader().read((char*)r.mData->data(), length);
         if (n != length)
             throw fcgi::Exception(400, "Unexpected EOF");
         records[i] = r;
@@ -114,7 +114,7 @@ BranchAppend::Process(fcgi::Request& request,
     v = (int)r;
     fcgi::Header responseHeader;
 
-    request.Reply(200, responseHeader, v);
+    request.reply(200, responseHeader, v);
 }
 
 void
@@ -131,15 +131,15 @@ BranchMoveHead::Process(fcgi::Request& request,
     }
 
     nabu::Version version;
-    version.Parse(parameters.GetString("version"));
+    version.parse(parameters.getString("version"));
 
-    auto [isNew, branch] = GetDatabase(keyedFields)->getBranch(branchName);
+    auto [isNew, branch] = getDatabase(keyedFields)->getBranch(branchName);
     if (!branch)
         throw fcgi::Exception(404, "no such branch '%s'", branchName.c_str());
     branch->moveHead(version);
 
     fcgi::Header responseHeader;
-    request.Reply(200, responseHeader);
+    request.reply(200, responseHeader);
 }
 
 void
@@ -155,16 +155,16 @@ BranchPersist::Process(fcgi::Request& request,
         throw fcgi::Exception(400, "missing branch name in URL");
     }
 
-    auto [isNew, branch] = GetDatabase(keyedFields)->getBranch(branchName);
+    auto [isNew, branch] = getDatabase(keyedFields)->getBranch(branchName);
     if (!branch)
         throw fcgi::Exception(404, "no such branch '%s'", branchName.c_str());
     branch->persist();
 
     fcgi::Header responseHeader;
-    request.Reply(200, responseHeader);
+    request.reply(200, responseHeader);
 }
 
-void BranchGetColumns::Process(fcgi::Request &request,
+void BranchgetColumns::Process(fcgi::Request &request,
     const fcgi::KeyedFieldMap &keyedFields,
     const fcgi::ParameterMap &parameters) {
 
@@ -176,7 +176,7 @@ void BranchGetColumns::Process(fcgi::Request &request,
         throw fcgi::Exception(400, "missing branch path");
     }
 
-    auto [isNew, branch] = GetDatabase(keyedFields)->getBranch(branchName);
+    auto [isNew, branch] = getDatabase(keyedFields)->getBranch(branchName);
     if (!branch)
         throw fcgi::Exception(404, "no such branch '%s'", branchName.c_str());
 
@@ -185,11 +185,11 @@ void BranchGetColumns::Process(fcgi::Request &request,
 
     Json::Value v;
     for (auto ii = columns.begin(); ii != columns.end(); ii++) {
-        v[ii->GetLiteral()];
+        v[ii->getLiteral()];
     }
 
     fcgi::Header responseHeader;
-    request.Reply(200, responseHeader, v);
+    request.reply(200, responseHeader, v);
 }
 
 void
@@ -213,7 +213,7 @@ BranchDeleteColumn::Process(fcgi::Request& request,
         throw fcgi::Exception(400, "missing branch path");
     }
 
-    auto [isNew, branch] = GetDatabase(keyedFields)->getBranch(branchName);
+    auto [isNew, branch] = getDatabase(keyedFields)->getBranch(branchName);
     if (!branch)
         throw fcgi::Exception(404, "no such branch '%s'", branchName.c_str());
     
@@ -221,7 +221,7 @@ BranchDeleteColumn::Process(fcgi::Request& request,
     branch->deleteColumn(column);
 
     fcgi::Header responseHeader;
-    request.Reply(200, responseHeader);
+    request.reply(200, responseHeader);
 }
 
 void
@@ -239,14 +239,14 @@ BranchTotalSize::Process(fcgi::Request& request,
 
     size_t r = 0;
     {
-        auto [isNew, branch] = GetDatabase(keyedFields)->getBranch(branchName);
+        auto [isNew, branch] = getDatabase(keyedFields)->getBranch(branchName);
         if (!branch)
             throw fcgi::Exception(404, "no such branch '%s'", branchName.c_str());
         r = branch->totalSize();
     }
 
     fcgi::Header responseHeader;
-    request.Reply(200, responseHeader, (int)r);
+    request.reply(200, responseHeader, (int)r);
 }
 
 } // end namespace

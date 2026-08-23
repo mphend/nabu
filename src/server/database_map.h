@@ -32,13 +32,13 @@ public:
 
     // return the database at the given name, and its state; throws
     // an exception if not found
-    DatabaseState Get(const std::string& name, DatabaseImpPtr& database);
+    DatabaseState get(const std::string& name, DatabaseImpPtr& database);
 
     // returns true if database of the given name exists
     bool Has(const std::string& name) const;
 
     // return the names and states of the databases
-    void GetDatabases(std::map<std::string, DatabaseState>& databases);
+    void getDatabases(std::map<std::string, DatabaseState>& databases);
 
     // reverse lookup; sets key to first entry value of 'url'; returns
     // if any key exists

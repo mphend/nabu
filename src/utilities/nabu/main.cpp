@@ -46,7 +46,7 @@ bool useRemote = false;
 std::string remoteUrl;
 void useRemoteCB() { useRemote = true; }
 // branch for operation
-std::string branchName = MetaKey::MainBranch();
+std::string branchName = MetaKey::mainBranch();
 // column matching glob
 std::string columnGlob;
 // all
@@ -507,9 +507,9 @@ void dataExtents() {
 	}
 	branch->getColumns(allColumns);
 	for (auto ii = allColumns.begin(); ii != allColumns.end(); ++ii) {
-		if (columnGlob.empty() || cor::globMatch(ii->GetLiteral(), columnGlob)) {
+		if (columnGlob.empty() || cor::globMatch(ii->getLiteral(), columnGlob)) {
 			cor::TimeRange tr = branch->extents(*ii, nabu::Branch::eReadable);
-			printf("%-60s %s\n", ii->GetLiteral().c_str(), tr.print().c_str());
+			printf("%-60s %s\n", ii->getLiteral().c_str(), tr.print().c_str());
 		}
 	}
 }
@@ -525,19 +525,19 @@ void deleteColumns() {
     }
     branch->getColumns(allColumns);
     for (auto ii = allColumns.begin(); ii != allColumns.end(); ++ii) {
-        if (cor::globMatch(ii->GetLiteral(), columnGlob)) {
+        if (cor::globMatch(ii->getLiteral(), columnGlob)) {
             cor::TimeRange tr = branch->extents(*ii, nabu::Branch::eReadable);
 
 
             char yesno = 'X';
             if (!force) {
-                printf("delete column %s? (%s)\n", ii->GetLiteral().c_str(), tr.print().c_str());
+                printf("delete column %s? (%s)\n", ii->getLiteral().c_str(), tr.print().c_str());
                 std::cin >> yesno;
                 if (std::cin.fail())
                     throw cor::Exception("Bad input");
             }
             else {
-                printf("deleting %s (%s)\n", ii->GetLiteral().c_str(), tr.print().c_str());
+                printf("deleting %s (%s)\n", ii->getLiteral().c_str(), tr.print().c_str());
             }
             if (force || (yesno == 'y' || yesno == 'Y')) {
                 branch->deleteColumn(*ii);

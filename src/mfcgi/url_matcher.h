@@ -59,13 +59,13 @@ public:
     bool operator<(const UrlMatcher& other) const;
     bool operator==(const UrlMatcher& other) const;
 
-    std::string GetLiteral() const;
+    std::string getLiteral() const;
 
 protected:
     const std::string mUrl;
     const std::string mMethodsLiteral;
 
-    void Parse(const std::string& url, const std::string& methods);
+    void parse(const std::string& url, const std::string& methods);
     cor::FieldMatcher mFieldMatcher;
 
     std::set<std::string> mMethods;

@@ -47,14 +47,14 @@ size_t Cache::getLimit() const {
 
 void Cache::lock(const TableAddress &TableAddress) {
     cor::ObjectLocker ol(mMutex, "Cache::Lock");
-    //printf("Locking %s\n", TableAddress.GetLiteral().c_str());
+    //printf("Locking %s\n", TableAddress.getLiteral().c_str());
     mLocked.insert(TableAddress);
 }
 
 
 void Cache::unlock(const TableAddress &TableAddress) {
     cor::ObjectLocker ol(mMutex, "Cache::Unlock");
-    //printf("Unlocking %s\n", TableAddress.GetLiteral().c_str());
+    //printf("Unlocking %s\n", TableAddress.getLiteral().c_str());
     mLocked.erase(TableAddress);
 }
 
@@ -99,14 +99,14 @@ void Cache::print() const {
     printf("Table (size %ld):\n", mMap.size());
     Map::const_iterator i = mMap.begin();
     for (; i != mMap.end(); i++) {
-        printf("%s\n", i->first.GetLiteral().c_str());
+        printf("%s\n", i->first.getLiteral().c_str());
         List::iterator li = i->second;
-        printf("   %s\n", (*li)->GetLiteral().c_str());
+        printf("   %s\n", (*li)->getLiteral().c_str());
     }
     printf("List (size %ld):\n", mList.size());
     List::const_iterator li = mList.begin();
     for (; li != mList.end(); li++) {
-        printf("%s\n", (*li)->GetLiteral().c_str());
+        printf("%s\n", (*li)->getLiteral().c_str());
     }
 }
 
@@ -129,40 +129,40 @@ void Cache::printLock() const {
     std::cout << "Locked tables:" << std::endl;
     std::set<TableAddress>::const_iterator i = mLocked.begin();
     for (; i != mLocked.end(); i++) {
-        std::cout << i->GetLiteral() << std::endl;
+        std::cout << i->getLiteral() << std::endl;
     }
 }
 
 
 void Cache::put(MetaDataTable table) {
-    DEBUG_LOCAL("Cache::Put (%s)\n", table->GetTableAddress().GetLiteral().c_str());
+    DEBUG_LOCAL("Cache::Put (%s)\n", table->getTableAddress().getLiteral().c_str());
     cor::ObjectLocker ol(mMutex, "Cache::Put");
 
-    Map::iterator mi = mMap.find(table->GetTableAddress());
+    Map::iterator mi = mMap.find(table->getTableAddress());
     if (mi == mMap.end()) {
         cullOldest();
     } else {
         // already in table; reorder to most recent
-        List::iterator li = mMap[table->GetTableAddress()];
+        List::iterator li = mMap[table->getTableAddress()];
         mList.erase(li);
     }
 
     mList.push_back(table);
     List::iterator i = mList.end();
-    mMap[table->GetTableAddress()] = --i;
+    mMap[table->getTableAddress()] = --i;
 
     // SANITY
-    if ((*mMap[table->GetTableAddress()])->GetTableAddress() != table->GetTableAddress())
+    if ((*mMap[table->getTableAddress()])->getTableAddress() != table->getTableAddress())
         throw FatalException(cor::Url(), // no specific database
                              "Sanity failure in cache Put()");
 }
 
 
 void Cache::remove(std::shared_ptr<MetaDataTableImp> table) {
-    DEBUG_LOCAL("Cache::Remove (%s)\n", table->GetTableAddress().GetLiteral().c_str());
+    DEBUG_LOCAL("Cache::Remove (%s)\n", table->getTableAddress().getLiteral().c_str());
     cor::ObjectLocker ol(mMutex, "Cache::Remove");
 
-    Map::iterator mi = mMap.find(table->GetTableAddress());
+    Map::iterator mi = mMap.find(table->getTableAddress());
     if (mi == mMap.end()) {
         // miss
         return;
@@ -178,7 +178,7 @@ void Cache::cullOldest() {
     while (enabled() && mMap.size() >= mLimit) {
         // find oldest from List
         List::iterator oI = mList.begin();
-        TableAddress ta = (*oI)->GetTableAddress();
+        TableAddress ta = (*oI)->getTableAddress();
         while (mLocked.find(ta) != mLocked.end()) {
             oI++; // item is locked, skip it
 
@@ -187,12 +187,12 @@ void Cache::cullOldest() {
                 throw FatalException(cor::Url(), // no specific database
                                      "All items locked in cache but limit is exceeded (need a bigger cache)");
 
-            ta = (*oI)->GetTableAddress();
+            ta = (*oI)->getTableAddress();
         }
 
         MetaDataTable oldest = *oI;
         // SANITY -- exception will be thrown below, but print() would fault, so do it here
-        if (mMap.find(oldest->GetTableAddress()) == mMap.end()) {
+        if (mMap.find(oldest->getTableAddress()) == mMap.end()) {
             printf("\n##### Cache error ####\n\n");
             printf("oldest in list not found in map\n");
             printf("Cache dump:\n");
@@ -200,23 +200,23 @@ void Cache::cullOldest() {
         }
         mList.erase(oI);
 
-        GetProfiler().count("Unload Table");
-        DEBUG_LOCAL("Unloaded %s\n", oldest->GetTableAddress().GetLiteral().c_str());
+        getProfiler().count("Unload Table");
+        DEBUG_LOCAL("Unloaded %s\n", oldest->getTableAddress().getLiteral().c_str());
 
         // DEFENSIVE
-        if (mMap.erase(oldest->GetTableAddress()) != 1) {
+        if (mMap.erase(oldest->getTableAddress()) != 1) {
             printf("\n##### Cache error ####\n\n");
             printf("erase failed\n");
             throw FatalException(cor::Url(), // no specific database
                                  "Cache::Put() -- erase of oldest element '%s' from List not found in Map",
-                                 oldest->GetTableAddress().GetLiteral().c_str());
+                                 oldest->getTableAddress().getLiteral().c_str());
         }
     }
 }
 
 
 MetaDataTable Cache::FindImp(const Database &database, const TableAddress &ta, bool enableCreate) {
-    DEBUG_LOCAL("Cache::Find (%s)\n", ta.GetLiteral().c_str());
+    DEBUG_LOCAL("Cache::Find (%s)\n", ta.getLiteral().c_str());
     cor::ObjectLocker ol(mMutex, "Cache::FindImp");
 
     Map::iterator oi = mMap.find(ta);
@@ -228,18 +228,18 @@ MetaDataTable Cache::FindImp(const Database &database, const TableAddress &ta, b
         size_t layer = ts.LayerOf(ta);
         MetaDataTable table =
                 MetaDataTable(new MetaDataTableImp(ts, ta, layer));
-        //printf("Cache miss for %s\n", ta.GetLiteral().c_str());
-        if (!table->Load(database) && !enableCreate) {
+        //printf("Cache miss for %s\n", ta.getLiteral().c_str());
+        if (!table->load(database) && !enableCreate) {
             return MetaDataTable();
         }
-        //printf("Loaded %s\n", sub->GetLiteral().c_str());
+        //printf("Loaded %s\n", sub->getLiteral().c_str());
         //sub->PrintAll(std::cout);
         put(table);
         return table;
     } else {
         DEBUG_LOCAL("Cache hit for %s: %s\n",
-                    ta.GetLiteral().c_str(),
-                    oi->first.GetLiteral().c_str());
+                    ta.getLiteral().c_str(),
+                    oi->first.getLiteral().c_str());
     }
 
     return *(oi->second);

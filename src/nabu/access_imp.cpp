@@ -59,7 +59,7 @@ AccessImp::AccessImp(TagImpPtr tagImp,
                                                         mTagImp(tagImp),
                                                         mIsInternal(false),
                                                         mColumnTable(NULL) {
-    DEBUG_LOCAL("AccessImp::AccessImp() %s on tag %s\n", mHandle.string().c_str(), mTagImp->GetLiteral().c_str());
+    DEBUG_LOCAL("AccessImp::AccessImp() %s on tag %s\n", mHandle.string().c_str(), mTagImp->getLiteral().c_str());
     // DEFENSIVE!
     if (!mTagImp)
         throw cor::Exception("AccessImp::AccessImp() -- TagImp is null");
@@ -71,7 +71,7 @@ AccessImp::AccessImp(TagImpPtr tagImp,
 AccessImp::~AccessImp() {
     DEBUG_LOCAL("~AccessImp() %s (%s)\n", mHandle.string().c_str(),
                 mBranchImp ? ("Branch " + mBranchImp->getLiteral()).c_str() :
-                ("Tag " + mTagImp->GetLiteral()).c_str());
+                ("Tag " + mTagImp->getLiteral()).c_str());
 
     close();
 
@@ -128,7 +128,7 @@ void AccessImp::removeOperation(IOOperationImp *iop) {
     }
     /*printf("RemoveOperation() -- %s Access %s has %ld written columns\n",
            mType == eWrite ? "Write" : "Read",
-           GetHandle().string().c_str(),
+           getHandle().string().c_str(),
            mWrittenColumnsMap.size());*/
 
     mIOOperations.erase(i);
@@ -239,17 +239,17 @@ bool AccessImp::abortSelect() {
 
 void AccessImp::getColumns(const MetaKey &column, std::vector<MetaKey> &columns) {
     try {
-        DEBUG_LOCAL("AccessImp::GetColumns %s\n", column.GetLiteral().c_str());
+        DEBUG_LOCAL("AccessImp::getColumns %s\n", column.getLiteral().c_str());
 
         columns.clear();
-        cor::ObjectLocker ol(mMutex, "GetColumns");
+        cor::ObjectLocker ol(mMutex, "getColumns");
         columns.resize(mColumnTable.size());
         size_t ii = 0;
         for (auto i = mColumnTable.begin(); i != mColumnTable.end(); ++i, ii++) {
             columns[ii] = i->first;
         }
     } catch (cor::Exception &err) {
-        err.setWhat("AccessImp::GetColumns() -- %s", err.what());
+        err.setWhat("AccessImp::getColumns() -- %s", err.what());
         throw err;
     }
 }
@@ -257,7 +257,7 @@ void AccessImp::getColumns(const MetaKey &column, std::vector<MetaKey> &columns)
 
 bool AccessImp::hasColumn(const nabu::MetaKey &column) {
     try {
-        DEBUG_LOCAL("AccessImp::HasColumn %s\n", column.GetLiteral().c_str());
+        DEBUG_LOCAL("AccessImp::HasColumn %s\n", column.getLiteral().c_str());
 
         cor::ObjectLocker ol(mMutex, "HasColumn");
         return mColumnTable.find(column) != mColumnTable.end();
@@ -290,8 +290,8 @@ void AccessImp::extents(const std::set<MetaKey> &selectColumns, WrittenColumnsMa
             if (mBranchImp)
                 tr = mBranchImp->extents(allColumns[i], nabu::Branch::eReadable);
             else
-                tr = mTagImp->getHead()->RootWriteExtents(mDatabase.getImp(), allColumns[i]);
-            wcm[allColumns[i].GetLiteral()].insert(tr);
+                tr = mTagImp->getHead()->rootWriteExtents(mDatabase.getImp(), allColumns[i]);
+            wcm[allColumns[i].getLiteral()].insert(tr);
         }
 
         return;
@@ -302,7 +302,7 @@ void AccessImp::extents(const std::set<MetaKey> &selectColumns, WrittenColumnsMa
         if (mBranchImp)
             wcm[*i].insert(mBranchImp->extents(*i, Branch::eReadable).intersection(mTimeRange));
         else
-            wcm[*i].insert(mTagImp->getHead()->RootWriteExtents(mDatabase.getImp(), *i).intersection(mTimeRange));
+            wcm[*i].insert(mTagImp->getHead()->rootWriteExtents(mDatabase.getImp(), *i).intersection(mTimeRange));
     }
 }
 
@@ -344,7 +344,7 @@ ColumnPtr AccessImp::getColumn(const MetaKey &columnName) {
 
 
 ColumnPtr AccessImp::openColumn(const MetaKey &columnName) {
-    DEBUG_LOCAL("AccessImp::openColumn %s\n", columnName.GetLiteral().c_str());
+    DEBUG_LOCAL("AccessImp::openColumn %s\n", columnName.getLiteral().c_str());
     cor::ObjectLocker ol(mMutex, "openColumn");
     // if columnName does not exist here, it is new; add it to branch
     if (mColumnTable.find(columnName) == mColumnTable.end()) {
@@ -361,7 +361,7 @@ DatabaseImp &
 AccessImp::getDatabase() const {
     if (mBranchImp)
         return mBranchImp->getDatabaseImp();
-    return *mTagImp->GetDatabaseImp();
+    return *mTagImp->getDatabaseImp();
 }
 
 

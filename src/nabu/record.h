@@ -47,24 +47,24 @@ struct Record
     Json::Value mDataObject;   // null object for non-searchable records
     std::shared_ptr<std::vector<unsigned char>> mData;
 
-    void SetTime(const cor::Time& t);
-    void SetTimeRange(const cor::TimeRange& timeRange);
+    void setTime(const cor::Time& t);
+    void setTimeRange(const cor::TimeRange& timeRange);
 
-    const cor::Time& GetTime() const { return mTimeRange.first(); }
+    const cor::Time& getTime() const { return mTimeRange.first(); }
 
-    std::string PrintTime(bool decimal = false) const;
+    std::string printTime(bool decimal = false) const;
 
     // returns true if everything except time is identical, false otherwise
-    bool HasIdenticalPayload(const Record& other) const;
+    bool hasIdenticalPayload(const Record& other) const;
 
-    bool Valid() const { return mTimeRange.valid(); }
+    bool valid() const { return mTimeRange.valid(); }
 
     // ==== convenience methods for common, generic payload types
 
     // convert payload to string
-    std::string ToString() const;
+    std::string toString() const;
     // create payload from string
-    void FromString(const std::string& s);
+    void fromString(const std::string& s);
 
     // convert payload to JSON
     void toJson(Json::Value& v) const;
@@ -72,9 +72,9 @@ struct Record
     void fromJson(const Json::Value& v);
 
     // convert payload to double
-    double ToDouble() const;
+    double toDouble() const;
     // create payload from double
-    void FromDouble(const double& d);
+    void fromDouble(const double& d);
 };
 
 bool operator==(const Record& r1, const Record& r2);
@@ -92,25 +92,25 @@ public:
     RecordVector(size_t size);
     virtual ~RecordVector();
 
-    void Append(const RecordVector& other);
+    void append(const RecordVector& other);
 
     // print the vector, optionally including the (assumed) string-type payload
     std::string print(bool asStringPayload = false) const;
 
     // the total size, in bytes, of the data of all records
-    size_t TotalSize() const;
+    size_t totalSize() const;
 
     // tests for overlap of records, throws if found
-    void TestNonOverlap() const;
+    void testNonOverlap() const;
 
     // tests for out-of-order records, throws if found
-    void TestOutOfOrder(const std::string& where) const;
+    void testOutOfOrder(const std::string& where) const;
 
     // extract just the time ranges for the records
-    void GetTimeRanges(cor::TimeRangeSet& timeRangeSet) const;
+    void getTimeRanges(cor::TimeRangeSet& timeRangeSet) const;
 
     // create dataless entries from time ranges
-    void FromTimeRanges(const cor::TimeRangeSet& timeRangeSet);
+    void fromTimeRanges(const cor::TimeRangeSet& timeRangeSet);
 };
 
 
@@ -125,16 +125,16 @@ public:
     virtual ~RecordMap();
 
     // compute the total time range extents of all data in the map
-    cor::TimeRange Extents() const;
+    cor::TimeRange extents() const;
 
     // print the entire contents
     std::string print() const;
     // print the size and time range of each entry
-    std::string PrintSummary() const;
+    std::string printSummary() const;
 
     // returns true if this contains any records (that at least one
     // key exists that holds a non-empty RecordVector)
-    bool ContentsEmpty() const;
+    bool contentsEmpty() const;
 
 };
 

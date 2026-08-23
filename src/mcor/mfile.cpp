@@ -21,11 +21,11 @@
 namespace cor {
 namespace filesystem {
 std::string getHomeDirectory() {
-    uid_t uid = getuid(); // Get the current user's real UID
+    uid_t uid = getuid(); // get the current user's real UID
     struct passwd *pwd = getpwuid(uid);
 
     if (pwd == NULL)
-        throw cor::ErrException("Error in GetHomeDirectory()");
+        throw cor::ErrException("Error in getHomeDirectory()");
 
     // SANITY
     if (pwd->pw_dir == NULL)

@@ -32,7 +32,7 @@ UrlMatcher::UrlMatcher(const std::string& url, const std::string& methods) :
     mUrl(url),
     mMethodsLiteral(methods)
 {
-    Parse(mUrl, mMethodsLiteral);
+    parse(mUrl, mMethodsLiteral);
 }
 
 UrlMatcher::~UrlMatcher()
@@ -40,7 +40,7 @@ UrlMatcher::~UrlMatcher()
 }
 
 void
-UrlMatcher::Parse(const std::string& url, const std::string& methods)
+UrlMatcher::parse(const std::string& url, const std::string& methods)
 {
     cor::ComponentMap keyed;
     cor::ComponentMap staticComponents;
@@ -112,7 +112,7 @@ UrlMatcher::operator==(const UrlMatcher& other) const
 
 
 std::string
-UrlMatcher::GetLiteral() const
+UrlMatcher::getLiteral() const
 {
     return mMethodsLiteral + " " + mUrl;
 }

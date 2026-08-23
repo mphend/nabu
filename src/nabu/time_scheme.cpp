@@ -77,7 +77,7 @@ UtcTimeScheme::Termination() const
 }
 
 nabu::TimePath
-UtcTimeScheme::GetPath(const cor::Time& t) const
+UtcTimeScheme::getPath(const cor::Time& t) const
 {
     if (t.isNegativeInfinite())
     {
@@ -90,7 +90,7 @@ UtcTimeScheme::GetPath(const cor::Time& t) const
 
     // DEFENSIVE
     if (t.isInfinite())
-        throw cor::Exception("UtcTimeScheme::GetPath() -- arg is infinite");
+        throw cor::Exception("UtcTimeScheme::getPath() -- arg is infinite");
 
     nabu::TimePath p(mPeriods.size());
 
@@ -113,10 +113,10 @@ UtcTimeScheme::GetPath(const cor::Time& t) const
 }
 
 cor::TimeRange
-UtcTimeScheme::GetTime(const nabu::TimePath& timePath) const
+UtcTimeScheme::getTime(const nabu::TimePath& timePath) const
 {
     if (!timePath.Valid())
-        throw cor::Exception("UtcTimeScheme::GetTime() -- invalid timePath");
+        throw cor::Exception("UtcTimeScheme::getTime() -- invalid timePath");
 
     int period = 1;
     for (size_t i = 0; i < timePath.size(); i++)
@@ -136,13 +136,13 @@ UtcTimeScheme::GetTime(const nabu::TimePath& timePath) const
 }
 
 void
-UtcTimeScheme::GetPaths(std::vector<TimePath>& paths, const cor::TimeRange& timeRange) const
+UtcTimeScheme::getPaths(std::vector<TimePath>& paths, const cor::TimeRange& timeRange) const
 {
     if (!timeRange.valid() || timeRange.isInfinite() || timeRange.length() == cor::Time(0))
         return;
 
-    TimePath i = GetPath(timeRange.first());
-    TimePath end = GetPath(timeRange.final());
+    TimePath i = getPath(timeRange.first());
+    TimePath end = getPath(timeRange.final());
 
     paths.push_back(i);
 
@@ -167,7 +167,7 @@ UtcTimeScheme::GetPaths(std::vector<TimePath>& paths, const cor::TimeRange& time
                 break;
         }
 
-        //printf("%s\n", i.GetLiteral().c_str());
+        //printf("%s\n", i.getLiteral().c_str());
         paths.push_back(i);
     }
 
@@ -185,7 +185,7 @@ UtcTimeScheme::SnapFirst(const cor::Time& in) const
     if (in.isInfinite())
         return in;
 
-    nabu::TimePath p1 = GetPath(in);
+    nabu::TimePath p1 = getPath(in);
     return in.seconds() - cor::Time(p1.mRemainder);
 }
 
@@ -195,7 +195,7 @@ UtcTimeScheme::SnapFinal(const cor::Time& in) const
     if (in.isInfinite())
         return in;
 
-    nabu::TimePath p2 = GetPath(in);
+    nabu::TimePath p2 = getPath(in);
     // XXX exclusive
     return in.seconds() + cor::Time(mPeriods[0] - p2.mRemainder - 1, MAX_ATTOSECONDS_PER_SECOND);
 }
@@ -207,7 +207,7 @@ UtcTimeScheme::SnapDown(const cor::TimeRange& in) const
         return in;
 
     cor::Time t1 = SnapFirst(in.first());
-    cor::Time t2 = GetTime(GetPath(in.final())).first();
+    cor::Time t2 = getTime(getPath(in.final())).first();
     // because t1 is inclusive and t2 is exclusive, they can't be the
     // same moment
     if (t1 == t2)
@@ -224,9 +224,9 @@ UtcTimeScheme::RootLayer() const
 size_t
 UtcTimeScheme::LayerOf(const TableAddress& tableAddress) const
 {
-    size_t r = mPeriods.size() - tableAddress.GetTimePath().size();
+    size_t r = mPeriods.size() - tableAddress.getTimePath().size();
     // add one for root layer (above columns)
-    if (tableAddress.GetColumn().IsUnknown())
+    if (tableAddress.getColumn().isUnknown())
     {
         r += 1;
     }
@@ -234,11 +234,11 @@ UtcTimeScheme::LayerOf(const TableAddress& tableAddress) const
 }
 
 std::vector<cor::TimeRange>
-UtcTimeScheme::GetTimeRange(const cor::Time& t) const
+UtcTimeScheme::getTimeRange(const cor::Time& t) const
 {
     // DEFENSIVE
     if (t.isInfinite())
-        throw cor::Exception("UtcTimeScheme::GetTimeRange() -- arg is infinite");
+        throw cor::Exception("UtcTimeScheme::getTimeRange() -- arg is infinite");
 
     time_t seconds = t.secondPortion();
 
@@ -270,20 +270,20 @@ UtcTimeScheme::SetToLast(TimePath& tp, size_t layer) const
     if (layer == mPeriods.size())
         return; // do nothing
 
-    //printf("SetToLast: tp = %s, layer = %ld\n", tp.GetLiteral().c_str(), layer);
+    //printf("SetToLast: tp = %s, layer = %ld\n", tp.getLiteral().c_str(), layer);
     if (layer >= mPeriods.size())
         throw cor::Exception("UtcTimeScheme::SetToLast() -- layer %ld >= size %ld\n", layer, mPeriods.size());
 
     // XXX exclusive
     for (size_t i = 0; i <= layer; i++)
         tp[i] = mPeriods[i] - 1;
-    //printf("SetToLast -- tp = %s\n", tp.GetLiteral().c_str());
+    //printf("SetToLast -- tp = %s\n", tp.getLiteral().c_str());
 }
 
 bool
 UtcTimeScheme::InSameLeaf(const cor::Time& t1, const cor::Time& t2) const
 {
-    return GetPath(t1) == GetPath(t2);
+    return getPath(t1) == getPath(t2);
 }
 
 void

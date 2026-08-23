@@ -105,12 +105,12 @@ ReadIOPThread::threadFunction() {
                 mReadIOP->readSeek(mColumn, i->first());
                 RecordVector rv;
                 mReadIOP->read(mColumn, rv, 0, i->final());
-                mRecordVector.Append(rv);
+                mRecordVector.append(rv);
             }
         }
     } catch (const cor::Exception &err) {
         printf("Error reading column '%s': %s\n",
-               mColumn.GetLiteral().c_str(), err.what());
+               mColumn.getLiteral().c_str(), err.what());
         mException = err;
     }
 }
@@ -289,7 +289,7 @@ void WriteIOPThread::threadFunction() {
         mWriteIOP.commit();
     } catch (const cor::Exception &err) {
         printf("Error writing to column '%s': %s\n",
-               mColumn.GetLiteral().c_str(), err.what());
+               mColumn.getLiteral().c_str(), err.what());
         mException = err;
     }
 }
@@ -360,11 +360,11 @@ void IOOperation::write(nabu::AccessPtr access,
     try {
         for (size_t i = 0; i < columns.size(); i++) {
             if (records[i].empty()) {
-                //printf("Skipping empty column %s\n", columns[i].GetLiteral().c_str());
+                //printf("Skipping empty column %s\n", columns[i].getLiteral().c_str());
                 continue;
             }
-            cor::TimeRange tr(records[i].front().GetTime(), records[i].back().GetTime());
-            //printf("%s %ld records\n", columns[i].GetLiteral().c_str(), tr.IntegerSecondCount());
+            cor::TimeRange tr(records[i].front().getTime(), records[i].back().getTime());
+            //printf("%s %ld records\n", columns[i].getLiteral().c_str(), tr.IntegerSecondCount());
             iops[i] = access.createIOOperation(tr, direction);
 
             threads[i].reset(new WriteIOPThread(*(iops[i].get()), columns[i], records[i]));

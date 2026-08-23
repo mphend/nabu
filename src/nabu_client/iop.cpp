@@ -56,7 +56,7 @@ void IOOperation::read(const MetaKey &column,
                   RecordVector &records,
                   size_t count,
                   cor::Time until) {
-    DEBUG_LOCAL("IOOperation(client)::Read %s\n", column.GetLiteral().c_str());
+    DEBUG_LOCAL("IOOperation(client)::Read %s\n", column.getLiteral().c_str());
     try {
         http::ParameterMap p;
         p.SetInteger("count", count);
@@ -68,13 +68,13 @@ void IOOperation::read(const MetaKey &column,
 
         const size_t timeoutSeconds = 60;
         http::Request rq;
-        http::RequestPtr response = rq.Post(mUrl +
+        http::RequestPtr response = rq.post(mUrl +
                                             "/iop/" + mHandle.string() +
-                                            "/read/" + column.GetLiteral(':'), p, timeoutSeconds);
-        response->AssertNonErrorCode();
+                                            "/read/" + column.getLiteral(':'), p, timeoutSeconds);
+        response->assertNonErrorCode();
 
-        const unsigned char *d = (unsigned char *) response->GetBinaryPtr()->data();
-        size_t dSize = response->GetBinaryPtr()->size();
+        const unsigned char *d = (unsigned char *) response->getBinaryPtr()->data();
+        size_t dSize = response->getBinaryPtr()->size();
         if (dSize < 4)
             throw cor::Exception("Bad response: size of payload is too small (%ld)", dSize);
         size_t n = cor::unpack32(&d);
@@ -156,7 +156,7 @@ void IOOperation::close() {
 
         http::RequestPtr response = rq.Delete(mUrl +
                                               "/iop/" + mHandle.string(), p);
-        response->AssertNonErrorCode();
+        response->assertNonErrorCode();
 
         mHandle.string() = "";
     } catch (const std::exception &err) {
@@ -166,7 +166,7 @@ void IOOperation::close() {
 
 
 bool IOOperation::readSeek(const MetaKey &column, const cor::Time &whence) {
-    DEBUG_LOCAL("IOOperation(client)::ReadSeek %s\n", column.GetLiteral().c_str());
+    DEBUG_LOCAL("IOOperation(client)::ReadSeek %s\n", column.getLiteral().c_str());
     if (mHandle.is_nil())
         throw cor::Exception("IOOperationPtr has not been opened");
 
@@ -175,12 +175,12 @@ bool IOOperation::readSeek(const MetaKey &column, const cor::Time &whence) {
         p.SetTime("whence", whence);
         http::Request rq;
 
-        http::RequestPtr response = rq.Post(mUrl +
+        http::RequestPtr response = rq.post(mUrl +
                                             "/iop/" + mHandle.string() +
-                                            "/read_seek/" + column.GetLiteral(':'), p);
-        response->AssertNonErrorCode();
+                                            "/read_seek/" + column.getLiteral(':'), p);
+        response->assertNonErrorCode();
 
-        return response->GetJson().asBool();
+        return response->getJson().asBool();
     } catch (const std::exception &err) {
         throw cor::Exception("IOOperation::ReadSeek() -- %s", err.what());
     }
@@ -200,7 +200,7 @@ void IOOperation::abort() {
 
 
 void IOOperation::write(const MetaKey &column, const RecordVector &records) {
-    DEBUG_LOCAL("IOOperation(client)::Write %s\n", column.GetLiteral().c_str());
+    DEBUG_LOCAL("IOOperation(client)::Write %s\n", column.getLiteral().c_str());
     try {
         http::Request rq;
         http::BinaryPtr s(new http::Binary);
@@ -248,11 +248,11 @@ void IOOperation::write(const MetaKey &column, const RecordVector &records) {
         }
 
         http::ParameterMap p;
-        rq.SetBinary(s);
-        http::RequestPtr response = rq.Post(mUrl +
+        rq.setBinary(s);
+        http::RequestPtr response = rq.post(mUrl +
                                             "/iop/" + mHandle.string() +
-                                            "/write/" + column.GetLiteral(':'), p);
-        response->AssertNonErrorCode();
+                                            "/write/" + column.getLiteral(':'), p);
+        response->assertNonErrorCode();
     } catch (cor::Exception &err) {
         throw cor::Exception("IOOperation::Write() -- %s", err.what());
     }
@@ -265,10 +265,10 @@ void IOOperation::commitImp(bool abort) {
         p.SetString("action", abort ? "abort" : "commit");
         http::Request rq;
 
-        http::RequestPtr response = rq.Post(mUrl +
+        http::RequestPtr response = rq.post(mUrl +
                                             "/iop/" + mHandle.string() +
                                             "/commit", p);
-        response->AssertNonErrorCode();
+        response->assertNonErrorCode();
     } catch (const std::exception &err) {
         throw cor::Exception("IOOperation::Commit() -- %s", err.what());
     }

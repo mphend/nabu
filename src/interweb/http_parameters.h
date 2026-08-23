@@ -27,12 +27,12 @@ public:
     void SetBool(const std::string& key, bool b);
     void SetInteger(const std::string& key, int i);
     void SetString(const std::string& key, const std::string& value);
-    // encodes using SetJson
+    // encodes using setJson
     void SetTime(const std::string& key, const cor::Time& t);
-    // encodes using SetJson
+    // encodes using setJson
     void SetTimeRange(const std::string& key, const cor::TimeRange& tr);
     // this base64 encodes the JSON into a string
-    void SetJson(const std::string& key, const Json::Value& v);
+    void setJson(const std::string& key, const Json::Value& v);
 
     std::string print() const;
 

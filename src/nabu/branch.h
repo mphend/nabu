@@ -67,13 +67,13 @@ public:
     // this should only be invoked on BranchImp objects, which override this
     virtual DatabaseImp& getDatabaseImp()
     {
-        throw nabu::FatalException(mDatabase.getLiteral(), "GetDatabaseImp() called on a non-concrete Branch instance");
+        throw nabu::FatalException(mDatabase.getLiteral(), "getDatabaseImp() called on a non-concrete Branch instance");
     }
     // Returns the database implementation
     // this should only be invoked on BranchImp objects, which override this
     virtual const DatabaseImp& getDatabaseImp() const
     {
-        throw nabu::FatalException(mDatabase.getLiteral(), "GetDatabaseImp() called on a non-concrete Branch instance");
+        throw nabu::FatalException(mDatabase.getLiteral(), "getDatabaseImp() called on a non-concrete Branch instance");
     }
 
     virtual BranchImp& getImp()

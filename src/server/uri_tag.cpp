@@ -27,7 +27,7 @@ TagGetHead::Process(fcgi::Request& request,
         throw fcgi::Exception(400, "missing tag name");
     }
 
-    nabu::TagPtr tag = GetDatabase(keyedFields)->getTag(tagName);
+    nabu::TagPtr tag = getDatabase(keyedFields)->getTag(tagName);
     if (!tag)
         throw fcgi::Exception(404, "no such tag '%s'", tagName.c_str());
 
@@ -37,7 +37,7 @@ TagGetHead::Process(fcgi::Request& request,
     head->toJson(v);
 
     fcgi::Header responseHeader;
-    request.Reply(200, responseHeader, v);
+    request.reply(200, responseHeader, v);
 }
 
 
@@ -54,13 +54,13 @@ TagPersist::Process(fcgi::Request& request,
         throw fcgi::Exception(400, "missing tag name");
     }
 
-    nabu::TagPtr tag = GetDatabase(keyedFields)->getTag(tagName);
+    nabu::TagPtr tag = getDatabase(keyedFields)->getTag(tagName);
     if (!tag)
         throw fcgi::Exception(404, "no such tag '%s'", tagName.c_str());
     tag->persist();
 
     fcgi::Header responseHeader;
-    request.Reply(200, responseHeader);
+    request.reply(200, responseHeader);
 }
 
 } // end namespace

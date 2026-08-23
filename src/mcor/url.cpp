@@ -122,7 +122,7 @@ class ProtocolMap : public std::map<std::string, cor::Url::Protocol> {
 public:
     ProtocolMap();
 
-    cor::Url::Protocol Get(const std::string &key);
+    cor::Url::Protocol get(const std::string &key);
 } protocolMap;
 
 
@@ -136,7 +136,7 @@ ProtocolMap::ProtocolMap() {
 
 
 Url::Protocol
-ProtocolMap::Get(const std::string &key) {
+ProtocolMap::get(const std::string &key) {
     // there are not a fixed sets of schemes, so anything might be
     // valid; if not one of the keys of the map, just return "unknown"
     // rather than throwing an exception
@@ -207,7 +207,7 @@ Url::set(const std::string &sIn) {
     // the protocol is case-insensitive; make it lower case for correct
     // comparisons, etc.
     r.mProtocolLiteral = cor::toLower(r.mProtocolLiteral);
-    r.mProtocol = protocolMap.Get(r.mProtocolLiteral);
+    r.mProtocol = protocolMap.get(r.mProtocolLiteral);
 
     // if protocol is file, then there is no host field
     if (r.mProtocol != eFile) {

@@ -51,7 +51,7 @@ TimePath::fromJson(const Json::Value& v)
 }
 
 std::string
-TimePath::GetLiteral(char delimiter) const
+TimePath::getLiteral(char delimiter) const
 {
     if (empty())
         return "root";
@@ -73,7 +73,7 @@ TimePath::GetLiteral(char delimiter) const
 }
 
 void
-TimePath::Parse(const std::string& s, char delimiter)
+TimePath::parse(const std::string& s, char delimiter)
 {
     clear();
     if (s.empty())
@@ -94,7 +94,7 @@ TimePath::Parse(const std::string& s, char delimiter)
         Chunk n;
         iss >> n;
         if (iss.fail())
-            throw cor::Exception("TimePath::Parse() -- '%s' not parsable into integers", s.c_str());
+            throw cor::Exception("TimePath::parse() -- '%s' not parsable into integers", s.c_str());
         (*this)[i] = n;
     }
     Reverse();
@@ -242,11 +242,11 @@ operator !=(const TimePath& t1, const TimePath& t2)
 TimePath operator+(const MetaKey& key, const TimePath& path)
 {
     // prepend chunks, ignore addresses
-    if (!key.IsChunk())
+    if (!key.isChunk())
         return path;
 
     TimePath r(path.size() + 1);
-    r[0] = key.GetChunk();
+    r[0] = key.getChunk();
     for (size_t i = 0; i < path.size(); i++)
         r[i+1] = path[i];
     return r;
@@ -255,7 +255,7 @@ TimePath operator+(const MetaKey& key, const TimePath& path)
 
 std::ostream& operator <<(std::ostream& os, const TimePath& p)
 {
-    os << p.GetLiteral();
+    os << p.getLiteral();
     return os;
 }
 

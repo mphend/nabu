@@ -46,7 +46,7 @@ public:
 
     MetaDataTable getHead();
 
-    AccessTable& GetAccessTable() { return mAccessTable; }
+    AccessTable& getAccessTable() { return mAccessTable; }
 
     bool IsTemporary() const { return mType == eTemporary; }
     bool IsDeleted() const;
@@ -66,8 +66,8 @@ public:
         return *this;
     }
 
-    DatabaseImp* GetDatabaseImp() { return mDatabaseImp; }
-    const DatabaseImp* GetDatabaseImp() const { return mDatabaseImp; }
+    DatabaseImp* getDatabaseImp() { return mDatabaseImp; }
+    const DatabaseImp* getDatabaseImp() const { return mDatabaseImp; }
 
 private:
     DatabaseImp* mDatabaseImp;

@@ -40,7 +40,7 @@ WrittenColumnsMap::print() const
     for (; i != end(); i++)
     {
         cor::TimeRangeSet::const_iterator j = i->second.begin();
-        ss << i->first.GetLiteral() << " :" << std::endl;
+        ss << i->first.getLiteral() << " :" << std::endl;
         for (; j != i->second.end(); j++)
         {
             ss << "    " << j->print() << std::endl;
@@ -146,8 +146,7 @@ WrittenColumnsMap::Extents() const
     return t;
 }
 
-void
-WrittenColumnsMap::GetKeys(std::vector<nabu::MetaKey>& v) const
+void WrittenColumnsMap::getKeys(std::vector<nabu::MetaKey>& v) const
 {
     v.clear();
     v.resize(size());
@@ -156,12 +155,11 @@ WrittenColumnsMap::GetKeys(std::vector<nabu::MetaKey>& v) const
         v[j] = i->first;
 }
 
-void
-WrittenColumnsMap::fromJson(const Json::Value& v)
+void WrittenColumnsMap::fromJson(const Json::Value& v)
 {
     // DEFENSIVE; check type
     if (!v.isObject())
-        throw cor::Exception("WrittenColumnsMap::Parse() -- JSON is not an Object");
+        throw cor::Exception("WrittenColumnsMap::parse() -- JSON is not an Object");
 
     clear();
     Json::ValueConstIterator i = v.begin();
@@ -169,10 +167,10 @@ WrittenColumnsMap::fromJson(const Json::Value& v)
     {
         // DEFENSIVE; check types
         if (!i.key().isString())
-            throw cor::Exception("WrittenColumnsMap::Parse() -- key '%s' in JSON is not a string",
+            throw cor::Exception("WrittenColumnsMap::parse() -- key '%s' in JSON is not a string",
                                  i.key().asString().c_str());
         if (!(*i).isArray())
-            throw cor::Exception("WrittenColumnsMap::Parse() -- value for '%s' in JSON is not an array",
+            throw cor::Exception("WrittenColumnsMap::parse() -- value for '%s' in JSON is not an array",
                                  i.key().asString().c_str());
 
         MetaKey key = i.key().asString();
@@ -185,8 +183,7 @@ WrittenColumnsMap::fromJson(const Json::Value& v)
     }
 }
 
-void
-WrittenColumnsMap::toJson(Json::Value& v) const
+void WrittenColumnsMap::toJson(Json::Value& v) const
 {
     // iterate all columns and insert into JSON object
     const_iterator i = begin();
@@ -197,7 +194,7 @@ WrittenColumnsMap::toJson(Json::Value& v) const
         int n = 0;
         for (; j != i->second.end(); j++, n++)
         {
-            Json::timeRangeToJson(*j, v[i->first.GetLiteral()][n]);
+            Json::timeRangeToJson(*j, v[i->first.getLiteral()][n]);
         }
     }
 }

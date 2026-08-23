@@ -42,7 +42,7 @@ ExtentsHandler::Process(fcgi::Request& request,
         throw fcgi::Exception(400, "missing column name");
     }
 
-    std::string type = parameters.GetString("type", "read");
+    std::string type = parameters.getString("type", "read");
     bool write;
     if (cor::iEquals(type, "read"))
         write = false;
@@ -54,7 +54,7 @@ ExtentsHandler::Process(fcgi::Request& request,
     MetaKey column(columnString, ':');
     cor::TimeRange tr;
     {
-        tr = GetDatabase(keyedFields)->GetBranch(branchPath)->Extents(
+        tr = getDatabase(keyedFields)->GetBranch(branchPath)->Extents(
                 column, write ? Branch::eWriteable : Branch::eReadable);
     }
 
@@ -65,7 +65,7 @@ ExtentsHandler::Process(fcgi::Request& request,
     Json::timeRangeToJson(tr, v);
 
     fcgi::Header responseHeader;
-    request.Reply(200, responseHeader, v);
+    request.reply(200, responseHeader, v);
 }
 
 

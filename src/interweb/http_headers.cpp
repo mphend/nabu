@@ -32,7 +32,7 @@ HeaderMap::~HeaderMap()
 }
 
 void
-HeaderMap::Parse(const std::string& headers)
+HeaderMap::parse(const std::string& headers)
 {
     clear();
 
@@ -101,8 +101,7 @@ HeaderMap::Parse(const std::string& headers)
 }
 
 
-const struct curl_slist*
-HeaderMap::GetCurlHeaders()
+const struct curl_slist* HeaderMap::getCurlHeaders()
 {
     // free any existing one
     if (mHeadersCurl != NULL)

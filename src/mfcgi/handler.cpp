@@ -20,18 +20,18 @@ namespace fcgi {
 
 
 bool
-ParameterMap::GetBool(const std::string& key) const
+ParameterMap::getBool(const std::string& key) const
 {
     const_iterator i = find(key);
     if (i == end())
         throw Exception(400, "missing required parameter '%s'", key.c_str());
 
-    return GetBool(key, false); // second arg will be unused
+    return getBool(key, false); // second arg will be unused
 }
 
 
 bool
-ParameterMap::GetBool(const std::string& key, bool def) const
+ParameterMap::getBool(const std::string& key, bool def) const
 {
     const_iterator i = find(key);
     if (i == end())
@@ -54,18 +54,18 @@ ParameterMap::GetBool(const std::string& key, bool def) const
 
 
 int
-ParameterMap::GetInteger(const std::string& key) const
+ParameterMap::getInteger(const std::string& key) const
 {
     const_iterator i = find(key);
     if (i == end())
         throw Exception(400, "missing required parameter '%s'", key.c_str());
 
-    return GetInteger(key, 0); // second arg will be unused
+    return getInteger(key, 0); // second arg will be unused
 }
 
 
 int
-ParameterMap::GetInteger(const std::string& key, int def) const
+ParameterMap::getInteger(const std::string& key, int def) const
 {
     const_iterator i = find(key);
     if (i == end())
@@ -83,18 +83,18 @@ ParameterMap::GetInteger(const std::string& key, int def) const
 
 
 std::string
-ParameterMap::GetString(const std::string& key) const
+ParameterMap::getString(const std::string& key) const
 {
     const_iterator i = find(key);
     if (i == end())
         throw Exception(400, "missing required parameter '%s'", key.c_str());
 
-    return GetString(key, ""); // second arg will be unused
+    return getString(key, ""); // second arg will be unused
 }
 
 
 std::string
-ParameterMap::GetString(const std::string& key, const std::string& def) const
+ParameterMap::getString(const std::string& key, const std::string& def) const
 {
     const_iterator i = find(key);
     if (i == end())
@@ -104,50 +104,50 @@ ParameterMap::GetString(const std::string& key, const std::string& def) const
 }
 
 cor::Time
-ParameterMap::GetTime(const std::string &key) const
+ParameterMap::getTime(const std::string &key) const
 {
-    Json::Value v = GetJson(key);
+    Json::Value v = getJson(key);
 
     return Json::timeFromJson(v);
 }
 
 cor::Time
-ParameterMap::GetTime(const std::string &key, const cor::Time& def) const
+ParameterMap::getTime(const std::string &key, const cor::Time& def) const
 {
-    Json::Value v = GetJson(key, Json::timeToJson(def));
+    Json::Value v = getJson(key, Json::timeToJson(def));
 
     return Json::timeFromJson(v);
 }
 
 cor::TimeRange
-ParameterMap::GetTimeRange(const std::string &key) const
+ParameterMap::getTimeRange(const std::string &key) const
 {
-    Json::Value v = GetJson(key);
+    Json::Value v = getJson(key);
 
     return Json::timeRangeFromJson(v);
 }
 
 cor::TimeRange
-ParameterMap::GetTimeRange(const std::string &key, const cor::TimeRange& def) const
+ParameterMap::getTimeRange(const std::string &key, const cor::TimeRange& def) const
 {
-    Json::Value v = GetJson(key, Json::timeRangeToJson(def));
+    Json::Value v = getJson(key, Json::timeRangeToJson(def));
 
     return Json::timeRangeFromJson(v);
 }
 
 Json::Value
-ParameterMap::GetJson(const std::string& key) const
+ParameterMap::getJson(const std::string& key) const
 {
     const_iterator i = find(key);
     if (i == end())
         throw Exception(400, "missing required parameter '%s'", key.c_str());
 
-    return GetJson(key, Json::Value()); // second arg will be unused
+    return getJson(key, Json::Value()); // second arg will be unused
 }
 
 
 Json::Value
-ParameterMap::GetJson(const std::string& key, const Json::Value& def) const
+ParameterMap::getJson(const std::string& key, const Json::Value& def) const
 {
     const_iterator i = find(key);
     if (i == end())

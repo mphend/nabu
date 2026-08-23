@@ -43,10 +43,10 @@ public:
     //    path[2] = "raw";
     MetaKey(const std::vector<std::string>& path);
 
-    static std::string MainBranch();
+    static std::string mainBranch();
     // an empty, but address-typed value used for comparison with other
     // addresses
-    static MetaKey EmptyAddress();
+    static MetaKey emptyAddress();
 
     MetaKey(const MetaKey& other);
     void operator=(const MetaKey& other);
@@ -54,46 +54,46 @@ public:
     virtual ~MetaKey();
 
     enum Type { eNone, eAddress, eChunk};
-    std::string TypeName() const;
-    Type FromName(const std::string& name) const;
+    std::string typeName() const;
+    Type fromName(const std::string& name) const;
 
-    bool IsAddress() const { return mType == eAddress; }
-    bool IsChunk() const { return mType == eChunk; }
-    bool IsUnknown() const { return mType == eNone; }
+    bool isAddress() const { return mType == eAddress; }
+    bool isChunk() const { return mType == eChunk; }
+    bool isUnknown() const { return mType == eNone; }
 
-    size_t Size() const;
-    bool Empty() const;
-    const std::string& Front() const;
-    const std::string& Back() const;
-    void PopFront();
-    void PopBack();
+    size_t size() const;
+    bool empty() const;
+    const std::string& front() const;
+    const std::string& back() const;
+    void popFront();
+    void popBack();
 
     // Set "wildcard" property used for less_than comparisons of Address
     // type objects, and nothing else.
     // See implementation for details; this is used to get ranges of
     // addresses from a map with MetaKey as its key value
-    void SetWildcard(bool b);
-    bool GetWildcard() const { return mWildcard; }
+    void setWildcard(bool b);
+    bool getWildcard() const { return mWildcard; }
 
     // returns if the given component is found in an Address metakey
-    bool Find(const std::string& component) const;
+    bool find(const std::string& component) const;
 
-    bool SameType(const MetaKey& other) const;
+    bool sameType(const MetaKey& other) const;
 
-    Chunk GetChunk() const;
+    Chunk getChunk() const;
 
     void MD5Update(struct MD5state_st& ctx) const;
 
-    std::string& At(size_t index);
-    std::string At(size_t index) const;
-    std::string operator[](size_t i) const { return At(i); }
-    std::string& operator[](size_t i) { return At(i); }
-    void Replace(size_t at, const MetaKey& other);
-    std::string GetLiteral(const char delimeter = '/') const;
+    std::string& at(size_t index);
+    std::string at(size_t index) const;
+    std::string operator[](size_t i) const { return at(i); }
+    std::string& operator[](size_t i) { return at(i); }
+    void replace(size_t at, const MetaKey& other);
+    std::string getLiteral(const char delimeter = '/') const;
 
-    void Parse(std::istream& is, Type expected);
-    void Parse(const std::string& s, char delimiter);
-    void Parse(const std::vector<std::string>& path);
+    void parse(std::istream& is, Type expected);
+    void parse(const std::string& s, char delimiter);
+    void parse(const std::vector<std::string>& path);
 
     void toJson(Json::Value& json) const;
     void fromJson(const Json::Value& json);
@@ -106,12 +106,12 @@ public:
     bool eq(const MetaKey& other) const;
     bool ne(const MetaKey& other) const;
 
-    void Append(const MetaKey& other);
-    void operator+=(const MetaKey& mk) { Append(mk); }
+    void append(const MetaKey& other);
+    void operator+=(const MetaKey& mk) { append(mk); }
 
     // returns portion of path down to given layer, which must be less
     // than Size(); an exception is thrown if this is not an Address
-    MetaKey PathDownTo(size_t layer) const;
+    MetaKey pathDownTo(size_t layer) const;
 
 private:
     Type mType;

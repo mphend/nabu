@@ -34,7 +34,7 @@ public:
     void Set(const std::string& key, const std::string& value);
     void SetInt(const std::string& key, int value);
     // returns "" if key is missing
-    std::string Get(const std::string& key);
+    std::string get(const std::string& key);
 
     // throws if key is missing
     std::string ReadString(const std::string& key) const;

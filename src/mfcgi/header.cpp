@@ -114,7 +114,7 @@ Header::SetInt(const std::string& key, int value)
 }
 
 std::string
-Header::Get(const std::string& key)
+Header::get(const std::string& key)
 {
     Imp::const_iterator i = mImp.find(cor::toLower(key));
     if (i == mImp.end())

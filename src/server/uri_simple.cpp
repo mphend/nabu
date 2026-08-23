@@ -36,7 +36,7 @@ SimpleAPIExtents::Process(Request& request,
         throw Exception(400, "missing branch name");
     }
 
-    auto [isNew, branch] = GetDatabase(keyedFields)->getBranch(branchName);
+    auto [isNew, branch] = getDatabase(keyedFields)->getBranch(branchName);
     std::set<MetaKey> columns;
     branch->getColumns(columns);
     Json::Value reply;
@@ -45,11 +45,11 @@ SimpleAPIExtents::Process(Request& request,
 
         Json::Value v;
         Json::timeRangeToJson(tr, v);
-        reply[ii->GetLiteral()] = v;
+        reply[ii->getLiteral()] = v;
     }
 
     Header responseHeader;
-    request.Reply(200, responseHeader, reply);
+    request.reply(200, responseHeader, reply);
 }
 
 
@@ -69,9 +69,9 @@ SimpleAPIRead::Process(Request& request,
     }
     MetaKey column(columnString, ':');
 
-    cor::TimeRange whence = parameters.GetTimeRange("whence");
+    cor::TimeRange whence = parameters.getTimeRange("whence");
 
-    AccessPtr access = GetDatabase(keyedFields)->createAccess(branchName, whence, eRead);
+    AccessPtr access = getDatabase(keyedFields)->createAccess(branchName, whence, eRead);
 
     if (!access) {
         throw Exception(404, "no such branch '%s'", branchName.c_str());
@@ -81,7 +81,7 @@ SimpleAPIRead::Process(Request& request,
     if (!access->open(timeoutSeconds)) {
         // access could not open in time; client must try again
         Header responseHeader;
-        request.Reply(202, responseHeader);
+        request.reply(202, responseHeader);
         return;
     }
 
@@ -141,7 +141,7 @@ SimpleAPIRead::Process(Request& request,
     }
 
     Header responseHeader;
-    request.Reply(200, responseHeader, dataReturned);
+    request.reply(200, responseHeader, dataReturned);
 }
 
 void
@@ -153,17 +153,17 @@ SimpleAPIReadLatest::Process(Request& request,
     MetaKey column;
     try {
         branchName = keyedFields.at("branch_name");
-        column.Parse(keyedFields.at("column"), ':');
+        column.parse(keyedFields.at("column"), ':');
     } catch (const cor::Exception&)
     {
         throw Exception(404, "missing parameters");
     }
-    int delaySec = parameters.GetInteger("delay");
+    int delaySec = parameters.getInteger("delay");
     if (delaySec < 0) {
         throw Exception(404, "delay must be greater than zero");
     }
 
-    DatabasePtr database = GetDatabase(keyedFields);
+    DatabasePtr database = getDatabase(keyedFields);
     auto [isNew, branch] = database->getBranch(branchName);
 
     cor::TimeRange tr = branch->extents(column, Branch::eReadable);
@@ -180,7 +180,7 @@ SimpleAPIReadLatest::Process(Request& request,
     if (!access->open(timeoutSeconds)) {
         // access could not open in time; client must try again
         Header responseHeader;
-        request.Reply(202, responseHeader);
+        request.reply(202, responseHeader);
         return;
     }
 
@@ -241,6 +241,6 @@ SimpleAPIReadLatest::Process(Request& request,
 
 
     Header responseHeader;
-    request.Reply(200, responseHeader, dataReturned);
+    request.reply(200, responseHeader, dataReturned);
 }
 

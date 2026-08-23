@@ -43,26 +43,25 @@ public:
                      size_t layer);
     virtual ~MetaDataTableImp();
 
-    bool Valid() const { return (bool)mMetaDataMap; }
+    bool valid() const { return (bool)mMetaDataMap; }
 
     // returns the version for entry at path
     // 'lookupKey' is for this object
     // 'fullPath' is the full time path of the data requested
-    Version LookupVersion(const DatabaseImp& database, const MetaKey& lookupKey, const nabu::TimePath& fullPath);
+    Version lookupVersion(const DatabaseImp& database, const MetaKey& lookupKey, const nabu::TimePath& fullPath);
 
     // return the extents of data for the given version
     enum Side {eEarliest, eLatest, eBoth};
-    cor::TimeRange Extents(const DatabaseImp& database, const Version& version, Side side);
+    cor::TimeRange extents(const DatabaseImp& database, const Version& version, Side side);
 
     // ---- methods for root instances only
 
     // return the extents of writable data for given column. If there
     // is no data, TimeRange will be Invalid
-    cor::TimeRange RootWriteExtents(DatabaseImp& database, const MetaKey& column);
+    cor::TimeRange rootWriteExtents(DatabaseImp& database, const MetaKey& column);
 
     // commit the given changes (from an IOOperation) to metadata and persist
-    // XXX this and Commit might be better placed in WriteOperation
-    void RootCommit(DatabaseImp& database,
+    void rootCommit(DatabaseImp& database,
                     const MetaKey& column,
                     const std::map<TimePath, Garbage::Entry>& writtenLeaves,
                     const cor::TimeRange& extent);
@@ -70,31 +69,31 @@ public:
     // sets timePath to point to first data in column either before
     // (eIterateBackwards) or after (eIterateForwards) the time 'mark'
     // returns true if any data exists, false otherwise
-    bool RootFind(const DatabaseImp& database,
+    bool rootFind(const DatabaseImp& database,
                   TimePath& timePath,
                   const MetaKey& column,
                   IterationDirection direction,
                   const cor::Time& mark) const;
-    bool RootNext(const DatabaseImp& database, TimePath& timePath, const MetaKey& column) const
+    bool rootNext(const DatabaseImp& database, TimePath& timePath, const MetaKey& column) const
     {
-        return RootAdvance(database, timePath, column, eIterateForwards);
+        return rootAdvance(database, timePath, column, eIterateForwards);
     }
-    bool RootPrevious(const DatabaseImp& database, TimePath& timePath, const MetaKey& column) const
+    bool rootPrevious(const DatabaseImp& database, TimePath& timePath, const MetaKey& column) const
     {
-        return RootAdvance(database, timePath, column, eIterateBackwards);
+        return rootAdvance(database, timePath, column, eIterateBackwards);
     }
-    bool RootAdvance(const DatabaseImp& database, TimePath& timePath, const MetaKey& column, IterationDirection direction) const;
+    bool rootAdvance(const DatabaseImp& database, TimePath& timePath, const MetaKey& column, IterationDirection direction) const;
 
     // returns the columns, if any, under column, which must be address-type
     // metakey.
-    void RootGetColumns(const MetaKey& column, std::vector<MetaKey>& columns);
+    void rootgetColumns(const MetaKey& column, std::vector<MetaKey>& columns);
 
     // returns whether the column exists
-    bool HasColumn(const MetaKey& column) const;
+    bool hasColumn(const MetaKey& column) const;
 
     // return the table at the given column and metadata table, loading it from
     // disk if possible. If there is no such table, a new one is returned.
-    std::shared_ptr<MetaDataTableImp> GetTable(const Database& database,
+    std::shared_ptr<MetaDataTableImp> getTable(const Database& database,
                                                const MetaKey& column,
                                                const MetaData& metaData) const;
 
@@ -107,13 +106,13 @@ public:
     // Update metadata for the given written leaf and its version.
     // 'touched' map is keyed by layer number to visit the deepest
     // metadata first for interruption safety
-    void Commit(const DatabaseImp& database,
+    void commit(const DatabaseImp& database,
                 const MetaKey& column,
                 const TimePath& writtenLeaf,
                 const Version& leafVersion,
                 std::map<size_t, TouchedMetaDataMap>& touched);
     // remove metadata for given leafs; returns number of leafs removed
-    size_t Remove(const DatabaseImp& database,
+    size_t remove(const DatabaseImp& database,
                   const MetaKey& column,
                   const TimePath& erasedLeaf,
                   std::map<size_t, TouchedMetaDataMap>& touched,
@@ -121,70 +120,70 @@ public:
 
     // initialize a timePath by finding the given item at start; index into
     // TimePath start is passed in for efficiency (so to not have to manipulate it)
-    bool Find(const DatabaseImp& database,
+    bool find(const DatabaseImp& database,
               TimePath& timePathReversed,
               size_t index,
               IterationDirection direction,
               const TimePath& start) const;
 
     // advance timePath to either the next or previous valid value
-    bool Advance(const DatabaseImp& database, TimePath& timePath, size_t index, IterationDirection direction) const;
+    bool advance(const DatabaseImp& database, TimePath& timePath, size_t index, IterationDirection direction) const;
 
-    void PrintAll(const DatabaseImp& database, std::ostream& os, unsigned indent = 0);
+    void printAll(const DatabaseImp& database, std::ostream& os, unsigned indent = 0);
 
-    size_t Size() const { return mMetaDataMap->size(); }
+    size_t size() const { return mMetaDataMap->size(); }
     // descends tree to compute total size from this node down
-    size_t TotalSize(const DatabaseImp& database);
-    size_t Empty() const { return mMetaDataMap->empty(); }
+    size_t totalSize(const DatabaseImp& database);
+    size_t empty() const { return mMetaDataMap->empty(); }
 
     // save this object to a file
-    void Persist(const Database& database);
+    void persist(const Database& database);
     // loads this object; returns true if successful, false if this metadata does
     // not exist
-    bool Load(const Database& database);
+    bool load(const Database& database);
 
     void fromJson(const Json::Value& root);
     void toJson(Json::Value& root) const;
-    void LoadDocument(const std::string& document);
-    void SaveDocument(std::string& document) const;
+    void loadDocument(const std::string& document);
+    void saveDocument(std::string& document) const;
 
-    std::string GetLiteral() const { return GetTableAddress().GetLiteral(); }
+    std::string getLiteral() const { return getTableAddress().getLiteral(); }
 
-    const TimePath& GetPath() const { return mTableAddress.GetTimePath(); }
-    const MetaKey& GetColumn() const { return mTableAddress.GetColumn(); }
-    const TableAddress& GetTableAddress() const { return mTableAddress; }
+    const TimePath& getPath() const { return mTableAddress.getTimePath(); }
+    const MetaKey& getColumn() const { return mTableAddress.getColumn(); }
+    const TableAddress& getTableAddress() const { return mTableAddress; }
 
-    MetaDataTableImp* Replicate();
+    MetaDataTableImp* replicate();
 
     // return whether this is a root or not
-    virtual bool IsRoot() const { return mIsRoot; }
-    virtual bool IsLeaf() const { return mLayer == 1; }
+    virtual bool isRoot() const { return mIsRoot; }
+    virtual bool isLeaf() const { return mLayer == 1; }
 
     // iterate contents and delete any node not otherwise in use in the database;
     // returns number of nodes removed
-    size_t DeleteUnused(DatabaseImp& database);
+    size_t deleteUnused(DatabaseImp& database);
 
-    CopyStats RootPullUniqueNodes(const Database& source,
+    CopyStats rootPullUniqueNodes(const Database& source,
                                   DatabaseImp& destination);
-    CopyStats PullUniqueNodes(const Database& source,
+    CopyStats pullUniqueNodes(const Database& source,
                               DatabaseImp& destination);
 
-    CopyStats RootPushUniqueNodes(const DatabaseImp& source,
+    CopyStats rootPushUniqueNodes(const DatabaseImp& source,
                               Database& destination);
-    CopyStats PushUniqueNodes(const DatabaseImp& source,
+    CopyStats pushUniqueNodes(const DatabaseImp& source,
                               Database& destination);
 
     // count the number of missing files referenced by this table and its
     // children; the number could be higher, since once metadata is corrupted,
     // all bets are off.
-    void RootcountMissing(const DatabaseImp& database, AsyncStatus& stats);
+    void rootcountMissing(const DatabaseImp& database, AsyncStatus& stats);
     void countMissing(const DatabaseImp& database, AsyncStatus& stats);
 
     // compute the hash of the table
-    void Hash(Version& version) const;
+    void hash(Version& version) const;
 
     // compute the hash of the table and set the version to it
-    void HashVersion();
+    void hashVersion();
 
 protected:
     // There is no mutex or other synchronization for the data of this
@@ -195,11 +194,11 @@ protected:
     // layer of this object itself
     size_t mLayer;
     bool mIsRoot; // is a root
-    size_t GetNumberOfLayers() const;
+    size_t getNumberOfLayers() const;
 
     // some semantics on layers to avoid confusion
-    size_t LayerOfThis() const { return mLayer; }
-    size_t LayerAddressed() const { return mLayer - 1; }
+    size_t layerOfThis() const { return mLayer; }
+    size_t layerAddressed() const { return mLayer - 1; }
 
     // metadata contents
     MetaDataMap mMetaDataMap;

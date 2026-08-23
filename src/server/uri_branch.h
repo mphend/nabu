@@ -62,10 +62,10 @@ public:
 };
 
 
-class BranchGetColumns : public fcgi::DatabaseHandler {
+class BranchgetColumns : public fcgi::DatabaseHandler {
 public:
-    BranchGetColumns(nabu::DatabaseMap& databases) :
-        fcgi::DatabaseHandler(databases, "BranchGetColumns") {}
+    BranchgetColumns(nabu::DatabaseMap& databases) :
+        fcgi::DatabaseHandler(databases, "BranchgetColumns") {}
 
     void Process(fcgi::Request& request,
                  const fcgi::KeyedFieldMap& keyedFields,

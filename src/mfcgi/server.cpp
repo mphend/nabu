@@ -144,7 +144,7 @@ Server::WorkerThread::threadFunction()
             // outer try/catch in invoked.
             try {
 
-                const Environment& e = request.GetEnvironment();
+                const Environment& e = request.getEnvironment();
                 //printf("Environment:\n%s\n", e.print().c_str());
                 std::string match = e.readString("SCRIPT_NAME");
                 // remove leading/trailing slashes and spaces
@@ -175,23 +175,23 @@ Server::WorkerThread::threadFunction()
                     printf("Failed to find handler for %s:%s\n", match.c_str(), method.c_str());
                     throw fcgi::Exception(404, "Resource '%s' not found", match.c_str());
                 }
-                request.AssertWriterStream();
+                request.assertWriterStream();
             } catch (const fcgi::Exception& err)
             {
                 DEBUG_LOCAL("Handling fcgi exception '%s'\n", err.what());
 
                 fcgi::Header responseHeader;
-                request.Reply(err.Code(), responseHeader, (std::string)err.what());
+                request.reply(err.Code(), responseHeader, (std::string)err.what());
             }
             catch (const cor::Exception& err)
             {
                 DEBUG_LOCAL("Handling exception '%s'\n", err.what());
 
                 fcgi::Header responseHeader;
-                request.Reply(500, responseHeader, (std::string)err.what());
+                request.reply(500, responseHeader, (std::string)err.what());
             }
 
-            request.Commit();
+            request.commit();
 
         }
         catch (const cor::Exception& err)
@@ -221,7 +221,7 @@ Server::RegisterHandler(Handler& handler, const std::string& url, std::string me
 
     DEBUG_LOCAL("Attaching %s endpoint at %s\n",
                handler.Description().c_str(),
-               m.GetLiteral().c_str());
+               m.getLiteral().c_str());
 }
 
 std::string
@@ -234,7 +234,7 @@ Server::PrintEndpoints() const
         char buffer[400];
         snprintf(buffer, 400, "%-20s   %s\n",
                i->second->Description().c_str(),
-               i->first.GetLiteral().c_str());
+               i->first.getLiteral().c_str());
         r += buffer;
     }
     return r;

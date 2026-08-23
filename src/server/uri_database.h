@@ -22,7 +22,7 @@ class ListDatabasesHandler : public fcgi::Handler
 {
 public:
     ListDatabasesHandler(nabu::DatabaseMap& databaseMap) :
-            fcgi::Handler("GetDatabases"),
+            fcgi::Handler("getDatabases"),
             mDatabaseMap(databaseMap)
     {}
     virtual ~ListDatabasesHandler() {}
@@ -43,7 +43,7 @@ class TimeoutHandler : public fcgi::Handler
 {
 public:
     TimeoutHandler(int timeoutSeconds) :
-        fcgi::Handler("GetTimeout"), mTimeoutSeconds(timeoutSeconds) {}
+        fcgi::Handler("getTimeout"), mTimeoutSeconds(timeoutSeconds) {}
 
     void Process(fcgi::Request& request,
                  const fcgi::KeyedFieldMap& keyedFields,

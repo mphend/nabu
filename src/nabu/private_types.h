@@ -20,8 +20,8 @@ namespace nabu
 // 'root' is not actually a type of file, but it is a type of garbage
 // entry -- a root metadata node, as for when a tag is deleted
 enum FileType { eGarbage, eData, eMetaData, eJournal, eRoot };
-std::string FileTypeToString(FileType type);
-FileType StringToFileType(const std::string& s);
+std::string fileTypeToString(FileType type);
+FileType stringToFileType(const std::string& s);
 
 
 } // end namespace

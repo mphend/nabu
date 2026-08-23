@@ -106,12 +106,12 @@ class CacheLocker
 public:
     CacheLocker(const MetaDataTableImp* who) : mWho(who)
     {
-        Cache::get().lock(mWho->GetTableAddress());
+        Cache::get().lock(mWho->getTableAddress());
     }
 
     virtual ~CacheLocker()
     {
-        Cache::get().unlock(mWho->GetTableAddress());
+        Cache::get().unlock(mWho->getTableAddress());
     }
 private:
     const MetaDataTableImp* mWho;

@@ -99,7 +99,7 @@ private:
         LockState mState;
         std::string mContext;
 
-        std::string GetLiteral() const;
+        std::string getLiteral() const;
     };
     typedef std::vector<LockInfo> LockInfoVector;
 
@@ -111,7 +111,7 @@ private:
         LockInfoVector mLockInfo;
         ContextVector mContextStack;
 
-        std::string GetLiteral() const;
+        std::string getLiteral() const;
     };
     typedef std::map<pthread_t, ThreadInfo> ThreadMap;
 

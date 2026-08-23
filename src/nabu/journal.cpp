@@ -60,7 +60,7 @@ void JournalImp::read(const cor::TimeRange &timeRange, RecordVector &records, bo
         RecordMap::const_iterator rr = mRecords.cbegin();
         for (; rr != mRecords.cend(); rr++) {
             DEBUG_LOCAL("[JournalImp::read] Record [%s]: [%s]\n", rr->first.print().c_str(),
-                        rr->second.ToString().c_str());
+                        rr->second.toString().c_str());
         }
     }
     DEBUG_LOCAL("[JournalImp::read] Printing all records: Done.%s\n", "");
@@ -99,7 +99,7 @@ bool JournalImp::read(const cor::Time &time, Record &records) {
 
 void JournalImp::append(RecordVector &records) {
     DEBUG_LOCAL("JournalImp::append() -- appending %ld records to %s\n", records.size(),
-                mColumnAddress.GetLiteral().c_str());
+                mColumnAddress.getLiteral().c_str());
     cor::ObjectLocker ol(mMutex);
 
     Version version;
@@ -122,11 +122,11 @@ void JournalImp::append(RecordVector &records) {
         cor::Time last = getLastTime();
         for (size_t i = 0; i < records.size(); i++) {
             // DEFENSIVE -- ignore any records newer than the last one held already
-            if (last.valid() && (records[i].GetTime() <= last)) {
+            if (last.valid() && (records[i].getTime() <= last)) {
                 skipped++;
                 continue;
             }
-            mRecords[records[i].GetTime()] = records[i];
+            mRecords[records[i].getTime()] = records[i];
             writeRecord(file, records[i]);
         }
 
@@ -136,7 +136,7 @@ void JournalImp::append(RecordVector &records) {
 
     if (skipped != 0) {
         printf("JournalImp::append() -- Warning, skipped %ld stale records writing to %s\n",
-               skipped, mColumnAddress.GetLiteral().c_str());
+               skipped, mColumnAddress.getLiteral().c_str());
     }
 }
 
@@ -171,7 +171,7 @@ cor::TimeRange JournalImp::extents() const {
  */
 
 void JournalImp::load() {
-    GetProfiler().count("JournalImp::load");
+    getProfiler().count("JournalImp::load");
 
     std::string glob = mBranch->getDatabaseImp().getFileNamer().journalGlob(mBranch->getLiteral(), mColumnAddress);
 
@@ -179,7 +179,7 @@ void JournalImp::load() {
     cor::filesystem::findFilenames(glob, fileNames);
 
     if (fileNames.empty()) {
-        DEBUG_LOCAL("No files found for journal '%s'", mColumnAddress.GetLiteral().c_str());
+        DEBUG_LOCAL("No files found for journal '%s'", mColumnAddress.getLiteral().c_str());
         return;
     }
 
@@ -188,7 +188,7 @@ void JournalImp::load() {
     }
 
     DEBUG_LOCAL("JournalImp::load() -- read %ld records for %s from %ld files\n",
-                mRecords.size(), mColumnAddress.GetLiteral().c_str(), fileNames.size());
+                mRecords.size(), mColumnAddress.getLiteral().c_str(), fileNames.size());
 }
 
 
@@ -241,7 +241,7 @@ void JournalImp::parseFile(const std::string &filename) {
 
             Record record;
             // XXX need to support TRR type as well here
-            record.SetTime(cor::Time(sec, asec));
+            record.setTime(cor::Time(sec, asec));
             record.mData.reset(new std::vector<unsigned char>);
             record.mData->resize(recordSize);
 
@@ -262,7 +262,7 @@ void JournalImp::parseFile(const std::string &filename) {
                 }
             }
 
-            mRecords[record.GetTime()] = record;
+            mRecords[record.getTime()] = record;
         }
     } catch (const cor::Exception &err) {
         printf("Incomplete or corrupted journal file '%s': %s\n", filename.c_str(), err.what());
@@ -280,12 +280,12 @@ void JournalImp::clear(const cor::Time &final) {
     {
         RecordMap::iterator fi = mRecords.upper_bound(final);
         if (fi == mRecords.end()) {
-            DEBUG_LOCAL("JournalImp::clear() -- no records to clear from %s", mColumnAddress.GetLiteral().c_str());
+            DEBUG_LOCAL("JournalImp::clear() -- no records to clear from %s", mColumnAddress.getLiteral().c_str());
         }
         mRecords.erase(mRecords.begin(), fi);
     }
 
-    GetProfiler().count("JournalImp::clear");
+    getProfiler().count("JournalImp::clear");
 
     // render a new journal file of the remaining records
     TimePath tpIgnored;
@@ -350,8 +350,8 @@ void JournalImp::writeRecord(cor::File &file, Record r) {
     MD5_Init(&md5Ctx);
 
     unsigned char buffer[20];
-    cor::pack64(buffer, r.GetTime().secondPortion());
-    cor::pack64(buffer + 8, r.GetTime().attoSecondPortion());
+    cor::pack64(buffer, r.getTime().secondPortion());
+    cor::pack64(buffer + 8, r.getTime().attoSecondPortion());
     size_t n = file.write((char *) buffer, 8);
     if (n != 8)
         throw cor::Exception("EOF writing timestamp in record");

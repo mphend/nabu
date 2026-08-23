@@ -17,7 +17,7 @@
 namespace nabu {
 namespace client {
 
-/** Function GetDatabases
+/** Function getDatabases
  *
  *  Queries the server to find the set of databases being served
  */
@@ -76,7 +76,7 @@ public:
     std::shared_ptr<nabu::Branch> getMain();
     void getBranches(std::set<std::string>& branches);
     std::shared_ptr<nabu::Branch> createBranch(const std::string& newBranchName,
-        const std::string& originBranch = MetaKey::MainBranch());
+        const std::string& originBranch = MetaKey::mainBranch());
     std::shared_ptr<nabu::Branch> createBranchFromTag(const std::string& newBranchName,
         const std::string& tagName);
     bool deleteBranch(const std::string& branchName);

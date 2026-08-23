@@ -25,10 +25,10 @@ SyncHandler::Process(fcgi::Request& request,
 {
     std::string destination;
 
-    destination = parameters.GetString("destination");
-    bool init = parameters.GetBool("initialize", false);
+    destination = parameters.getString("destination");
+    bool init = parameters.getBool("initialize", false);
 
-    DatabaseImpPtr database = GetDatabase(keyedFields);
+    DatabaseImpPtr database = getDatabase(keyedFields);
     DatabasePtr remote;
     cor::Url url(destination);
     if (url.getProtocol() == cor::Url::eFile)
@@ -48,7 +48,7 @@ SyncHandler::Process(fcgi::Request& request,
     // 'file' (local) type operation?
     /*
     if (init)
-        remote->CreateNew(database->GetTimeScheme());
+        remote->CreateNew(database->getTimeScheme());
     */
     if (init)
         throw fcgi::Exception(400, "init=true is not currently supported");
@@ -60,7 +60,7 @@ SyncHandler::Process(fcgi::Request& request,
     v["compared"] = (int)n.mCompared;
 
     fcgi::Header responseHeader;
-    request.Reply(200, responseHeader, v);
+    request.reply(200, responseHeader, v);
 }
 
 

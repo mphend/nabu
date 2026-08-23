@@ -350,7 +350,7 @@ ThreadAnalysis::unregisterThread(Thread *thread) {
         printf("Thread id 0x%lx ('%s') unregistering with %ld mutexes\n", thread->getId(), thread->getName().c_str(),
                miv.size());
         for (size_t j = 0; j < miv.size(); j++) {
-            printf("   %s\n", miv[j].GetLiteral().c_str());
+            printf("   %s\n", miv[j].getLiteral().c_str());
         }
     }
 
@@ -405,7 +405,7 @@ ThreadAnalysis::popContext(pthread_t thread) {
 std::string
 ThreadAnalysis::getThreadName(pthread_t id) const {
 #ifndef THREAD_ANALYSIS_ENABLE
-    return "Must re-build app with THREAD_ANALYSIS_ENABLE for GetThreadName to work";
+    return "Must re-build app with THREAD_ANALYSIS_ENABLE for getThreadName to work";
 #endif
     mMutex.lock();
 
@@ -449,9 +449,9 @@ ThreadAnalysis::dump(bool onlyThreadsThatHoldLocks) const {
         }
 
         //printf("0x%lx Thread '%s':\n", i->first, i->second.mThread == NULL ? "unknown" : i->second.mThread->GetName().c_str());
-        printf("0x%lx Thread '%s':\n", (unsigned long) i->first, i->second.GetLiteral().c_str());
+        printf("0x%lx Thread '%s':\n", (unsigned long) i->first, i->second.getLiteral().c_str());
         for (size_t j = 0; j < miv.size(); j++) {
-            printf("   %s\n", miv[j].GetLiteral().c_str());
+            printf("   %s\n", miv[j].getLiteral().c_str());
         }
     }
 
@@ -487,7 +487,7 @@ ThreadAnalysis::stateToString(LockState lockState) {
 
 
 std::string
-ThreadAnalysis::LockInfo::GetLiteral() const {
+ThreadAnalysis::LockInfo::getLiteral() const {
     std::string r;
     if (mAccessedMutex != NULL) {
         r = "Mutex " + mAccessedMutex->getName();
@@ -495,7 +495,7 @@ ThreadAnalysis::LockInfo::GetLiteral() const {
         r = "RWLock " + mAccessedRWLock->getName();
     } else // DEFENSIVE
     {
-        printf("NULL mutex and rwlock in GetLiteral\n");
+        printf("NULL mutex and rwlock in getLiteral\n");
         printf("Exiting\n");
         exit(0);
     }
@@ -509,7 +509,7 @@ ThreadAnalysis::LockInfo::GetLiteral() const {
 
 
 std::string
-ThreadAnalysis::ThreadInfo::GetLiteral() const {
+ThreadAnalysis::ThreadInfo::getLiteral() const {
     std::string r = mThread == NULL ? "unknown" : mThread->getName();
 
     for (size_t i = 0; i < mContextStack.size(); i++) {

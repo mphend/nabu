@@ -33,21 +33,21 @@ ColumnsHandler::Process(fcgi::Request& request,
     nabu::MetaKey branchPath(branchName);
     {
         nabu::BranchPtr branch;
-        branch = GetDatabase(keyedFields)->GetBranch(branchPath);
+        branch = getDatabase(keyedFields)->GetBranch(branchPath);
         if (!branch)
             throw fcgi::Exception(404, "no such branch '%s'", branchName.c_str());
-        branch->GetColumns(nabu::MetaKey(), columns);
+        branch->getColumns(nabu::MetaKey(), columns);
     }
 
     Json::Value v;
     v[(int)0]; // force to empty array type
     for (int i = 0; i < columns.size(); i++)
     {
-        v[i] = columns[i].GetLiteral();
+        v[i] = columns[i].getLiteral();
     }
 
     fcgi::Header responseHeader;
-    request.Reply(200, responseHeader, v);
+    request.reply(200, responseHeader, v);
 }
 
 
@@ -78,14 +78,14 @@ DeleteColumnBranchHandler::Process(fcgi::Request& request,
 
     {
         nabu::BranchPtr branch;
-        branch = GetDatabase(keyedFields)->GetBranch(nabu::MetaKey(branchName));
+        branch = getDatabase(keyedFields)->GetBranch(nabu::MetaKey(branchName));
         if (!branch)
             throw fcgi::Exception(404, "no such branch '%s'", branchName.c_str());
         branch->deleteColumn(columnString);
     }
 
     fcgi::Header responseHeader;
-    request.Reply(200, responseHeader);
+    request.reply(200, responseHeader);
 }
 
 
@@ -114,14 +114,14 @@ HasColumnHandler::Process(fcgi::Request& request,
     bool r;
     {
         nabu::BranchPtr branch;
-        branch = GetDatabase(keyedFields)->GetBranch(nabu::MetaKey(branchName));
+        branch = getDatabase(keyedFields)->GetBranch(nabu::MetaKey(branchName));
         if (!branch)
             throw fcgi::Exception(404, "no such branch '%s'", branchName.c_str());
         r = branch->HasColumn(columnString);
     }
 
     fcgi::Header responseHeader;
-    request.Reply(200, responseHeader, r);
+    request.reply(200, responseHeader, r);
 }
 
 

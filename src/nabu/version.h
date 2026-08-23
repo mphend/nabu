@@ -46,8 +46,8 @@ public:
     Version New() const;
 
     // convert to string
-    std::string GetLiteral() const;
-    void Parse(const std::string& s);
+    std::string getLiteral() const;
+    void parse(const std::string& s);
 
     // data hash interface
     void FromHash(const unsigned char (*hash)[16]);

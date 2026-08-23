@@ -48,7 +48,7 @@ DatabaseImp::~DatabaseImp() {
 
 void DatabaseImp::getTags(std::set<std::string> &tags) {
     tags.clear();
-    cor::ObjectLocker rl(mLabelMutex, "DB " + getLiteral() + " GetTags");
+    cor::ObjectLocker rl(mLabelMutex, "DB " + getLiteral() + " getTags");
 
     TagImpTable::const_iterator i = mTagImpTable.begin();
     for (; i != mTagImpTable.end(); ++i) {
@@ -93,7 +93,7 @@ std::pair<bool, TagPtr> DatabaseImp::createTagAtVersion(const std::string &tagNa
     {
         TagImpTable::const_iterator i = mTagImpTable.find(tagName);
         if (i != mTagImpTable.end()) {
-            if (i->second->GetVersion() == version)
+            if (i->second->getVersion() == version)
                 return {false, i->second}; //  tag exists already
             throw cor::Exception("DatabaseImp:::createTagAtVersion -- tag '%s' already exists at different version\n",
                                  tagName.c_str());
@@ -105,7 +105,7 @@ std::pair<bool, TagPtr> DatabaseImp::createTagAtVersion(const std::string &tagNa
     MetaDataTable tagHead = Cache::get().find(*this, ta);
 
     // corner case; empty database
-    if (tagHead->Empty()) {
+    if (tagHead->empty()) {
         printf("DatabaseImp::createTagAtVersion() -- ignoring tag of empty database\n");
         return {false, TagPtr()};
     }
@@ -163,7 +163,7 @@ std::pair<bool, TagPtr> DatabaseImp::createTagAtVersion(const std::string &tagNa
 
     DEBUG_LOCAL("DatabaseImp::createTagAtVersion tag %s added at version %s\n",
                 tagName.c_str(),
-                r->getHead()->GetTableAddress().GetVersion().GetLiteral().c_str());
+                r->getHead()->getTableAddress().getVersion().getLiteral().c_str());
 
     return {true, r};
 }
@@ -204,11 +204,11 @@ std::pair<bool, TagPtr> DatabaseImp::createTagFromTag(const std::string &tagName
     }
 
     // create new tag
-    TableAddress ta(MetaKey(), TimePath(), sourceTag->GetVersion());
+    TableAddress ta(MetaKey(), TimePath(), sourceTag->getVersion());
     MetaDataTable tagHead = Cache::get().find(*this, ta);
 
     // corner case; empty database
-    if (tagHead->Empty()) {
+    if (tagHead->empty()) {
         printf("DatabaseImp::CreateTagFromTag() -- ignoring tag of empty database\n");
         return {false, TagPtr()};
     }
@@ -219,7 +219,7 @@ std::pair<bool, TagPtr> DatabaseImp::createTagFromTag(const std::string &tagName
     if (!limits.isInfinite()) {
         const std::string tempBranchName = tagName + "_branch";
         nabu::BranchPtr tempBranch = createBranch(tempBranchName);
-        tempBranch->moveHead(tagHead->GetTableAddress().GetVersion());
+        tempBranch->moveHead(tagHead->getTableAddress().getVersion());
 
         if (limits.first() != cor::Time::negativeInf()) {
             cor::TimeRange deleteTr(cor::Time::negativeInf(), limits.first() - cor::Time::iota());
@@ -256,7 +256,7 @@ std::pair<bool, TagPtr> DatabaseImp::createTagFromTag(const std::string &tagName
     } else {
         r = std::shared_ptr<TagImp>(new TagImp(this,
                                                tagName,
-                                               sourceTag->GetVersion(),
+                                               sourceTag->getVersion(),
                                                tagHead,
                                                internal ? eTemporary : ePublic
         ));
@@ -267,7 +267,7 @@ std::pair<bool, TagPtr> DatabaseImp::createTagFromTag(const std::string &tagName
 
     DEBUG_LOCAL("DatabaseImp::CreateTagFromTag tag %s added at version %s\n",
                 tagName.c_str(),
-                r->getHead()->GetTableAddress().GetVersion().GetLiteral().c_str());
+                r->getHead()->getTableAddress().getVersion().getLiteral().c_str());
 
     return {true, r};
 }
@@ -362,14 +362,14 @@ std::pair<bool, TagPtr> DatabaseImp::createTagOfBranchHead(const std::string &ta
 
     DEBUG_LOCAL("DatabaseImp::CreateTagOfBranchHead tag %s added at version %s\n",
                 tagName.c_str(),
-                r->GetVersion().GetLiteral().c_str());
+                r->getVersion().getLiteral().c_str());
 
     return {true, r};
 }
 
 
 TagPtr DatabaseImp::getTag(const std::string &tagName) {
-    cor::ObjectLocker ol(mLabelMutex, "DB " + getLiteral() + " GetTag");
+    cor::ObjectLocker ol(mLabelMutex, "DB " + getLiteral() + " getTag");
     TagImpTable::iterator i = mTagImpTable.find(tagName);
     if (i == mTagImpTable.end())
         return TagPtr();
@@ -429,12 +429,12 @@ CopyStats DatabaseImp::trimTags(const std::set<std::string> &tags) {
 
 
 TagImpPtr DatabaseImp::getTagImp(TagPtr tag) {
-    return getTagImp(tag->GetLiteral());
+    return getTagImp(tag->getLiteral());
 }
 
 
 TagImpPtr DatabaseImp::getTagImp(const std::string &tagName) {
-    cor::ObjectLocker rl(mLabelMutex, "DB " + getLiteral() + " GetTagImp");
+    cor::ObjectLocker rl(mLabelMutex, "DB " + getLiteral() + " getTagImp");
     TagImpTable::iterator i = mTagImpTable.find(tagName);
 
     // SANITY
@@ -450,7 +450,7 @@ BranchImpPtr DatabaseImp::getBranchImp(const std::string &branchName) {
 
     verifyInitialized();
 
-    cor::ObjectLocker rl(mLabelMutex, "DB " + getLiteral() + " GetBranchImp");
+    cor::ObjectLocker rl(mLabelMutex, "DB " + getLiteral() + " getBranchImp");
     BranchTable::iterator i = mBranchTable.find(branchName);
     if (i != mBranchTable.end())
         return i->second;
@@ -459,13 +459,13 @@ BranchImpPtr DatabaseImp::getBranchImp(const std::string &branchName) {
 
 
 BranchPtr DatabaseImp::getMain() {
-    return getBranchImp(MetaKey::MainBranch());
+    return getBranchImp(MetaKey::mainBranch());
 }
 
 
 void DatabaseImp::getBranches(std::set<std::string> &branches) {
     branches.clear();
-    cor::ObjectLocker rl(mLabelMutex, "DB " + getLiteral() + " GetBranches");
+    cor::ObjectLocker rl(mLabelMutex, "DB " + getLiteral() + " getBranches");
 
     BranchTable::const_iterator i = mBranchTable.begin();
     for (; i != mBranchTable.end(); ++i) {
@@ -503,7 +503,7 @@ BranchPtr DatabaseImp::createBranch(const std::string &newBranchName,
         throw cor::Exception("CreateBranch -- no such origin '%s'", originBranch.c_str());
 
     BranchImpPtr r = std::shared_ptr<BranchImp>(new BranchImp(*this, newBranchName, ePublic));
-    r->moveHead(origin->getHead()->GetTableAddress().GetVersion());
+    r->moveHead(origin->getHead()->getTableAddress().getVersion());
 
     addBranch(r);
     r->persist();
@@ -515,7 +515,7 @@ BranchPtr DatabaseImp::createBranch(const std::string &newBranchName,
 BranchPtr DatabaseImp::createBranchAtVersion(const std::string &newBranchName,
                                    const Version &version) {
     DEBUG_LOCAL("DatabaseImp::CreateBranchAtVersion() -- %s at %s\n", newBranchName.c_str(),
-                version.GetLiteral().c_str());
+                version.getLiteral().c_str());
     cor::ObjectLocker ol(mLabelMutex, "DB " + getLiteral() + " CreateBranch");
 
     BranchImpPtr r;
@@ -568,7 +568,7 @@ BranchPtr DatabaseImp::createBranchFromTag(const std::string &newBranchName,
         throw cor::Exception("CreateBranch -- no such tag '%s'", tagName.c_str());
 
     BranchImpPtr r = std::shared_ptr<BranchImp>(new BranchImp(*this, newBranchName, ePublic));
-    r->moveHead(origin->GetVersion());
+    r->moveHead(origin->getVersion());
     addBranch(r);
 
     return r;
@@ -579,7 +579,7 @@ bool DatabaseImp::deleteBranch(const std::string &branchName) {
     cor::ObjectLocker rl(mLabelMutex, "DB " + getLiteral() + " DeleteBranch");
 
     // delete of main branch is not allowed
-    if (branchName == MetaKey::MainBranch())
+    if (branchName == MetaKey::mainBranch())
         throw cor::Exception("main branch cannot be deleted");
 
     // check for existing tag
@@ -654,7 +654,7 @@ bool DatabaseImp::tryCreateNew(const nabu::UtcTimeScheme &timeScheme, muuid::uui
 
         initialize();
 
-        BranchImpPtr main = BranchImpPtr(new BranchImp(*this, MetaKey::MainBranch(), ePublic));
+        BranchImpPtr main = BranchImpPtr(new BranchImp(*this, MetaKey::mainBranch(), ePublic));
         addBranch(main);
 
         // this creates an empty root table file, and the symlink to it
@@ -826,8 +826,8 @@ void DatabaseImp::readFile(std::vector<unsigned char> &data,
                       const TableAddress &tableAddress,
                       FileType fileType) const {
     DEBUG_LOCAL("DatabaseImp::ReadFile() -- reading %s (%s)\n",
-                tableAddress.GetLiteral().c_str(),
-                FileTypeToString(fileType).c_str());
+                tableAddress.getLiteral().c_str(),
+                fileTypeToString(fileType).c_str());
     std::string sourceFile = getFileNamer().nameOf(tableAddress, fileType);
 
     cor::File file(sourceFile, O_RDONLY);
@@ -840,7 +840,7 @@ bool DatabaseImp::getMetadata(MetaDataMap metaDataMap, const TableAddress &ta) c
     std::string fn = getFileNamer().nameOf(ta, FileType::eMetaData);
 
     if (!cor::filesystem::isOrdinaryFile(fn)) {
-        DEBUG_LOCAL("-------------------- Metadata %s : no file '%s'\n", ta.GetTimePath().GetLiteral().c_str(),
+        DEBUG_LOCAL("-------------------- Metadata %s : no file '%s'\n", ta.getTimePath().getLiteral().c_str(),
                     fn.c_str());
         return false;
     }
@@ -891,7 +891,7 @@ int handleFileNode(const char *fp, const struct stat *info,
         FileType type;
 
         if (nftwDataBase->getFileNamer().parse(filePath, ta, type) && (type != FileType::eJournal)) {
-            //printf(" %s = %s (%s)\n", filePath.c_str(), ta.GetLiteral().c_str(), FileNamer::Extension(type).c_str());
+            //printf(" %s = %s (%s)\n", filePath.c_str(), ta.getLiteral().c_str(), FileNamer::Extension(type).c_str());
             if (!nftwDataBase->versionInUse(ta)) {
                 bool b = cor::filesystem::exists(filePath);
                 if (b) {
@@ -1136,7 +1136,7 @@ DatabaseImp::countMissing() {
         {
             TagImpTable::const_iterator i = mTagImpTable.begin();
             for (; i != mTagImpTable.end(); ++i) {
-                total += i->second->getHead()->TotalSize(*this);
+                total += i->second->getHead()->totalSize(*this);
             }
         }
 
@@ -1144,7 +1144,7 @@ DatabaseImp::countMissing() {
         {
             BranchTable::const_iterator i = mBranchTable.begin();
             for (; i != mBranchTable.end(); ++i) {
-                total += i->second->getHead()->TotalSize(*this);
+                total += i->second->getHead()->totalSize(*this);
             }
         }
     }
@@ -1189,7 +1189,7 @@ void DatabaseImp::doCountMissing() {
             for (; i != mTagImpTable.end(); i++) {
                 MetaDataTable tag = getTagMetaData(i->first);
 
-                tag->RootcountMissing(*this, mAsyncData);
+                tag->rootcountMissing(*this, mAsyncData);
             }
         }
 
@@ -1270,12 +1270,12 @@ void DatabaseImp::updateFiles() {
 
 
 TimePath DatabaseImp::getPath(const cor::Time &in) {
-    return mTimeScheme.GetPath(in);
+    return mTimeScheme.getPath(in);
 }
 
 
 cor::TimeRange DatabaseImp::getTime(const TimePath &in) {
-    return mTimeScheme.GetTime(in);
+    return mTimeScheme.getTime(in);
 }
 
 
@@ -1295,12 +1295,12 @@ void DatabaseImp::flushJournals() {
 
 
 size_t DatabaseImp::deleteRoot(const TableAddress &rootAddress) {
-    DEBUG_LOCAL("DatabaseImp::DeleteRoot() %s\n", rootAddress.GetLiteral().c_str());
+    DEBUG_LOCAL("DatabaseImp::DeleteRoot() %s\n", rootAddress.getLiteral().c_str());
 
     verifyInitialized();
 
     if (!rootAddress.IsRoot()) {
-        throw cor::Exception("DatabaseImp::DeleteRoot() -- '%s' is not a root\n", rootAddress.GetLiteral().c_str());
+        throw cor::Exception("DatabaseImp::DeleteRoot() -- '%s' is not a root\n", rootAddress.getLiteral().c_str());
     }
 
     // check the root itself
@@ -1311,8 +1311,8 @@ size_t DatabaseImp::deleteRoot(const TableAddress &rootAddress) {
 
     size_t r = 0;
     if (root) {
-        r += root->DeleteUnused(*this);
-        std::string s = mFileNamer.nameOf(root->GetTableAddress(), FileType::eMetaData);
+        r += root->deleteUnused(*this);
+        std::string s = mFileNamer.nameOf(root->getTableAddress(), FileType::eMetaData);
         //printf("deleting '%s'\n", s.c_str());
         r += cor::filesystem::remove(s);
         Cache::get().remove(root);
@@ -1363,7 +1363,7 @@ CopyStats DatabaseImp::pull(const DatabasePtr remote, const std::string &label) 
     // has completed.
 
     AccessPtr destinationAccess = createAccess(
-        MetaKey::MainBranch(), // doesn't matter which branch
+        MetaKey::mainBranch(), // doesn't matter which branch
         cor::TimeRange(cor::Time::negativeInf(), cor::Time::negativeInf()),
         eWrite
     );
@@ -1388,9 +1388,9 @@ CopyStats DatabaseImp::pull(const DatabasePtr remote, const std::string &label) 
             TagPtr remoteTag = remote->getTag(label);
             if (remoteTag) {
                 MetaDataTable rootOfSync = remoteTag->getHead();
-                n += rootOfSync->RootPullUniqueNodes(*remote, *this);
+                n += rootOfSync->rootPullUniqueNodes(*remote, *this);
 
-                auto [isNew, newTag] = createTagAtVersion(label, remoteTag->GetVersion(), false); // not internal
+                auto [isNew, newTag] = createTagAtVersion(label, remoteTag->getVersion(), false); // not internal
                 n.mTagsAdded += isNew;
             }
         }
@@ -1442,7 +1442,7 @@ CopyStats DatabaseImp::pullAll(const DatabasePtr remote, bool trim) {
     // has completed.
 
     AccessPtr destinationAccess = createAccess(
-        MetaKey::MainBranch(), // doesn't matter which branch
+        MetaKey::mainBranch(), // doesn't matter which branch
         cor::TimeRange(cor::Time::negativeInf(), cor::Time::negativeInf()),
         eWrite
     );
@@ -1484,9 +1484,9 @@ CopyStats DatabaseImp::pullAll(const DatabasePtr remote, bool trim) {
                 }
 
                 MetaDataTable rootOfSync = localTag->getHead();
-                n += rootOfSync->RootPullUniqueNodes(*remote, *this);
+                n += rootOfSync->rootPullUniqueNodes(*remote, *this);
 
-                auto [isNew, newTag] = createTagAtVersion(tagName, localTag->GetVersion(), false); // not internal
+                auto [isNew, newTag] = createTagAtVersion(tagName, localTag->getVersion(), false); // not internal
                 n.mTagsAdded += isNew;
             }
             if (trim) {
@@ -1542,7 +1542,7 @@ CopyStats DatabaseImp::push(const DatabasePtr remote, const std::string &label) 
     // has completed.
 
     AccessPtr destinationAccess = remote->createAccess(
-        MetaKey::MainBranch(), // doesn't matter which branch
+        MetaKey::mainBranch(), // doesn't matter which branch
         cor::TimeRange(cor::Time::negativeInf(), cor::Time::negativeInf()),
         eWrite
     );
@@ -1611,7 +1611,7 @@ CopyStats DatabaseImp::pushAll(const DatabasePtr remote, bool trim) {
     // has completed.
 
     AccessPtr destinationAccess = remote->createAccess(
-        MetaKey::MainBranch(), // doesn't matter which branch
+        MetaKey::mainBranch(), // doesn't matter which branch
         cor::TimeRange(cor::Time::negativeInf(), cor::Time::negativeInf()),
         eWrite
     );
@@ -1651,7 +1651,7 @@ CopyStats DatabaseImp::pushAll(const DatabasePtr remote, bool trim) {
 
 BranchImpPtr DatabaseImp::getMainBranch() {
     cor::ObjectLocker ol(mLabelMutex, "GetMainBranch");
-    BranchTable::iterator it = mBranchTable.find(MetaKey::MainBranch());
+    BranchTable::iterator it = mBranchTable.find(MetaKey::mainBranch());
     if (it != mBranchTable.end())
         return it->second;
 
@@ -1692,7 +1692,7 @@ void DatabaseImp::initializeBranches() {
                 }
                 std::string branchName = ri->substr(lastSlash + 1, lastDot - lastSlash - 1);
                 Version version = FileNamer::extractVersion(actualFile);
-                //printf("Found branch '%s' at version '%s'\n", branchName.c_str(), version.GetLiteral().c_str());
+                //printf("Found branch '%s' at version '%s'\n", branchName.c_str(), version.getLiteral().c_str());
 
                 BranchImpPtr r = std::shared_ptr<BranchImp>(new BranchImp(*this, branchName, ePublic));
                 addBranch(r);
@@ -1748,11 +1748,11 @@ void DatabaseImp::initializeTags() {
                 }
                 std::string tagName = ri->substr(lastSlash + 1, lastDot - lastSlash - 1);
                 Version version = FileNamer::extractVersion(actualFile);
-                //printf("Found tag '%s' at version '%s'\n", tagName.c_str(), version.GetLiteral().c_str());
+                //printf("Found tag '%s' at version '%s'\n", tagName.c_str(), version.getLiteral().c_str());
 
                 TableAddress ta(MetaKey(), TimePath(), version);
                 MetaDataTable tagRoot = Cache::get().find(*this, ta);
-                if (tagRoot->Empty())
+                if (tagRoot->empty())
                     printf("WARNING: empty tag '%s' found\n", tagName.c_str());
 
                 TagImpPtr r = std::shared_ptr<TagImp>(new TagImp(this, tagName, version, tagRoot, ePublic));
@@ -1776,13 +1776,13 @@ void DatabaseImp::initializeTags() {
 
 
 MetaDataTable DatabaseImp::getTagMetaData(const std::string &tagName) {
-    cor::ObjectLocker rl(mLabelMutex, "DB " + getLiteral() + " GetTagMetaData");
+    cor::ObjectLocker rl(mLabelMutex, "DB " + getLiteral() + " getTagMetaData");
 
     TagImpTable::const_iterator i = mTagImpTable.find(tagName);
     if (i == mTagImpTable.end())
         return MetaDataTable();
 
-    TableAddress ta(MetaKey(), TimePath(), i->second->GetVersion());
+    TableAddress ta(MetaKey(), TimePath(), i->second->getVersion());
     return Cache::get().find(*this, ta);
 }
 
@@ -1796,7 +1796,7 @@ size_t DatabaseImp::totalNodeCount() {
     {
         TagImpTable::const_iterator i = mTagImpTable.begin();
         for (; i != mTagImpTable.end(); i++) {
-            count += getTagMetaData(i->first)->TotalSize(*this);
+            count += getTagMetaData(i->first)->totalSize(*this);
         }
     }
 
@@ -1813,14 +1813,14 @@ size_t DatabaseImp::totalNodeCount() {
 
 
 void DatabaseImp::removeTagInternal(TagImp *erasedTag) {
-    DEBUG_LOCAL("DatabaseImp::RemoveTagInternal %s\n", erasedTag->GetLiteral().c_str());
+    DEBUG_LOCAL("DatabaseImp::RemoveTagInternal %s\n", erasedTag->getLiteral().c_str());
     cor::ObjectLocker ol(mLabelMutex, "RemoveTagInternal");
 
     TagImpSet::iterator i = mTagImpInternalTable.find(erasedTag);
     if (i == mTagImpInternalTable.end())
         throw cor::Exception("DatabaseImp::RemoveTagInternal -- erased tag 0x%x (%s) not found",
                              (unsigned long) erasedTag,
-                             erasedTag->GetLiteral().c_str());
+                             erasedTag->getLiteral().c_str());
 
     mTagImpInternalTable.erase(i);
 }
@@ -1841,10 +1841,10 @@ void DatabaseImp::removeBranchInternal(BranchImp *erasedBranch) {
 
 
 void DatabaseImp::addTag(TagImpPtr newTag) {
-    DEBUG_LOCAL("DatabaseImp::AddTag %s\n", newTag->GetLiteral().c_str());
+    DEBUG_LOCAL("DatabaseImp::AddTag %s\n", newTag->getLiteral().c_str());
     cor::ObjectLocker ol(mLabelMutex, "AddTag");
 
-    mTagImpTable[newTag->GetLiteral()] = newTag;
+    mTagImpTable[newTag->getLiteral()] = newTag;
     mTagImpInternalTable.insert(newTag.get());
 }
 
@@ -1878,8 +1878,8 @@ std::pair<bool, BranchPtr> DatabaseImp::getBranch(const std::string &branchName,
 
 
 bool DatabaseImp::versionInUse(const TableAddress &nodeAddress) {
-    //printf("DatabaseImp::VersionInUse -- %s\n", nodeAddress.GetLiteral().c_str());
-    Trace::Printf("%s DatabaseImp::VersionInUse -- %s\n", getLiteral().c_str(), nodeAddress.GetLiteral().c_str());
+    //printf("DatabaseImp::VersionInUse -- %s\n", nodeAddress.getLiteral().c_str());
+    Trace::Printf("%s DatabaseImp::VersionInUse -- %s\n", getLiteral().c_str(), nodeAddress.getLiteral().c_str());
 
     cor::ObjectLocker rl(mLabelMutex, "DB " + getLiteral() + " VersionInUse");
 
@@ -1888,10 +1888,10 @@ bool DatabaseImp::versionInUse(const TableAddress &nodeAddress) {
         BranchImpSet::const_iterator i = mBranchImpInternalTable.begin();
         for (; i != mBranchImpInternalTable.end(); i++) {
             MetaDataTable head = (*i)->getHead();
-            Version v = head->LookupVersion(*this, nodeAddress.GetColumn(), nodeAddress.GetTimePath());
-            if (v == nodeAddress.GetVersion()) {
+            Version v = head->lookupVersion(*this, nodeAddress.getColumn(), nodeAddress.getTimePath());
+            if (v == nodeAddress.getVersion()) {
                 Trace::Printf("VersionInUse -- address '%s' is used by branch %s\n",
-                              nodeAddress.GetLiteral().c_str(),
+                              nodeAddress.getLiteral().c_str(),
                               (*i)->getLiteral().c_str());
                 return true;
             }
@@ -1903,10 +1903,10 @@ bool DatabaseImp::versionInUse(const TableAddress &nodeAddress) {
         TagImpSet::const_iterator i = mTagImpInternalTable.begin();
         for (; i != mTagImpInternalTable.end(); i++) {
             MetaDataTable tag = (*i)->getHead();
-            Version v = tag->LookupVersion(*this, nodeAddress.GetColumn(), nodeAddress.GetTimePath());
-            Trace::Printf("VersionInUse -- tag %s = %s\n", (*i)->GetLiteral().c_str(), v.GetLiteral().c_str());
-            Trace::Printf("   %d %d\n", nodeAddress.GetColumn().IsUnknown(), nodeAddress.GetTimePath().Valid());
-            if (v == nodeAddress.GetVersion()) {
+            Version v = tag->lookupVersion(*this, nodeAddress.getColumn(), nodeAddress.getTimePath());
+            Trace::Printf("VersionInUse -- tag %s = %s\n", (*i)->getLiteral().c_str(), v.getLiteral().c_str());
+            Trace::Printf("   %d %d\n", nodeAddress.getColumn().isUnknown(), nodeAddress.getTimePath().Valid());
+            if (v == nodeAddress.getVersion()) {
                 Trace::Printf("   in use in tag 0x%x\n", (unsigned long) *i);
                 return true;
             }
@@ -1917,8 +1917,8 @@ bool DatabaseImp::versionInUse(const TableAddress &nodeAddress) {
     {
         BranchTable::const_iterator i = mBranchTable.begin();
         for (; i != mBranchTable.end(); i++) {
-            Version v = i->second->getHead()->LookupVersion(*this, nodeAddress.GetColumn(), nodeAddress.GetTimePath());
-            if (v == nodeAddress.GetVersion()) {
+            Version v = i->second->getHead()->lookupVersion(*this, nodeAddress.getColumn(), nodeAddress.getTimePath());
+            if (v == nodeAddress.getVersion()) {
                 Trace::Printf("   in use in branch\n", i->first.c_str());
                 return true;
             }
@@ -1928,29 +1928,29 @@ bool DatabaseImp::versionInUse(const TableAddress &nodeAddress) {
     // not in use
     Trace::Printf("   not in use\n");
     Trace::Printf("   nodeAddress.v = %s\n",
-                  nodeAddress.GetVersion().GetLiteral().c_str());
+                  nodeAddress.getVersion().getLiteral().c_str());
     return false;
 }
 
 
 void DatabaseImp::getUnusedVersions(const TableAddress &ta, MetaDataMap diffs) {
-    DEBUG_LOCAL("DatabaseImp::GetUnusedVersions -- %s\n", ta.GetLiteral().c_str());
+    DEBUG_LOCAL("DatabaseImp::GetUnusedVersions -- %s\n", ta.getLiteral().c_str());
     Trace::Printf("%s DatabaseImp::GetUnusedVersions\n", getLiteral().c_str());
 
-    cor::ObjectLocker rl(mLabelMutex, "DB " + getLiteral() + " GetUnusedVersions");
+    cor::ObjectLocker rl(mLabelMutex, "DB " + getLiteral() + " getUnusedVersions");
 
     MetaDataMapImp::iterator j = diffs->begin();
 
     while (j != diffs->end()) {
-        TableAddress nodeAddress(ta.GetColumn(), j->second.mPath, j->second.mVersion);
+        TableAddress nodeAddress(ta.getColumn(), j->second.mPath, j->second.mVersion);
 
         // check branches
         BranchImpSet::const_iterator i = mBranchImpInternalTable.begin();
         for (; i != mBranchImpInternalTable.end(); i++) {
             MetaDataTable head = (*i)->getHead();
-            Version v = head->LookupVersion(*this, nodeAddress.GetColumn(), nodeAddress.GetTimePath());
-            if (v == nodeAddress.GetVersion()) {
-                Trace::Printf("GetUnusedVersions -- address '%s' is used by Head\n", nodeAddress.GetLiteral().c_str());
+            Version v = head->lookupVersion(*this, nodeAddress.getColumn(), nodeAddress.getTimePath());
+            if (v == nodeAddress.getVersion()) {
+                Trace::Printf("GetUnusedVersions -- address '%s' is used by Head\n", nodeAddress.getLiteral().c_str());
                 // stay compatible with pre C++11
                 MetaDataMapImp::iterator jc = j++;
                 diffs->erase(jc);
@@ -1967,10 +1967,10 @@ void DatabaseImp::getUnusedVersions(const TableAddress &ta, MetaDataMap diffs) {
             for (; i != mTagImpInternalTable.end(); i++) {
                 MetaDataTable tag = (*i)->getHead();
 
-                Version v = tag->LookupVersion(*this, nodeAddress.GetColumn(), nodeAddress.GetTimePath());
-                Trace::Printf("GetUnusedVersions -- tag %s\n", v.GetLiteral().c_str());
-                Trace::Printf("   %d %d\n", nodeAddress.GetColumn().IsUnknown(), nodeAddress.GetTimePath().Valid());
-                if (v == nodeAddress.GetVersion()) {
+                Version v = tag->lookupVersion(*this, nodeAddress.getColumn(), nodeAddress.getTimePath());
+                Trace::Printf("GetUnusedVersions -- tag %s\n", v.getLiteral().c_str());
+                Trace::Printf("   %d %d\n", nodeAddress.getColumn().isUnknown(), nodeAddress.getTimePath().Valid());
+                if (v == nodeAddress.getVersion()) {
                     Trace::Printf("   in use\n");
                     // stay compatible with pre C++11
                     MetaDataMapImp::iterator jc = j++;
@@ -1980,9 +1980,9 @@ void DatabaseImp::getUnusedVersions(const TableAddress &ta, MetaDataMap diffs) {
                     break;
                 }
                 Trace::Printf("   not in use\n");
-                Trace::Printf("   v = %s\n", v.GetLiteral().c_str());
+                Trace::Printf("   v = %s\n", v.getLiteral().c_str());
                 Trace::Printf("   nodeAddress.v = %s\n",
-                              nodeAddress.GetVersion().GetLiteral().c_str());
+                              nodeAddress.getVersion().getLiteral().c_str());
             }
             // early exit means entry was found
             if (i != mTagImpInternalTable.end())
@@ -2024,13 +2024,13 @@ CopyStats DatabaseImp::syncBranch(const std::string &branchName,
     MetaDataTable rootOfSync = sourceTemporaryTag->getHead();
     if (syncDirection == ePush) {
         try {
-            copied += rootOfSync->RootPushUniqueNodes(source->getImp(), *destination);
+            copied += rootOfSync->rootPushUniqueNodes(source->getImp(), *destination);
         } catch (const cor::Exception &err) {
             throw cor::Exception("Error pushing main: %s", err.what());
         }
     } else {
         try {
-            copied += rootOfSync->RootPullUniqueNodes(*source, destination->getImp());
+            copied += rootOfSync->rootPullUniqueNodes(*source, destination->getImp());
         } catch (const cor::Exception &err) {
             throw cor::Exception("Error pulling main: %s", err.what());
         }
@@ -2042,10 +2042,10 @@ CopyStats DatabaseImp::syncBranch(const std::string &branchName,
     ColumnTable columnTable(nullptr);
     sourceTemporaryTag->getColumns(columnTable);
     destBranch->setColumns(columnTable);
-    destBranch->moveHead(sourceTemporaryTag->GetVersion());
+    destBranch->moveHead(sourceTemporaryTag->getVersion());
     destBranch->persist();
 
-    source->deleteTag(sourceTemporaryTag->GetLiteral());
+    source->deleteTag(sourceTemporaryTag->getLiteral());
 
     return copied;
 }
@@ -2058,12 +2058,12 @@ CopyStats DatabaseImp::syncTag(TagImpPtr tag,
     DEBUG_LOCAL("DatabaseImp::SyncTag() -- source '%s', destination '%s', tag '%s', %s\n",
                 source->getLiteral().c_str(),
                 destination->getLiteral().c_str(),
-                tag->GetLiteral().c_str(),
+                tag->getLiteral().c_str(),
                 syncDirection == ePush ? "Push" : "Pull");
 
     CopyStats copied;
 
-    std::string tagName = tag->GetLiteral();
+    std::string tagName = tag->getLiteral();
 
     TagPtr localTag = source->getTag(tagName);
     if (!localTag) {
@@ -2073,30 +2073,30 @@ CopyStats DatabaseImp::syncTag(TagImpPtr tag,
 
     /*printf("0x%lx : Syncing tag %s (%s) from %s to %s\n",
         cor::Thread::Self(),
-        localTag->GetLiteral().c_str(),
+        localTag->getLiteral().c_str(),
         syncDirection == ePush ? "Push" : "Pull",
-        source->GetLiteral().c_str(),
-        destination->GetLiteral().c_str());*/
+        source->getLiteral().c_str(),
+        destination->getLiteral().c_str());*/
 
     MetaDataTable rootOfSync = localTag->getHead();
 
     if (syncDirection == ePush) {
         try {
-            copied += rootOfSync->RootPushUniqueNodes(source->getImp(), *destination);
+            copied += rootOfSync->rootPushUniqueNodes(source->getImp(), *destination);
         } catch (const cor::Exception &err) {
             throw cor::Exception("0x%x: Error pushing tag %s: %s", cor::Thread::self(), tagName.c_str(), err.what());
         }
     } else {
         try {
-            copied += rootOfSync->RootPullUniqueNodes(*source, destination->getImp());
+            copied += rootOfSync->rootPullUniqueNodes(*source, destination->getImp());
         } catch (const cor::Exception &err) {
             throw cor::Exception("0x%lx: Error pulling tag %s: %s", cor::Thread::self(), tagName.c_str(), err.what());
         }
     }
 
-    auto [isNew, newTag] = destination->createTagAtVersion(tagName, localTag->GetVersion(), false); // not internal
+    auto [isNew, newTag] = destination->createTagAtVersion(tagName, localTag->getVersion(), false); // not internal
     copied.mTagsAdded += isNew;
-    //printf("tag %s synced to %s\n", tagName.c_str(), destination->GetLiteral().c_str());
+    //printf("tag %s synced to %s\n", tagName.c_str(), destination->getLiteral().c_str());
 
     return copied;
 }
@@ -2104,7 +2104,7 @@ CopyStats DatabaseImp::syncTag(TagImpPtr tag,
 
 bool DatabaseImp::isInitialized() const {
     cor::ObjectLocker ol(mLabelMutex, "IsInitialized");
-    return mBranchTable.find(MetaKey::MainBranch()) != mBranchTable.end();
+    return mBranchTable.find(MetaKey::mainBranch()) != mBranchTable.end();
 }
 
 

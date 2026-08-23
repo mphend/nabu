@@ -115,11 +115,11 @@ Access::createIOOperation(const cor::TimeRange& timeRange, IterationDirection di
         p.SetTimeRange("timerange", timeRange);
         p.SetBool("backwards_iteration", direction == eIterateBackwards);
 
-        http::RequestPtr response = rq.Post(mBranch->getDatabase().getUrl() + "/access/" + getHandle().string() + "/iop", p);
+        http::RequestPtr response = rq.post(mBranch->getDatabase().getUrl() + "/access/" + getHandle().string() + "/iop", p);
 
-        response->AssertNonErrorCode();
+        response->assertNonErrorCode();
         muuid::uuid handle;
-        handle.set(response->GetJson().asString());
+        handle.set(response->getJson().asString());
 
         IOOperationPtr r(new IOOperation(mBranch->getDatabase().getUrl(), this, timeRange, direction, handle));
         return r;
@@ -161,19 +161,19 @@ Access::open(int secWait)
             http::ParameterMap p;
             p.SetInteger("timeout", timeoutSec);
 
-            http::RequestPtr response = rq.Post(mBranch->getDatabase().getUrl() + "/access/" + mHandle.string(), p, 35);
+            http::RequestPtr response = rq.post(mBranch->getDatabase().getUrl() + "/access/" + mHandle.string(), p, 35);
 
-            if (response->Code() == 200)
+            if (response->code() == 200)
             {
                 open = true;
             }
-            else if (response->Code() == 202)
+            else if (response->code() == 202)
             {
                 // if this is not an infinite timeout, decrement the total time
                 // waited
                 if (timeoutSecIn >= 0)
                 {
-                    timeoutSec -= response->GetJson().asInt();
+                    timeoutSec -= response->getJson().asInt();
 
                     // DEFENSIVE
                     if (timeoutSec < 0) // went negative, should not happen
@@ -186,7 +186,7 @@ Access::open(int secWait)
             else
             {
                 // any other code, throw; it can't be 200
-                response->AssertNonErrorCode();
+                response->assertNonErrorCode();
             }
 
             if (timeoutSec == 0)
@@ -227,9 +227,9 @@ Access::select(const std::set<nabu::MetaKey>& columns,
             std::set<nabu::MetaKey>::const_iterator j = columns.begin();
             for (int i = 0; i < columns.size(); i++, j++)
             {
-                v[i] = j->GetLiteral();
+                v[i] = j->getLiteral();
             }
-            p.SetJson("columns", v);
+            p.setJson("columns", v);
 
             // be willing to wait whatever is our timeout, plus 60 seconds; the far
             // end may not block that long
@@ -240,27 +240,27 @@ Access::select(const std::set<nabu::MetaKey>& columns,
                 p.SetInteger("timeout", timeoutSecIn);
             }
 
-            http::RequestPtr response = rq.Post(mBranch->getDatabase().getUrl() + "/access/" + mHandle.string() + "/select",
+            http::RequestPtr response = rq.post(mBranch->getDatabase().getUrl() + "/access/" + mHandle.string() + "/select",
                                                 p,
                                                 callTimeoutSeconds);
 
-            if (response->Code() == 202) // wait again
+            if (response->code() == 202) // wait again
             {
                 continue; // wait again
             }
-            else if (response->Code() == 408) // request timeout
+            else if (response->code() == 408) // request timeout
             {
                 return eTimeout;
             }
-            else if (response->Code() == 410) // gone
+            else if (response->code() == 410) // gone
             {
                 return eAbort;
             }
             else
             {
-                response->AssertNonErrorCode();
+                response->assertNonErrorCode();
                 // parse WCM
-                wcm.fromJson(response->GetJson());
+                wcm.fromJson(response->getJson());
                 return eComplete;
             }
 
@@ -284,10 +284,10 @@ Access::abortSelect()
         http::ParameterMap p;
         http::Request rq;
 
-        http::RequestPtr response = rq.Post(mBranch->getDatabase().getUrl() + "/access/" + mHandle.string() + "/abortselect", p);
-        response->AssertNonErrorCode();
+        http::RequestPtr response = rq.post(mBranch->getDatabase().getUrl() + "/access/" + mHandle.string() + "/abortselect", p);
+        response->assertNonErrorCode();
 
-        return response->GetJson().asBool();
+        return response->getJson().asBool();
     }
     catch (cor::Exception& err)
     {
@@ -299,19 +299,19 @@ Access::abortSelect()
 void
 Access::getColumns(const MetaKey& column, std::vector<MetaKey>& columns)
 {
-    DEBUG_LOCAL("Access(client)::GetColumns%s\n", "");
+    DEBUG_LOCAL("Access(client)::getColumns%s\n", "");
     try {
         http::Request rq;
 
         http::ParameterMap p;
-        http::RequestPtr response = rq.Get(mDatabase.getUrl() +
+        http::RequestPtr response = rq.get(mDatabase.getUrl() +
                                               "/database/" + mDatabase.getInstanceName() +
                                               "/access/" + getHandle().string() +
                                               "/columns", p);
-        response->AssertNonErrorCode();
+        response->assertNonErrorCode();
 
         // convert JSON into Metakeys
-        http::JsonPtr v = response->GetJsonPtr();
+        http::JsonPtr v = response->getJsonPtr();
         // DEFENSIVE!
         if (!v->isArray())
             throw cor::Exception("expected Array response");
@@ -324,25 +324,25 @@ Access::getColumns(const MetaKey& column, std::vector<MetaKey>& columns)
     }
     catch (const std::exception& err)
     {
-        throw cor::Exception("Access::GetColumns() -- %s", err.what());
+        throw cor::Exception("Access::getColumns() -- %s", err.what());
     }
 }
 
 bool
 Access::hasColumn(const nabu::MetaKey &column)
 {
-    DEBUG_LOCAL("Access(client)::HasColumn %s\n", column.GetLiteral().c_str());
+    DEBUG_LOCAL("Access(client)::HasColumn %s\n", column.getLiteral().c_str());
     try {
         http::Request rq;
 
         http::ParameterMap p;
-        http::RequestPtr response = rq.Get(mDatabase.getUrl() +
+        http::RequestPtr response = rq.get(mDatabase.getUrl() +
                                            "/database/" + mDatabase.getInstanceName() +
                                            "/access/" + getHandle().string() +
-                                           "/column/" + column.GetLiteral(':'), p);
-        response->AssertNonErrorCode();
+                                           "/column/" + column.getLiteral(':'), p);
+        response->assertNonErrorCode();
 
-        return response->GetJson().asBool();
+        return response->getJson().asBool();
     }
     catch (const std::exception& err)
     {
@@ -366,14 +366,14 @@ Access::extents(const std::set<MetaKey>& columns, WrittenColumnsMap& wcm)
         std::set<nabu::MetaKey>::const_iterator j = columns.begin();
         for (int i = 0; i < columns.size(); i++, j++)
         {
-            v[i] = j->GetLiteral();
+            v[i] = j->getLiteral();
         }
-        p.SetJson("columns", v);
+        p.setJson("columns", v);
 
-        http::RequestPtr response = rq.Post(mBranch->getDatabase().getUrl() + "/access/" + mHandle.string() + "/extents", p);
-        response->AssertNonErrorCode();
+        http::RequestPtr response = rq.post(mBranch->getDatabase().getUrl() + "/access/" + mHandle.string() + "/extents", p);
+        response->assertNonErrorCode();
 
-        wcm.fromJson(response->GetJson());
+        wcm.fromJson(response->getJson());
     }
     catch (cor::Exception& err)
     {
@@ -389,8 +389,8 @@ Access::tick()
         http::ParameterMap p;
         http::Request rq;
 
-        http::RequestPtr response = rq.Put(mBranch->getDatabase().getUrl() + "/access/" + mHandle.string() + "/tick", p);
-        response->AssertNonErrorCode();
+        http::RequestPtr response = rq.put(mBranch->getDatabase().getUrl() + "/access/" + mHandle.string() + "/tick", p);
+        response->assertNonErrorCode();
     }
     catch (cor::Exception& err)
     {
@@ -408,8 +408,8 @@ Access::disableGarbageCollection()
 
         p.SetBool("disable", true);
 
-        http::RequestPtr response = rq.Put(mBranch->getDatabase().getUrl() + "/access/" + mHandle.string() + "/garbage", p);
-        response->AssertNonErrorCode();
+        http::RequestPtr response = rq.put(mBranch->getDatabase().getUrl() + "/access/" + mHandle.string() + "/garbage", p);
+        response->assertNonErrorCode();
     }
     catch (cor::Exception& err)
     {
@@ -427,8 +427,8 @@ Access::enableGarbageCollection()
 
         p.SetBool("disable", false);
 
-        http::RequestPtr response = rq.Put(mBranch->getDatabase().getUrl() + "/access/" + mHandle.string() + "/garbage", p);
-        response->AssertNonErrorCode();
+        http::RequestPtr response = rq.put(mBranch->getDatabase().getUrl() + "/access/" + mHandle.string() + "/garbage", p);
+        response->assertNonErrorCode();
     }
     catch (cor::Exception& err)
     {
@@ -477,7 +477,7 @@ Access::close()
         http::Request rq;
 
         http::RequestPtr response = rq.Delete(mBranch->getDatabase().getUrl() + "/access/" + mHandle.string(), p);
-        response->AssertNonErrorCode();
+        response->assertNonErrorCode();
 
         mHandle.string() = "";
         cor::ObjectLocker lock(mMutex);

@@ -33,7 +33,7 @@ typedef enum {
     eUnknown
 } ContentType;
 
-std::string GetContentTypeString(ContentType type);
+std::string getContentTypeString(ContentType type);
 
 typedef std::vector<unsigned char> Binary;
 typedef std::shared_ptr<Binary> BinaryPtr;
@@ -57,33 +57,33 @@ public:
     Request();
     virtual ~Request();
 
-    ContentType GetType() const;
+    ContentType getType() const;
 
     // explicitly set the type; generally, this is not necessary, but is
     // useful to allow a 'forced' conversion. For instance, if data is
     // received as binary but is to be interpreted as JSON, etc.
-    void SetType(ContentType type);
+    void setType(ContentType type);
 
     // set content as JSON
-    void SetJson(const Json::Value& v);
-    void SetJson(JsonPtr v);
+    void setJson(const Json::Value& v);
+    void setJson(JsonPtr v);
 
     // set content as text
-    void SetText(const std::string& s);
+    void setText(const std::string& s);
 
     // set content as binary
-    void SetBinary(const Binary& v);
-    void SetBinary(const std::string& s);
-    void SetBinary(BinaryPtr v);
+    void setBinary(const Binary& v);
+    void setBinary(const std::string& s);
+    void setBinary(BinaryPtr v);
 
 
-    RequestPtr Get(const cor::Url& url,
+    RequestPtr get(const cor::Url& url,
                    const ParameterMap& parameterMap,
                    int timeoutSec = defaultTimeoutSeconds);
-    RequestPtr Post(const cor::Url& url,
+    RequestPtr post(const cor::Url& url,
                     const ParameterMap& parameterMap,
                     int timeoutSec = defaultTimeoutSeconds);
-    RequestPtr Put(const cor::Url& url,
+    RequestPtr put(const cor::Url& url,
                    const ParameterMap& parameterMap,
                    int timeoutSec = defaultTimeoutSeconds);
     RequestPtr Delete(const cor::Url& url,
@@ -91,47 +91,47 @@ public:
                       int timeoutSec = defaultTimeoutSeconds);
 
     // returns if there is any data, in any form
-    bool Empty() const;
+    bool empty() const;
 
     // assert that payload is JSON or can be interpreted as JSON
     // and return it
-    Json::Value GetJson() const;
-    void GetJson(Json::Value& v) const;
-    JsonPtr GetJsonPtr();
-    JsonConstPtr GetJsonPtr() const;
+    Json::Value getJson() const;
+    void getJson(Json::Value& v) const;
+    JsonPtr getJsonPtr();
+    JsonConstPtr getJsonPtr() const;
 
     // assert that payload is text and return it
-    std::string GetText() const;
-    void GetText(std::string& s) const;
+    std::string getText() const;
+    void getText(std::string& s) const;
 
     // assert that payload is binary and return it
-    Binary GetBinary() const;
-    void GetBinary(Binary& v) const;
+    Binary getBinary() const;
+    void getBinary(Binary& v) const;
     // Do not use this to try to gain access to write the data; use
-    // SetBinary() instead
+    // setBinary() instead
     //
     // e.g.,
     //    BinaryPtr newData(new http::Binary);
     //    ...
     //    (do stuff to fill in newData)
     //    ...
-    //    request.SetBinary(newData);
-    BinaryPtr GetBinaryPtr();
+    //    request.setBinary(newData);
+    BinaryPtr getBinaryPtr();
 
     // return the numeric code, ala 200, 404, etc.
-    int Code() const;
+    int code() const;
     // return the string following the code, ala "Bad Gateway"
-    std::string CodeString() const;
+    std::string codeString() const;
 
     // throws an exception if Code() is not expectedCode
-    void AssertReturnCode(int expectedCode) const;
+    void assertReturnCode(int expectedCode) const;
     // throws an exception if Code() is not < 300
-    void AssertNonErrorCode() const;
+    void assertNonErrorCode() const;
 
-    HeaderMap GetHeaders() const;
-    void GetHeaders(HeaderMap& headerMap) const;
+    HeaderMap getHeaders() const;
+    void getHeaders(HeaderMap& headerMap) const;
     // set the headers for outgoing request; this is normally not necessary
-    void SetHeaders(const HeaderMap& headerMap);
+    void setHeaders(const HeaderMap& headerMap);
 
     // debug dump of this object
     std::string print() const;
@@ -144,16 +144,16 @@ protected:
     ContentType mType;
     HeaderMap mHeaders;
 
-    static CURL* GetHandle();
-    void Open(); // ensure handle is valid
+    static CURL* getHandle();
+    void open(); // ensure handle is valid
     CURL* mHandle;
 
     // set the type of this by the 'Content-Type' header value
     // in contentType
-    void SetType(const std::string& contentType);
+    void setType(const std::string& contentType);
 
     // convert mBinary into Json::Value and throw if invalid JSON
-    void ParseJson() const;
+    void parseJson() const;
 
     typedef enum {
         eGet,
@@ -163,10 +163,10 @@ protected:
     } Method;
 
     // returns a string describing the method
-    static std::string MethodString(Method m);
+    static std::string methodString(Method m);
 
     // Issues the request
-    RequestPtr Transmit(const cor::Url& url,
+    RequestPtr transmit(const cor::Url& url,
                   Method method,
                   const ParameterMap& parameterMap,
                   long timeoutSec);

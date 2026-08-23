@@ -133,11 +133,11 @@ protected:
 };
 
 
-class AccessGetColumns : public fcgi::Handler
+class AccessgetColumns : public fcgi::Handler
 {
 public:
-    AccessGetColumns(AccessCache& accessCache) :
-        Handler("AccessGetColumns"),
+    AccessgetColumns(AccessCache& accessCache) :
+        Handler("AccessgetColumns"),
         mAccessCache(accessCache)
     {}
 

@@ -22,7 +22,7 @@ class ColumnsHandler : public fcgi::DatabaseHandler
 {
 public:
     ColumnsHandler(nabu::DatabaseMap& databases) :
-        fcgi::DatabaseHandler(databases, "GetColumns") {}
+        fcgi::DatabaseHandler(databases, "getColumns") {}
 
     void Process(fcgi::Request& request,
                  const fcgi::KeyedFieldMap& keyedFields,

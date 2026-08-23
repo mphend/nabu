@@ -43,7 +43,7 @@ Access::Access(std::shared_ptr<Branch> branch,
 Access::Access(TagPtr tag,
                const muuid::uuid& handle,
                const cor::TimeRange& timeRange) :
-               mDatabase(tag->GetDatabase()),
+               mDatabase(tag->getDatabase()),
                mTag(tag),
                mType(eRead),
                mHandle(handle),
@@ -51,7 +51,7 @@ Access::Access(TagPtr tag,
                mMutex("Access"),
                mIsOpen(false)
 {
-    DEBUG_LOCAL("Access::Access() tag %s id %s\n", tag->GetLiteral().c_str(),
+    DEBUG_LOCAL("Access::Access() tag %s id %s\n", tag->getLiteral().c_str(),
         mHandle.string().c_str());
 }
 
@@ -112,7 +112,7 @@ Access::getLabelName() const
     if (isBranch())
         return mBranch->getLiteral();
     else
-        return mTag->GetLiteral();
+        return mTag->getLiteral();
 }
 
 Version
@@ -120,7 +120,7 @@ Access::getTagVersion() const
 {
     if (!isTag())
         throw cor::Exception("Access::GetTagVersion() called on a non-tag object");
-    return mTag->GetVersion();
+    return mTag->getVersion();
 }
 
 void

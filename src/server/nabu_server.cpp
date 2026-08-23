@@ -112,7 +112,7 @@ Server::CreateHandlers()
         "access/<access_handle>/select", "POST");
     RegisterHandler(*(new AccessAbortSelect(mAccessCache)), mPrefix +
         "access/<access_handle>/select_abort", "POST");
-    RegisterHandler(*(new AccessGetColumns(mAccessCache)), mPrefix +
+    RegisterHandler(*(new AccessgetColumns(mAccessCache)), mPrefix +
         "access/<access_handle>/columns", "GET");
     RegisterHandler(*(new AccessHasColumn(mAccessCache)), mPrefix +
         "access/<access_handle>/has_column/<column_name>", "GET");
@@ -134,7 +134,7 @@ Server::CreateHandlers()
         "database/<database>/branch/<branch_name>/move_head", "POST");
     RegisterHandler(*(new BranchPersist(mDatabases)), mPrefix +
         "database/<database>/branch/<branch_name>/persist", "POST");
-    RegisterHandler(*(new BranchGetColumns(mDatabases)), mPrefix +
+    RegisterHandler(*(new BranchgetColumns(mDatabases)), mPrefix +
         "database/<database>/branch/<branch_name>/columns", "GET");
     RegisterHandler(*(new BranchDeleteColumn(mDatabases)), mPrefix +
         "database/<database>/branch/<branch_name>/column/<column_name>", "DELETE");

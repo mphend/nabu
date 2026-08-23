@@ -40,8 +40,8 @@ IopRead::Process(fcgi::Request& request,
         throw fcgi::Exception(400, "missing operation ID or column name");
     }
 
-    int count = parameters.GetInteger("count", 0);
-    cor::Time until = parameters.GetTime("until", cor::Time::positiveInf());
+    int count = parameters.getInteger("count", 0);
+    cor::Time until = parameters.getTime("until", cor::Time::positiveInf());
 
     IOP op;
     try {
@@ -105,7 +105,7 @@ IopRead::Process(fcgi::Request& request,
     }
 
     fcgi::Header responseHeader;
-    request.Reply(200, responseHeader, dataReturned);
+    request.reply(200, responseHeader, dataReturned);
 }
 
 
@@ -125,7 +125,7 @@ IopSeek::Process(fcgi::Request& request,
     }
     MetaKey column(columnString, ':');
 
-    cor::Time whence = parameters.GetTime("whence");
+    cor::Time whence = parameters.getTime("whence");
 
 
     IOP op;
@@ -145,7 +145,7 @@ IopSeek::Process(fcgi::Request& request,
     // payload
     Json::Value v = b;
     fcgi::Header responseHeader;
-    request.Reply(200, responseHeader, v);
+    request.reply(200, responseHeader, v);
 }
 
 void
@@ -175,21 +175,21 @@ IopWrite::Process(fcgi::Request& request,
 
     // read number of records sent
     uint32_t size;
-    size = request.GetReader().Read32();
+    size = request.getReader().read32();
     RecordVector records;
     records.resize(size);
 
     for (size_t i = 0; i < size; i++)
     {
         Record r;
-        int64_t sec = request.GetReader().Read64();
-        int64_t asec = request.GetReader().Read64();
+        int64_t sec = request.getReader().read64();
+        int64_t asec = request.getReader().read64();
         r.mTimeRange.first() = cor::Time(sec, asec);
-        sec = request.GetReader().Read64();
-        asec = request.GetReader().Read64();
+        sec = request.getReader().read64();
+        asec = request.getReader().read64();
         r.mTimeRange.final() = cor::Time(sec, asec);
-        uint32_t jsonSize = request.GetReader().Read32();
-        uint32_t dataSize = request.GetReader().Read32();
+        uint32_t jsonSize = request.getReader().read32();
+        uint32_t dataSize = request.getReader().read32();
 
         // DEFENSIVE
         // these are intended to stop corrupted packets from causing
@@ -203,7 +203,7 @@ IopWrite::Process(fcgi::Request& request,
         if (jsonSize != 0)
         {
             char buffer[jsonSize];
-            size_t n = request.GetReader().read(buffer, jsonSize);
+            size_t n = request.getReader().read(buffer, jsonSize);
             if (n != jsonSize)
             {
                 throw fcgi::Exception(400,
@@ -225,7 +225,7 @@ IopWrite::Process(fcgi::Request& request,
         // data payload
         r.mData.reset(new std::vector<unsigned char>);
         r.mData->resize(dataSize);
-        size_t n = request.GetReader().read((char*)r.mData->data(), dataSize);
+        size_t n = request.getReader().read((char*)r.mData->data(), dataSize);
         if (n != dataSize)
             throw fcgi::Exception(400, "Unexpected EOF in data payload, record %ld of %ld", i + 1, size);
         records[i] = r;
@@ -236,7 +236,7 @@ IopWrite::Process(fcgi::Request& request,
     op->write(column, records);
 
     fcgi::Header responseHeader;
-    request.Reply(200, responseHeader);
+    request.reply(200, responseHeader);
 
 }
 
@@ -263,7 +263,7 @@ IopClose::Process(fcgi::Request& request,
     }
 
     fcgi::Header responseHeader;
-    request.Reply(200, responseHeader);
+    request.reply(200, responseHeader);
 }
 
 
@@ -281,7 +281,7 @@ IopCommit::Process(fcgi::Request& request,
         throw fcgi::Exception(400, "missing operation ID");
     }
 
-    std::string action = parameters.GetString("action", "commit");
+    std::string action = parameters.getString("action", "commit");
     bool abort = false;
     if (cor::iEquals(action, "abort"))
         abort = true;
@@ -306,7 +306,7 @@ IopCommit::Process(fcgi::Request& request,
     }
 
     fcgi::Header responseHeader;
-    request.Reply(200, responseHeader);
+    request.reply(200, responseHeader);
 
 }
     

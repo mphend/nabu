@@ -11,13 +11,10 @@
 #define DEBUG_LOCAL(fmt, ...) \
             do { if (DEBUG) fprintf(stderr, fmt, __VA_ARGS__); } while (0)
 
-namespace nabu
-{
+namespace nabu {
 
-cor::Profiler& GetProfiler()
-{
+cor::Profiler &getProfiler() {
     static cor::Profiler instance;
     return instance;
 }
-
 } //  end namespace

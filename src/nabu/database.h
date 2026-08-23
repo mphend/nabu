@@ -86,7 +86,7 @@ public:
     virtual void getBranches(std::set<std::string>& branches) = 0;
     // create a new branch; if a branch already exists by this name, it is returned
     virtual std::shared_ptr<Branch> createBranch(const std::string& newBranchName,
-        const std::string& originBranch = MetaKey::MainBranch()) = 0;
+        const std::string& originBranch = MetaKey::mainBranch()) = 0;
     // create a new branch from a tag; if a branch already exists by this name, it is returned
     virtual std::shared_ptr<Branch> createBranchFromTag(const std::string& newBranchName,
         const std::string& tagName) = 0;

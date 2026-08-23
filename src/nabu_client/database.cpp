@@ -30,10 +30,10 @@ getDatabases(const cor::Url &url, std::set<std::string> &instances) {
     try {
         http::Request rq;
         http::ParameterMap p;
-        http::RequestPtr response = rq.Get(url + "/databases", p);
-        response->AssertNonErrorCode();
+        http::RequestPtr response = rq.get(url + "/databases", p);
+        response->assertNonErrorCode();
 
-        http::JsonPtr v = response->GetJsonPtr();
+        http::JsonPtr v = response->getJsonPtr();
         if (!v->isArray())
             throw cor::Exception("Expected an Array");
         Json::ValueIterator i = v->begin();
@@ -42,7 +42,7 @@ getDatabases(const cor::Url &url, std::set<std::string> &instances) {
         }
     } catch (const std::exception &err) {
         printf("URL = %s\n", (url + "/databases").getLiteral().c_str());
-        throw cor::Exception("GetDatabases() -- %s", err.what());
+        throw cor::Exception("getDatabases() -- %s", err.what());
         throw err;
     }
 }
@@ -65,15 +65,15 @@ Database::getTags(std::set<std::string> &tags) {
 
         http::ParameterMap p;
 
-        http::RequestPtr response = rq.Get(mUrl +
+        http::RequestPtr response = rq.get(mUrl +
                                            "/database/" + getInstanceName() +
                                            "/tags/", p);
-        response->AssertNonErrorCode();
+        response->assertNonErrorCode();
 
         // convert JSON into strings
 
         // DEFENSIVE!
-        http::JsonPtr v = response->GetJsonPtr();
+        http::JsonPtr v = response->getJsonPtr();
         if (!v->isNull() && !v->isArray())
             throw cor::Exception("expected Array response");
 
@@ -101,14 +101,14 @@ Database::createTagAtVersion(const std::string &tagName,
         http::ParameterMap p;
         p.SetBool("internal", internal);
         p.SetTimeRange("limits", limits);
-        p.SetString("version", version.GetLiteral());
+        p.SetString("version", version.getLiteral());
 
-        http::RequestPtr response = rq.Put(mUrl +
+        http::RequestPtr response = rq.put(mUrl +
                                            "/database/" + getInstanceName() +
                                            "/create_tag_at_version/" + tagName, p);
-        response->AssertNonErrorCode();
+        response->assertNonErrorCode();
 
-        bool isNew = response->GetJson()["isNew"].asBool();
+        bool isNew = response->getJson()["isNew"].asBool();
 
         return {isNew, TagPtr(new nabu::client::Tag(*this, tagName, version))};
     } catch (const std::exception &err) {
@@ -132,15 +132,15 @@ Database::createTagFromTag(const std::string &tagName,
         p.SetTimeRange("limits", limits);
         p.SetString("sourceTag", sourceTagName);
 
-        http::RequestPtr response = rq.Post(mUrl +
+        http::RequestPtr response = rq.post(mUrl +
                                             "/database/" + getInstanceName() +
                                             "/tag_tag/" + tagName, p);
-        response->AssertNonErrorCode();
+        response->assertNonErrorCode();
         Version v;
         bool isNew;
         {
             Json::Value jv;
-            response->GetJson(jv);
+            response->getJson(jv);
             v.fromJson(jv["version"]);
             isNew = jv["isNew"].asBool();
         }
@@ -170,15 +170,15 @@ Database::createTagOfBranchHead(const std::string &tagName,
         p.SetTimeRange("limits", limits);
         p.SetString("branchName", branchName);
 
-        http::RequestPtr response = rq.Put(mUrl +
+        http::RequestPtr response = rq.put(mUrl +
                                            "/database/" + getInstanceName() +
                                            "/create_tag_of_branch_head/" + tagName, p);
-        response->AssertNonErrorCode();
+        response->assertNonErrorCode();
         Version v;
         bool isNew;
         {
             Json::Value jv;
-            response->GetJson(jv);
+            response->getJson(jv);
             v.fromJson(jv["version"]);
             isNew = jv["isNew"].asBool();
         }
@@ -201,14 +201,14 @@ Database::getTag(const std::string &tagName) {
 
         http::ParameterMap p;
 
-        http::RequestPtr response = rq.Get(mUrl +
+        http::RequestPtr response = rq.get(mUrl +
                                            "/database/" + getInstanceName() +
                                            "/tag/" + tagName, p);
-        response->AssertNonErrorCode();
+        response->assertNonErrorCode();
         Version v;
         {
             Json::Value jv;
-            response->GetJson(jv);
+            response->getJson(jv);
             v.fromJson(jv);
         }
         if (!v.Valid())
@@ -232,9 +232,9 @@ Database::deleteTag(const std::string &tagName) {
         http::RequestPtr response = rq.Delete(mUrl +
                                               "/database/" + getInstanceName() +
                                               "/tag/" + tagName, p);
-        response->AssertNonErrorCode();
+        response->assertNonErrorCode();
 
-        return response->GetJson().asBool();
+        return response->getJson().asBool();
     } catch (const std::exception &err) {
         throw cor::Exception("Database::GetTag() -- %s", err.what());
         throw err;
@@ -255,14 +255,14 @@ Database::trimTags(const std::set<std::string> &tagSet) {
         for (; i != tagSet.end(); i++)
             send.append(*i);
 
-        p.SetJson("tags", send);
-        http::RequestPtr response = rq.Post(mUrl +
+        p.setJson("tags", send);
+        http::RequestPtr response = rq.post(mUrl +
                                             "/database/" + getInstanceName() +
                                             "/trim_tags/", p);
-        response->AssertNonErrorCode();
+        response->assertNonErrorCode();
 
         CopyStats r;
-        r.fromJson(response->GetJson());
+        r.fromJson(response->getJson());
         return r;
     } catch (const std::exception &err) {
         throw cor::Exception("Database::trimTags() -- %s", err.what());
@@ -279,13 +279,13 @@ Database::getBranch(const std::string &branchName, BranchFlag flag) {
         http::ParameterMap p;
         p.SetString("flag", branchFlagToString(flag));
 
-        http::RequestPtr response = rq.Get(mUrl +
+        http::RequestPtr response = rq.get(mUrl +
                                            "/database/" + getInstanceName() +
                                            "/branch/" + branchName, p);
-        response->AssertNonErrorCode();
+        response->assertNonErrorCode();
 
-        bool isNew = response->GetJson()["isNew"].asBool();
-        if (response->GetJson()["exists"].asBool())
+        bool isNew = response->getJson()["isNew"].asBool();
+        if (response->getJson()["exists"].asBool())
             return {isNew, BranchPtr(new nabu::client::Branch(*this, branchName))};
         return {false, BranchPtr()}; // no such branch
     } catch (const std::exception &err) {
@@ -296,7 +296,7 @@ Database::getBranch(const std::string &branchName, BranchFlag flag) {
 
 nabu::BranchPtr
 Database::getMain() {
-    auto [isNew, main] = getBranch(nabu::MetaKey::MainBranch());
+    auto [isNew, main] = getBranch(nabu::MetaKey::mainBranch());
     return main;
 }
 
@@ -309,12 +309,12 @@ Database::getBranches(std::set<std::string> &branches) {
 
         http::ParameterMap p;
 
-        http::RequestPtr response = rq.Get(mUrl +
+        http::RequestPtr response = rq.get(mUrl +
                                            "/database/" + getInstanceName() +
                                            "/branches/", p);
-        response->AssertNonErrorCode();
+        response->assertNonErrorCode();
         Json::Value jv;
-        response->GetJson(jv);
+        response->getJson(jv);
 
         branches.clear();
         if (jv.empty())
@@ -341,10 +341,10 @@ Database::createBranch(const std::string &branchName, const std::string &originB
         http::ParameterMap p;
         p.SetString("origin", originBranch);
 
-        http::RequestPtr response = rq.Post(mUrl +
+        http::RequestPtr response = rq.post(mUrl +
                                             "/database/" + getInstanceName() +
                                             "/branch/" + branchName, p);
-        response->AssertNonErrorCode();
+        response->assertNonErrorCode();
 
         return BranchPtr(new nabu::client::Branch(*this, branchName));
     } catch (const std::exception &err) {
@@ -366,10 +366,10 @@ Database::createBranchFromTag(const std::string &newBranchName,
             Json::Value jv;
             jv["sourceTag"] = tagName;
         }
-        http::RequestPtr response = rq.Post(mUrl +
+        http::RequestPtr response = rq.post(mUrl +
                                             "/database/" + getInstanceName() +
                                             "/branch_tag/" + newBranchName, p);
-        response->AssertNonErrorCode();
+        response->assertNonErrorCode();
 
         return BranchPtr(new nabu::client::Branch(*this, newBranchName));
     } catch (const std::exception &err) {
@@ -388,8 +388,8 @@ Database::deleteBranch(const std::string &branchName) {
         http::RequestPtr response = rq.Delete(mUrl +
                                               "/database/" + getInstanceName() +
                                               "/branch/" + branchName, p);
-        response->AssertNonErrorCode();
-        return response->GetJson().asBool();
+        response->assertNonErrorCode();
+        return response->getJson().asBool();
     } catch (const std::exception &err) {
         throw cor::Exception("Database::DeleteBranch() -- %s", err.what());
     }
@@ -409,15 +409,15 @@ Database::trimBranches(const std::set<std::string> &branchSet) {
         for (; i != branchSet.end(); ++i) {
             jv.append(*i);
         }
-        p.SetJson("branches", jv);
+        p.setJson("branches", jv);
 
-        http::RequestPtr response = rq.Post(mUrl +
+        http::RequestPtr response = rq.post(mUrl +
                                             "/database/" + getInstanceName() +
                                             "/trim_branches", p);
-        response->AssertNonErrorCode();
+        response->assertNonErrorCode();
 
         CopyStats r;
-        r.fromJson(response->GetJson());
+        r.fromJson(response->getJson());
         return r;
     } catch (const std::exception &err) {
         throw cor::Exception("Database::trimBranches() -- %s", err.what());
@@ -438,17 +438,17 @@ Database::createAccess(const std::string &branchName,
 
         http::Request rq;
 
-        http::RequestPtr response = rq.Post(mUrl +
+        http::RequestPtr response = rq.post(mUrl +
                                             "/database/" + getInstanceName() +
                                             "/branch/" + branchName +
                                             "/access", p);
         muuid::uuid handle;
 
-        if (response->Code() < 300) {
-            handle.set(response->GetJson().asString());
+        if (response->code() < 300) {
+            handle.set(response->getJson().asString());
         }
 
-        response->AssertNonErrorCode();
+        response->assertNonErrorCode();
 
         auto [isNew, branch] = getBranch(branchName);
         nabu::AccessPtr r = nabu::AccessPtr(new Access(branch, handle, type, timeRange));
@@ -471,17 +471,17 @@ Database::createTagAccess(const std::string &branchName,
             p.SetTime("end", timeRange.final());
 
         http::Request rq;
-        http::RequestPtr response = rq.Post(mUrl +
+        http::RequestPtr response = rq.post(mUrl +
                                             "/database/" + getInstanceName() +
                                             "/branch/" + branchName +
                                             "/access_tag", p);
         muuid::uuid handle;
 
-        if (response->Code() < 300) {
-            handle.set(response->GetJson().asString());
+        if (response->code() < 300) {
+            handle.set(response->getJson().asString());
         }
 
-        response->AssertNonErrorCode();
+        response->assertNonErrorCode();
 
         auto [isNew, branch] = getBranch(branchName);
         nabu::AccessPtr r = nabu::AccessPtr(new Access(branch, handle, eRead, timeRange));
@@ -494,7 +494,7 @@ Database::createTagAccess(const std::string &branchName,
 
 bool
 Database::versionInUse(const TableAddress &nodeAddress) {
-    DEBUG_LOCAL("Database(client)::VersionInUse %s\n", nodeAddress.GetLiteral().c_str());
+    DEBUG_LOCAL("Database(client)::VersionInUse %s\n", nodeAddress.getLiteral().c_str());
     try {
         http::ParameterMap p;
         http::Request rq;
@@ -502,15 +502,15 @@ Database::versionInUse(const TableAddress &nodeAddress) {
         // encode tableAddress as JSON in body
         Json::Value v;
         nodeAddress.toJson(v);
-        p.SetJson("tableAddress", v);
+        p.setJson("tableAddress", v);
 
-        http::RequestPtr response = rq.Get(mUrl +
+        http::RequestPtr response = rq.get(mUrl +
                                            "/database/" + getInstanceName() +
                                            "/version_in_use", p);
 
-        response->AssertNonErrorCode();
+        response->assertNonErrorCode();
 
-        return response->GetJson().asBool();
+        return response->getJson().asBool();
     } catch (const std::exception &err) {
         throw cor::Exception("Database::VersionInUse() -- %s", err.what());
     }
@@ -519,13 +519,13 @@ Database::versionInUse(const TableAddress &nodeAddress) {
 
 void
 Database::getUnusedVersions(const TableAddress &ta, MetaDataMap diffs) {
-    DEBUG_LOCAL("Database(client)::GetUnusedVersions %s\n", ta.GetLiteral().c_str());
+    DEBUG_LOCAL("Database(client)::GetUnusedVersions %s\n", ta.getLiteral().c_str());
     try {
         http::ParameterMap p;
         {
             Json::Value v;
             ta.toJson(v);
-            p.SetJson("address", v);
+            p.setJson("address", v);
         }
 
         http::Request rq;
@@ -534,19 +534,19 @@ Database::getUnusedVersions(const TableAddress &ta, MetaDataMap diffs) {
             //printf("sent:\n%s\n", diffs->print().c_str());
             diffs->toJson(jv);
             //std::cout << "(as JSON): " << jv << std::endl;
-            rq.SetJson(jv);
+            rq.setJson(jv);
         }
 
-        http::RequestPtr response = rq.Post(mUrl +
+        http::RequestPtr response = rq.post(mUrl +
                                             "/database/" + getInstanceName() +
                                             "/unused_versions", p);
 
-        response->AssertNonErrorCode();
+        response->assertNonErrorCode();
 
         // response is the MetaDataMap with diffs trimmed
         {
             Json::Value jv;
-            response->GetJson(jv);
+            response->getJson(jv);
             diffs->fromJson(jv);
         }
     } catch (const std::exception &err) {
@@ -559,22 +559,22 @@ void
 Database::writeFile(const std::vector<unsigned char> &data,
                     const TableAddress &tableAddress,
                     FileType fileType) {
-    DEBUG_LOCAL("Database(client)::WriteFile %s\n", tableAddress.GetLiteral().c_str());
+    DEBUG_LOCAL("Database(client)::WriteFile %s\n", tableAddress.getLiteral().c_str());
     try {
         http::ParameterMap p;
-        p.SetString("column", tableAddress.GetColumn().GetLiteral('_'));
-        p.SetString("path", tableAddress.GetTimePath().GetLiteral('_'));
-        p.SetString("version", tableAddress.GetVersion().GetLiteral());
-        p.SetString("type", FileTypeToString(fileType));
+        p.SetString("column", tableAddress.getColumn().getLiteral('_'));
+        p.SetString("path", tableAddress.getTimePath().getLiteral('_'));
+        p.SetString("version", tableAddress.getVersion().getLiteral());
+        p.SetString("type", fileTypeToString(fileType));
         p.SetInteger("size", data.size());
 
         http::Request rq;
-        rq.SetBinary(data);
-        http::RequestPtr response = rq.Post(mUrl +
+        rq.setBinary(data);
+        http::RequestPtr response = rq.post(mUrl +
                                             "/database/" + getInstanceName() +
                                             "/file", p);
 
-        response->AssertNonErrorCode();
+        response->assertNonErrorCode();
     } catch (const std::exception &err) {
         throw cor::Exception("Database::WriteFile() -- %s", err.what());
     }
@@ -585,21 +585,21 @@ void
 Database::readFile(std::vector<unsigned char> &data,
                    const TableAddress &tableAddress,
                    FileType fileType) const {
-    DEBUG_LOCAL("Database(client)::ReadFile %s\n", tableAddress.GetLiteral().c_str());
+    DEBUG_LOCAL("Database(client)::ReadFile %s\n", tableAddress.getLiteral().c_str());
     try {
         http::ParameterMap p;
-        p.SetString("column", tableAddress.GetColumn().GetLiteral(':'));
-        p.SetString("path", tableAddress.GetTimePath().GetLiteral(':'));
-        p.SetString("version", tableAddress.GetVersion().GetLiteral());
-        p.SetString("type", FileTypeToString(fileType));
+        p.SetString("column", tableAddress.getColumn().getLiteral(':'));
+        p.SetString("path", tableAddress.getTimePath().getLiteral(':'));
+        p.SetString("version", tableAddress.getVersion().getLiteral());
+        p.SetString("type", fileTypeToString(fileType));
 
         http::Request rq;
-        http::RequestPtr response = rq.Get(mUrl +
+        http::RequestPtr response = rq.get(mUrl +
                                            "/database/" + getInstanceName() +
                                            "/file", p);
-        response->AssertNonErrorCode();
+        response->assertNonErrorCode();
 
-        data = response->GetBinary();
+        data = response->getBinary();
     } catch (const std::exception &err) {
         throw cor::Exception("Database::ReadFile() -- %s", err.what());
     }
@@ -608,7 +608,7 @@ Database::readFile(std::vector<unsigned char> &data,
 
 bool
 Database::getMetadata(MetaDataMap metaDataMap, const TableAddress &ta) const {
-    DEBUG_LOCAL("Database(client)::GetMetadata %s\n", ta.GetLiteral().c_str());
+    DEBUG_LOCAL("Database(client)::GetMetadata %s\n", ta.getLiteral().c_str());
     try {
         http::BinaryPtr data(new http::Binary);
         readFile(*data, ta, eMetaData);
@@ -628,23 +628,23 @@ Database::getMetadata(MetaDataMap metaDataMap, const TableAddress &ta) const {
 
 void
 Database::persistMetadata(MetaDataMap metaDataMap, const TableAddress &ta) const {
-    DEBUG_LOCAL("Database(client)::PersistMetadata %s\n", ta.GetLiteral().c_str());
+    DEBUG_LOCAL("Database(client)::PersistMetadata %s\n", ta.getLiteral().c_str());
     try {
         http::ParameterMap p;
-        p.SetString("column", ta.GetColumn().GetLiteral('_'));
-        p.SetString("path", ta.GetTimePath().GetLiteral('_'));
-        p.SetString("version", ta.GetVersion().GetLiteral());
-        p.SetString("type", FileTypeToString(eMetaData));
+        p.SetString("column", ta.getColumn().getLiteral('_'));
+        p.SetString("path", ta.getTimePath().getLiteral('_'));
+        p.SetString("version", ta.getVersion().getLiteral());
+        p.SetString("type", fileTypeToString(eMetaData));
 
         http::Request rq;
         std::string s;
         metaDataMap->persistDocument(s);
-        rq.SetText(s);
+        rq.setText(s);
 
-        http::RequestPtr response = rq.Post(mUrl +
+        http::RequestPtr response = rq.post(mUrl +
                                             "/database/" + getInstanceName() +
                                             "/persistmetadata", p);
-        response->AssertNonErrorCode();
+        response->assertNonErrorCode();
     } catch (const std::exception &err) {
         throw cor::Exception("Database::PersistMetadata() -- %s", err.what());
     }
@@ -657,12 +657,12 @@ Database::getPeriods() const {
     try {
         http::ParameterMap p;
         http::Request rq;
-        http::RequestPtr response = rq.Get(mUrl +
+        http::RequestPtr response = rq.get(mUrl +
                                            "/database/" + getInstanceName() +
                                            "/periods", p);
-        response->AssertNonErrorCode();
+        response->assertNonErrorCode();
 
-        http::JsonPtr v = response->GetJsonPtr();
+        http::JsonPtr v = response->getJsonPtr();
         if (!v->isArray())
             throw cor::Exception("expected Array response");
 
@@ -684,13 +684,13 @@ Database::getFingerprint() const {
     try {
         http::ParameterMap p;
         http::Request rq;
-        http::RequestPtr response = rq.Get(mUrl +
+        http::RequestPtr response = rq.get(mUrl +
                                            "/database/" + getInstanceName() +
                                            "/fingerprint", p);
-        response->AssertNonErrorCode();
+        response->assertNonErrorCode();
 
         muuid::uuid r;
-        r.set(response->GetJson().asString());
+        r.set(response->getJson().asString());
 
         return r;
     } catch (const std::exception &err) {
@@ -701,15 +701,15 @@ Database::getFingerprint() const {
 
 int
 Database::getTimeout() {
-    DEBUG_LOCAL("Database(client)::GetTimeout %s\n", "");
+    DEBUG_LOCAL("Database(client)::getTimeout %s\n", "");
     try {
         http::ParameterMap p;
         http::Request rq;
-        http::RequestPtr response = rq.Get(mUrl +
+        http::RequestPtr response = rq.get(mUrl +
                                            "/policy/timeout", p);
-        response->AssertNonErrorCode();
+        response->assertNonErrorCode();
 
-        http::JsonPtr v = response->GetJsonPtr();
+        http::JsonPtr v = response->getJsonPtr();
         if (v->isDouble())
             return v->asDouble();
         return v->asInt();
@@ -726,10 +726,10 @@ Database::waitForGarbageEmpty() {
         http::ParameterMap p;
         http::Request rq;
 
-        http::RequestPtr response = rq.Post(mUrl +
+        http::RequestPtr response = rq.post(mUrl +
                                             "/database/" + getInstanceName() +
                                             "/wait_for_garbage_empty", p);
-        response->AssertNonErrorCode();
+        response->assertNonErrorCode();
     } catch (const std::exception &err) {
         throw cor::Exception("Database::WaitForGarbageEmpty() -- %s", err.what());
     }

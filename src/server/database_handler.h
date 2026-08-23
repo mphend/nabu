@@ -30,7 +30,7 @@ public:
 
     // return the database, checking for existence and online status
     // and throwing appropriate error codes if otherwise
-    nabu::DatabaseImpPtr GetDatabase(const fcgi::KeyedFieldMap& keyedFieldMap);
+    nabu::DatabaseImpPtr getDatabase(const fcgi::KeyedFieldMap& keyedFieldMap);
 
 protected:
     nabu::DatabaseMap& mDatabaseMap;

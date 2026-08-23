@@ -117,7 +117,7 @@ void DataFile::readHeaderOnly() {
 
 
 void DataFile::readHeaderOnly(cor::File &file, void *md5CtxPtr) {
-    GetProfiler().count("DataFile::ReadHeaderOnly");
+    getProfiler().count("DataFile::ReadHeaderOnly");
 
     MD5_CTX *md5Ctx = (MD5_CTX *) md5CtxPtr;
 
@@ -361,7 +361,7 @@ size_t RecordHeaderSize(int version) {
 
 
 void DataFile::read(RecordVector &records, IterationDirection direction) {
-    GetProfiler().count("DataFile::Read");
+    getProfiler().count("DataFile::Read");
 
     // compute md5
     MD5_CTX md5Ctx;
@@ -571,7 +571,7 @@ void DataFile::readCompressedRecords(cor::File &file,
                                 bt2.mSeconds = cor::unpack64(&headerPtr);
                                 bt2.mAttoSeconds = cor::unpack64(&headerPtr);
 
-                                record.SetTimeRange(cor::TimeRange(bt1, bt2));
+                                record.setTimeRange(cor::TimeRange(bt1, bt2));
                             }
 
                             if (mFormatVersion > 3) {
@@ -613,7 +613,7 @@ void DataFile::readCompressedRecords(cor::File &file,
                             record.mData.reset(new std::vector<unsigned char>);
                             record.mData->resize(recordSize);
                             /*printf("header: time = %s, jsonSize = %ld, recordSize = %ld\n",
-                                   record.GetTime().print().c_str(),
+                                   record.getTime().print().c_str(),
                                    jsonSize,
                                    recordSize);*/
 
@@ -758,7 +758,7 @@ void DataFile::readUncompressedRecords(cor::File &file,
                 //printf("end = %s\n", end.print().c_str());
             }
 
-            record.SetTimeRange(cor::TimeRange(begin, end));
+            record.setTimeRange(cor::TimeRange(begin, end));
         }
         //else
         // {
@@ -904,7 +904,7 @@ Version DataFile::write(const RecordVector &records,
     try {
         mCompressionType = compress;
 
-        GetProfiler().count("DataFile::Write");
+        getProfiler().count("DataFile::Write");
         cor::filesystem::makePath(mName);
         cor::File file(mName, O_WRONLY | O_CREAT | O_TRUNC, S_IRWXU | S_IRWXG | S_IROTH);
 
@@ -957,7 +957,7 @@ Version DataFile::write(const RecordVector &records,
         // total compressed size is:
         //   total data size
         //   recordHeaderSize per record
-        mUncompressedSize = records.TotalSize() + (recordHeaderSize * records.size());
+        mUncompressedSize = records.totalSize() + (recordHeaderSize * records.size());
         cor::pack32(buffer + 2, mUncompressedSize);
         n = file.write((char *) buffer, 6);
         if (n != 6)
@@ -1037,7 +1037,7 @@ void DataFile::writeCompressedRecords(cor::File &file,
             if (t.valid() && (r.mTimeRange.first() <= t)) {
                 throw FatalException(cor::Url(), // no specific database
                                      "non-increasing time %s detected after %s",
-                                     r.PrintTime().c_str(),
+                                     r.printTime().c_str(),
                                      t.print().c_str());
             }
             t = r.mTimeRange.final();

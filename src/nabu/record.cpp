@@ -18,42 +18,35 @@
 #include "leak_detector.h"
 #include "record.h"
 
-
 #define DEBUG 0
 #define DEBUG_LOCAL(fmt, ...) \
             do { if (DEBUG) fprintf(stderr, fmt, __VA_ARGS__); } while (0)
 
-
 namespace nabu {
-
 const uint16_t currentVersion = 2;
 
-Record::Record() :
-    mTimeRange(cor::Time::eInvalid, cor::Time::eInvalid)
-{
+
+Record::Record() : mTimeRange(cor::Time::eInvalid, cor::Time::eInvalid) {
     LeakDetector::get().increment("Record");
     mData.reset(new std::vector<unsigned char>);
 }
 
-Record::Record(const Record& other) :
-    mTimeRange(other.mTimeRange),
-    mDataObject(other.mDataObject),
-    mData(other.mData)
-{
+
+Record::Record(const Record &other) : mTimeRange(other.mTimeRange),
+                                      mDataObject(other.mDataObject),
+                                      mData(other.mData) {
     LeakDetector::get().increment("Record");
 }
 
-Record::Record(const cor::Time &time, size_t size) :\
-    mTimeRange(time, time)
-{
+
+Record::Record(const cor::Time &time, size_t size) : mTimeRange(time, time) {
     LeakDetector::get().increment("Record");
     mData.reset(new std::vector<unsigned char>);
     mData->resize(size);
 }
 
-Record::Record(const cor::Time &time, const std::vector<unsigned char> &data) :
-    mTimeRange(time, time)
-{
+
+Record::Record(const cor::Time &time, const std::vector<unsigned char> &data) : mTimeRange(time, time) {
     LeakDetector::get().increment("Record");
     mData.reset(new std::vector<unsigned char>);
     mData->resize(data.size());
@@ -61,26 +54,23 @@ Record::Record(const cor::Time &time, const std::vector<unsigned char> &data) :
         (*mData)[i] = data[i];
 }
 
-Record::Record(const cor::Time &time, unsigned char *data, size_t size) :
-    mTimeRange(time, time)
-{
+
+Record::Record(const cor::Time &time, unsigned char *data, size_t size) : mTimeRange(time, time) {
     LeakDetector::get().increment("Record");
     mData.reset(new std::vector<unsigned char>(size));
     for (size_t i = 0; i < size; i++)
         (*mData)[i] = data[i];
 }
 
-Record::Record(const cor::TimeRange &timeRange, size_t size) :
-    mTimeRange(timeRange)
-{
+
+Record::Record(const cor::TimeRange &timeRange, size_t size) : mTimeRange(timeRange) {
     LeakDetector::get().increment("Record");
     mData.reset(new std::vector<unsigned char>);
     mData->resize(size);
 }
 
-Record::Record(const cor::TimeRange &timeRange, const std::vector<unsigned char> &data) :
-    mTimeRange(timeRange)
-{
+
+Record::Record(const cor::TimeRange &timeRange, const std::vector<unsigned char> &data) : mTimeRange(timeRange) {
     LeakDetector::get().increment("Record");
     mData.reset(new std::vector<unsigned char>);
     mData->resize(data.size());
@@ -88,113 +78,99 @@ Record::Record(const cor::TimeRange &timeRange, const std::vector<unsigned char>
         (*mData)[i] = data[i];
 }
 
-Record::Record(const cor::TimeRange &timeRange, unsigned char *data, size_t size) :
-    mTimeRange(timeRange)
-{
+
+Record::Record(const cor::TimeRange &timeRange, unsigned char *data, size_t size) : mTimeRange(timeRange) {
     LeakDetector::get().increment("Record");
     mData.reset(new std::vector<unsigned char>(size));
     for (size_t i = 0; i < size; i++)
         (*mData)[i] = data[i];
 }
 
-Record::~Record()
-{
+
+Record::~Record() {
     LeakDetector::get().decrement("Record");
 }
 
-void
-Record::SetTime(const cor::Time& t)
-{
+
+void Record::setTime(const cor::Time &t) {
     mTimeRange.first() = t;
     mTimeRange.final() = t;
 }
 
-void
-Record::SetTimeRange(const cor::TimeRange& timeRange)
-{
+
+void Record::setTimeRange(const cor::TimeRange &timeRange) {
     mTimeRange = timeRange;
 }
 
-std::string
-Record::PrintTime(bool decimal) const
-{
+
+std::string Record::printTime(bool decimal) const {
     if (mTimeRange.isDegenerate())
         return mTimeRange.first().print(decimal);
     else
         return mTimeRange.print(decimal);
 }
 
-bool
-Record::HasIdenticalPayload(const Record& other) const
-{
+
+bool Record::hasIdenticalPayload(const Record &other) const {
     if (mDataObject != other.mDataObject)
         return false;
     return (*mData == *other.mData);
 }
 
-std::string
-Record::ToString() const
-{
+
+std::string Record::toString() const {
     std::string s;
     for (size_t i = 0; i < mData->size(); i++)
         s.push_back((*mData)[i]);
     return s;
 }
 
-void
-Record::FromString(const std::string &s)
-{
+
+void Record::fromString(const std::string &s) {
     mData->resize(s.size());
     for (size_t i = 0; i < mData->size(); i++)
         (*mData)[i] = s[i];
 }
 
+
 // convert payload to JSON
-void
-Record::toJson(Json::Value &v) const
-{
+void Record::toJson(Json::Value &v) const {
     Json::Reader reader;
     if (!reader.parse(reinterpret_cast<const char *>(mData->data()),
                       reinterpret_cast<const char *>(mData->data() + mData->size()),
-                      v))
-    {
+                      v)) {
         throw cor::Exception("Payload of record could not be interpreted as JSON: %s\n",
                              reader.getFormattedErrorMessages().c_str());
     }
 }
 
+
 // create payload from JSON
-void
-Record::fromJson(const Json::Value &v)
-{
+void Record::fromJson(const Json::Value &v) {
     Json::FastWriter writer;
-    FromString(writer.write(v));
+    fromString(writer.write(v));
 }
 
-double
-Record::ToDouble() const
-{
+
+double Record::toDouble() const {
     return cor::unpackDouble(mData->data());
 }
 
-void
-Record::FromDouble(const double &d)
-{
+
+void Record::fromDouble(const double &d) {
     mData->resize(sizeof(double));
     cor::packDouble(mData->data(), d);
 }
 
-bool
-operator==(const Record& r1, const Record& r2)
-{
+
+bool operator==(const Record &r1, const Record &r2) {
     if (r1.mTimeRange != r2.mTimeRange)
         return false;
-    return r1.HasIdenticalPayload(r2);
+    return r1.hasIdenticalPayload(r2);
 }
 
-bool
-operator!=(const Record& r1, const Record& r2)
-{
+
+bool operator!=(const Record &r1, const Record &r2) {
     return !(r1 == r2);
 }
 
@@ -203,64 +179,56 @@ operator!=(const Record& r1, const Record& r2)
  *
  */
 
-RecordVector::RecordVector() : std::vector<Record>()
-{
+RecordVector::RecordVector() : std::vector<Record>() {
     LeakDetector::get().increment("RecordVector");
 }
 
-RecordVector::RecordVector(const RecordVector& other) :
-    std::vector<Record>(other)
-{
+
+RecordVector::RecordVector(const RecordVector &other) : std::vector<Record>(other) {
     LeakDetector::get().increment("RecordVector");
 }
 
-RecordVector::RecordVector(size_t size) : std::vector<Record>(size)
-{
+
+RecordVector::RecordVector(size_t size) : std::vector<Record>(size) {
     LeakDetector::get().increment("RecordVector");
 }
 
-RecordVector::~RecordVector()
-{
+
+RecordVector::~RecordVector() {
     LeakDetector::get().decrement("RecordVector");
 }
 
-void
-RecordVector::Append(const nabu::RecordVector &other)
-{
+
+void RecordVector::append(const nabu::RecordVector &other) {
     size_t oSize = size();
     resize(oSize + other.size());
 
-    for (size_t i = oSize, j = 0; i < oSize + other.size(); i++, j++)
-    {
+    for (size_t i = oSize, j = 0; i < oSize + other.size(); i++, j++) {
         (*this)[i] = other[j];
     }
 }
 
-std::string
-RecordVector::print(bool asStringPayload) const
-{
+
+std::string RecordVector::print(bool asStringPayload) const {
     std::ostringstream oss;
     std::string r;
-    for (size_t i = 0; i < size(); i++)
-    {
+    for (size_t i = 0; i < size(); i++) {
         // time
-        if ((*this)[i].GetTime().valid())
-            oss << (*this)[i].PrintTime(true) << std::endl;
+        if ((*this)[i].getTime().valid())
+            oss << (*this)[i].printTime(true) << std::endl;
         else
             oss << "Record " << i << " has invalid time!" << std::endl;
 
         // searchable JSON
-        if (!(*this)[i].mDataObject.isNull())
-        {
+        if (!(*this)[i].mDataObject.isNull()) {
             Json::StyledStreamWriter writer;
             writer.write(oss, (*this)[i].mDataObject);
         }
 
         // payload
-        if (asStringPayload)
-        {
-            if ((*this)[i].GetTime().valid())
-                oss << (*this)[i].PrintTime(true) << ": " << (*this)[i].ToString() << std::endl;
+        if (asStringPayload) {
+            if ((*this)[i].getTime().valid())
+                oss << (*this)[i].printTime(true) << ": " << (*this)[i].toString() << std::endl;
             else
                 oss << "Record " << i << " has invalid time!" << std::endl;
         }
@@ -269,30 +237,24 @@ RecordVector::print(bool asStringPayload) const
     return oss.str();
 }
 
-size_t
-RecordVector::TotalSize() const
-{
+
+size_t RecordVector::totalSize() const {
     size_t total = 0;
     for (size_t i = 0; i < size(); i++)
         total += (*this)[i].mData->size();
     return total;
 }
 
-void
-RecordVector::TestNonOverlap() const
-{
+
+void RecordVector::testNonOverlap() const {
     size_t last;
     cor::TimeRange tr; // invalid
-    for (size_t i = 0; i < size(); i++)
-    {
-        const Record& r = (*this)[i];
-        if (!tr.valid())
-        {
+    for (size_t i = 0; i < size(); i++) {
+        const Record &r = (*this)[i];
+        if (!tr.valid()) {
             tr = r.mTimeRange;
             last = i;
-        }
-        else
-        {
+        } else {
             if (tr.final() >= r.mTimeRange.first()) // overlap
             {
                 throw cor::Exception("record %ld (%s) overlaps prior record %ld (%s)",
@@ -305,68 +267,59 @@ RecordVector::TestNonOverlap() const
     }
 }
 
-void RecordVector::TestOutOfOrder(const std::string& where) const
-{
+
+void RecordVector::testOutOfOrder(const std::string &where) const {
     cor::Time guard = cor::Time::eInvalid;
-    for (size_t i = 0; i < size(); i++)
-    {
-        if (guard.valid())
-        {
-            if ((*this)[i].GetTime() <= guard)
+    for (size_t i = 0; i < size(); i++) {
+        if (guard.valid()) {
+            if ((*this)[i].getTime() <= guard)
                 throw cor::Exception("At %s: record %ld (%s) <= %s",
-                    where.c_str(),
-                    i,
-                    (*this)[i].GetTime().print(true).c_str(),
-                    guard.print(true).c_str());
+                                     where.c_str(),
+                                     i,
+                                     (*this)[i].getTime().print(true).c_str(),
+                                     guard.print(true).c_str());
         }
-        guard = (*this)[i].GetTime();
+        guard = (*this)[i].getTime();
     }
 }
 
-void
-RecordVector::GetTimeRanges(cor::TimeRangeSet& timeRangeSet) const
-{
-    for (size_t i = 0; i < size(); i++)
-    {
+
+void RecordVector::getTimeRanges(cor::TimeRangeSet &timeRangeSet) const {
+    for (size_t i = 0; i < size(); i++) {
         timeRangeSet.insert((*this)[i].mTimeRange);
     }
 }
 
-void
-RecordVector::FromTimeRanges(const cor::TimeRangeSet& timeRangeSet)
-{
+
+void RecordVector::fromTimeRanges(const cor::TimeRangeSet &timeRangeSet) {
     resize(timeRangeSet.size());
     cor::TimeRangeSet::const_iterator i = timeRangeSet.begin();
     for (size_t j = 0; i != timeRangeSet.end(); i++, j++)
         (*this)[j] = Record(*i, 0);
 }
 
-RecordMap::RecordMap()
-{
+
+RecordMap::RecordMap() {
     LeakDetector::get().increment("RecordMap");
 }
 
-RecordMap::RecordMap(const RecordMap& other) :
-    std::map<MetaKey, RecordVector>(other)
-{
+
+RecordMap::RecordMap(const RecordMap &other) : std::map<MetaKey, RecordVector>(other) {
     LeakDetector::get().increment("RecordMap");
 }
 
-RecordMap::~RecordMap()
-{
+
+RecordMap::~RecordMap() {
     LeakDetector::get().decrement("RecordMap");
 }
 
-cor::TimeRange
-RecordMap::Extents() const
-{
+
+cor::TimeRange RecordMap::extents() const {
     cor::TimeRange tr;
     const_iterator i = begin();
-    for (; i != end(); i++)
-    {
-        if (!i->second.empty())
-        {
-            cor::TimeRange ctr = cor::TimeRange(i->second.front().GetTime(), i->second.back().GetTime());
+    for (; i != end(); i++) {
+        if (!i->second.empty()) {
+            cor::TimeRange ctr = cor::TimeRange(i->second.front().getTime(), i->second.back().getTime());
             if (!tr.valid())
                 tr = ctr;
             else
@@ -376,34 +329,29 @@ RecordMap::Extents() const
     return tr;
 }
 
-std::string
-RecordMap::print() const
-{
+
+std::string RecordMap::print() const {
     std::ostringstream oss;
     const_iterator i = begin();
-    for (; i != end(); i++)
-    {
-        //printf("%s\n", i->first.GetLiteral().c_str());
-        oss << i->first.GetLiteral() << std::endl;
+    for (; i != end(); i++) {
+        //printf("%s\n", i->first.getLiteral().c_str());
+        oss << i->first.getLiteral() << std::endl;
         oss << i->second.print() << std::endl;;
     }
     return oss.str();
 }
 
-std::string
-RecordMap::PrintSummary() const
-{
+
+std::string RecordMap::printSummary() const {
     std::ostringstream oss;
 
     const_iterator i = begin();
-    for (; i != end(); i++)
-    {
-        //printf("%s ", i->first.GetLiteral().c_str());
-        oss << i->first.GetLiteral() << " ";
+    for (; i != end(); i++) {
+        //printf("%s ", i->first.getLiteral().c_str());
+        oss << i->first.getLiteral() << " ";
         if (i->second.empty())
-           oss << "(empty)" << std::endl;
-        else
-        {
+            oss << "(empty)" << std::endl;
+        else {
             cor::TimeRange tr(i->second.front().mTimeRange.first(),
                               i->second.back().mTimeRange.final());
             printf(" [%ld] - %s\n", i->second.size(), tr.print().c_str());
@@ -413,9 +361,8 @@ RecordMap::PrintSummary() const
     return oss.str();
 }
 
-bool
-RecordMap::ContentsEmpty() const
-{
+
+bool RecordMap::contentsEmpty() const {
     const_iterator i = begin();
     for (; i != end(); i++)
         if (!i->second.empty())
@@ -423,5 +370,4 @@ RecordMap::ContentsEmpty() const
 
     return true;
 }
-
 }

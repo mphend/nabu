@@ -49,18 +49,18 @@ void
 ParameterMap::SetTime(const std::string& key, const cor::Time& t)
 {
     Json::Value v = Json::timeToJson(t);
-    SetJson(key, v);
+    setJson(key, v);
 }
 
 void
 ParameterMap::SetTimeRange(const std::string& key, const cor::TimeRange& tr)
 {
     Json::Value v = Json::timeRangeToJson(tr);
-    SetJson(key, v);
+    setJson(key, v);
 }
 
 void
-ParameterMap::SetJson(const std::string& key, const Json::Value& v)
+ParameterMap::setJson(const std::string& key, const Json::Value& v)
 {
     std::string s = Json::FastWriter().write(v);
     this->operator[](key) = base64url_encode(s);

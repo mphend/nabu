@@ -63,34 +63,34 @@ Request::~Request()
 }
 
 void
-Request::Reply(int code, Header& header, const std::string& s, const char* contentType)
+Request::reply(int code, Header& header, const std::string& s, const char* contentType)
 {
     if (contentType == NULL)
         header.Set("content-Type", "application/json");
     else
         header.Set("content-Type", contentType);
     header.SetInt("status", code);
-    header.print(GetWriter());
-    GetWriter().write(s.c_str(), s.size());
+    header.print(getWriter());
+    getWriter().write(s.c_str(), s.size());
 }
 
 void
-Request::Reply(int code, Header& header, const Json::Value& v)
+Request::reply(int code, Header& header, const Json::Value& v)
 {
     Json::FastWriter writer;
     std::string document = writer.write(v);
-    Reply(code, header, document, "application/json");
+    reply(code, header, document, "application/json");
 }
 
 void
-Request::Reply(int code, Header& header)
+Request::reply(int code, Header& header)
 {
     Json::Value v;
-    Reply(code, header, v);
+    reply(code, header, v);
 }
 
 void
-Request::Reply(int code, Header& header,
+Request::reply(int code, Header& header,
                const std::vector<char>& data,
                const char* contentType)
 {
@@ -99,12 +99,12 @@ Request::Reply(int code, Header& header,
     else
         header.Set("content-Type", contentType);
     header.SetInt("status", code);
-    header.print(GetWriter());
-    GetWriter().write(data.data(), data.size());
+    header.print(getWriter());
+    getWriter().write(data.data(), data.size());
 }
 
 void
-Request::Reply(int code, Header& header,
+Request::reply(int code, Header& header,
                const std::vector<unsigned char>& data,
                const char* contentType)
 {
@@ -113,29 +113,29 @@ Request::Reply(int code, Header& header,
     else
         header.Set("content-Type", contentType);
     header.SetInt("status", code);
-    header.print(GetWriter());
-    GetWriter().write((char*)data.data(), data.size());
+    header.print(getWriter());
+    getWriter().write((char*)data.data(), data.size());
 }
 
 const Environment&
-Request::GetEnvironment()
+Request::getEnvironment()
 {
     if (!mEnvironmentValid)
     {
-        ParseEnvironment();
+        parseEnvironment();
         mEnvironmentValid = true;
     }
     return mEnvironment;
 }
 
 void
-Request::Commit()
+Request::commit()
 {
     FCGX_Finish_r(mRequest);
 }
 
 void
-Request::ParseEnvironment()
+Request::parseEnvironment()
 {
     char** p = mRequest->envp;
     for (; *p != NULL; p++)

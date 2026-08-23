@@ -22,7 +22,7 @@ JsonParameterMap::JsonParameterMap(const Json::Value& json) : mConfig(json)
 JsonParameterMap::JsonParameterMap(Request& request)
 {
     Json::Value json;
-    request.GetReader().Read(json);
+    request.getReader().read(json);
     mConfig.merge(json);
 
     if (!mConfig.getJson().isObject())
@@ -30,7 +30,7 @@ JsonParameterMap::JsonParameterMap(Request& request)
 }
 
 bool
-JsonParameterMap::GetBool(const std::string& key) const
+JsonParameterMap::getBool(const std::string& key) const
 {
     try
     {
@@ -44,7 +44,7 @@ JsonParameterMap::GetBool(const std::string& key) const
 
 
 bool
-JsonParameterMap::GetBool(const std::string& key, bool def) const
+JsonParameterMap::getBool(const std::string& key, bool def) const
 {
     try
     {
@@ -58,7 +58,7 @@ JsonParameterMap::GetBool(const std::string& key, bool def) const
 
 
 int
-JsonParameterMap::GetInteger(const std::string& key) const
+JsonParameterMap::getInteger(const std::string& key) const
 {
     try
     {
@@ -72,7 +72,7 @@ JsonParameterMap::GetInteger(const std::string& key) const
 
 
 int
-JsonParameterMap::GetInteger(const std::string& key, int def) const
+JsonParameterMap::getInteger(const std::string& key, int def) const
 {
     try
     {
@@ -86,7 +86,7 @@ JsonParameterMap::GetInteger(const std::string& key, int def) const
 
 
 std::string
-JsonParameterMap::GetString(const std::string& key) const
+JsonParameterMap::getString(const std::string& key) const
 {
     try
     {
@@ -100,7 +100,7 @@ JsonParameterMap::GetString(const std::string& key) const
 
 
 std::string
-JsonParameterMap::GetString(const std::string& key, const std::string& def) const
+JsonParameterMap::getString(const std::string& key, const std::string& def) const
 {
     try
     {
@@ -113,7 +113,7 @@ JsonParameterMap::GetString(const std::string& key, const std::string& def) cons
 }
 
 cor::Time
-JsonParameterMap::GetTime(const std::string& key) const
+JsonParameterMap::getTime(const std::string& key) const
 {
     try
     {
@@ -131,7 +131,7 @@ JsonParameterMap::GetTime(const std::string& key) const
 
 
 cor::Time
-JsonParameterMap::GetTime(const std::string& key, const cor::Time& def) const
+JsonParameterMap::getTime(const std::string& key, const cor::Time& def) const
 {
     try
     {
@@ -148,7 +148,7 @@ JsonParameterMap::GetTime(const std::string& key, const cor::Time& def) const
 }
 
 cor::TimeRange
-JsonParameterMap::GetTimeRange(const std::string& key) const
+JsonParameterMap::getTimeRange(const std::string& key) const
 {
     try
     {
@@ -165,7 +165,7 @@ JsonParameterMap::GetTimeRange(const std::string& key) const
 }
 
 cor::TimeRange
-JsonParameterMap::GetTimeRange(const std::string& key, const cor::TimeRange& def) const
+JsonParameterMap::getTimeRange(const std::string& key, const cor::TimeRange& def) const
 {
     try
     {

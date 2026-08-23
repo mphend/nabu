@@ -34,7 +34,7 @@ std::string Database::getLiteral() const {
 
 
 bool Database::deleteTag(std::shared_ptr<Tag> tag) {
-    return deleteTag(tag->GetLiteral());
+    return deleteTag(tag->getLiteral());
 }
 
 
@@ -79,7 +79,7 @@ void Database::printLabels(std::ostream &os) {
         for (; i != tags.end(); i++) {
             TagPtr t = getTag(*i);
             if (t)
-                os << sindent << t->GetLiteral() << " = " << t->GetVersion() << std::endl;
+                os << sindent << t->getLiteral() << " = " << t->getVersion() << std::endl;
         }
     }
 
@@ -101,8 +101,8 @@ void Database::copyFileTo(Database &destination,
                      FileType fileType) const {
     DEBUG_LOCAL("Database::CopyFileTo : to %s from %s (%s)\n",
                 destination.getUrl().getLiteral().c_str(),
-                tableAddress.GetLiteral().c_str(),
-                FileTypeToString(fileType).c_str());
+                tableAddress.getLiteral().c_str(),
+                fileTypeToString(fileType).c_str());
     std::vector<unsigned char> buffer;
     readFile(buffer, tableAddress, fileType);
     destination.writeFile(buffer, tableAddress, fileType);
@@ -114,8 +114,8 @@ void Database::copyFileFrom(const Database &source,
                        FileType fileType) {
     DEBUG_LOCAL("Database::CopyFileFrom : from %s to %s (%s)\n",
                 source.getUrl().getLiteral().c_str(),
-                tableAddress.GetLiteral().c_str(),
-                FileTypeToString(fileType).c_str());
+                tableAddress.getLiteral().c_str(),
+                fileTypeToString(fileType).c_str());
     std::vector<unsigned char> buffer;
     source.readFile(buffer, tableAddress, fileType);
     writeFile(buffer, tableAddress, fileType);

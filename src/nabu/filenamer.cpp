@@ -53,24 +53,24 @@ std::string FileNamer::nameOf(const TableAddress &ta, FileType type, int fileVer
         throw cor::Exception("FileNamer used before initialization");
 
     if (type == eJournal) {
-        if (ta.GetColumn().IsUnknown())
+        if (ta.getColumn().isUnknown())
             throw cor::Exception("FileNamer::nameOf() -- 'Invalid' column");
 
         // XXX journal names will need to include more to support per-branch and
         // per-column appending
-        return mRoot + "/" + ta.GetColumn().GetLiteral('/') + "/" +
+        return mRoot + "/" + ta.getColumn().getLiteral('/') + "/" +
                "journal." +
-               ta.GetVersion().GetLiteral() + "." + extension(eJournal);
+               ta.getVersion().getLiteral() + "." + extension(eJournal);
     }
 
     // for the one root node, avoid an empty name, so 'root.1.met' instead of '.1.met'
-    if (ta.GetColumn().IsUnknown())
-        return mRoot + "/root." + ta.GetVersion().GetLiteral() + "." + extension(type);
+    if (ta.getColumn().isUnknown())
+        return mRoot + "/root." + ta.getVersion().getLiteral() + "." + extension(type);
 
-    std::string pathName = ta.GetTimePath().GetLiteral('_');
+    std::string pathName = ta.getTimePath().getLiteral('_');
 
-    return mRoot + "/" + ta.GetColumn().GetLiteral('/') + "/" + pathName + "." +
-           ta.GetVersion().GetLiteral() + "." + extension(type);
+    return mRoot + "/" + ta.getColumn().getLiteral('/') + "/" + pathName + "." +
+           ta.getVersion().getLiteral() + "." + extension(type);
 }
 
 
@@ -82,11 +82,11 @@ std::string FileNamer::nameOf(const MetaKey &column, const TimePath &timePath, c
 
 
 std::string FileNamer::findADataFile(const MetaKey &column) const {
-    if (column.IsUnknown())
+    if (column.isUnknown())
         return "";
 
     std::vector<std::string> files;
-    std::string pattern = mRoot + "/" + column.GetLiteral() + "/*." + extension(eData);
+    std::string pattern = mRoot + "/" + column.getLiteral() + "/*." + extension(eData);
     cor::filesystem::findFilenames(pattern, files);
 
     return files.empty() ? "" : files.front();
@@ -94,7 +94,7 @@ std::string FileNamer::findADataFile(const MetaKey &column) const {
 
 
 bool FileNamer::parse(const std::string &filePath, TableAddress &ta, FileType &type) const {
-    DEBUG_LOCAL("FileNamer::Parse() %s\n", filePath.c_str());
+    DEBUG_LOCAL("FileNamer::parse() %s\n", filePath.c_str());
     // DEFENSIVE
     if (mRoot.empty())
         throw cor::Exception("FileNamer used before initialization");
@@ -126,7 +126,7 @@ bool FileNamer::parse(const std::string &filePath, TableAddress &ta, FileType &t
         column += pathFields[i];
     }
 
-    DEBUG_LOCAL("   column = %s\n", column.GetLiteral().c_str());
+    DEBUG_LOCAL("   column = %s\n", column.getLiteral().c_str());
 
     std::vector<std::string> dotFields;
     DEBUG_LOCAL("   splitting %s with '.'\n", pathFields.back().c_str());
@@ -220,17 +220,17 @@ bool FileNamer::parse(const std::string &filePath, TableAddress &ta, FileType &t
             if (!muuid::uuid::is_valid(dotFields[1])) {
                 throw cor::Exception("Invalid UUID");
             } else {
-                version.Parse(dotFields[1]);
+                version.parse(dotFields[1]);
             }
-            DEBUG_LOCAL("      %s\n", version.GetLiteral().c_str());
+            DEBUG_LOCAL("      %s\n", version.getLiteral().c_str());
         } catch (...) {
             printf("Could not parse version field '%s' in '%s'\n", dotFields[1].c_str(), filePath.c_str());
             return false;
         }
 
         //printf("Parse: %s\n", filePath.c_str());
-        //printf("   timepath = %s\n", timePath.GetLiteral().c_str());
-        //printf("    version = %s\n", version.GetLiteral().c_str());
+        //printf("   timepath = %s\n", timePath.getLiteral().c_str());
+        //printf("    version = %s\n", version.getLiteral().c_str());
     } else if (type == eJournal) {
         // parsing "journal.00000000-0000-0001-0000-000000000000.jou" or
         //         "journal.00000000-0000-0002-0000-000000000000.jou"
@@ -248,7 +248,7 @@ bool FileNamer::parse(const std::string &filePath, TableAddress &ta, FileType &t
             if (!muuid::uuid::is_valid(dotFields[1]))
                 throw cor::Exception("Invalid version field '%s' in %s", dotFields[1].c_str(), filePath.c_str());
 
-            version.Parse(dotFields[1]);
+            version.parse(dotFields[1]);
             uint64_t n = version.ToNumber();
             // DEFENSIVE
             if ((n < 1) || (n > 2)) {
@@ -277,14 +277,14 @@ std::string FileNamer::journalGlob(const MetaKey &branchPath, const MetaKey &col
     if (mRoot.empty())
         throw cor::Exception("FileNamer used before initialization");
 
-    if (column.IsUnknown())
+    if (column.isUnknown())
         throw cor::Exception("FileNamer::nameOf() -- 'Invalid' column");
 
-    if (branchPath.IsUnknown())
-        return mRoot + "/" + column.GetLiteral('/') + "/journal." + branchPath.GetLiteral('.') + "*.jou";
+    if (branchPath.isUnknown())
+        return mRoot + "/" + column.getLiteral('/') + "/journal." + branchPath.getLiteral('.') + "*.jou";
 
     // main
-    return mRoot + "/" + column.GetLiteral('/') + "/journal.*.jou";
+    return mRoot + "/" + column.getLiteral('/') + "/journal.*.jou";
 }
 
 
@@ -295,8 +295,8 @@ std::string FileNamer::getBranchGlob(const MetaKey &branchPath) const {
     if (mRoot.empty())
         throw cor::Exception("FileNamer used before initialization");
 
-    if (!branchPath.IsUnknown())
-        return mRoot + "/branches/" + branchPath.GetLiteral('.') + ".head";
+    if (!branchPath.isUnknown())
+        return mRoot + "/branches/" + branchPath.getLiteral('.') + ".head";
 
     // main
     return mRoot + "/branches/null.head";
@@ -428,7 +428,7 @@ Version FileNamer::extractVersion(const std::string &candidate) {
     std::string versionString(candidate.substr(dot1 + 1, dot2 - dot1 - 1));
     if (muuid::uuid::is_valid(versionString)) {
         //printf("Candidate version = '%s'\n", iss.str().c_str());
-        r.Parse(versionString);
+        r.parse(versionString);
         //printf("Candidate version = %d\n", version);
     } else {
         std::istringstream iss(candidate.substr(dot1 + 1, dot2 - dot1 - 1));

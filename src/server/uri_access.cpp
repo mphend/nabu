@@ -22,8 +22,8 @@ AccessCreateIop::Process(fcgi::Request& request,
                         const fcgi::KeyedFieldMap& keyedFields,
                         const fcgi::ParameterMap& parameters)
 {
-    cor::TimeRange tr = parameters.GetTimeRange("timerange");
-    IterationDirection direction = parameters.GetBool("backwards_iteration") ? eIterateBackwards : eIterateForwards;
+    cor::TimeRange tr = parameters.getTimeRange("timerange");
+    IterationDirection direction = parameters.getBool("backwards_iteration") ? eIterateBackwards : eIterateForwards;
 
     std::string accessUuid;
     try {
@@ -47,7 +47,7 @@ AccessCreateIop::Process(fcgi::Request& request,
     Json::Value newUuid = iop->getHandle().string();
 
     fcgi::Header responseHeader;
-    request.Reply(200, responseHeader, newUuid);
+    request.reply(200, responseHeader, newUuid);
 }
 
 void
@@ -64,7 +64,7 @@ AccessQuery::Process(fcgi::Request& request,
         throw fcgi::Exception(400, "missing access ID");
     }
 
-    int timeoutRequested = parameters.GetInteger("timeout", -1);
+    int timeoutRequested = parameters.getInteger("timeout", -1);
     int timeout = timeoutRequested;
     if ((timeout > mMaxTimeoutSeconds) || (timeout < 0))
         timeout = mMaxTimeoutSeconds;
@@ -85,7 +85,7 @@ AccessQuery::Process(fcgi::Request& request,
         v = timeout;
 
     fcgi::Header responseHeader;
-    request.Reply(ready ? 200 : 202, responseHeader, v);
+    request.reply(ready ? 200 : 202, responseHeader, v);
 }
 
 void
@@ -112,7 +112,7 @@ AccessSelect::Process(fcgi::Request& request,
     nabu::WrittenColumnsMap wcm;
     std::set<MetaKey> columns;
 
-    Json::Value root = parameters.GetJson("columns");
+    Json::Value root = parameters.getJson("columns");
 
     // parse JSON into selected column set
     std::set<MetaKey> selectColumns;
@@ -128,7 +128,7 @@ AccessSelect::Process(fcgi::Request& request,
         selectColumns.insert(s);
     }
 
-    int timeoutRequested = parameters.GetInteger("timeout", -1);
+    int timeoutRequested = parameters.getInteger("timeout", -1);
 
     SelectResult r = (*ac)->select(selectColumns, wcm, timeoutRequested);
 
@@ -146,7 +146,7 @@ AccessSelect::Process(fcgi::Request& request,
         code = 408;
     else if (r == eAbort)
         code = 410;
-    request.Reply(code, responseHeader, v);
+    request.reply(code, responseHeader, v);
 }
 
 void
@@ -175,11 +175,11 @@ AccessAbortSelect::Process(fcgi::Request& request,
     Json::Value v = aborted;
 
     fcgi::Header responseHeader;
-    request.Reply(200, responseHeader, v);
+    request.reply(200, responseHeader, v);
 }
 
 void
-AccessGetColumns::Process(fcgi::Request& request,
+AccessgetColumns::Process(fcgi::Request& request,
                  const fcgi::KeyedFieldMap& keyedFields,
                  const fcgi::ParameterMap& parameters)
 {
@@ -206,11 +206,11 @@ AccessGetColumns::Process(fcgi::Request& request,
     v[(int)0]; // force to empty array type
     for (int i = 0; i < columns.size(); i++)
     {
-        v[i] = columns[i].GetLiteral();
+        v[i] = columns[i].getLiteral();
     }
 
     fcgi::Header responseHeader;
-    request.Reply(200, responseHeader, v);
+    request.reply(200, responseHeader, v);
 }
 
 void
@@ -249,7 +249,7 @@ AccessHasColumn::Process(fcgi::Request& request,
     }
 
     fcgi::Header responseHeader;
-    request.Reply(200, responseHeader, r);
+    request.reply(200, responseHeader, r);
 }
 
 void
@@ -276,7 +276,7 @@ AccessExtents::Process(fcgi::Request& request,
     nabu::WrittenColumnsMap wcm;
     std::set<MetaKey> columns;
 
-    Json::Value root = parameters.GetJson("columns");
+    Json::Value root = parameters.getJson("columns");
 
     // parse JSON into selected column set
     std::set<MetaKey> selectColumns;
@@ -299,7 +299,7 @@ AccessExtents::Process(fcgi::Request& request,
     wcm.toJson(v);
 
     fcgi::Header responseHeader;
-    request.Reply(200, responseHeader, v);
+    request.reply(200, responseHeader, v);
 }
 
 
@@ -326,7 +326,7 @@ AccessTick::Process(fcgi::Request& request,
     }
 
     fcgi::Header responseHeader;
-    request.Reply(200, responseHeader);
+    request.reply(200, responseHeader);
 }
 
 void
@@ -349,14 +349,14 @@ AccessEnableGC::Process(fcgi::Request& request,
     {
         throw fcgi::Exception(404, "unknown or expired access ID");
     }
-    bool disable = parameters.GetBool("disable");
+    bool disable = parameters.getBool("disable");
     if (disable)
         ac->disableGarbageCollection();
     else
         ac->enableGarbageCollection();
 
     fcgi::Header responseHeader;
-    request.Reply(200, responseHeader);
+    request.reply(200, responseHeader);
 }
 
 void
@@ -381,7 +381,7 @@ AccessClose::Process(fcgi::Request& request,
     }
 
     fcgi::Header responseHeader;
-    request.Reply(200, responseHeader);
+    request.reply(200, responseHeader);
 }
 
 

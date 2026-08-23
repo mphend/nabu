@@ -59,7 +59,7 @@ public:
     // This puts the root of the tag in the garbage, which will result
     // in all files unique to the tag being deleted.
     bool deleteTag(const std::string& tagName);
-    bool deleteTag(TagPtr tag) { return deleteTag(tag->GetLiteral()); }
+    bool deleteTag(TagPtr tag) { return deleteTag(tag->getLiteral()); }
     // remove all labels (recursively) found in this that are not in source
     CopyStats trimLabels(Database& source);
     CopyStats trimTags(const std::set<std::string>& tagSet);
@@ -71,7 +71,7 @@ public:
     BranchPtr getMain();
     void getBranches(std::set<std::string>& branches);
     BranchPtr createBranch(const std::string& newBranchName,
-        const std::string& originBranch = MetaKey::MainBranch());
+        const std::string& originBranch = MetaKey::mainBranch());
     BranchPtr createBranchAtVersion(const std::string& newBranchName,
         const Version& version);
     BranchPtr createBranchFromTag(const std::string& newBranchName,
@@ -166,7 +166,7 @@ public:
     // get all paths contained in the time range
     void getPaths(std::vector<TimePath>& paths, const cor::TimeRange& timeRange) const
     {
-        return mTimeScheme.GetPaths(paths, timeRange);
+        return mTimeScheme.getPaths(paths, timeRange);
     }
 
     const UtcTimeScheme& getTimeScheme() const { return mTimeScheme; }
@@ -200,7 +200,7 @@ public:
 
     std::vector<unsigned int> getPeriods() const
     {
-        return getTimeScheme().GetPeriods();
+        return getTimeScheme().getPeriods();
     }
     muuid::uuid getFingerprint() const { return mFingerprint; }
 

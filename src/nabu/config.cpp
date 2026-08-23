@@ -114,7 +114,7 @@ bool Config::tryCreate(const UtcTimeScheme &timeScheme, const muuid::uuid &finge
 
     Json::Value ts;
     for (size_t i = 0; i < timeScheme.Size(); i++) {
-        ts.append(timeScheme.GetPeriods()[i]);
+        ts.append(timeScheme.getPeriods()[i]);
     }
 
     // make sure if anything exists at root, that it is a directory;

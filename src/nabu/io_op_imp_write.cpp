@@ -65,7 +65,7 @@ IOOperationImp::getWrittenColumns(WrittenColumnsMap& writtenColumnsMap, cor::Tim
 
 void
 IOOperationImp::write(const MetaKey& columnName, const RecordVector& records) {
-    DEBUG_LOCAL("IOOperation::Write %s %zu records\n", columnName.GetLiteral().c_str(), records.size());
+    DEBUG_LOCAL("IOOperation::Write %s %zu records\n", columnName.getLiteral().c_str(), records.size());
 
     // see if there is any such column
     ColumnPtr columnPtr = mAccessImp->openColumn(columnName);
@@ -148,7 +148,7 @@ IOOperationImp::writeImpl(const ColumnId& columnId, const RecordVector& recordsI
     
     // do not allow write to tag
     //if (!GetTagName().empty())
-    //    throw cor::Exception("IOOperation -- cannot write data to a tag ('%s')", GetTagName().c_str());
+    //    throw cor::Exception("IOOperation -- cannot write data to a tag ('%s')", getTagName().c_str());
 
     try {
         cor::ObjectLocker ol(mWriteImpMutex, "WriteImpl");
@@ -172,22 +172,22 @@ IOOperationImp::writeImpl(const ColumnId& columnId, const RecordVector& recordsI
         size_t end = records->size();
         if (!records->empty())
         {
-            if (!records->front().GetTime().valid() || records->front().GetTime().isInfinite())
+            if (!records->front().getTime().valid() || records->front().getTime().isInfinite())
                 throw cor::Exception("IOOperation::Write() -- column %s, Invalid time value (%s) in records\n",
                                      columnId.string().c_str(),
-                                     records->front().GetTime().print().c_str());
+                                     records->front().getTime().print().c_str());
 
             // cannot write backwards
-            if (imp->mLastTime.valid() && (records->front().GetTime() <= imp->mLastTime))
+            if (imp->mLastTime.valid() && (records->front().getTime() <= imp->mLastTime))
             {
                 throw cor::Exception("IOOperation::Write() -- attempted to write backwards in time in column %s (%s after %s)",
                     columnId.string().c_str(),
-                    records->front().GetTime().print().c_str(),
+                    records->front().getTime().print().c_str(),
                     imp->mLastTime.print().c_str());
             }
 
-            cor::Time firstInFile = mDataBase.getTimeScheme().SnapFirst(records->front().GetTime());
-            finalInFile = mDataBase.getTimeScheme().SnapFinal(records->front().GetTime());
+            cor::Time firstInFile = mDataBase.getTimeScheme().SnapFirst(records->front().getTime());
+            finalInFile = mDataBase.getTimeScheme().SnapFinal(records->front().getTime());
 
             // copy leading data, if necessary
             if (!mTimeRange.in(firstInFile))
@@ -196,7 +196,7 @@ IOOperationImp::writeImpl(const ColumnId& columnId, const RecordVector& recordsI
                 {
                     const Record& r = (*records)[begin];
 
-                    if (r.GetTime() > finalInFile)
+                    if (r.getTime() > finalInFile)
                         break;
                     imp->mLeadingEdge.push_back(r);
                     imp->updateWriteExtents(r);
@@ -210,21 +210,21 @@ IOOperationImp::writeImpl(const ColumnId& columnId, const RecordVector& recordsI
                 if (!imp->mLeadingEdge.empty())
                 {
                     DEBUG_LOCAL("IOOperation::Write() -- leading data is from %s to %s\n",
-                           imp->mLeadingEdge.front().GetTime().print().c_str(),
-                           imp->mLeadingEdge.back().GetTime().print().c_str());
+                           imp->mLeadingEdge.front().getTime().print().c_str(),
+                           imp->mLeadingEdge.back().getTime().print().c_str());
                 }
             }
 
-            cor::Time finalInFinalFile = mDataBase.getTimeScheme().SnapFinal(records->back().GetTime());
+            cor::Time finalInFinalFile = mDataBase.getTimeScheme().SnapFinal(records->back().getTime());
 
             // copy trailing data, if necessary
             if (!mTimeRange.in(finalInFinalFile))
             {
                 end = begin;
-                cor::Time firstInFinalFile = mDataBase.getTimeScheme().SnapFirst(records->back().GetTime());
+                cor::Time firstInFinalFile = mDataBase.getTimeScheme().SnapFirst(records->back().getTime());
                 for (; end != records->size(); end++)
                 {
-                    if ((*records)[end].GetTime() >= firstInFinalFile)
+                    if ((*records)[end].getTime() >= firstInFinalFile)
                         break;
                 }
 
@@ -235,12 +235,12 @@ IOOperationImp::writeImpl(const ColumnId& columnId, const RecordVector& recordsI
                     const Record& r = (*records)[i];
 
                     // check for out-of-bounds record
-                    if (!mTimeRange.in(r.GetTime()))
+                    if (!mTimeRange.in(r.getTime()))
                     {
                         throw cor::Exception("%s: %s -- time in record (%s) is outside of write access range (%s)",
                                              mHandle.string().c_str(),
                                              columnId.string().c_str(),
-                                             r.GetTime().print().c_str(),
+                                             r.getTime().print().c_str(),
                                              mTimeRange.print().c_str());
                     }
                     imp->mTrailingEdge.push_back(r);
@@ -250,8 +250,8 @@ IOOperationImp::writeImpl(const ColumnId& columnId, const RecordVector& recordsI
                 if (!imp->mTrailingEdge.empty())
                 {
                     DEBUG_LOCAL("IOOperation::Write() -- trailing data is from %s to %s\n",
-                           imp->mTrailingEdge.front().GetTime().print().c_str(),
-                           imp->mTrailingEdge.back().GetTime().print().c_str());
+                           imp->mTrailingEdge.front().getTime().print().c_str(),
+                           imp->mTrailingEdge.back().getTime().print().c_str());
                 }
             }
 
@@ -260,47 +260,47 @@ IOOperationImp::writeImpl(const ColumnId& columnId, const RecordVector& recordsI
             // the loop below looks for crossing the file boundary, and it had not)
             if (imp->mLastTime.valid() && (imp->mLastTime < firstInFile))
             {
-                flushToFile(columnId, imp, imp->mWriteBuffer.front().GetTime());
+                flushToFile(columnId, imp, imp->mWriteBuffer.front().getTime());
             }
         }
 
         for (size_t i = begin; i < end; i++)
         {
             const Record& r = (*records)[i];
-            if (!r.GetTime().valid() || r.GetTime().isInfinite())
-                throw cor::Exception("Invalid time value (%s) in records\n", r.GetTime().print().c_str());
+            if (!r.getTime().valid() || r.getTime().isInfinite())
+                throw cor::Exception("Invalid time value (%s) in records\n", r.getTime().print().c_str());
 
-            if (imp->mLastTime.valid() && (r.GetTime() <= imp->mLastTime))
+            if (imp->mLastTime.valid() && (r.getTime() <= imp->mLastTime))
             {
                 throw cor::Exception("%s: %s -- Non-increasing time value in write (current = %s, last = %s)",
                                      mHandle.string().c_str(),
                                      columnId.string().c_str(),
-                                     r.GetTime().print().c_str(),
+                                     r.getTime().print().c_str(),
                                      imp->mLastTime.print().c_str());
             }
             // check for out-of-bounds record
-            if (!mTimeRange.in(r.GetTime()))
+            if (!mTimeRange.in(r.getTime()))
             {
                 throw cor::Exception("%s: %s -- time in record (%s) is outside of write access range (%s)",
                                      mHandle.string().c_str(),
                                      columnId.string().c_str(),
-                                     r.GetTime().print().c_str(),
+                                     r.getTime().print().c_str(),
                                      mTimeRange.print().c_str());
             }
-            if (r.GetTime() > finalInFile)
+            if (r.getTime() > finalInFile)
             {
                 if (!imp->mWriteBuffer.empty())
                 {
-                    flushToFile(columnId, imp, imp->mWriteBuffer.front().GetTime());
+                    flushToFile(columnId, imp, imp->mWriteBuffer.front().getTime());
                 }
-                finalInFile = mDataBase.getTimeScheme().SnapFinal(r.GetTime());
+                finalInFile = mDataBase.getTimeScheme().SnapFinal(r.getTime());
             }
             imp->updateWriteExtents(r);
             imp->mWriteBuffer.push_back(r);
-            imp->mLastTime = r.GetTime();
+            imp->mLastTime = r.getTime();
 
             // if we have passed outside the time range for the write, we are done
-            if (!mTimeRange.in(r.GetTime()))
+            if (!mTimeRange.in(r.getTime()))
             {
                 break;
             }
@@ -328,7 +328,7 @@ IOOperationImp::commit()
     //if (!GetTagName().empty())
     //{
         // do not allow ordinary commit to tag
-    //    throw cor::Exception("IOOperation -- cannot commit to a tag ('%s')", GetTagName().c_str());
+    //    throw cor::Exception("IOOperation -- cannot commit to a tag ('%s')", getTagName().c_str());
     //}
 
     size_t total = 0;
@@ -339,7 +339,7 @@ IOOperationImp::commit()
     {
         // writes to a single column within an Access need FlushToFile,
         // FlushEdges, and Branch->Commit to be atomic
-        //cor::ObjectLocker columnLock(mAccessImp->GetColumnMutex(i->first));
+        //cor::ObjectLocker columnLock(mAccessImp->getColumnMutex(i->first));
 
         DEBUG_LOCAL("   > Commiting %s\n", i->first.string().c_str());
         WriteImp& imp = i->second;
@@ -353,11 +353,11 @@ IOOperationImp::commit()
                 mSelectTimeRange = mSelectTimeRange.superUnion(i->second.mWrittenRange);
                 /*printf("Commit() -- adding written range %s into %s\n",
                        i->second.mWrittenRange.print().c_str(),
-                       i->first.GetLiteral().c_str());*/
+                       i->first.getLiteral().c_str());*/
             }
             else
             {
-                //printf("Commit() -- Nothing actually written to column %s\n", i->first.GetLiteral().c_str());
+                //printf("Commit() -- Nothing actually written to column %s\n", i->first.getLiteral().c_str());
             }
 
             commitColumn(i->first);
@@ -383,9 +383,9 @@ IOOperationImp::commitColumn(const ColumnId& columnId)
     if (!imp.mWriteBuffer.empty())
     {
         DEBUG_LOCAL("IOOperation::CommitColumn() -- Committing final data: %s to %s\n",
-                    imp.mWriteBuffer.front().GetTime().print().c_str(),
-                    imp.mWriteBuffer.back().GetTime().print().c_str());
-        flushToFile(columnId, &imp, imp.mWriteBuffer.front().GetTime());
+                    imp.mWriteBuffer.front().getTime().print().c_str(),
+                    imp.mWriteBuffer.back().getTime().print().c_str());
+        flushToFile(columnId, &imp, imp.mWriteBuffer.front().getTime());
     }
 
     try
@@ -450,12 +450,12 @@ IOOperationImp::abort()
 void
 IOOperationImp::flushEdges(const ColumnId& columnId)
 {
-    TimePath first = mDataBase.getTimeScheme().GetPath(mTimeRange.first());
-    TimePath final = mDataBase.getTimeScheme().GetPath(mTimeRange.final());
+    TimePath first = mDataBase.getTimeScheme().getPath(mTimeRange.first());
+    TimePath final = mDataBase.getTimeScheme().getPath(mTimeRange.final());
     DEBUG_LOCAL("FlushEdges: tr = %s, first = %s, final = %s\n",
                 mTimeRange.print().c_str(),
-                first.GetLiteral().c_str(),
-                final.GetLiteral().c_str());
+                first.getLiteral().c_str(),
+                final.getLiteral().c_str());
 
     cor::ObjectLocker ol(mWriteImpMutex, "FlushEdges");
 
@@ -467,19 +467,19 @@ IOOperationImp::flushEdges(const ColumnId& columnId)
     if (i != mWriteImpMap.end())
     {
         //cor::ObjectLocker iol(i->second.mMutex);
-        //printf("FlushEdges: column %s\n", i->first.GetLiteral().c_str());
+        //printf("FlushEdges: column %s\n", i->first.getLiteral().c_str());
 
         if (i->second.mNewFiles.find(first) == i->second.mNewFiles.end())
         {
             //printf("Did not find write to front edge (%s) of %s: flushing it.\n",
-            //            first.GetLiteral().c_str(), i->first.GetLiteral().c_str());
+            //            first.getLiteral().c_str(), i->first.getLiteral().c_str());
             i->second.mWriteBuffer.clear();
             flushToFile(i->first, &(i->second), mTimeRange.first());
         }
         if (i->second.mNewFiles.find(final) == i->second.mNewFiles.end())
         {
             //printf("Did not find write to back edge (%s) of %s: flushing it.\n",
-            //            final.GetLiteral().c_str(), i->first.GetLiteral().c_str());
+            //            final.getLiteral().c_str(), i->first.getLiteral().c_str());
             i->second.mWriteBuffer.clear();
             flushToFile(i->first, &(i->second), mTimeRange.final());
         }
@@ -507,11 +507,11 @@ IOOperationImp::writeAllToFile(WriteImp* imp,
 
     Context ctx("IOOperation::WriteAllToFile %s timepath %s records span %s",
                 columnId.string().c_str(),
-                timePath.GetLiteral().c_str(),
+                timePath.getLiteral().c_str(),
                 tr.print().c_str());
 
     MetaDataTable root = getHead();
-    Version version = root->LookupVersion(mDataBase, columnId.string(), timePath);
+    Version version = root->lookupVersion(mDataBase, columnId.string(), timePath);
 
     // taNew is a temporary name at this point, to be changed to the hash of the data file just below
     TableAddress taNew(columnId.string(), timePath, version.New());
@@ -520,7 +520,7 @@ IOOperationImp::writeAllToFile(WriteImp* imp,
     std::string oldFileName = mDataBase.getFileNamer().nameOf(taOld, FileType::eData);
 
     // add the old file to potential garbage collection
-    imp->mOldFiles[taOld.GetTimePath()] = Garbage::Entry(taOld, FileType::eData);
+    imp->mOldFiles[taOld.getTimePath()] = Garbage::Entry(taOld, FileType::eData);
 
     Version v;
     if (!records.empty())
@@ -528,8 +528,8 @@ IOOperationImp::writeAllToFile(WriteImp* imp,
         DEBUG_LOCAL("WriteAllToFile : file = '%s', %ld records from %s to %s\n",
                     newFileName.c_str(),
                     records.size(),
-                    records.front().GetTime().print().c_str(),
-                    records.back().GetTime().print().c_str());
+                    records.front().getTime().print().c_str(),
+                    records.back().getTime().print().c_str());
 
         DataFile dataFile(newFileName);
         v = dataFile.write(records, mDirection);
@@ -537,7 +537,7 @@ IOOperationImp::writeAllToFile(WriteImp* imp,
         taNew = TableAddress(columnId.string(), timePath, v);
         dataFile.rename( mDataBase.getFileNamer().nameOf(taNew, FileType::eData));
 
-        imp->mNewFiles[taNew.GetTimePath()] = Garbage::Entry(taNew, FileType::eData);
+        imp->mNewFiles[taNew.getTimePath()] = Garbage::Entry(taNew, FileType::eData);
     }
 }
 
@@ -567,7 +567,7 @@ IOOperationImp::flushToFile(const ColumnId& columnId,
     TimePath path = mDataBase.getPath(timeOfData);
 
     MetaDataTable root = getHead();
-    Version version = root->LookupVersion(mDataBase, columnId.string(), path);
+    Version version = root->lookupVersion(mDataBase, columnId.string(), path);
 
     // taNew is a temporary name at this point, to be changed to the hash of the data file just below
     TableAddress taNew(columnId.string(), path, version.New());
@@ -579,7 +579,7 @@ IOOperationImp::flushToFile(const ColumnId& columnId,
     // are outside the range of the access so that it is not erased
     cor::TimeRange fileTimeRange = mDataBase.getTime(path);
 
-    //const ColumnInfo& columnInfo = mDataBase.GetColumnInfo(column);
+    //const ColumnInfo& columnInfo = mDataBase.getColumnInfo(column);
 
     // fill in leading data, if necessary
     if (!mTimeRange.in(fileTimeRange.first()))
@@ -615,25 +615,25 @@ IOOperationImp::flushToFile(const ColumnId& columnId,
 
     if (imp->mWriteBuffer.size() == 0)
     {
-        //printf("Flush to file %s: no data\n", column.GetLiteral().c_str());
+        //printf("Flush to file %s: no data\n", column.getLiteral().c_str());
         return; // nothing to do
     }
 
-    imp->mNewFiles[taNew.GetTimePath()] = Garbage::Entry(taNew, FileType::eData);
-    imp->mOldFiles[taOld.GetTimePath()] = Garbage::Entry(taOld, FileType::eData);
+    imp->mNewFiles[taNew.getTimePath()] = Garbage::Entry(taNew, FileType::eData);
+    imp->mOldFiles[taOld.getTimePath()] = Garbage::Entry(taOld, FileType::eData);
 
     DEBUG_LOCAL("IOOperationImp::FlushToFile() -- writing file '%s', %ld records from %s to %s\n",
                 newFileName.c_str(),
                 imp->mWriteBuffer.size(),
-                imp->mWriteBuffer.front().GetTime().print().c_str(),
-                imp->mWriteBuffer.back().GetTime().print().c_str());
+                imp->mWriteBuffer.front().getTime().print().c_str(),
+                imp->mWriteBuffer.back().getTime().print().c_str());
     DataFile dataFile(newFileName);
     Version v = dataFile.write(imp->mWriteBuffer,eIterateForwards);
 
     taNew = TableAddress(columnId.string(), path, v);
     dataFile.rename(mDataBase.getFileNamer().nameOf(taNew, FileType::eData));
 
-    imp->mNewFiles[taNew.GetTimePath()] = Garbage::Entry(taNew, FileType::eData);
+    imp->mNewFiles[taNew.getTimePath()] = Garbage::Entry(taNew, FileType::eData);
 
     imp->mWriteBuffer.clear();
 }
@@ -657,9 +657,9 @@ IOOperationImp::fillBefore(const::std::string& oldFileName,
         size_t begin = 0;
         for (i = 0; i < existingRecords.size(); i++)
         {
-            if (start.valid() && existingRecords[i].GetTime() < start)
+            if (start.valid() && existingRecords[i].getTime() < start)
                 begin = i + 1;
-            if (existingRecords[i].GetTime() >= first)
+            if (existingRecords[i].getTime() >= first)
                 break;
         }
 
@@ -669,8 +669,8 @@ IOOperationImp::fillBefore(const::std::string& oldFileName,
             records.insert(records.begin(), existingRecords.begin() + begin, existingRecords.begin() + i);
             /*printf("Filled %ld before, from %s to %s\n",
                         i - begin,
-                        (existingRecords.begin() + begin)->GetTime().print(true).c_str(),
-                        (existingRecords.begin() + i - 1)->GetTime().print(true).c_str());*/
+                        (existingRecords.begin() + begin)->getTime().print(true).c_str(),
+                        (existingRecords.begin() + i - 1)->getTime().print(true).c_str());*/
         }
     }
 }
@@ -692,9 +692,9 @@ IOOperationImp::fillAfter(const::std::string& oldFileName,
         size_t end = existingRecords.size();
         for (i = existingRecords.size() - 1; i >= 0; i--)
         {
-            if (stop.valid() && existingRecords[i].GetTime() > stop)
+            if (stop.valid() && existingRecords[i].getTime() > stop)
                 end = i;
-            if (existingRecords[i].GetTime() <= final)
+            if (existingRecords[i].getTime() <= final)
                 break;
         }
         i++;

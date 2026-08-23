@@ -158,7 +158,7 @@ void IOOperationImp::readImpl(const ColumnId &columnId,
     if (!imp->mReadPathValid) {
         MetaDataTable root = getHead();
         TimePath begin;
-        if (!root->RootFind(mDataBase, begin, columnId.string(), mDirection,
+        if (!root->rootFind(mDataBase, begin, columnId.string(), mDirection,
                             mDirection == eIterateForwards ? mTimeRange.first() : mTimeRange.final())) {
             if (mDirection == eIterateForwards) {
                 DEBUG_LOCAL("IOOperationImp::ReadImpl() -- Could find no data at or before %s\n",
@@ -174,17 +174,17 @@ void IOOperationImp::readImpl(const ColumnId &columnId,
         // if this is past the access range, it is not readable for this IOP
         // XXX exclusive
         if (isForward()) {
-            if (mDataBase.getTimeScheme().GetTime(begin).first() > mTimeRange.final()) {
+            if (mDataBase.getTimeScheme().getTime(begin).first() > mTimeRange.final()) {
                 DEBUG_LOCAL("IOOperationImp::ReadImpl() -- First data at %s is after IOP, beginning at %s\n",
-                            mDataBase.getTimeScheme().GetTime(begin).first().print().c_str(),
+                            mDataBase.getTimeScheme().getTime(begin).first().print().c_str(),
                             mTimeRange.final().print().c_str());
                 return;
             }
         } else {
-            if (mDataBase.getTimeScheme().GetTime(begin).final() <= mTimeRange.first()) {
+            if (mDataBase.getTimeScheme().getTime(begin).final() <= mTimeRange.first()) {
                 DEBUG_LOCAL(
                     "IOOperationImp::ReadImpl() -- First data at %s is before backwards-iterating IOP, beginning at %s\n",
-                    mDataBase.getTimeScheme().GetTime(begin).first().print().c_str(),
+                    mDataBase.getTimeScheme().getTime(begin).first().print().c_str(),
                     mTimeRange.first().print().c_str());
                 return;
             }
@@ -207,24 +207,24 @@ void IOOperationImp::readImpl(const ColumnId &columnId,
         // read next record, but only advance index if we intend to keep it
         r = imp->mReadBuffer[imp->mReadIndex];
         if (isForward()) {
-            if ((r.GetTime() > until) || (r.GetTime() > mTimeRange.final()))
+            if ((r.getTime() > until) || (r.getTime() > mTimeRange.final()))
                 break; // past the 'until' marker or end of IO range; the read is done
         } else // backwards
         {
-            //printf("ReadImpl -- final time record read is at %s\n", r.GetTime().print().c_str());
+            //printf("ReadImpl -- final time record read is at %s\n", r.getTime().print().c_str());
             //printf("mTimeRange = %s, until = %s\n", mTimeRange.print().c_str(), until.print().c_str());
-            if ((r.GetTime() < until) || (r.GetTime() < mTimeRange.first()))
+            if ((r.getTime() < until) || (r.getTime() < mTimeRange.first()))
                 break; // past the 'until' marker or end of IO range; the read is done
         }
         imp->mReadIndex++;
 
         // if record is before the time range for the read, skip it
         if (isForward()) {
-            if (mTimeRange.first() > r.GetTime())
+            if (mTimeRange.first() > r.getTime())
                 continue;
         } else // backwards
         {
-            if (mTimeRange.final() < r.GetTime())
+            if (mTimeRange.final() < r.getTime())
                 continue;
         }
 
@@ -239,7 +239,7 @@ void IOOperationImp::readImpl(const ColumnId &columnId,
 bool IOOperationImp::readSeek(const MetaKey &columnName,
                          const cor::Time &whence) {
     DEBUG_LOCAL("IOOperationImp::ReadSeek() -- seeking %s to %s%s\n",
-                columnName.GetLiteral().c_str(),
+                columnName.getLiteral().c_str(),
                 whence.print().c_str(),
                 mDirection == eIterateBackwards ? " (backwards)" : "");
 
@@ -260,14 +260,14 @@ bool IOOperationImp::readSeek(const MetaKey &columnName,
 
     imp->mReadBuffer.clear();
     imp->mReadIndex = 0;
-    imp->mReadTimePath = mDataBase.getTimeScheme().GetPath(whence);
+    imp->mReadTimePath = mDataBase.getTimeScheme().getPath(whence);
 
     MetaDataTable root = getHead();
-    Version version = root->LookupVersion(mDataBase, columnId, imp->mReadTimePath);
+    Version version = root->lookupVersion(mDataBase, columnId, imp->mReadTimePath);
     bool b = false;
     if (version.Invalid()) {
         // no data at whence; look for next data
-        if (root->RootAdvance(mDataBase, imp->mReadTimePath, columnId, mDirection)) {
+        if (root->rootAdvance(mDataBase, imp->mReadTimePath, columnId, mDirection)) {
             b = fetchFromFile(columnPtr->getId(), imp);
         } else {
             // out of data, will return false below, and should clear the
@@ -284,7 +284,7 @@ bool IOOperationImp::readSeek(const MetaKey &columnName,
             size_t i = 0;
             for (; i < imp->mReadBuffer.size(); i++) {
                 const Record &r = imp->mReadBuffer[i];
-                if (r.GetTime() < whence) {
+                if (r.getTime() < whence) {
                     imp->mReadIndex++;
                 } else
                     break;
@@ -295,7 +295,7 @@ bool IOOperationImp::readSeek(const MetaKey &columnName,
             size_t i = 0;
             for (; i < imp->mReadBuffer.size(); i++) {
                 const Record &r = imp->mReadBuffer[i];
-                if (r.GetTime() > whence) {
+                if (r.getTime() > whence) {
                     imp->mReadIndex++;
                 } else
                     break;
@@ -356,8 +356,8 @@ bool IOOperationImp::fetchFromFile(const ColumnId &columnId, ReadImp *imp) {
     }
 
     const TimePath fetchTimePath = imp->mReadTimePath;
-    const cor::TimeRange fetchTr = mDataBase.getTimeScheme().GetTime(fetchTimePath);
-    //printf("FetchFromFile: %s fetchTimePath = %s\n", column.GetLiteral().c_str(), fetchTr.print().c_str());
+    const cor::TimeRange fetchTr = mDataBase.getTimeScheme().getTime(fetchTimePath);
+    //printf("FetchFromFile: %s fetchTimePath = %s\n", column.getLiteral().c_str(), fetchTr.print().c_str());
 
     // do not read anything at all if this is already out of range; this will be
     // the case when file boundaries fall on top of range boundaries
@@ -368,11 +368,11 @@ bool IOOperationImp::fetchFromFile(const ColumnId &columnId, ReadImp *imp) {
         return false;
     }
 
-    //ColumnInfo columnInfo = mDataBase.GetColumnInfo(column);
+    //ColumnInfo columnInfo = mDataBase.getColumnInfo(column);
 
     MetaDataTable root = getHead();
 
-    Version version = root->LookupVersion(mDataBase, columnId.string(), fetchTimePath);
+    Version version = root->lookupVersion(mDataBase, columnId.string(), fetchTimePath);
 
     // DEFENSIVE
     if (version.Invalid()) {
@@ -380,7 +380,7 @@ bool IOOperationImp::fetchFromFile(const ColumnId &columnId, ReadImp *imp) {
                              "IOOperationImp::FetchFromFile() -- %s tried to read non-existent data at %s:%s",
                              mHandle.string().c_str(),
                              columnId.string().c_str(),
-                             fetchTimePath.GetLiteral().c_str());
+                             fetchTimePath.getLiteral().c_str());
     }
 
     std::string fileName = mDataBase.getFileNamer().nameOf(columnId.string(), fetchTimePath, version, FileType::eData);
@@ -400,16 +400,16 @@ bool IOOperationImp::fetchFromFile(const ColumnId &columnId, ReadImp *imp) {
     DataFile dataFile(fileName);
     dataFile.read(imp->mReadBuffer, mDirection);
     if (!imp->mReadBuffer.empty()) {
-        imp->mLastTimeRead = imp->mReadBuffer.back().GetTime();
+        imp->mLastTimeRead = imp->mReadBuffer.back().getTime();
     } else {
         // SANITY
         throw cor::Exception("IOperationImp::FetchFromFile() -- read empty data file '%s'\n", fileName.c_str());
     }
 
     //printf("\n\nCalling Next...\n");
-    root->RootAdvance(mDataBase, imp->mReadTimePath, columnId.string(), mDirection);
+    root->rootAdvance(mDataBase, imp->mReadTimePath, columnId.string(), mDirection);
 
-    //printf("Timepath after advancing: %s\n", imp->mReadTimePath.GetLiteral().c_str());
+    //printf("Timepath after advancing: %s\n", imp->mReadTimePath.getLiteral().c_str());
 
     return true;
 }
@@ -420,14 +420,14 @@ void IOOperationImp::fetchAllInFile(const ColumnId &columnId,
                                RecordVector &records) {
     DEBUG_LOCAL("IOOperationImp::FetchAllInFile() -- '%s' %s\n",
                 columnId.string().c_str(),
-                timePath.GetLiteral().c_str());
+                timePath.getLiteral().c_str());
 
     records.clear();
 
     MetaDataTable root = getHead();
-    Version version = root->LookupVersion(mDataBase, columnId.string(), timePath);
+    Version version = root->lookupVersion(mDataBase, columnId.string(), timePath);
     if (!version.Valid()) {
-        //printf("No data file for %s:%s\n", column.GetLiteral().c_str(), timePath.GetLiteral().c_str());
+        //printf("No data file for %s:%s\n", column.getLiteral().c_str(), timePath.getLiteral().c_str());
         return; // no data file
     }
 
@@ -448,15 +448,15 @@ bool IOOperationImp::fetchLastRecord(const ColumnId &columnId,
     MetaDataTable root = getHead();
 
     TimePath timePath;
-    if (!root->RootFind(mDataBase, timePath, columnId.string(), OppositeIteration(), mark)) {
-        //printf("No TRRs in %s at %s\n", column.GetLiteral().c_str(), mark.print().c_str());
+    if (!root->rootFind(mDataBase, timePath, columnId.string(), OppositeIteration(), mark)) {
+        //printf("No TRRs in %s at %s\n", column.getLiteral().c_str(), mark.print().c_str());
         return false; // no TRRs within this time range
     }
 
     // if exclusive, then if this is not 'before' then advance (backwards) one
     if (inclusivity == eExclusive) {
-        if (mDataBase.getTimeScheme().GetTime(timePath).first() == mark) {
-            if (!root->RootAdvance(mDataBase, timePath, columnId.string(), OppositeIteration()))
+        if (mDataBase.getTimeScheme().getTime(timePath).first() == mark) {
+            if (!root->rootAdvance(mDataBase, timePath, columnId.string(), OppositeIteration()))
                 return false;
         }
     }
@@ -470,7 +470,7 @@ bool IOOperationImp::fetchLastRecord(const ColumnId &columnId,
         throw FatalException(mAccessImp->getDatabase().getUrl(),
                              "IOOperationImp::FetchLastRecord -- records are empty at %s:%s",
                              columnId.string().c_str(),
-                             timePath.GetLiteral().c_str());
+                             timePath.getLiteral().c_str());
     }
 
     // find last record that is < or <= (depending on Inclusivity) the mark
@@ -567,9 +567,9 @@ bool IOOperationImp::fetchFromJournal(const ColumnId &columnId, ReadImp *imp) {
 
     if (!imp->mReadBuffer.empty()) {
         DEBUG_LOCAL("Fetched %ld to %ld from journal\n",
-                    imp->mReadBuffer.front().GetTime().secondPortion(),
-                    imp->mReadBuffer.back().GetTime().secondPortion());
-        imp->mLastTimeRead = imp->mReadBuffer.back().GetTime();
+                    imp->mReadBuffer.front().getTime().secondPortion(),
+                    imp->mReadBuffer.back().getTime().secondPortion());
+        imp->mLastTimeRead = imp->mReadBuffer.back().getTime();
         return true;
     }
 

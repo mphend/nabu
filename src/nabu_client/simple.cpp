@@ -36,13 +36,13 @@ void simpleExtents(const cor::Url &databaseUrl,
 
         const size_t timeoutSeconds = 60;
         http::Request rq;
-        http::RequestPtr response = rq.Get(databaseUrl +
+        http::RequestPtr response = rq.get(databaseUrl +
                                            "/database/" + database +
                                            "/branch/" + branch +
                                            "/extents", p, timeoutSeconds);
-        response->AssertNonErrorCode();
+        response->assertNonErrorCode();
 
-        http::JsonPtr jp = response->GetJsonPtr();
+        http::JsonPtr jp = response->getJsonPtr();
         for (auto ii = jp->begin(); ii != jp->end(); ++ii) {
             MetaKey column = ii.key().asString();
             extents[column] = Json::timeRangeFromJson(*ii);
@@ -62,23 +62,23 @@ void simpleRead(const cor::Url &databaseUrl,
     DEBUG_LOCAL("SimpleRead %s:%s:%s:%s\n", databaseUrl.getLiteral().c_str(),
                 database.c_str(),
                 branch.c_str(),
-                column.GetLiteral().c_str());
+                column.getLiteral().c_str());
 
     try {
         http::ParameterMap p;
-        p.SetJson("whence", Json::timeRangeToJson(timeRange));
+        p.setJson("whence", Json::timeRangeToJson(timeRange));
 
         const size_t timeoutSeconds = 60;
         http::Request rq;
-        http::RequestPtr response = rq.Get(databaseUrl +
+        http::RequestPtr response = rq.get(databaseUrl +
                                            "/database/" + database +
                                            "/branch/" + branch +
-                                           "/read/" + column.GetLiteral(':'),
+                                           "/read/" + column.getLiteral(':'),
                                            p, timeoutSeconds);
-        response->AssertNonErrorCode();
+        response->assertNonErrorCode();
 
-        const unsigned char *d = (unsigned char *) response->GetBinaryPtr()->data();
-        size_t dSize = response->GetBinaryPtr()->size();
+        const unsigned char *d = (unsigned char *) response->getBinaryPtr()->data();
+        size_t dSize = response->getBinaryPtr()->size();
         if (dSize < 4)
             throw cor::Exception("Bad response: size of payload is too small (%ld)", dSize);
         size_t n = cor::unpack32(&d);
@@ -149,22 +149,22 @@ void simpleReadLatest(const cor::Url &databaseUrl,
     DEBUG_LOCAL("SimpleReadLatest %s:%s:%s:%s\n", databaseUrl.getLiteral().c_str(),
                 database.c_str(),
                 branch.c_str(),
-                column.GetLiteral().c_str());
+                column.getLiteral().c_str());
 
     try {
         http::ParameterMap p;
 
         const size_t timeoutSeconds = 60;
         http::Request rq;
-        http::RequestPtr response = rq.Get(databaseUrl +
+        http::RequestPtr response = rq.get(databaseUrl +
                                            "/database/" + database +
                                            "/branch/" + branch +
-                                           "/read_latest/" + column.GetLiteral(':'),
+                                           "/read_latest/" + column.getLiteral(':'),
                                            p, timeoutSeconds);
-        response->AssertNonErrorCode();
+        response->assertNonErrorCode();
 
-        const unsigned char *d = (unsigned char *) response->GetBinaryPtr()->data();
-        size_t dSize = response->GetBinaryPtr()->size();
+        const unsigned char *d = (unsigned char *) response->getBinaryPtr()->data();
+        size_t dSize = response->getBinaryPtr()->size();
         if (dSize < 4)
             throw cor::Exception("Bad response: size of payload is too small (%ld)", dSize);
         size_t n = cor::unpack32(&d);

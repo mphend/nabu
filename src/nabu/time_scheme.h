@@ -42,11 +42,11 @@ public:
     // the last time expressible
     nabu::TimePath Termination() const;
 
-    nabu::TimePath GetPath(const cor::Time& t) const;
-    cor::TimeRange GetTime(const nabu::TimePath& timePath) const;
+    nabu::TimePath getPath(const cor::Time& t) const;
+    cor::TimeRange getTime(const nabu::TimePath& timePath) const;
 
     // get all paths contained in the time range
-    void GetPaths(std::vector<TimePath>& paths, const cor::TimeRange& timeRange) const;
+    void getPaths(std::vector<TimePath>& paths, const cor::TimeRange& timeRange) const;
 
     // return the time range snapped to the grid, i.e., spanning the
     // first moment in the first bin to the last moment in the final bin
@@ -64,9 +64,9 @@ public:
     // returns metadata layer that is addressed by tableAddress
     size_t LayerOf(const TableAddress& tableAddress) const;
 
-    std::vector<cor::TimeRange> GetTimeRange(const cor::Time& t) const;
+    std::vector<cor::TimeRange> getTimeRange(const cor::Time& t) const;
 
-    const std::vector<unsigned int>& GetPeriods() const { return mPeriods; }
+    const std::vector<unsigned int>& getPeriods() const { return mPeriods; }
 
     // fill timePath, starting at layer, with the final chunk for each layer
     // e.g.

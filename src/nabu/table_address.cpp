@@ -37,9 +37,9 @@ TableAddress::~TableAddress()
 {}
 
 std::string
-TableAddress::GetLiteral() const
+TableAddress::getLiteral() const
 {
-    return mColumn.GetLiteral() + ":" + mTimePath.GetLiteral() + ", ver " + mVersion.GetLiteral();
+    return mColumn.getLiteral() + ":" + mTimePath.getLiteral() + ", ver " + mVersion.getLiteral();
 }
 
 bool
@@ -48,7 +48,7 @@ TableAddress::IsRoot() const
     if (mTimePath.Valid())
         return false;
 
-    if (mColumn.IsUnknown() || (mColumn.IsAddress() && mColumn.Empty()))
+    if (mColumn.isUnknown() || (mColumn.isAddress() && mColumn.empty()))
         return true;
 
     return false;
@@ -57,7 +57,7 @@ TableAddress::IsRoot() const
 void
 TableAddress::toJson(Json::Value& v) const
 {
-    v["column"] = mColumn.GetLiteral();
+    v["column"] = mColumn.getLiteral();
     mTimePath.toJson(v["timepath"]);
     mVersion.toJson(v["version"]);
 }
@@ -65,7 +65,7 @@ TableAddress::toJson(Json::Value& v) const
 void
 TableAddress::fromJson(const Json::Value& v)
 {
-    mColumn.Parse(v["column"].asString(), '/');
+    mColumn.parse(v["column"].asString(), '/');
     mTimePath.fromJson(v["timepath"]);
     mVersion.fromJson(v["version"]);
     Rehash();
@@ -78,12 +78,12 @@ TableAddress::IsBrandNewRoot() const
 }*/
 
 uint64_t
-TableAddress::GetHash() const
+TableAddress::getHash() const
 {
     if (mHash != 0)
         return mHash;
 
-    std::string s = mColumn.GetLiteral()  + mTimePath.GetLiteral() + mVersion.GetLiteral();
+    std::string s = mColumn.getLiteral()  + mTimePath.getLiteral() + mVersion.getLiteral();
     XXH64_hash_t h = XXH64(s.data(), s.length(), 0);
     mHash = h;
     return mHash;
@@ -129,31 +129,31 @@ TableAddress::Rehash() const
 bool
 operator >(const TableAddress& t1, const TableAddress& t2)
 {
-    return t1.GetHash() > t2.GetHash();
+    return t1.getHash() > t2.getHash();
 }
 
 bool
 operator >=(const TableAddress& t1, const TableAddress& t2)
 {
-    return t1.GetHash() >= t2.GetHash();
+    return t1.getHash() >= t2.getHash();
 }
 
 bool
 operator <(const TableAddress& t1, const TableAddress& t2)
 {
-    return t1.GetHash() < t2.GetHash();
+    return t1.getHash() < t2.getHash();
 }
 
 bool
 operator <=(const TableAddress& t1, const TableAddress& t2)
 {
-    return t1.GetHash() <= t2.GetHash();
+    return t1.getHash() <= t2.getHash();
 }
 
 bool
 operator ==(const TableAddress& t1, const TableAddress& t2)
 {
-    return t1.GetHash() == t2.GetHash();
+    return t1.getHash() == t2.getHash();
 }
 #else
 
@@ -226,7 +226,7 @@ operator !=(const TableAddress& t1, const TableAddress& t2)
 std::ostream&
 operator<<(std::ostream& os, const TableAddress& g)
 {
-    return os << g.GetLiteral();
+    return os << g.getLiteral();
 }
     
 }

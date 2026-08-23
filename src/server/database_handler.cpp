@@ -14,12 +14,12 @@ namespace fcgi {
 
 
 nabu::DatabaseImpPtr
-DatabaseHandler::GetDatabase(const fcgi::KeyedFieldMap &keyedFields)
+DatabaseHandler::getDatabase(const fcgi::KeyedFieldMap &keyedFields)
 {
     nabu::DatabaseImpPtr database;
     std::string dbName = keyedFields.at("database");
     try {
-        if (mDatabaseMap.Get(dbName, database) == nabu::eOffline)
+        if (mDatabaseMap.get(dbName, database) == nabu::eOffline)
             throw fcgi::Exception(404, "Database '%s' is offline", dbName.c_str());
     } catch (const cor::Exception&)
     {

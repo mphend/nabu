@@ -16,42 +16,37 @@
 
 #include "metakey.h"
 
-
 namespace nabu {
-
-MetaKey::MetaKey() : mType(eNone), mChunk(~0), mWildcard(false)
-{}
-
-MetaKey::MetaKey(Chunk chunk) : mType(eChunk), mChunk(chunk), mWildcard(false)
-{
+MetaKey::MetaKey() : mType(eNone), mChunk(~0), mWildcard(false) {
 }
 
-MetaKey::MetaKey(const std::string& string, char delimiter) :
-    mType(eAddress),
-    mChunk(~0),
-    mWildcard(false)
-{
-    Parse(string, delimiter);
+
+MetaKey::MetaKey(Chunk chunk) : mType(eChunk), mChunk(chunk), mWildcard(false) {
 }
 
-MetaKey::MetaKey(const char* str, char delimiter) :
-    mType(eAddress),
-    mChunk(~0),
-    mWildcard(false)
-{
-    Parse(str, delimiter);
+
+MetaKey::MetaKey(const std::string &string, char delimiter) : mType(eAddress),
+                                                              mChunk(~0),
+                                                              mWildcard(false) {
+    parse(string, delimiter);
 }
 
-MetaKey::MetaKey(const std::vector<std::string>& pathIn) :
-    mType(eAddress),
-    mChunk(~0),
-    mWildcard(false)
-{
-    Parse(pathIn);
+
+MetaKey::MetaKey(const char *str, char delimiter) : mType(eAddress),
+                                                    mChunk(~0),
+                                                    mWildcard(false) {
+    parse(str, delimiter);
 }
 
-MetaKey::MetaKey(const MetaKey& other)
-{
+
+MetaKey::MetaKey(const std::vector<std::string> &pathIn) : mType(eAddress),
+                                                           mChunk(~0),
+                                                           mWildcard(false) {
+    parse(pathIn);
+}
+
+
+MetaKey::MetaKey(const MetaKey &other) {
     mPath = other.mPath;
 
     mChunk = other.mChunk;
@@ -59,27 +54,23 @@ MetaKey::MetaKey(const MetaKey& other)
     mWildcard = other.mWildcard;
 }
 
-std::string
-MetaKey::MainBranch()
-{
+
+std::string MetaKey::mainBranch() {
     return "main";
 }
 
-MetaKey
-MetaKey::EmptyAddress()
-{
+
+MetaKey MetaKey::emptyAddress() {
     MetaKey r;
     r.mType = eAddress;
     return r;
 }
 
-void
-MetaKey::operator=(const MetaKey& other)
-{
+
+void MetaKey::operator=(const MetaKey &other) {
     mPath.clear();
 
-    if (other.IsAddress())
-    {
+    if (other.isAddress()) {
         mPath = other.mPath;
     }
 
@@ -88,13 +79,12 @@ MetaKey::operator=(const MetaKey& other)
     mWildcard = other.mWildcard;
 }
 
-MetaKey::~MetaKey()
-{
+
+MetaKey::~MetaKey() {
 }
 
-std::string
-MetaKey::TypeName() const
-{
+
+std::string MetaKey::typeName() const {
     if (mType == eAddress)
         return "address";
     else if (mType == eChunk)
@@ -103,8 +93,8 @@ MetaKey::TypeName() const
         return "none";
 }
 
-MetaKey::Type MetaKey::FromName(const std::string &name) const
-{
+
+MetaKey::Type MetaKey::fromName(const std::string &name) const {
     if (name == "address")
         return eAddress;
     if (name == "chunk")
@@ -112,25 +102,22 @@ MetaKey::Type MetaKey::FromName(const std::string &name) const
     return eNone;
 }
 
-size_t
-MetaKey::Size() const
-{
+
+size_t MetaKey::size() const {
     if (mType != eAddress)
         throw cor::Exception("MetaKey::Size() -- not an address");
     return mPath.size();
 }
 
-bool
-MetaKey::Empty() const
-{
+
+bool MetaKey::empty() const {
     if (mType != eAddress)
         throw cor::Exception("MetaKey::Empty() -- not an address");
     return mPath.size() == 0;
 }
 
-const std::string&
-MetaKey::Front() const
-{
+
+const std::string& MetaKey::front() const {
     if (mType != eAddress)
         throw cor::Exception("MetaKey::Front() -- not an address");
     if (mPath.size() == 0)
@@ -138,9 +125,8 @@ MetaKey::Front() const
     return mPath[0];
 }
 
-const std::string&
-MetaKey::Back() const
-{
+
+const std::string & MetaKey::back() const {
     if (mType != eAddress)
         throw cor::Exception("MetaKey::Back() -- not an address");
     if (mPath.size() == 0)
@@ -148,25 +134,22 @@ MetaKey::Back() const
     return mPath[mPath.size() - 1];
 }
 
-void
-MetaKey::PopFront()
-{
+
+void MetaKey::popFront() {
     if (mType != eAddress)
         throw cor::Exception("MetaKey::PopFront() -- not an address");
     if (mPath.size() == 0)
         throw cor::Exception("MetaKey::PopFront() -- object is empty");
 
     std::vector<std::string> newPath(mPath.size() - 1);
-    for (size_t i = 1; i < mPath.size(); i++)
-    {
-        newPath[i-1] = mPath[i];
+    for (size_t i = 1; i < mPath.size(); i++) {
+        newPath[i - 1] = mPath[i];
     }
     mPath = newPath;
 }
 
-void
-MetaKey::PopBack()
-{
+
+void MetaKey::popBack() {
     if (mType != eAddress)
         throw cor::Exception("MetaKey::PopBack() -- not an address");
     if (mPath.size() == 0)
@@ -175,9 +158,8 @@ MetaKey::PopBack()
     mPath.pop_back();
 }
 
-void
-MetaKey::SetWildcard(bool b)
-{
+
+void MetaKey::setWildcard(bool b) {
     mWildcard = b;
 
     // DEFENSIVE
@@ -187,58 +169,48 @@ MetaKey::SetWildcard(bool b)
     mType = eAddress;
 }
 
-bool
-MetaKey::Find(const std::string& component) const
-{
+
+bool MetaKey::find(const std::string &component) const {
     if (mType == eChunk)
         throw cor::Exception("Cannot Find() in Chunk-type MetaKey");
     if (mType == eNone)
         return false;
 
-    for (size_t i = 0; i < mPath.size(); i++)
-    {
+    for (size_t i = 0; i < mPath.size(); i++) {
         if (component == mPath[i])
             return true;
     }
     return false;
 }
 
-bool
-MetaKey::SameType(const MetaKey& other) const
-{
+
+bool MetaKey::sameType(const MetaKey &other) const {
     return (mType != eNone) && (mType == other.mType);
 }
 
-Chunk
-MetaKey::GetChunk() const
-{
+
+Chunk MetaKey::getChunk() const {
     return mChunk;
 }
 
-void
-MetaKey::MD5Update(MD5_CTX& ctx) const
-{
-    if (IsAddress())
-    {
+
+void MetaKey::MD5Update(MD5_CTX &ctx) const {
+    if (isAddress()) {
         for (size_t i = 0; i < mPath.size(); i++)
             ::MD5_Update(&ctx, mPath[i].data(), mPath[i].length());
-    }
-    else
-    {
+    } else {
         ::MD5_Update(&ctx, &mChunk, sizeof(Chunk));
     }
 }
 
-std::string&
-MetaKey::At(size_t index)
-{
-    if (IsChunk())
+
+std::string &MetaKey::at(size_t index) {
+    if (isChunk())
         throw cor::Exception("MetaKey::At() -- Chunk type");
 
     std::string s = "";
 
-    if (IsAddress())
-    {
+    if (isAddress()) {
         if (index >= mPath.size())
             throw cor::Exception("MetaKey::At() -- index %ld out-of-range (length %ld)", index, mPath.size());
         return mPath[index];
@@ -246,102 +218,87 @@ MetaKey::At(size_t index)
     throw cor::Exception("MetaKey::At() -- non-Address");
 }
 
-std::string
-MetaKey::At(size_t index) const
-{
-    return const_cast<MetaKey*>(this)->At(index);
+
+std::string MetaKey::at(size_t index) const {
+    return const_cast<MetaKey *>(this)->at(index);
 }
 
-void
-MetaKey::Replace(size_t at, const MetaKey& other)
-{
+
+void MetaKey::replace(size_t at, const MetaKey &other) {
     // appending a string to an Unknown turns it into an Address; but it is
     // an illegal operation for a Chunk type
-    if (!other.IsAddress())
+    if (!other.isAddress())
         throw cor::Exception("MetaKey::Replace() -- operand is not an Address");
 
-    if (IsChunk())
+    if (isChunk())
         throw cor::Exception("MetaKey::Replace() -- Chunk type");
-    if (IsUnknown())
+    if (isUnknown())
         mType = eAddress;
     if (at >= mPath.size())
         throw cor::Exception("MetaKey::Replace() -- index %ld out-of-range (%ld)", at, mPath.size());
 
-    size_t newSize = mPath.size() + other.Size() - 1;
+    size_t newSize = mPath.size() + other.size() - 1;
     std::vector<std::string> r(newSize);
 
     // copy existing elements, except 'at'
-    for (size_t i = 0; i < at; i++)
-    {
+    for (size_t i = 0; i < at; i++) {
         r[i] = mPath[i];
     }
-    for (size_t i = 0; i < other.Size(); i++)
-    {
+    for (size_t i = 0; i < other.size(); i++) {
         r[at + i] = other.mPath[i];
     }
-    for (size_t i = at + 1; i < mPath.size(); i++)
-    {
+    for (size_t i = at + 1; i < mPath.size(); i++) {
         r[i] = mPath[i];
     }
 
     mPath = r;
 }
 
-std::string
-MetaKey::GetLiteral(char delimeter) const
-{
+
+std::string MetaKey::getLiteral(char delimeter) const {
     std::string s;
-    if (IsAddress())
-    {
-        for (size_t i = 0; i < mPath.size();)
-        {
+    if (isAddress()) {
+        for (size_t i = 0; i < mPath.size();) {
             s += mPath[i];
             i++;
             if (i != mPath.size())
                 s += delimeter;
         }
-    }
-    else if (IsChunk())
-    {
+    } else if (isChunk()) {
         std::stringstream ss;
         ss << *this;
         s = ss.str();
-    }
-    else
-    {
+    } else {
         s = "null";
     }
     return s;
 }
 
-void
-MetaKey::toJson(Json::Value& v) const
-{
-    v["type"] = TypeName();
+
+void MetaKey::toJson(Json::Value &v) const {
+    v["type"] = typeName();
     v["wildcard"] = mWildcard;
-    if (IsChunk())
+    if (isChunk())
         v["chunk"] = mChunk;
-    else if (IsAddress())
-    {
+    else if (isAddress()) {
         for (size_t i = 0; i < mPath.size(); i++)
             v["address"].append(mPath[i]);
     }
 }
 
-void
-MetaKey::fromJson(const Json::Value& v)
-{
-    mType = FromName(v["type"].asString());
+
+void MetaKey::fromJson(const Json::Value &v) {
+    mType = fromName(v["type"].asString());
     mWildcard = v["wildcard"].asBool();
-    if (IsChunk())
+    if (isChunk())
         mChunk = v["chunk"].asInt();
-    if (IsAddress())
-    {
+    if (isAddress()) {
         Json::ValueConstIterator it = v["address"].begin();
         for (; it != v["address"].end(); ++it)
             mPath.push_back((*it).asString());
     }
 }
+
 
 // When a MetaKey is a wildcard (*), it is greater than any other MetaKey
 // that has the same members, even if it is shorter than it.
@@ -351,12 +308,9 @@ MetaKey::fromJson(const Json::Value& v)
 // This allows lower_bound(foo) and upper_bound(foo*) to return
 // all keys that match foo/*
 
-bool
-MetaKey::gt(const MetaKey& other) const
-{
+bool MetaKey::gt(const MetaKey &other) const {
     const size_t n = std::min(mPath.size(), other.mPath.size());
-    for (size_t i = 0; i < n; i++)
-    {
+    for (size_t i = 0; i < n; i++) {
         if (mPath[i] > other.mPath[i])
             return true;
         else if (mPath[i] < other.mPath[i])
@@ -367,8 +321,7 @@ MetaKey::gt(const MetaKey& other) const
         return true;
     if (other.mWildcard && (other.mPath.size() > mPath.size()))
         return false;
-    if (!mWildcard && !other.mWildcard)
-    {
+    if (!mWildcard && !other.mWildcard) {
         if (mPath.size() != other.mPath.size())
             return mPath.size() > other.mPath.size();
     }
@@ -377,12 +330,10 @@ MetaKey::gt(const MetaKey& other) const
     return false;
 }
 
-bool
-MetaKey::ge(const MetaKey& other) const
-{
+
+bool MetaKey::ge(const MetaKey &other) const {
     const size_t n = std::min(mPath.size(), other.mPath.size());
-    for (size_t i = 0; i < n; i++)
-    {
+    for (size_t i = 0; i < n; i++) {
         if (mPath[i] > other.mPath[i])
             return true;
         if (mPath[i] < other.mPath[i])
@@ -393,8 +344,7 @@ MetaKey::ge(const MetaKey& other) const
         return true;
     if (other.mWildcard && (other.mPath.size() > mPath.size()))
         return false;
-    if (!mWildcard && !other.mWildcard)
-    {
+    if (!mWildcard && !other.mWildcard) {
         if (mPath.size() != other.mPath.size())
             return mPath.size() > other.mPath.size();
     }
@@ -402,12 +352,10 @@ MetaKey::ge(const MetaKey& other) const
     return true;
 }
 
-bool
-MetaKey::lt(const MetaKey& other) const
-{
+
+bool MetaKey::lt(const MetaKey &other) const {
     const size_t n = std::min(mPath.size(), other.mPath.size());
-    for (size_t i = 0; i < n; i++)
-    {
+    for (size_t i = 0; i < n; i++) {
         if (mPath[i] < other.mPath[i])
             return true;
         if (mPath[i] > other.mPath[i])
@@ -418,8 +366,7 @@ MetaKey::lt(const MetaKey& other) const
         return false;
     if (other.mWildcard && (other.mPath.size() > mPath.size()))
         return true;
-    if (!mWildcard && !other.mWildcard)
-    {
+    if (!mWildcard && !other.mWildcard) {
         if (mPath.size() != other.mPath.size())
             return mPath.size() < other.mPath.size();
     }
@@ -427,12 +374,10 @@ MetaKey::lt(const MetaKey& other) const
     return false;
 }
 
-bool
-MetaKey::le(const MetaKey& other) const
-{
+
+bool MetaKey::le(const MetaKey &other) const {
     const size_t n = std::min(mPath.size(), other.mPath.size());
-    for (size_t i = 0; i < n; i++)
-    {
+    for (size_t i = 0; i < n; i++) {
         if (mPath[i] < other.mPath[i])
             return true;
         if (mPath[i] > other.mPath[i])
@@ -443,8 +388,7 @@ MetaKey::le(const MetaKey& other) const
         return false;
     if (other.mWildcard && (other.mPath.size() > mPath.size()))
         return true;
-    if (!mWildcard && !other.mWildcard)
-    {
+    if (!mWildcard && !other.mWildcard) {
         if (mPath.size() != other.mPath.size())
             return mPath.size() < other.mPath.size();
     }
@@ -452,15 +396,13 @@ MetaKey::le(const MetaKey& other) const
     return true;
 }
 
-bool
-MetaKey::eq(const MetaKey& other) const
-{
+
+bool MetaKey::eq(const MetaKey &other) const {
     const size_t n = std::min(mPath.size(), other.mPath.size());
     if (mPath.size() != other.mPath.size())
         return false;
 
-    for (size_t i = 0; i < n; i++)
-    {
+    for (size_t i = 0; i < n; i++) {
         if (mPath[i] != other.mPath[i])
             return false;
     }
@@ -469,51 +411,45 @@ MetaKey::eq(const MetaKey& other) const
     return true;
 }
 
-bool
-MetaKey::ne(const MetaKey& other) const
-{
+
+bool MetaKey::ne(const MetaKey &other) const {
     return !eq(other);
 }
 
-void
-MetaKey::Append(const MetaKey& other)
-{
+
+void MetaKey::append(const MetaKey &other) {
     // appending a string to an Unknown turns it into an Address; but it is
     // an illegal operation for a Chunk type
-    if (IsChunk() || other.IsChunk())
+    if (isChunk() || other.isChunk())
         throw cor::Exception("MetaKey::Append() -- Chunk type");
-    if (IsUnknown())
+    if (isUnknown())
         mType = eAddress;
 
     std::vector<std::string> r(mPath.size() + other.mPath.size());
 
     // copy existing elements
-    for (size_t i = 0; i < mPath.size(); i++)
-    {
+    for (size_t i = 0; i < mPath.size(); i++) {
         r[i] = mPath[i];
     }
 
     // copy new elements
-    for (size_t i = 0; i < other.Size(); i++)
-    {
+    for (size_t i = 0; i < other.size(); i++) {
         r[mPath.size() + i] = other.mPath[i];
     }
 
     mPath = r;
 }
 
-MetaKey
-MetaKey::PathDownTo(size_t layer) const
-{
-    if (!IsAddress())
+
+MetaKey MetaKey::pathDownTo(size_t layer) const {
+    if (!isAddress())
         throw cor::Exception("MetaKey::Append() -- not an Address type");
 
     if (layer > mPath.size())
         throw cor::Exception("MetaKey::PathDownTo() -- layer %ld out-of-range", layer);
 
     std::vector<std::string> r(layer);
-    for (size_t i = 0; i < layer; i++)
-    {
+    for (size_t i = 0; i < layer; i++) {
         r[i] = mPath[i];
     }
 
@@ -521,135 +457,113 @@ MetaKey::PathDownTo(size_t layer) const
     return MetaKey(r);
 }
 
-bool
-operator >(const MetaKey& t1, const MetaKey& t2)
-{
-    if (!t1.SameType(t2))
-    {
-        throw cor::Exception("MetaKey::operator > : key type mismatch (%s and %s)", t1.GetLiteral().c_str(), t2.GetLiteral().c_str());
+
+bool operator >(const MetaKey &t1, const MetaKey &t2) {
+    if (!t1.sameType(t2)) {
+        throw cor::Exception("MetaKey::operator > : key type mismatch (%s and %s)", t1.getLiteral().c_str(),
+                             t2.getLiteral().c_str());
     }
 
-    if (t1.IsAddress())
-    {
+    if (t1.isAddress()) {
         return t1.gt(t2);
     }
 
-    return t1.GetChunk() > t2.GetChunk();
+    return t1.getChunk() > t2.getChunk();
 }
 
-bool
-operator >=(const MetaKey& t1, const MetaKey& t2)
-{
-    if (!t1.SameType(t2))
-    {
-        throw cor::Exception("MetaKey::operator >= : key type mismatch (%s and %s)", t1.GetLiteral().c_str(), t2.GetLiteral().c_str());
+
+bool operator >=(const MetaKey &t1, const MetaKey &t2) {
+    if (!t1.sameType(t2)) {
+        throw cor::Exception("MetaKey::operator >= : key type mismatch (%s and %s)", t1.getLiteral().c_str(),
+                             t2.getLiteral().c_str());
     }
 
-    if (t1.IsAddress())
-    {
+    if (t1.isAddress()) {
         return t1.ge(t2);
     }
 
-    return t1.GetChunk() >= t2.GetChunk();
+    return t1.getChunk() >= t2.getChunk();
 }
 
-bool
-operator <(const MetaKey& t1, const MetaKey& t2)
-{
-    if (!t1.SameType(t2))
-    {
-        throw cor::Exception("MetaKey::operator < : key type mismatch (%s and %s)", t1.GetLiteral().c_str(), t2.GetLiteral().c_str());
+
+bool operator <(const MetaKey &t1, const MetaKey &t2) {
+    if (!t1.sameType(t2)) {
+        throw cor::Exception("MetaKey::operator < : key type mismatch (%s and %s)", t1.getLiteral().c_str(),
+                             t2.getLiteral().c_str());
     }
 
-    if (t1.IsAddress())
-    {
+    if (t1.isAddress()) {
         return t1.lt(t2);
     }
 
-    return t1.GetChunk() < t2.GetChunk();
+    return t1.getChunk() < t2.getChunk();
 }
 
-bool
-operator <=(const MetaKey& t1, const MetaKey& t2)
-{
-    if (!t1.SameType(t2))
-    {
-        throw cor::Exception("MetaKey::operator <= : key type mismatch (%s and %s)", t1.GetLiteral().c_str(), t2.GetLiteral().c_str());
+
+bool operator <=(const MetaKey &t1, const MetaKey &t2) {
+    if (!t1.sameType(t2)) {
+        throw cor::Exception("MetaKey::operator <= : key type mismatch (%s and %s)", t1.getLiteral().c_str(),
+                             t2.getLiteral().c_str());
     }
 
-    if (t1.IsAddress())
-    {
+    if (t1.isAddress()) {
         return t1.le(t2);
     }
 
-    return t1.GetChunk() <= t2.GetChunk();
+    return t1.getChunk() <= t2.getChunk();
 }
 
-bool
-operator ==(const MetaKey& t1, const MetaKey& t2)
-{
-    if (t1.IsUnknown() && t2.IsUnknown())
+
+bool operator ==(const MetaKey &t1, const MetaKey &t2) {
+    if (t1.isUnknown() && t2.isUnknown())
         return true;
 
-    if (!t1.SameType(t2))
-    {
-        throw cor::Exception("MetaKey::operator == : key type mismatch (%s and %s)", t1.GetLiteral().c_str(), t2.GetLiteral().c_str());
+    if (!t1.sameType(t2)) {
+        throw cor::Exception("MetaKey::operator == : key type mismatch (%s and %s)", t1.getLiteral().c_str(),
+                             t2.getLiteral().c_str());
     }
 
-    if (t1.IsAddress())
-    {
+    if (t1.isAddress()) {
         return t1.eq(t2);
     }
 
-    return t1.GetChunk() == t2.GetChunk();
+    return t1.getChunk() == t2.getChunk();
 }
 
 
-bool
-operator !=(const MetaKey& t1, const MetaKey& t2)
-{
+bool operator !=(const MetaKey &t1, const MetaKey &t2) {
     return !(t1 == t2);
 }
 
-MetaKey
-operator+(const MetaKey& a1, const std::string& s)
-{
+
+MetaKey operator+(const MetaKey &a1, const std::string &s) {
     MetaKey r = a1;
-    r.Append(s);
+    r.append(s);
     return r;
 }
 
-MetaKey
-operator+(const MetaKey& a1, const MetaKey& a2)
-{
+
+MetaKey operator+(const MetaKey &a1, const MetaKey &a2) {
     MetaKey r = a1;
     r += a2;
     return r;
 }
 
-std::ostream&
-operator<<(std::ostream& os, const MetaKey& a)
-{
-    if (a.IsAddress())
-    {
-        os << "\"" << a.GetLiteral(' ') << "\"";
-    }
-    else if (a.IsChunk())
-    {
-        os << a.GetChunk();
-    }
-    else
-    {
+
+std::ostream &operator<<(std::ostream &os, const MetaKey &a) {
+    if (a.isAddress()) {
+        os << "\"" << a.getLiteral(' ') << "\"";
+    } else if (a.isChunk()) {
+        os << a.getChunk();
+    } else {
         os << "root";
     }
     return os;
 }
 
-void
-MetaKey::Parse(std::istream& is, Type expected)
-{
-    if (expected == eNone)
-    {
+
+void MetaKey::parse(std::istream &is, Type expected) {
+    if (expected == eNone) {
         // type is auto detected; if starting with a quote, then eAddress;
         // otherwise, eChunk
 
@@ -664,8 +578,7 @@ MetaKey::Parse(std::istream& is, Type expected)
             expected = eChunk;
     }
 
-    if (expected == eAddress)
-    {
+    if (expected == eAddress) {
         std::string s;
         // find first quote,
         is.ignore(std::numeric_limits<std::streamsize>::max(), '"');
@@ -674,45 +587,37 @@ MetaKey::Parse(std::istream& is, Type expected)
         std::vector<std::string> v;
         cor::split(s, " ", v);
 
-        Parse(v);
-    }
-    else
-    {
+        parse(v);
+    } else {
         is >> mChunk;
 
         mType = eChunk;
     }
-
 }
 
-void
-MetaKey::Parse(const std::string &string, char delimiter)
-{
+
+void MetaKey::parse(const std::string &string, char delimiter) {
     std::vector<std::string> path;
     std::string del(1, delimiter);
     cor::split(string, del, path);
 
-    Parse(path);
+    parse(path);
 }
 
-void
-MetaKey::Parse(const std::vector<std::string> &pathIn)
-{
+
+void MetaKey::parse(const std::vector<std::string> &pathIn) {
     mPath.clear();
 
     std::vector<std::string> path = pathIn;
 
     // DEFENSIVE: remove any empty strings or 'null' from path
-    for (size_t i = 0; i < path.size(); i++)
-    {
-        if ((path[i].empty()) || (path[i] == "null"))
-        {
+    for (size_t i = 0; i < path.size(); i++) {
+        if ((path[i].empty()) || (path[i] == "null")) {
             path.erase(path.begin() + i);
         }
     }
 
-    if (!path.empty())
-    {
+    if (!path.empty()) {
         mPath.resize(path.size());
         for (size_t i = 0; i < path.size(); i++)
             mPath[i] = path[i];
@@ -721,11 +626,8 @@ MetaKey::Parse(const std::vector<std::string> &pathIn)
 
     if (mPath.size() == 0)
         mType = eNone;
-    else
-    {
+    else {
         mType = eAddress;
     }
 }
-
-
 }

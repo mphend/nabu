@@ -114,7 +114,7 @@ bool FieldMatcher::operator<(const FieldMatcher &other) const {
     if (mKeyed.size() > other.mKeyed.size())
         return false;
 
-    //printf("%s < %s\n", GetLiteral().c_str(), other.GetLiteral().c_str());
+    //printf("%s < %s\n", getLiteral().c_str(), other.getLiteral().c_str());
     //printf("%ld,%ld vs %ld,%ld\n", mStatic.size(), mKeyed.size(), other.mStatic.size(), other.mKeyed.size());
 
     // static and keyed are same size, iterate static
@@ -153,7 +153,7 @@ bool FieldMatcher::operator==(const FieldMatcher &other) const {
     if (mKeyed.size() != other.mKeyed.size())
         return false;
 
-    //printf("%s == %s\n", GetLiteral().c_str(), other.GetLiteral().c_str());
+    //printf("%s == %s\n", getLiteral().c_str(), other.getLiteral().c_str());
     //printf("%ld,%ld vs %ld,%ld\n", mStatic.size(), mKeyed.size(), other.mStatic.size(), other.mKeyed.size());
 
     // static and keyed are same size, iterate static

@@ -111,9 +111,9 @@ DatabaseMap::Save()
 }
 
 DatabaseState
-DatabaseMap::Get(const std::string& name, DatabaseImpPtr& database)
+DatabaseMap::get(const std::string& name, DatabaseImpPtr& database)
 {
-    cor::ObjectLocker ol(mMutex, "DatabaseMap::Get");
+    cor::ObjectLocker ol(mMutex, "DatabaseMap::get");
     Imp::iterator i = mImp.find(name);
     if (i == mImp.end())
         throw cor::Exception("No such database '%s'", name.c_str());
@@ -125,14 +125,14 @@ DatabaseMap::Get(const std::string& name, DatabaseImpPtr& database)
 bool
 DatabaseMap::Has(const std::string& name) const
 {
-    cor::ObjectLocker ol(mMutex, "DatabaseMap::Get");
+    cor::ObjectLocker ol(mMutex, "DatabaseMap::get");
     return mImp.find(name) != mImp.end();
 }
 
 void
-DatabaseMap::GetDatabases(std::map<std::string, DatabaseState>& databases)
+DatabaseMap::getDatabases(std::map<std::string, DatabaseState>& databases)
 {
-    cor::ObjectLocker ol(mMutex, "DatabaseMap::GetDatabases");
+    cor::ObjectLocker ol(mMutex, "DatabaseMap::getDatabases");
 
     Imp::iterator i = mImp.begin();
     for (; i != mImp.end(); i++)
