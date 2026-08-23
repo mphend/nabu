@@ -14,7 +14,6 @@
 #define DEBUG_LOCAL(fmt, ...) \
             do { if (DEBUG) fprintf(stderr, fmt, __VA_ARGS__); } while (0)
 
-
 namespace nabu {
 
 
@@ -22,27 +21,23 @@ namespace nabu {
  *
  */
 
-WrittenColumnsMap::WrittenColumnsMap()
-{
+WrittenColumnsMap::WrittenColumnsMap() {
     LeakDetector::get().increment("WrittenColumnsMap");
 }
 
-WrittenColumnsMap::~WrittenColumnsMap()
-{
+
+WrittenColumnsMap::~WrittenColumnsMap() {
     LeakDetector::get().decrement("WrittenColumnsMap");
 }
 
-std::string
-WrittenColumnsMap::print() const
-{
+
+std::string WrittenColumnsMap::print() const {
     std::stringstream ss;
     const_iterator i = begin();
-    for (; i != end(); i++)
-    {
+    for (; i != end(); i++) {
         cor::TimeRangeSet::const_iterator j = i->second.begin();
         ss << i->first.getLiteral() << " :" << std::endl;
-        for (; j != i->second.end(); j++)
-        {
+        for (; j != i->second.end(); j++) {
             ss << "    " << j->print() << std::endl;
         }
     }
@@ -50,12 +45,10 @@ WrittenColumnsMap::print() const
     return ss.str();
 }
 
-void
-WrittenColumnsMap::Merge()
-{
+
+void WrittenColumnsMap::merge() {
     const_iterator i = begin();
-    for (; i != end(); i++)
-    {
+    for (; i != end(); i++) {
         // this might add a new, empty member
         cor::TimeRangeSet &value = (*this)[i->first];
         // merge them into a minimal set of spanning timeranges
@@ -63,12 +56,10 @@ WrittenColumnsMap::Merge()
     }
 }
 
-void
-WrittenColumnsMap::Merge(const WrittenColumnsMap &other)
-{
+
+void WrittenColumnsMap::merge(const WrittenColumnsMap &other) {
     const_iterator i = other.begin();
-    for (; i != other.end(); i++)
-    {
+    for (; i != other.end(); i++) {
         // this might add a new, empty member
         cor::TimeRangeSet &value = (*this)[i->first];
 
@@ -80,14 +71,12 @@ WrittenColumnsMap::Merge(const WrittenColumnsMap &other)
     }
 }
 
-void
-WrittenColumnsMap::Merge(const WrittenColumnsMap &other,
+
+void WrittenColumnsMap::merge(const WrittenColumnsMap &other,
                          const cor::TimeRange &limit,
-                         const std::set<MetaKey> &columnSet)
-{
+                         const std::set<MetaKey> &columnSet) {
     const_iterator i = other.begin();
-    for (; i != other.end(); i++)
-    {
+    for (; i != other.end(); i++) {
         if (!columnSet.empty() &&
             (columnSet.find(i->first) == columnSet.end()))
             continue; // not a column of interest, ignore it
@@ -105,14 +94,11 @@ WrittenColumnsMap::Merge(const WrittenColumnsMap &other,
     //printf("Merged %ld from other (%ld) into this, limited by %s\n", size(), other.size(), limit.print().c_str());
 }
 
-void
-WrittenColumnsMap::Intersect(const std::set<MetaKey>& columnSet)
-{
+
+void WrittenColumnsMap::intersect(const std::set<MetaKey> &columnSet) {
     iterator i = begin();
-    for (; i != end(); i++)
-    {
-        if (columnSet.find(i->first) == columnSet.end())
-        {
+    for (; i != end(); i++) {
+        if (columnSet.find(i->first) == columnSet.end()) {
             // avoid requiring C++11, etc.
             iterator ic = i++;
             erase(ic);
@@ -120,20 +106,17 @@ WrittenColumnsMap::Intersect(const std::set<MetaKey>& columnSet)
     }
 }
 
-void
-WrittenColumnsMap::Set(const std::set<MetaKey> &columnSet, const cor::TimeRange &tr)
-{
+
+void WrittenColumnsMap::set(const std::set<MetaKey> &columnSet, const cor::TimeRange &tr) {
     clear();
     std::set<MetaKey>::const_iterator i = columnSet.begin();
-    for (; i != columnSet.end(); i++)
-    {
+    for (; i != columnSet.end(); i++) {
         (*this)[*i].insert(tr);
     }
 }
 
-cor::TimeRange
-WrittenColumnsMap::Extents() const
-{
+
+cor::TimeRange WrittenColumnsMap::extents() const {
     cor::TimeRange t;
 
     const_iterator i = begin();
@@ -146,8 +129,8 @@ WrittenColumnsMap::Extents() const
     return t;
 }
 
-void WrittenColumnsMap::getKeys(std::vector<nabu::MetaKey>& v) const
-{
+
+void WrittenColumnsMap::getKeys(std::vector<nabu::MetaKey> &v) const {
     v.clear();
     v.resize(size());
     const_iterator i = begin();
@@ -155,16 +138,15 @@ void WrittenColumnsMap::getKeys(std::vector<nabu::MetaKey>& v) const
         v[j] = i->first;
 }
 
-void WrittenColumnsMap::fromJson(const Json::Value& v)
-{
+
+void WrittenColumnsMap::fromJson(const Json::Value &v) {
     // DEFENSIVE; check type
     if (!v.isObject())
         throw cor::Exception("WrittenColumnsMap::parse() -- JSON is not an Object");
 
     clear();
     Json::ValueConstIterator i = v.begin();
-    for (; i != v.end(); i++)
-    {
+    for (; i != v.end(); i++) {
         // DEFENSIVE; check types
         if (!i.key().isString())
             throw cor::Exception("WrittenColumnsMap::parse() -- key '%s' in JSON is not a string",
@@ -175,28 +157,26 @@ void WrittenColumnsMap::fromJson(const Json::Value& v)
 
         MetaKey key = i.key().asString();
         Json::ValueConstIterator j = (*i).begin();
-        for (; j != (*i).end(); j++)
-        {
+        for (; j != (*i).end(); j++) {
             cor::TimeRange tr = Json::timeRangeFromJson(*j);
             (*this)[key].insert(tr);
         }
     }
 }
 
-void WrittenColumnsMap::toJson(Json::Value& v) const
-{
+
+void WrittenColumnsMap::toJson(Json::Value &v) const {
     // iterate all columns and insert into JSON object
     const_iterator i = begin();
-    for (; i != end(); i++)
-    {
+    for (; i != end(); i++) {
         // iterate all timeranges in set and insert each into a JSON array
         cor::TimeRangeSet::const_iterator j = i->second.begin();
         int n = 0;
-        for (; j != i->second.end(); j++, n++)
-        {
+        for (; j != i->second.end(); j++, n++) {
             Json::timeRangeToJson(*j, v[i->first.getLiteral()][n]);
         }
     }
 }
-    
+
+
 }

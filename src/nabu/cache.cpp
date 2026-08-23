@@ -225,7 +225,7 @@ MetaDataTable Cache::FindImp(const Database &database, const TableAddress &ta, b
 
         //return MetaDataTable(NULL);
         UtcTimeScheme ts = database.getPeriods();
-        size_t layer = ts.LayerOf(ta);
+        size_t layer = ts.layerOf(ta);
         MetaDataTable table =
                 MetaDataTable(new MetaDataTableImp(ts, ta, layer));
         //printf("Cache miss for %s\n", ta.getLiteral().c_str());

@@ -30,8 +30,8 @@ public:
     TimePath(size_t size) : std::vector<Chunk>(size), mRemainder(0) {}
     virtual ~TimePath() {}
 
-    bool Valid() const { return !empty(); }
-    operator bool() const { return Valid(); }
+    bool valid() const { return !empty(); }
+    operator bool() const { return valid(); }
 
     void toJson(Json::Value& v) const;
     void fromJson(const Json::Value& v);
@@ -47,7 +47,7 @@ public:
     // So, for path of <root>:3:2:1:0
     //   DownTo(2) => 3:2
     //   DownTo(1) => 2:3:1
-    TimePath RootDownTo(size_t layer) const;
+    TimePath rootDownTo(size_t layer) const;
 
     // zero given layer and all past it
     // ex: 1 2 3
@@ -57,9 +57,9 @@ public:
     // returns the timepath up to that layer, e.g.,
     //     ZeroOut(0)
     //     1 2
-    TimePath ZeroOut(size_t layer);
+    TimePath zeroOut(size_t layer);
 
-    void Reverse();
+    void reverse();
 };
 
 bool operator >(const TimePath& t1, const TimePath& t2);

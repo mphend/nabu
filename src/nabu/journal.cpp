@@ -103,7 +103,7 @@ void JournalImp::append(RecordVector &records) {
     cor::ObjectLocker ol(mMutex);
 
     Version version;
-    version.AsNumber(normalVersion);
+    version.asNumber(normalVersion);
     std::string fileName = mBranch->getDatabaseImp().getFileNamer().nameOf(
         mColumnAddress, TimePath(), version, FileType::eJournal);
 
@@ -290,7 +290,7 @@ void JournalImp::clear(const cor::Time &final) {
     // render a new journal file of the remaining records
     TimePath tpIgnored;
     Version version;
-    version.AsNumber(copiedVersion);
+    version.asNumber(copiedVersion);
     std::string fileName =
             mBranch->getDatabaseImp().getFileNamer().nameOf(mColumnAddress,
                                                             tpIgnored,
@@ -318,7 +318,7 @@ void JournalImp::clear(const cor::Time &final) {
 
     DEBUG_LOCAL("DataFile::Write of %ld records to %s complete\n", mRecords.size(), fileName.c_str());
 
-    version.AsNumber(normalVersion);
+    version.asNumber(normalVersion);
     std::string standardName =
             mBranch->getDatabaseImp().getFileNamer().nameOf(mColumnAddress,
                                                             tpIgnored,

@@ -33,14 +33,14 @@ public:
     UtcTimeScheme(const std::vector<unsigned int>& periods);
     virtual ~UtcTimeScheme();
 
-    void SetPeriods(const std::vector<unsigned int>& periods);
+    void setPeriods(const std::vector<unsigned int>& periods);
 
-    size_t Size() const { return mPeriods.size(); }
+    size_t size() const { return mPeriods.size(); }
 
     // the earliest time expressible
-    nabu::TimePath Origin() const;
+    nabu::TimePath origin() const;
     // the last time expressible
-    nabu::TimePath Termination() const;
+    nabu::TimePath termination() const;
 
     nabu::TimePath getPath(const cor::Time& t) const;
     cor::TimeRange getTime(const nabu::TimePath& timePath) const;
@@ -50,19 +50,19 @@ public:
 
     // return the time range snapped to the grid, i.e., spanning the
     // first moment in the first bin to the last moment in the final bin
-    cor::TimeRange Snap(const cor::TimeRange& in) const;
-    cor::Time SnapFirst(const cor::Time& in) const;
-    cor::Time SnapFinal(const cor::Time& in) const;
+    cor::TimeRange snap(const cor::TimeRange& in) const;
+    cor::Time snapFirst(const cor::Time& in) const;
+    cor::Time snapFinal(const cor::Time& in) const;
 
     // return the time range snapped to the grid and rounded down, i.e.,
     // spanning the first moment in the first bin and the last moment
     // of the final bin that was exceeded by 'in'
-    cor::TimeRange SnapDown(const cor::TimeRange& in) const;
+    cor::TimeRange snapDown(const cor::TimeRange& in) const;
 
     // returns metadata layer of roots
-    size_t RootLayer() const;
+    size_t rootLayer() const;
     // returns metadata layer that is addressed by tableAddress
-    size_t LayerOf(const TableAddress& tableAddress) const;
+    size_t layerOf(const TableAddress& tableAddress) const;
 
     std::vector<cor::TimeRange> getTimeRange(const cor::Time& t) const;
 
@@ -73,10 +73,10 @@ public:
     // tp = [4][5][2][3]
     // SetToLat(tp, 2)
     // tp = [4][5][9][9]
-    void SetToLast(TimePath& tp, size_t layer) const;
+    void setToLast(TimePath& tp, size_t layer) const;
 
     // returns if times are within the same leaf
-    bool InSameLeaf(const cor::Time& t1, const cor::Time& t2) const;
+    bool inSameLeaf(const cor::Time& t1, const cor::Time& t2) const;
 
     void fromJson(const Json::Value& v);
     void toJson(Json::Value& v) const;

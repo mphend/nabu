@@ -28,31 +28,31 @@ public:
 
     ~Version();
 
-    uint64_t ToNumber() const;
-    void AsNumber(uint64_t n);
+    uint64_t toNumber() const;
+    void asNumber(uint64_t n);
 
     void toJson(Json::Value& v) const;
     void fromJson(const Json::Value& v);
 
     void MD5_Update(struct MD5state_st& ctx) const;
 
-    bool Valid() const { return !mUuid.is_nil(); }
-    bool Invalid() const { return !Valid(); }
+    bool valid() const { return !mUuid.is_nil(); }
+    bool invalid() const { return !valid(); }
 
     // return the next version
-    Version NextNumber() const;
+    Version nextNumber() const;
 
     // create a new version with same branch
-    Version New() const;
+    Version newVersion() const;
 
     // convert to string
     std::string getLiteral() const;
     void parse(const std::string& s);
 
     // data hash interface
-    void FromHash(const unsigned char (*hash)[16]);
-    const unsigned char* Bytes() const { return mUuid.Bytes(); }
-    size_t Length() const { return mUuid.size(); }
+    void fromHash(const unsigned char (*hash)[16]);
+    const unsigned char* bytes() const { return mUuid.Bytes(); }
+    size_t length() const { return mUuid.size(); }
 
     bool gt(const Version& other) const;
     bool ge(const Version& other) const;

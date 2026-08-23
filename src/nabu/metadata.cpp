@@ -39,7 +39,7 @@ void MetaData::MD5Update(MD5_CTX &ctx) const {
         ::MD5_Update(&ctx, &(mPath[i]), sizeof(Chunk));
     }
 
-    ::MD5_Update(&ctx, mVersion.Bytes(), mVersion.Length());
+    ::MD5_Update(&ctx, mVersion.bytes(), mVersion.length());
 }
 
 

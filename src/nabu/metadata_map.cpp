@@ -261,13 +261,13 @@ void MetaDataMapImp::loadDocument(std::istream &ifs, bool permissive) {
         if (formatVersion == 1) {
             uint32_t n;
             ifs >> n;
-            version.AsNumber(n);
+            version.asNumber(n);
             MD5_Update(&md5Ctx, &n, sizeof(uint32_t));
         } else if (formatVersion == 2) {
             uint32_t n;
             std::string branchIgnored;
             ifs >> branchIgnored >> n;
-            version.AsNumber(n);
+            version.asNumber(n);
             MD5_Update(&md5Ctx, &n, sizeof(uint32_t));
         } else if (formatVersion == 3) {
             std::string suuid;

@@ -144,7 +144,7 @@ Database::createTagFromTag(const std::string &tagName,
             v.fromJson(jv["version"]);
             isNew = jv["isNew"].asBool();
         }
-        if (!v.Valid())
+        if (!v.valid())
             return {false, TagPtr()}; // no such tag
 
         return {isNew, TagPtr(new nabu::client::Tag(*this, tagName, v))};
@@ -182,7 +182,7 @@ Database::createTagOfBranchHead(const std::string &tagName,
             v.fromJson(jv["version"]);
             isNew = jv["isNew"].asBool();
         }
-        if (!v.Valid())
+        if (!v.valid())
             return {false, TagPtr()}; // no such branch
 
         return {isNew, TagPtr(new nabu::client::Tag(*this, tagName, v))};
@@ -211,7 +211,7 @@ Database::getTag(const std::string &tagName) {
             response->getJson(jv);
             v.fromJson(jv);
         }
-        if (!v.Valid())
+        if (!v.valid())
             return TagPtr(); // no such tag
 
         return TagPtr(new nabu::client::Tag(*this, tagName, v));

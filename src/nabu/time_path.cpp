@@ -15,50 +15,37 @@
 
 #include "time_path.h"
 
+namespace nabu {
 
-namespace nabu
-{
-
-void
-TimePath::toJson(Json::Value& v) const
-{
-    if (empty())
-    {
+void TimePath::toJson(Json::Value &v) const {
+    if (empty()) {
         v = Json::Value(); // null
-    }
-    else
-    {
+    } else {
         for (size_t i = 0; i < size(); i++)
-            v[(int)i] = (*this)[i];
+            v[(int) i] = (*this)[i];
     }
 }
 
-void
-TimePath::fromJson(const Json::Value& v)
-{
-    if (v.isNull())
-    {
+
+void TimePath::fromJson(const Json::Value &v) {
+    if (v.isNull()) {
         clear();
-    }
-    else
-    {
+    } else {
         if (!v.isArray())
             throw cor::Exception("TimePath::fromJson -- JSON is not an array");
         resize(v.size());
         for (size_t i = 0; i < size(); i++)
-            (*this)[i] = v[(int)i].asUInt();
+            (*this)[i] = v[(int) i].asUInt();
     }
 }
 
-std::string
-TimePath::getLiteral(char delimiter) const
-{
+
+std::string TimePath::getLiteral(char delimiter) const {
     if (empty())
         return "root";
 
     std::string s;
-    for (int i = size() - 1; i >= 0; i--)
-    {
+    for (int i = size() - 1; i >= 0; i--) {
         // to_string not available before C++11
         //s += std::to_string((*this)[i]);
         std::ostringstream oss;
@@ -72,9 +59,8 @@ TimePath::getLiteral(char delimiter) const
     return s;
 }
 
-void
-TimePath::parse(const std::string& s, char delimiter)
-{
+
+void TimePath::parse(const std::string &s, char delimiter) {
     clear();
     if (s.empty())
         return;
@@ -88,8 +74,7 @@ TimePath::parse(const std::string& s, char delimiter)
         return;
 
     resize(v.size());
-    for (size_t i = 0; i < size(); i++)
-    {
+    for (size_t i = 0; i < size(); i++) {
         std::istringstream iss(v[i]);
         Chunk n;
         iss >> n;
@@ -97,21 +82,18 @@ TimePath::parse(const std::string& s, char delimiter)
             throw cor::Exception("TimePath::parse() -- '%s' not parsable into integers", s.c_str());
         (*this)[i] = n;
     }
-    Reverse();
-
+    reverse();
 }
 
-TimePath
-TimePath::operator+(unsigned int x) const
-{
+
+TimePath TimePath::operator+(unsigned int x) const {
     TimePath r = *this;
     r.push_back(x);
     return r;
 }
 
-TimePath
-TimePath::RootDownTo(size_t layer) const
-{
+
+TimePath TimePath::rootDownTo(size_t layer) const {
     TimePath r(size() - layer);
 
     if (layer >= size())
@@ -121,19 +103,16 @@ TimePath::RootDownTo(size_t layer) const
     return r;
 }
 
-TimePath
-TimePath::ZeroOut(size_t layer)
-{
+
+TimePath TimePath::zeroOut(size_t layer) {
     if (layer > size())
         throw cor::Exception("TimePath::ZeroOut(%d) exceeds size %d\n", layer, size());
 
     TimePath r;
     size_t i = size() - 1;
 
-    if (i >= layer)
-    {
-        while (true)
-        {
+    if (i >= layer) {
+        while (true) {
             r.push_back((*this)[i]);
             if (i == layer)
                 break;
@@ -141,28 +120,24 @@ TimePath::ZeroOut(size_t layer)
         }
     }
 
-    for (size_t i = 0; i < layer; i++)
-    {
+    for (size_t i = 0; i < layer; i++) {
         (*this)[i] = 0;
     }
 
     return r;
 }
 
-void
-TimePath::Reverse()
-{
+
+void TimePath::reverse() {
     std::reverse(begin(), end());
 }
 
-bool
-operator >(const TimePath& t1, const TimePath& t2)
-{
+
+bool operator >(const TimePath &t1, const TimePath &t2) {
     if (t1.size() != t2.size())
         return t1.size() > t2.size();
 
-    for (size_t i = 0; i < t1.size(); i++)
-    {
+    for (size_t i = 0; i < t1.size(); i++) {
         if (t1[i] > t2[i])
             return true;
         if (t1[i] < t2[i])
@@ -171,14 +146,12 @@ operator >(const TimePath& t1, const TimePath& t2)
     return false; // equal
 }
 
-bool
-operator >=(const TimePath& t1, const TimePath& t2)
-{
+
+bool operator >=(const TimePath &t1, const TimePath &t2) {
     if (t1.size() != t2.size())
         return t1.size() > t2.size();
 
-    for (size_t i = 0; i < t1.size(); i++)
-    {
+    for (size_t i = 0; i < t1.size(); i++) {
         if (t1[i] > t2[i])
             return true;
         if (t1[i] < t2[i])
@@ -187,14 +160,12 @@ operator >=(const TimePath& t1, const TimePath& t2)
     return true; // equal
 }
 
-bool
-operator <(const TimePath& t1, const TimePath& t2)
-{
+
+bool operator <(const TimePath &t1, const TimePath &t2) {
     if (t1.size() != t2.size())
         return t1.size() > t2.size();
 
-    for (size_t i = 0; i < t1.size(); i++)
-    {
+    for (size_t i = 0; i < t1.size(); i++) {
         if (t1[i] < t2[i])
             return true;
         if (t1[i] > t2[i])
@@ -203,14 +174,12 @@ operator <(const TimePath& t1, const TimePath& t2)
     return false; // equal
 }
 
-bool
-operator <=(const TimePath& t1, const TimePath& t2)
-{
+
+bool operator <=(const TimePath &t1, const TimePath &t2) {
     if (t1.size() != t2.size())
         return t1.size() > t2.size();
 
-    for (size_t i = 0; i < t1.size(); i++)
-    {
+    for (size_t i = 0; i < t1.size(); i++) {
         if (t1[i] < t2[i])
             return true;
         if (t1[i] > t2[i])
@@ -219,28 +188,25 @@ operator <=(const TimePath& t1, const TimePath& t2)
     return true; // equal
 }
 
-bool
-operator ==(const TimePath& t1, const TimePath& t2)
-{
+
+bool operator ==(const TimePath &t1, const TimePath &t2) {
     if (t1.size() != t2.size())
         return false;
 
-    for (size_t i = 0; i < t1.size(); i++)
-    {
+    for (size_t i = 0; i < t1.size(); i++) {
         if (t1[i] != t2[i])
             return false;
     }
     return true; // equal
 }
 
-bool
-operator !=(const TimePath& t1, const TimePath& t2)
-{
+
+bool operator !=(const TimePath &t1, const TimePath &t2) {
     return !(t1 == t2);
 }
 
-TimePath operator+(const MetaKey& key, const TimePath& path)
-{
+
+TimePath operator+(const MetaKey &key, const TimePath &path) {
     // prepend chunks, ignore addresses
     if (!key.isChunk())
         return path;
@@ -248,15 +214,13 @@ TimePath operator+(const MetaKey& key, const TimePath& path)
     TimePath r(path.size() + 1);
     r[0] = key.getChunk();
     for (size_t i = 0; i < path.size(); i++)
-        r[i+1] = path[i];
+        r[i + 1] = path[i];
     return r;
 }
 
 
-std::ostream& operator <<(std::ostream& os, const TimePath& p)
-{
+std::ostream &operator <<(std::ostream &os, const TimePath &p) {
     os << p.getLiteral();
     return os;
 }
-
 } //  end namespace

@@ -14,41 +14,38 @@
 
 #define MAX_ATTOSECONDS_PER_SECOND  (1000000000000000000ll - 1)
 
-namespace nabu
-{
-UtcTimeScheme::UtcTimeScheme(int count, ...)
-{
+namespace nabu {
+
+UtcTimeScheme::UtcTimeScheme(int count, ...) {
     va_list args;
     va_start(args, count);
 
     std::vector<unsigned int> periods(count);
-    for (size_t i = 0; i < count; i++)
-    {
+    for (size_t i = 0; i < count; i++) {
         periods[i] = va_arg(args, unsigned int);
     }
-    SetPeriods(periods);
+    setPeriods(periods);
 
     va_end(args);
 }
 
-UtcTimeScheme::UtcTimeScheme(const std::vector<unsigned int>& periods)
-{
-    SetPeriods(periods);
+
+UtcTimeScheme::UtcTimeScheme(const std::vector<unsigned int> &periods) {
+    setPeriods(periods);
 }
 
-UtcTimeScheme::~UtcTimeScheme()
-{}
 
-void
-UtcTimeScheme::SetPeriods(const std::vector<unsigned int> &periods)
-{
+UtcTimeScheme::~UtcTimeScheme() {
+}
+
+
+void UtcTimeScheme::setPeriods(const std::vector<unsigned int> &periods) {
     // DEFENSIVE
     if (periods.empty())
         throw cor::Exception("UtcTimeScheme -- empty");
 
     // DEFENSIVE
-    for (size_t i = 0; i < periods.size(); i++)
-    {
+    for (size_t i = 0; i < periods.size(); i++) {
         if (periods[i] == 0)
             throw cor::Exception("UtcTimeScheme -- period of 0");
     }
@@ -56,18 +53,16 @@ UtcTimeScheme::SetPeriods(const std::vector<unsigned int> &periods)
     mPeriods = periods;
 }
 
-nabu::TimePath
-UtcTimeScheme::Origin() const
-{
+
+nabu::TimePath UtcTimeScheme::origin() const {
     nabu::TimePath p(mPeriods.size());
     for (size_t i = 0; i < mPeriods.size(); i++)
         p[i] = 0;
     return p;
 }
 
-nabu::TimePath
-UtcTimeScheme::Termination() const
-{
+
+nabu::TimePath UtcTimeScheme::termination() const {
     nabu::TimePath p(mPeriods.size());
     for (size_t i = 0; i < mPeriods.size(); i++)
         p[i] = mPeriods[i] - 1;
@@ -76,16 +71,12 @@ UtcTimeScheme::Termination() const
     return p;
 }
 
-nabu::TimePath
-UtcTimeScheme::getPath(const cor::Time& t) const
-{
-    if (t.isNegativeInfinite())
-    {
-        return Origin();
-    }
-    else if (t.isPositiveInfinite())
-    {
-        return Termination();
+
+nabu::TimePath UtcTimeScheme::getPath(const cor::Time &t) const {
+    if (t.isNegativeInfinite()) {
+        return origin();
+    } else if (t.isPositiveInfinite()) {
+        return termination();
     }
 
     // DEFENSIVE
@@ -100,8 +91,7 @@ UtcTimeScheme::getPath(const cor::Time& t) const
     for (size_t i = 0; i < mPeriods.size(); i++)
         period *= mPeriods[i];
 
-    for (int i = mPeriods.size() - 1; i >= 0; i--)
-    {
+    for (int i = mPeriods.size() - 1; i >= 0; i--) {
         int chunk = seconds / period;
         seconds -= chunk * period;
         period /= mPeriods[i];
@@ -112,10 +102,9 @@ UtcTimeScheme::getPath(const cor::Time& t) const
     return p;
 }
 
-cor::TimeRange
-UtcTimeScheme::getTime(const nabu::TimePath& timePath) const
-{
-    if (!timePath.Valid())
+
+cor::TimeRange UtcTimeScheme::getTime(const nabu::TimePath &timePath) const {
+    if (!timePath.valid())
         throw cor::Exception("UtcTimeScheme::getTime() -- invalid timePath");
 
     int period = 1;
@@ -125,8 +114,7 @@ UtcTimeScheme::getTime(const nabu::TimePath& timePath) const
     // period is the size of the current digit
     time_t seconds = 0;
     int i = timePath.size() - 1;
-    while (i >= 0)
-    {
+    while (i >= 0) {
         seconds += timePath[i] * period;
         period /= mPeriods[i];
         i--;
@@ -135,9 +123,8 @@ UtcTimeScheme::getTime(const nabu::TimePath& timePath) const
     return cor::TimeRange(cor::Time(seconds), cor::Time(seconds + mPeriods[0] - 1, MAX_ATTOSECONDS_PER_SECOND));
 }
 
-void
-UtcTimeScheme::getPaths(std::vector<TimePath>& paths, const cor::TimeRange& timeRange) const
-{
+
+void UtcTimeScheme::getPaths(std::vector<TimePath> &paths, const cor::TimeRange &timeRange) const {
     if (!timeRange.valid() || timeRange.isInfinite() || timeRange.length() == cor::Time(0))
         return;
 
@@ -146,11 +133,9 @@ UtcTimeScheme::getPaths(std::vector<TimePath>& paths, const cor::TimeRange& time
 
     paths.push_back(i);
 
-    while (i != end)
-    {
+    while (i != end) {
         size_t k = 0;
-        while (k < mPeriods.size())
-        {
+        while (k < mPeriods.size()) {
             i[k]++;
 
             // rollover
@@ -158,30 +143,25 @@ UtcTimeScheme::getPaths(std::vector<TimePath>& paths, const cor::TimeRange& time
             // of records in a data file (mPeriods[0]). Since this is iterating
             // paths, not data, this lowest period is ignored. In other words,
             // this iterates file names, not records in files.
-            if ((k != mPeriods.size() - 1) && (i[k] == mPeriods[k + 1]))
-            {
+            if ((k != mPeriods.size() - 1) && (i[k] == mPeriods[k + 1])) {
                 i[k] = 0;
                 k++;
-            }
-            else
+            } else
                 break;
         }
 
         //printf("%s\n", i.getLiteral().c_str());
         paths.push_back(i);
     }
-
 }
 
-cor::TimeRange
-UtcTimeScheme::Snap(const cor::TimeRange& in) const
-{
-    return cor::TimeRange(SnapFirst(in.first()), SnapFinal(in.final()));
+
+cor::TimeRange UtcTimeScheme::snap(const cor::TimeRange &in) const {
+    return cor::TimeRange(snapFirst(in.first()), snapFinal(in.final()));
 }
 
-cor::Time
-UtcTimeScheme::SnapFirst(const cor::Time& in) const
-{
+
+cor::Time UtcTimeScheme::snapFirst(const cor::Time &in) const {
     if (in.isInfinite())
         return in;
 
@@ -189,9 +169,8 @@ UtcTimeScheme::SnapFirst(const cor::Time& in) const
     return in.seconds() - cor::Time(p1.mRemainder);
 }
 
-cor::Time
-UtcTimeScheme::SnapFinal(const cor::Time& in) const
-{
+
+cor::Time UtcTimeScheme::snapFinal(const cor::Time &in) const {
     if (in.isInfinite())
         return in;
 
@@ -200,13 +179,12 @@ UtcTimeScheme::SnapFinal(const cor::Time& in) const
     return in.seconds() + cor::Time(mPeriods[0] - p2.mRemainder - 1, MAX_ATTOSECONDS_PER_SECOND);
 }
 
-cor::TimeRange
-UtcTimeScheme::SnapDown(const cor::TimeRange& in) const
-{
+
+cor::TimeRange UtcTimeScheme::snapDown(const cor::TimeRange &in) const {
     if (in.isInfinite())
         return in;
 
-    cor::Time t1 = SnapFirst(in.first());
+    cor::Time t1 = snapFirst(in.first());
     cor::Time t2 = getTime(getPath(in.final())).first();
     // because t1 is inclusive and t2 is exclusive, they can't be the
     // same moment
@@ -215,27 +193,23 @@ UtcTimeScheme::SnapDown(const cor::TimeRange& in) const
     return cor::TimeRange(t1, t2);
 }
 
-size_t
-UtcTimeScheme::RootLayer() const
-{
-    return LayerOf(TableAddress());
+
+size_t UtcTimeScheme::rootLayer() const {
+    return layerOf(TableAddress());
 }
 
-size_t
-UtcTimeScheme::LayerOf(const TableAddress& tableAddress) const
-{
+
+size_t UtcTimeScheme::layerOf(const TableAddress &tableAddress) const {
     size_t r = mPeriods.size() - tableAddress.getTimePath().size();
     // add one for root layer (above columns)
-    if (tableAddress.getColumn().isUnknown())
-    {
+    if (tableAddress.getColumn().isUnknown()) {
         r += 1;
     }
     return r;
 }
 
-std::vector<cor::TimeRange>
-UtcTimeScheme::getTimeRange(const cor::Time& t) const
-{
+
+std::vector<cor::TimeRange> UtcTimeScheme::getTimeRange(const cor::Time &t) const {
     // DEFENSIVE
     if (t.isInfinite())
         throw cor::Exception("UtcTimeScheme::getTimeRange() -- arg is infinite");
@@ -249,8 +223,7 @@ UtcTimeScheme::getTimeRange(const cor::Time& t) const
         period *= mPeriods[i];
 
     //for (size_t i = 0; i < mPeriods.size(); i++)
-    for (int i = mPeriods.size() - 1; i >= 0; i--)
-    {
+    for (int i = mPeriods.size() - 1; i >= 0; i--) {
         int chunk = seconds / period;
         cor::Time tFirst = cor::Time(chunk * period);
         // XXX exclusive
@@ -264,9 +237,8 @@ UtcTimeScheme::getTimeRange(const cor::Time& t) const
     return r;
 }
 
-void
-UtcTimeScheme::SetToLast(TimePath& tp, size_t layer) const
-{
+
+void UtcTimeScheme::setToLast(TimePath &tp, size_t layer) const {
     if (layer == mPeriods.size())
         return; // do nothing
 
@@ -280,49 +252,39 @@ UtcTimeScheme::SetToLast(TimePath& tp, size_t layer) const
     //printf("SetToLast -- tp = %s\n", tp.getLiteral().c_str());
 }
 
-bool
-UtcTimeScheme::InSameLeaf(const cor::Time& t1, const cor::Time& t2) const
-{
+
+bool UtcTimeScheme::inSameLeaf(const cor::Time &t1, const cor::Time &t2) const {
     return getPath(t1) == getPath(t2);
 }
 
-void
-UtcTimeScheme::fromJson(const Json::Value& v)
-{
+
+void UtcTimeScheme::fromJson(const Json::Value &v) {
     if (!v.isArray())
         throw cor::Exception("UtcTimeScheme::fromJson() -- not an Array");
     std::vector<unsigned int> periods;
     Json::ValueConstIterator i = v.begin();
-    for(; i != v.end(); i++)
-    {
-        if (!(*i).isInt())
-        {
+    for (; i != v.end(); i++) {
+        if (!(*i).isInt()) {
             throw cor::Exception("UtcTimeScheme::fromJson() -- array element is not an unsigned integer");
         }
         periods.push_back((*i).asInt());
     }
-    SetPeriods(periods);
+    setPeriods(periods);
 }
 
-void
-UtcTimeScheme::toJson(Json::Value& v) const
-{
-    for (int i = 0; i < mPeriods.size(); i++)
-    {
+
+void UtcTimeScheme::toJson(Json::Value &v) const {
+    for (int i = 0; i < mPeriods.size(); i++) {
         v[i] = mPeriods[i];
     }
 }
 
-std::string
-UtcTimeScheme::print() const
-{
+
+std::string UtcTimeScheme::print() const {
     std::ostringstream oss;
-    for (size_t i = 0; i < mPeriods.size(); i++)
-    {
+    for (size_t i = 0; i < mPeriods.size(); i++) {
         oss << "[" << mPeriods[i] << "]";
     }
     return oss.str();
 }
-
-
 } //  end namespace

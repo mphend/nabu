@@ -10,42 +10,38 @@
 #include "exception.h"
 #include "table_address.h"
 
-
 namespace nabu {
 
-TableAddress::TableAddress() : mHash(0)
-{
+
+TableAddress::TableAddress() : mHash(0) {
 }
 
-TableAddress::TableAddress(const MetaKey& column, const TimePath& path, const Version& version) :
-    mColumn(column),
+
+TableAddress::TableAddress(const MetaKey &column, const TimePath &path, const Version &version) : mColumn(column),
     mTimePath(path),
     mVersion(version),
-    mHash(0)
-{
+    mHash(0) {
 }
 
-TableAddress::TableAddress(const TableAddress& other) :
-    mColumn(other.mColumn),
-    mTimePath(other.mTimePath),
-    mVersion(other.mVersion),
-    mHash(other.mHash)
-{
+
+TableAddress::TableAddress(const TableAddress &other) : mColumn(other.mColumn),
+                                                        mTimePath(other.mTimePath),
+                                                        mVersion(other.mVersion),
+                                                        mHash(other.mHash) {
 }
 
-TableAddress::~TableAddress()
-{}
 
-std::string
-TableAddress::getLiteral() const
-{
+TableAddress::~TableAddress() {
+}
+
+
+std::string TableAddress::getLiteral() const {
     return mColumn.getLiteral() + ":" + mTimePath.getLiteral() + ", ver " + mVersion.getLiteral();
 }
 
-bool
-TableAddress::IsRoot() const
-{
-    if (mTimePath.Valid())
+
+bool TableAddress::isRoot() const {
+    if (mTimePath.valid())
         return false;
 
     if (mColumn.isUnknown() || (mColumn.isAddress() && mColumn.empty()))
@@ -54,116 +50,93 @@ TableAddress::IsRoot() const
     return false;
 }
 
-void
-TableAddress::toJson(Json::Value& v) const
-{
+
+void TableAddress::toJson(Json::Value &v) const {
     v["column"] = mColumn.getLiteral();
     mTimePath.toJson(v["timepath"]);
     mVersion.toJson(v["version"]);
 }
 
-void
-TableAddress::fromJson(const Json::Value& v)
-{
+
+void TableAddress::fromJson(const Json::Value &v) {
     mColumn.parse(v["column"].asString(), '/');
     mTimePath.fromJson(v["timepath"]);
     mVersion.fromJson(v["version"]);
-    Rehash();
+    rehash();
 }
 
-/*bool
-TableAddress::IsBrandNewRoot() const
-{
-    return ((mVersion.mBranch == "main") && (mVersion.mNumber.is_nil()));
-}*/
 
-uint64_t
-TableAddress::getHash() const
-{
+uint64_t TableAddress::getHash() const {
     if (mHash != 0)
         return mHash;
 
-    std::string s = mColumn.getLiteral()  + mTimePath.getLiteral() + mVersion.getLiteral();
+    std::string s = mColumn.getLiteral() + mTimePath.getLiteral() + mVersion.getLiteral();
     XXH64_hash_t h = XXH64(s.data(), s.length(), 0);
     mHash = h;
     return mHash;
 }
 
-void
-TableAddress::SetColumn(const MetaKey& m)
-{
+
+void TableAddress::setColumn(const MetaKey &m) {
     mColumn = m;
-    Rehash();
+    rehash();
 }
 
-void
-TableAddress::SetTimePath(const TimePath& tp)
-{
+
+void TableAddress::setTimePath(const TimePath &tp) {
     mTimePath = tp;
-    Rehash();
+    rehash();
 }
 
-void
-TableAddress::SetVersion(const Version& v)
-{
+
+void TableAddress::setVersion(const Version &v) {
     mVersion = v;
-    Rehash();
+    rehash();
 }
 
-void
-TableAddress::NewVersion()
-{
-    mVersion = mVersion.New();
-    Rehash();
+
+void TableAddress::newVersion() {
+    mVersion = mVersion.newVersion();
+    rehash();
 }
 
-void
-TableAddress::Rehash() const
-{
+
+void TableAddress::rehash() const {
     mHash = 0;
 }
+
 
 #define USE_HASH
 
 #ifdef USE_HASH
-bool
-operator >(const TableAddress& t1, const TableAddress& t2)
-{
+bool operator >(const TableAddress &t1, const TableAddress &t2) {
     return t1.getHash() > t2.getHash();
 }
 
-bool
-operator >=(const TableAddress& t1, const TableAddress& t2)
-{
+
+bool operator >=(const TableAddress &t1, const TableAddress &t2) {
     return t1.getHash() >= t2.getHash();
 }
 
-bool
-operator <(const TableAddress& t1, const TableAddress& t2)
-{
+
+bool operator <(const TableAddress &t1, const TableAddress &t2) {
     return t1.getHash() < t2.getHash();
 }
 
-bool
-operator <=(const TableAddress& t1, const TableAddress& t2)
-{
+
+bool operator <=(const TableAddress &t1, const TableAddress &t2) {
     return t1.getHash() <= t2.getHash();
 }
 
-bool
-operator ==(const TableAddress& t1, const TableAddress& t2)
-{
+
+bool operator ==(const TableAddress &t1, const TableAddress &t2) {
     return t1.getHash() == t2.getHash();
 }
 #else
 
-bool
-operator >(const TableAddress& t1, const TableAddress& t2)
-{
-    if (t1.mColumn == t2.mColumn)
-    {
-        if (t1.mTimePath == t2.mTimePath)
-        {
+bool operator >(const TableAddress &t1, const TableAddress &t2) {
+    if (t1.mColumn == t2.mColumn) {
+        if (t1.mTimePath == t2.mTimePath) {
             return false; // equal
         }
 
@@ -173,24 +146,17 @@ operator >(const TableAddress& t1, const TableAddress& t2)
     return t1.mColumn > t2.mColumn;
 }
 
-bool
-operator >=(const TableAddress& t1, const TableAddress& t2)
-{
-    if (t1.mColumn == t2.mColumn)
-    {
+bool operator >=(const TableAddress &t1, const TableAddress &t2) {
+    if (t1.mColumn == t2.mColumn) {
         return t1.mTimePath >= t2.mTimePath;
     }
 
     return t1.mColumn >= t2.mColumn;
 }
 
-bool
-operator <(const TableAddress& t1, const TableAddress& t2)
-{
-    if (t1.mColumn == t2.mColumn)
-    {
-        if (t1.mTimePath == t2.mTimePath)
-        {
+bool operator <(const TableAddress &t1, const TableAddress &t2) {
+    if (t1.mColumn == t2.mColumn) {
+        if (t1.mTimePath == t2.mTimePath) {
             return false; // equal
         }
 
@@ -200,33 +166,25 @@ operator <(const TableAddress& t1, const TableAddress& t2)
     return t1.mColumn < t2.mColumn;
 }
 
-bool
-operator <=(const TableAddress& t1, const TableAddress& t2)
-{
-    if (t1.mColumn == t2.mColumn)
-    {
+bool operator <=(const TableAddress &t1, const TableAddress &t2) {
+    if (t1.mColumn == t2.mColumn) {
         return t1.mTimePath <= t2.mTimePath;
     }
 
     return t1.mColumn <= t2.mColumn;
 }
 
-bool
-operator ==(const TableAddress& t1, const TableAddress& t2)
-{
+bool operator ==(const TableAddress &t1, const TableAddress &t2) {
     return (t1.mColumn == t2.mColumn) && (t1.mTimePath == t2.mTimePath);
 }
 #endif
-bool
-operator !=(const TableAddress& t1, const TableAddress& t2)
-{
+bool operator !=(const TableAddress &t1, const TableAddress &t2) {
     return !(t1 == t2);
 }
 
-std::ostream&
-operator<<(std::ostream& os, const TableAddress& g)
-{
+
+std::ostream &operator<<(std::ostream &os, const TableAddress &g) {
     return os << g.getLiteral();
 }
-    
+
 }

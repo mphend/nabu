@@ -53,7 +53,7 @@ void DatabaseImp::getTags(std::set<std::string> &tags) {
     TagImpTable::const_iterator i = mTagImpTable.begin();
     for (; i != mTagImpTable.end(); ++i) {
         // avoid local temporary tags
-        if (i->second->IsTemporary())
+        if (i->second->isTemporary())
             continue;
 
         tags.insert(i->first);
@@ -84,7 +84,7 @@ std::pair<bool, TagPtr> DatabaseImp::createTagAtVersion(const std::string &tagNa
         }
     }
 
-    if (version.Invalid())
+    if (version.invalid())
         throw cor::Exception("DatabaseImp::createTagAtVersion (%s) -- version is invalid", tagName.c_str());
 
     cor::ObjectLocker rl(mLabelMutex, "DB " + getLiteral() + " createTagAtVersion");
@@ -412,7 +412,7 @@ CopyStats DatabaseImp::trimTags(const std::set<std::string> &tags) {
 
     while (i != mTagImpTable.end()) {
         // if non-temporary tag does not exist in other branch
-        if (!i->second->IsTemporary() && (tags.find(i->first) == tags.end())) {
+        if (!i->second->isTemporary() && (tags.find(i->first) == tags.end())) {
             // must advance iterator prior to erase with post-increment; pre C++11,
             // no iterator is returned by 'erase'
             TagImpTable::iterator ic = i++;
@@ -1299,7 +1299,7 @@ size_t DatabaseImp::deleteRoot(const TableAddress &rootAddress) {
 
     verifyInitialized();
 
-    if (!rootAddress.IsRoot()) {
+    if (!rootAddress.isRoot()) {
         throw cor::Exception("DatabaseImp::DeleteRoot() -- '%s' is not a root\n", rootAddress.getLiteral().c_str());
     }
 
@@ -1879,7 +1879,7 @@ std::pair<bool, BranchPtr> DatabaseImp::getBranch(const std::string &branchName,
 
 bool DatabaseImp::versionInUse(const TableAddress &nodeAddress) {
     //printf("DatabaseImp::VersionInUse -- %s\n", nodeAddress.getLiteral().c_str());
-    Trace::Printf("%s DatabaseImp::VersionInUse -- %s\n", getLiteral().c_str(), nodeAddress.getLiteral().c_str());
+    Trace::printf("%s DatabaseImp::VersionInUse -- %s\n", getLiteral().c_str(), nodeAddress.getLiteral().c_str());
 
     cor::ObjectLocker rl(mLabelMutex, "DB " + getLiteral() + " VersionInUse");
 
@@ -1890,7 +1890,7 @@ bool DatabaseImp::versionInUse(const TableAddress &nodeAddress) {
             MetaDataTable head = (*i)->getHead();
             Version v = head->lookupVersion(*this, nodeAddress.getColumn(), nodeAddress.getTimePath());
             if (v == nodeAddress.getVersion()) {
-                Trace::Printf("VersionInUse -- address '%s' is used by branch %s\n",
+                Trace::printf("VersionInUse -- address '%s' is used by branch %s\n",
                               nodeAddress.getLiteral().c_str(),
                               (*i)->getLiteral().c_str());
                 return true;
@@ -1904,10 +1904,10 @@ bool DatabaseImp::versionInUse(const TableAddress &nodeAddress) {
         for (; i != mTagImpInternalTable.end(); i++) {
             MetaDataTable tag = (*i)->getHead();
             Version v = tag->lookupVersion(*this, nodeAddress.getColumn(), nodeAddress.getTimePath());
-            Trace::Printf("VersionInUse -- tag %s = %s\n", (*i)->getLiteral().c_str(), v.getLiteral().c_str());
-            Trace::Printf("   %d %d\n", nodeAddress.getColumn().isUnknown(), nodeAddress.getTimePath().Valid());
+            Trace::printf("VersionInUse -- tag %s = %s\n", (*i)->getLiteral().c_str(), v.getLiteral().c_str());
+            Trace::printf("   %d %d\n", nodeAddress.getColumn().isUnknown(), nodeAddress.getTimePath().valid());
             if (v == nodeAddress.getVersion()) {
-                Trace::Printf("   in use in tag 0x%x\n", (unsigned long) *i);
+                Trace::printf("   in use in tag 0x%x\n", (unsigned long) *i);
                 return true;
             }
         }
@@ -1919,15 +1919,15 @@ bool DatabaseImp::versionInUse(const TableAddress &nodeAddress) {
         for (; i != mBranchTable.end(); i++) {
             Version v = i->second->getHead()->lookupVersion(*this, nodeAddress.getColumn(), nodeAddress.getTimePath());
             if (v == nodeAddress.getVersion()) {
-                Trace::Printf("   in use in branch\n", i->first.c_str());
+                Trace::printf("   in use in branch\n", i->first.c_str());
                 return true;
             }
         }
     }
 
     // not in use
-    Trace::Printf("   not in use\n");
-    Trace::Printf("   nodeAddress.v = %s\n",
+    Trace::printf("   not in use\n");
+    Trace::printf("   nodeAddress.v = %s\n",
                   nodeAddress.getVersion().getLiteral().c_str());
     return false;
 }
@@ -1935,7 +1935,7 @@ bool DatabaseImp::versionInUse(const TableAddress &nodeAddress) {
 
 void DatabaseImp::getUnusedVersions(const TableAddress &ta, MetaDataMap diffs) {
     DEBUG_LOCAL("DatabaseImp::GetUnusedVersions -- %s\n", ta.getLiteral().c_str());
-    Trace::Printf("%s DatabaseImp::GetUnusedVersions\n", getLiteral().c_str());
+    Trace::printf("%s DatabaseImp::GetUnusedVersions\n", getLiteral().c_str());
 
     cor::ObjectLocker rl(mLabelMutex, "DB " + getLiteral() + " getUnusedVersions");
 
@@ -1950,7 +1950,7 @@ void DatabaseImp::getUnusedVersions(const TableAddress &ta, MetaDataMap diffs) {
             MetaDataTable head = (*i)->getHead();
             Version v = head->lookupVersion(*this, nodeAddress.getColumn(), nodeAddress.getTimePath());
             if (v == nodeAddress.getVersion()) {
-                Trace::Printf("GetUnusedVersions -- address '%s' is used by Head\n", nodeAddress.getLiteral().c_str());
+                Trace::printf("GetUnusedVersions -- address '%s' is used by Head\n", nodeAddress.getLiteral().c_str());
                 // stay compatible with pre C++11
                 MetaDataMapImp::iterator jc = j++;
                 diffs->erase(jc);
@@ -1968,10 +1968,10 @@ void DatabaseImp::getUnusedVersions(const TableAddress &ta, MetaDataMap diffs) {
                 MetaDataTable tag = (*i)->getHead();
 
                 Version v = tag->lookupVersion(*this, nodeAddress.getColumn(), nodeAddress.getTimePath());
-                Trace::Printf("GetUnusedVersions -- tag %s\n", v.getLiteral().c_str());
-                Trace::Printf("   %d %d\n", nodeAddress.getColumn().isUnknown(), nodeAddress.getTimePath().Valid());
+                Trace::printf("GetUnusedVersions -- tag %s\n", v.getLiteral().c_str());
+                Trace::printf("   %d %d\n", nodeAddress.getColumn().isUnknown(), nodeAddress.getTimePath().valid());
                 if (v == nodeAddress.getVersion()) {
-                    Trace::Printf("   in use\n");
+                    Trace::printf("   in use\n");
                     // stay compatible with pre C++11
                     MetaDataMapImp::iterator jc = j++;
                     diffs->erase(jc);
@@ -1979,9 +1979,9 @@ void DatabaseImp::getUnusedVersions(const TableAddress &ta, MetaDataMap diffs) {
                     // loop
                     break;
                 }
-                Trace::Printf("   not in use\n");
-                Trace::Printf("   v = %s\n", v.getLiteral().c_str());
-                Trace::Printf("   nodeAddress.v = %s\n",
+                Trace::printf("   not in use\n");
+                Trace::printf("   v = %s\n", v.getLiteral().c_str());
+                Trace::printf("   nodeAddress.v = %s\n",
                               nodeAddress.getVersion().getLiteral().c_str());
             }
             // early exit means entry was found
@@ -1989,7 +1989,7 @@ void DatabaseImp::getUnusedVersions(const TableAddress &ta, MetaDataMap diffs) {
                 continue;
         }
 
-        Trace::Printf("not in use\n");
+        Trace::printf("not in use\n");
         j++;
     }
 }

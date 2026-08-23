@@ -120,7 +120,7 @@ void AccessImp::removeOperation(IOOperationImp *iop) {
     cor::TimeRange wtr;
 
     iop->getWrittenColumns(wcm, wtr);
-    mWrittenColumnsMap.Merge(wcm);
+    mWrittenColumnsMap.merge(wcm);
     if (!wtr.valid()) {
         wtr = mWrittenTimeRange;
     } else {

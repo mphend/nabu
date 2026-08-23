@@ -186,9 +186,9 @@ size_t Garbage::deleteEntries(size_t maxDelete) {
         while (fsi != stop) {
             // top-down delete of roots
             if (fsi->mType == FileType::eRoot) {
-                Trace::Printf("Deleting root (%s)\n", fsi->mTableAddress.getLiteral().c_str());
+                Trace::printf("Deleting root (%s)\n", fsi->mTableAddress.getLiteral().c_str());
                 size_t n = mDataBase.deleteRoot(fsi->mTableAddress);
-                Trace::Printf("Deleted %ld files from root '%s'\n", n, fsi->mTableAddress.getLiteral().c_str());
+                Trace::printf("Deleted %ld files from root '%s'\n", n, fsi->mTableAddress.getLiteral().c_str());
                 count += n;
             }
 
@@ -212,15 +212,15 @@ size_t Garbage::deleteEntries(size_t maxDelete) {
 
 bool Garbage::deleteSingleEntry(const Entry &entry) {
     // delete this file
-    Trace::Printf("Checking %s (%s)\n", entry.mTableAddress.getLiteral().c_str(),
+    Trace::printf("Checking %s (%s)\n", entry.mTableAddress.getLiteral().c_str(),
                   FileNamer::extension(entry.mType).c_str());
     bool inUse = mDataBase.versionInUse(entry.mTableAddress);
 
-    Trace::Printf("%s is %s\n", entry.mTableAddress.getLiteral().c_str(), inUse ? "in use" : "not in use");
+    Trace::printf("%s is %s\n", entry.mTableAddress.getLiteral().c_str(), inUse ? "in use" : "not in use");
     bool r = false;
     if (!inUse) {
         std::string s = mDataBase.getFileNamer().nameOf(entry.mTableAddress, entry.mType);
-        Trace::Printf("Garbage : deleting file '%s'\n", s.c_str());
+        Trace::printf("Garbage : deleting file '%s'\n", s.c_str());
         if (cor::filesystem::remove(s)) {
             r = true;
             mHistory.push_back(s);

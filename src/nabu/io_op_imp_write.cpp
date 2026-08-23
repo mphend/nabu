@@ -186,8 +186,8 @@ IOOperationImp::writeImpl(const ColumnId& columnId, const RecordVector& recordsI
                     imp->mLastTime.print().c_str());
             }
 
-            cor::Time firstInFile = mDataBase.getTimeScheme().SnapFirst(records->front().getTime());
-            finalInFile = mDataBase.getTimeScheme().SnapFinal(records->front().getTime());
+            cor::Time firstInFile = mDataBase.getTimeScheme().snapFirst(records->front().getTime());
+            finalInFile = mDataBase.getTimeScheme().snapFinal(records->front().getTime());
 
             // copy leading data, if necessary
             if (!mTimeRange.in(firstInFile))
@@ -215,13 +215,13 @@ IOOperationImp::writeImpl(const ColumnId& columnId, const RecordVector& recordsI
                 }
             }
 
-            cor::Time finalInFinalFile = mDataBase.getTimeScheme().SnapFinal(records->back().getTime());
+            cor::Time finalInFinalFile = mDataBase.getTimeScheme().snapFinal(records->back().getTime());
 
             // copy trailing data, if necessary
             if (!mTimeRange.in(finalInFinalFile))
             {
                 end = begin;
-                cor::Time firstInFinalFile = mDataBase.getTimeScheme().SnapFirst(records->back().getTime());
+                cor::Time firstInFinalFile = mDataBase.getTimeScheme().snapFirst(records->back().getTime());
                 for (; end != records->size(); end++)
                 {
                     if ((*records)[end].getTime() >= firstInFinalFile)
@@ -293,7 +293,7 @@ IOOperationImp::writeImpl(const ColumnId& columnId, const RecordVector& recordsI
                 {
                     flushToFile(columnId, imp, imp->mWriteBuffer.front().getTime());
                 }
-                finalInFile = mDataBase.getTimeScheme().SnapFinal(r.getTime());
+                finalInFile = mDataBase.getTimeScheme().snapFinal(r.getTime());
             }
             imp->updateWriteExtents(r);
             imp->mWriteBuffer.push_back(r);
@@ -497,7 +497,7 @@ IOOperationImp::writeAllToFile(WriteImp* imp,
                 records.size());
 
     // DEFENSIVE
-    if (!timePath.Valid())
+    if (!timePath.valid())
     {
         throw cor::Exception("IOOperation::WriteAllToFile() -- called with invalid timePath\n");
     }
@@ -514,7 +514,7 @@ IOOperationImp::writeAllToFile(WriteImp* imp,
     Version version = root->lookupVersion(mDataBase, columnId.string(), timePath);
 
     // taNew is a temporary name at this point, to be changed to the hash of the data file just below
-    TableAddress taNew(columnId.string(), timePath, version.New());
+    TableAddress taNew(columnId.string(), timePath, version.newVersion());
     TableAddress taOld(columnId.string(), timePath, version);
     std::string newFileName = mDataBase.getFileNamer().nameOf(taNew, FileType::eData);
     std::string oldFileName = mDataBase.getFileNamer().nameOf(taOld, FileType::eData);
@@ -570,7 +570,7 @@ IOOperationImp::flushToFile(const ColumnId& columnId,
     Version version = root->lookupVersion(mDataBase, columnId.string(), path);
 
     // taNew is a temporary name at this point, to be changed to the hash of the data file just below
-    TableAddress taNew(columnId.string(), path, version.New());
+    TableAddress taNew(columnId.string(), path, version.newVersion());
     TableAddress taOld(columnId.string(), path, version);
     std::string newFileName = mDataBase.getFileNamer().nameOf(taNew, FileType::eData);
     std::string oldFileName = mDataBase.getFileNamer().nameOf(taOld, FileType::eData);

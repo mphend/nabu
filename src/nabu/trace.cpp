@@ -19,9 +19,9 @@ namespace nabu
 
 static bool enabled = false;
 
-void Trace::Enable(bool b) { enabled = b; }
+void Trace::enable(bool b) { enabled = b; }
 
-void Trace::Printf(const char *format, ...)
+void Trace::printf(const char *format, ...)
 {
     if (!enabled)
         return;

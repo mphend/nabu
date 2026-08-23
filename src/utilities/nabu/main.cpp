@@ -279,7 +279,7 @@ void init(const std::vector<std::string> &args) {
 		}
 	}
 
-	newTimeScheme.SetPeriods(periods);
+	newTimeScheme.setPeriods(periods);
 	localImp->tryCreateNew(newTimeScheme);
 }
 

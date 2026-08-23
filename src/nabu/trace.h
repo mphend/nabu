@@ -13,9 +13,9 @@ namespace nabu
 class Trace
 {
 public:
-    static void Printf(const char* format, ... );
+    static void printf(const char* format, ... );
 
-    static void Enable(bool b);
+    static void enable(bool b);
 };
 
 } // end namespace

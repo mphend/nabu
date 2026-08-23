@@ -48,8 +48,8 @@ public:
 
     AccessTable& getAccessTable() { return mAccessTable; }
 
-    bool IsTemporary() const { return mType == eTemporary; }
-    bool IsDeleted() const;
+    bool isTemporary() const { return mType == eTemporary; }
+    bool isDeleted() const;
 
     // mark the tag to be deleted (potentially deleting data) on destruction
     void Delete();

@@ -989,7 +989,7 @@ Version DataFile::write(const RecordVector &records,
         if (n != MD5_DIGEST_LENGTH)
             throw cor::Exception("EOF writing file checksum");
 
-        r.FromHash(&md);
+        r.fromHash(&md);
     } catch (cor::Exception &err) {
         err.setWhat("DataFile::Write() -- %s : %s", name().c_str(), err.what());
         throw err;

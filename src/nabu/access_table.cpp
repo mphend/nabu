@@ -587,7 +587,7 @@ AccessTable::consumeSelected(const WrittenColumnsMap& wcm, const cor::TimeRange&
     std::list<AccessState>::const_iterator pli = mPendingQueue.begin();
     for (; pli != mPendingQueue.end(); pli++)
     {
-        (*pli)->mWrittenColumnMap.Merge(wcm, (*pli)->mTimeRange, (*pli)->mSelectColumns);
+        (*pli)->mWrittenColumnMap.merge(wcm, (*pli)->mTimeRange, (*pli)->mSelectColumns);
     }
 }
 

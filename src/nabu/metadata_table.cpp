@@ -58,10 +58,10 @@ MetaDataTableImp::MetaDataTableImp() : mLayer(0),
 MetaDataTableImp::MetaDataTableImp(const UtcTimeScheme &timeScheme, const TableAddress &address,
                                    size_t layer) : mTimeScheme(timeScheme),
                                                    mLayer(layer),
-                                                   mIsRoot(mTimeScheme.RootLayer() == mLayer),
+                                                   mIsRoot(mTimeScheme.rootLayer() == mLayer),
                                                    mTableAddress(address),
                                                    mMetaDataMap(new MetaDataMapImp(
-                                                       address.IsRoot() ? MetaKey::eAddress : MetaKey::eChunk)) {
+                                                       address.isRoot() ? MetaKey::eAddress : MetaKey::eChunk)) {
     LeakDetector::get().increment("MetaDataTableImp");
     DEBUG_LOCAL("MetaDataTableImp constructor -- %s layer %ld\n", mTableAddress.getLiteral().c_str(), mLayer);
 }
@@ -88,7 +88,7 @@ Version MetaDataTableImp::lookupVersion(const DatabaseImp &database,
         // see if this is request for the root itself, which must be
         // this
         TableAddress ta(lookupKey, fullPath, Version());
-        if (ta.IsRoot()) {
+        if (ta.isRoot()) {
             // DEFENSIVE
             if (!isRoot()) // but 'this' is not root
                 throw cor::Exception(
@@ -280,7 +280,7 @@ void MetaDataTableImp::rootCommit(DatabaseImp &database,
 
         // this is the newly replicated node, so creat a new version
         TableAddress garbageAddress = getTableAddress();
-        mTableAddress.NewVersion();
+        mTableAddress.newVersion();
 
         std::map<size_t, TouchedMetaDataMap> touchedMetaData;
 
@@ -312,7 +312,7 @@ void MetaDataTableImp::rootCommit(DatabaseImp &database,
         TimePath timePath;
         if (rootFind(database, timePath, column, eIterateForwards, extent.first())) {
             //printf("initial timePath = %s\n", timePath.getLiteral().c_str());
-            while (timePath.Valid()) {
+            while (timePath.valid()) {
                 // check for going past the extents
                 cor::Time tpBegin = database.getTimeScheme().getTime(timePath).first();
                 //printf("tpBegin = %s, extent = %s\n", tpBegin.print().c_str(), extent.print().c_str());
@@ -372,7 +372,7 @@ void MetaDataTableImp::rootCommit(DatabaseImp &database,
                 MetaDataTable table;
                 {
                     TableAddress ta = j->first;
-                    ta.SetVersion(j->second.mNew);
+                    ta.setVersion(j->second.mNew);
                     table = Cache::get().find(database, ta);
                 }
 
@@ -388,7 +388,7 @@ void MetaDataTableImp::rootCommit(DatabaseImp &database,
 
                 // put old version in garbage
                 TableAddress garbageTA = table->getTableAddress();
-                garbageTA.SetVersion(j->second.mOld);
+                garbageTA.setVersion(j->second.mOld);
                 Garbage::Entry ge(garbageTA, FileType::eMetaData);
                 garbage.insert(ge);
                 //printf("Putting old address %s in garbage\n", garbageTA.getLiteral().c_str());
@@ -396,7 +396,7 @@ void MetaDataTableImp::rootCommit(DatabaseImp &database,
 
                 // update table and clear it from cache (its name is being changed)
                 Cache::get().remove(table);
-                table->mTableAddress.SetVersion(newVersion);
+                table->mTableAddress.setVersion(newVersion);
                 Cache::get().put(table);
 
                 // persist the table
@@ -404,10 +404,10 @@ void MetaDataTableImp::rootCommit(DatabaseImp &database,
 
                 // find portion of 'table's time path that will the key for 'table' in its parent
                 TableAddress addressOnly = table->getTableAddress();
-                addressOnly.Zero(); // zero out version, leaving just MetaKey
+                addressOnly.zero(); // zero out version, leaving just MetaKey
 
                 // -3 is for root, column root, and data leaf
-                int downTo = database.getTimeScheme().RootLayer() - layer - 3;
+                int downTo = database.getTimeScheme().rootLayer() - layer - 3;
 
                 TimePath parentTimePath;
                 if (downTo < 0) {
@@ -423,7 +423,7 @@ void MetaDataTableImp::rootCommit(DatabaseImp &database,
                     parentTimePath = TimePath();
                 } else {
                     // ordinary non-root table
-                    parentTimePath = addressOnly.getTimePath().RootDownTo(downTo);
+                    parentTimePath = addressOnly.getTimePath().rootDownTo(downTo);
                 }
 
                 // inext points to parent level of touched metadata entries, relative to 'table'
@@ -431,7 +431,7 @@ void MetaDataTableImp::rootCommit(DatabaseImp &database,
                 inext++;
                 if (inext != touchedMetaData.end()) {
                     TableAddress parentTa = addressOnly;
-                    parentTa.SetTimePath(parentTimePath);
+                    parentTa.setTimePath(parentTimePath);
 
                     TouchedMetaDataMap::const_iterator it = inext->second.find(parentTa);
                     // DEFENSIVE; should be impossible
@@ -442,7 +442,7 @@ void MetaDataTableImp::rootCommit(DatabaseImp &database,
 
                     // adjustedTa is the new table address; the UUID, not the data hash
                     TableAddress adjustedTa(it->first);
-                    adjustedTa.SetVersion(it->second.mNew);
+                    adjustedTa.setVersion(it->second.mNew);
 
                     // adjustedTable is the parent table which needs the entry updated to the hash
                     MetaDataTable adjustedTable = Cache::get().find(database, adjustedTa);
@@ -502,7 +502,7 @@ bool MetaDataTableImp::rootFind(const DatabaseImp &database,
         bool r = sub->find(database, timePath, 0, direction, start);
 
         //printf("Root -- ascending\n");
-        timePath.Reverse();
+        timePath.reverse();
         return r;
     } catch (cor::Exception &err) {
         err.setWhat("MetaDataTableImp::RootFind() -- %s", err.what());
@@ -616,7 +616,7 @@ void MetaDataTableImp::commit(const DatabaseImp &database,
             // it uses Address only
             nabu::TimePath newNodeTimePath;
             if (!isRoot()) {
-                newNodeTimePath = writtenLeaf.RootDownTo(layerAddressed());
+                newNodeTimePath = writtenLeaf.rootDownTo(layerAddressed());
             }
             /*if (!IsLeaf())
             {
@@ -644,10 +644,10 @@ void MetaDataTableImp::commit(const DatabaseImp &database,
             TableAddress subAddress = sub->getTableAddress();
 
             TableAddress addressOnly = subAddress;
-            addressOnly.Zero();
+            addressOnly.zero();
             if (touched[layerAddressed()].find(addressOnly) == touched[layerAddressed()].end()) {
                 TableAddress newVersion = subAddress;
-                newVersion.NewVersion();
+                newVersion.newVersion();
                 VersionPair entry;
                 entry.mOld = subAddress.getVersion();
                 entry.mNew = newVersion.getVersion();
@@ -730,13 +730,13 @@ size_t MetaDataTableImp::remove(const DatabaseImp &database,
 
                 TableAddress subAddress = sub->getTableAddress();
                 TableAddress addressOnly = subAddress;
-                addressOnly.Zero();
+                addressOnly.zero();
 
                 // only increment version for removal once
                 TouchedMetaDataMap &touchedThisLayer = touched[layerAddressed()];
                 if (touchedThisLayer.find(addressOnly) == touchedThisLayer.end()) {
                     TableAddress newVersion = subAddress;
-                    newVersion.NewVersion();
+                    newVersion.newVersion();
                     VersionPair entry;
                     entry.mOld = subAddress.getVersion();
                     entry.mNew = newVersion.getVersion();
@@ -775,7 +775,7 @@ size_t MetaDataTableImp::remove(const DatabaseImp &database,
                         throw cor::Exception("Remove -- table not found\n");
 
                     TableAddress oldTa = ta;
-                    oldTa.SetVersion(touchedThisLayer[addressOnly].mOld);
+                    oldTa.setVersion(touchedThisLayer[addressOnly].mOld);
                     //printf("Putting metadata %s in garbage\n", oldTa.getLiteral().c_str());
                     removedFiles.insert(Garbage::Entry(oldTa, FileType::eMetaData));
 
@@ -1023,14 +1023,14 @@ void MetaDataTableImp::countMissing(const DatabaseImp &database, AsyncStatus &st
 void MetaDataTableImp::hash(Version &version) const {
     unsigned char hash[16];
     mMetaDataMap->hash(&hash);
-    version.FromHash(&hash);
+    version.fromHash(&hash);
 }
 
 
 void MetaDataTableImp::hashVersion() {
     Version version;
     hash(version);
-    mTableAddress.SetVersion(version);
+    mTableAddress.setVersion(version);
 }
 
 
@@ -1127,7 +1127,7 @@ bool MetaDataTableImp::find(const DatabaseImp &database,
                 //printf(">>> Miss (forward) for %s\n", start.getLiteral().c_str());
                 // zero out remainder
                 size_t remainder = layerAddressed() + 1;
-                timePathReversed = start.ZeroOut(remainder);
+                timePathReversed = start.zeroOut(remainder);
                 start[layerAddressed()] = i->first.getChunk();
                 timePathReversed.push_back(i->first.getChunk()); // replace path
                 sub = getTable(database, mTableAddress.getColumn(), i->second);
@@ -1141,10 +1141,10 @@ bool MetaDataTableImp::find(const DatabaseImp &database,
                 // zero out remainder
                 size_t remainder = layerAddressed() + 1;
                 //printf("remainder = %ld\n", remainder);
-                timePathReversed = start.ZeroOut(remainder);
+                timePathReversed = start.zeroOut(remainder);
                 //printf("1 timePathReversed = %s\n", timePathReversed.getLiteral().c_str());
                 //printf("1 start = %s\n", start.getLiteral().c_str());
-                database.getTimeScheme().SetToLast(start, remainder);
+                database.getTimeScheme().setToLast(start, remainder);
                 //printf("2 timePathReversed = %s\n", timePathReversed.getLiteral().c_str());
                 start[layerAddressed()] = i->first.getChunk();
                 //printf("2 start = %s\n", start.getLiteral().c_str());
@@ -1160,7 +1160,7 @@ bool MetaDataTableImp::find(const DatabaseImp &database,
 
     // DEFENSIVE
 #ifndef USE_INCREMENTING_NUMBERS
-    if (i->second.mVersion.Invalid()) {
+    if (i->second.mVersion.invalid()) {
         throw cor::Exception("MetaDataTableImp::Find() -- returning entry (%s) with no version",
                              timePathReversed.getLiteral().c_str());
     }
@@ -1287,7 +1287,7 @@ bool MetaDataTableImp::advance(const DatabaseImp &database,
     timePath[index] = i->first.getChunk();
     // DEFENSIVE
 #ifndef USE_INCREMENTING_NUMBERS
-    if (i->second.mVersion.Invalid()) {
+    if (i->second.mVersion.invalid()) {
         throw cor::Exception("MetaDataTableImp::Advance() -- returning entry (%s) with no version",
                              timePath.getLiteral().c_str());
     }
@@ -1370,7 +1370,7 @@ MetaDataTableImp* MetaDataTableImp::replicate() {
 
 
 size_t MetaDataTableImp::getNumberOfLayers() const {
-    return mTimeScheme.Size();
+    return mTimeScheme.size();
 }
 
 
@@ -1440,7 +1440,7 @@ void MetaDataTableImp::fromJson(const Json::Value &root) {
     mTableAddress.fromJson(root["table"]);
     mTimeScheme.fromJson(root["periods"]);
 
-    mMetaDataMap.reset(new MetaDataMapImp(mTableAddress.IsRoot() ? MetaKey::eAddress : MetaKey::eChunk));
+    mMetaDataMap.reset(new MetaDataMapImp(mTableAddress.isRoot() ? MetaKey::eAddress : MetaKey::eChunk));
     mMetaDataMap->loadDocument(root["metadata"].asString());
 }
 

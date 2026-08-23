@@ -249,7 +249,7 @@ bool FileNamer::parse(const std::string &filePath, TableAddress &ta, FileType &t
                 throw cor::Exception("Invalid version field '%s' in %s", dotFields[1].c_str(), filePath.c_str());
 
             version.parse(dotFields[1]);
-            uint64_t n = version.ToNumber();
+            uint64_t n = version.toNumber();
             // DEFENSIVE
             if ((n < 1) || (n > 2)) {
                 printf("Unexpected version %lu in journal file '%s'\n", n, pathFields.front().c_str());
@@ -267,7 +267,7 @@ bool FileNamer::parse(const std::string &filePath, TableAddress &ta, FileType &t
 
 std::string FileNamer::branchDescriptor(const Version &version) const {
     std::ostringstream oss;
-    oss << mRoot << "/.nabu/labels." << version.ToNumber() << ".json";
+    oss << mRoot << "/.nabu/labels." << version.toNumber() << ".json";
     return oss.str();
 }
 
@@ -328,7 +328,7 @@ std::string FileNamer::getColumnInfoFileGlob() const {
 // return name of JSON file that describes all columns in the database
 std::string FileNamer::columnDescriptor(const Version &version) const {
     std::ostringstream oss;
-    oss << mRoot << "/.nabu/columns." << version.ToNumber() << ".json";
+    oss << mRoot << "/.nabu/columns." << version.toNumber() << ".json";
     return oss.str();
 }
 
@@ -437,7 +437,7 @@ Version FileNamer::extractVersion(const std::string &candidate) {
         iss >> version;
         if (iss.bad() || iss.fail())
             throw cor::Exception("Unable to interpret apparent version field '%s' to an integer", iss.str().c_str());
-        r.AsNumber(version);
+        r.asNumber(version);
     }
     return r;
 }

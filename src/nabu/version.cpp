@@ -17,24 +17,21 @@
 
 #include "version.h"
 
+namespace nabu {
 
-namespace nabu
-{
 
-Version::~Version()
-{}
+Version::~Version() {
+}
 
-uint64_t
-Version::ToNumber() const
-{
+
+uint64_t Version::toNumber() const {
     // XXX uuid's are 128 bits (16 bytes), not 64
     uint64_t r = cor::unpack64(mUuid.data().data());
     return r;
 }
 
-void
-Version::AsNumber(uint64_t n)
-{
+
+void Version::asNumber(uint64_t n) {
     uuid_t raw;
     memset(raw, 0, 16);
     // XXX 128 bits
@@ -43,104 +40,91 @@ Version::AsNumber(uint64_t n)
     mUuid.set(raw);
 }
 
-void
-Version::toJson(Json::Value& v) const
-{
+
+void Version::toJson(Json::Value &v) const {
     v = mUuid.string();
 }
 
-void
-Version::fromJson(const Json::Value& v)
-{
+
+void Version::fromJson(const Json::Value &v) {
     mUuid.set(v.asString());
 }
 
-void
-Version::MD5_Update(MD5_CTX& ctx) const
-{
+
+void Version::MD5_Update(MD5_CTX &ctx) const {
     ::MD5_Update(&ctx, mUuid.data().data(), mUuid.data().size());
 }
 
-Version
-Version::NextNumber() const
-{
+
+Version Version::nextNumber() const {
     Version v = *this;
-    v.AsNumber(v.ToNumber()+1);
+    v.asNumber(v.toNumber() + 1);
     return v;
 }
 
-Version
-Version::New() const
-{
+
+Version Version::newVersion() const {
     Version v = *this;
     v.mUuid = muuid::uuid::random();
     return v;
 }
 
-std::string
-Version::getLiteral() const
-{
+
+std::string Version::getLiteral() const {
     std::ostringstream oss;
     oss << mUuid.string();
     return oss.str();
 }
 
-void
-Version::parse(const std::string& s)
-{
+
+void Version::parse(const std::string &s) {
     mUuid.set(s);
 }
 
-void
-Version::FromHash(const unsigned char (*hash)[16])
-{
+
+void Version::fromHash(const unsigned char (*hash)[16]) {
     mUuid.set(*hash);
 }
 
-bool
-Version::gt(const Version& other) const
-{
+
+bool Version::gt(const Version &other) const {
     return mUuid > other.mUuid;
 }
 
-bool
-Version::ge(const Version& other) const
-{
+
+bool Version::ge(const Version &other) const {
     return mUuid >= other.mUuid;
 }
 
-bool
-Version::lt(const Version& other) const
-{
+
+bool Version::lt(const Version &other) const {
     return mUuid < other.mUuid;
 }
 
-bool
-Version::le(const Version& other) const
-{
+
+bool Version::le(const Version &other) const {
     return mUuid <= other.mUuid;
 }
 
-bool
-Version::eq(const Version& other) const
-{
+
+bool Version::eq(const Version &other) const {
     return mUuid == other.mUuid;
     return false;
 }
 
-bool
-Version::ne(const Version& other) const
-{
+
+bool Version::ne(const Version &other) const {
     return !eq(other);
 }
 
-bool operator>(const Version& v1, const Version& v2)  { return v1.gt(v2); }
-bool operator>=(const Version& v1, const Version& v2) { return v1.ge(v2); }
-bool operator<(const Version& v1, const Version& v2)  { return v1.lt(v2); }
-bool operator<=(const Version& v1, const Version& v2) { return v1.le(v2); }
-bool operator==(const Version& v1, const Version& v2) { return v1.eq(v2); }
-bool operator!=(const Version& v1, const Version& v2) { return v1.ne(v2); }
 
-std::ostream& operator<<(std::ostream& os, const Version& v) { return os << v.getLiteral(); }
+bool operator>(const Version &v1, const Version &v2) { return v1.gt(v2); }
+bool operator>=(const Version &v1, const Version &v2) { return v1.ge(v2); }
+bool operator<(const Version &v1, const Version &v2) { return v1.lt(v2); }
+bool operator<=(const Version &v1, const Version &v2) { return v1.le(v2); }
+bool operator==(const Version &v1, const Version &v2) { return v1.eq(v2); }
+bool operator!=(const Version &v1, const Version &v2) { return v1.ne(v2); }
+
+std::ostream &operator<<(std::ostream &os, const Version &v) { return os << v.getLiteral(); }
 
 } //  end namespace

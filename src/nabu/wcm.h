@@ -33,26 +33,26 @@ public:
     ~WrittenColumnsMap();
 
     // integrate time ranges
-    void Merge();
+    void merge();
     // add columns and integrate time ranges
-    void Merge(const WrittenColumnsMap& other);
+    void merge(const WrittenColumnsMap& other);
     // add columns and integrate time ranges, and limit the contents of this
     // object to not extend outside of limit or include keys not in columnSet
     // If columnSet is empty, no filtering based on column name is done.
-    void Merge(const WrittenColumnsMap& other,
+    void merge(const WrittenColumnsMap& other,
                const cor::TimeRange& limit,
                const std::set<MetaKey>& columnSet);
 
     // Remove columns in this that are not in columnSet
-    void Intersect(const std::set<MetaKey>& columnSet);
+    void intersect(const std::set<MetaKey>& columnSet);
 
     // set the map to the set of columns all with the given time range
-    void Set(const std::set<MetaKey>& columnSet, const cor::TimeRange& tr);
+    void set(const std::set<MetaKey>& columnSet, const cor::TimeRange& tr);
 
     std::string print() const;
 
     // return the total time extents
-    cor::TimeRange Extents() const;
+    cor::TimeRange extents() const;
 
     // return the keys of the map
     void getKeys(std::vector<nabu::MetaKey>&) const;

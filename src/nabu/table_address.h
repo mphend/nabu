@@ -23,7 +23,7 @@ public:
     ~TableAddress();
 
     std::string getLiteral() const;
-    bool IsRoot() const;
+    bool isRoot() const;
 
     void toJson(Json::Value& v) const;
     void fromJson(const Json::Value& v);
@@ -37,12 +37,12 @@ public:
     const Version& getVersion() const { return mVersion; }
     uint64_t getHash() const;
 
-    void SetColumn(const MetaKey& m);
-    void SetTimePath(const TimePath& tp);
-    void SetVersion(const Version& v);
+    void setColumn(const MetaKey& m);
+    void setTimePath(const TimePath& tp);
+    void setVersion(const Version& v);
     // create a new unique version
-    void NewVersion();
-    void Zero() { mVersion = Version(); Rehash(); }
+    void newVersion();
+    void zero() { mVersion = Version(); rehash(); }
 
     friend bool operator >(const TableAddress& t1, const TableAddress& t2);
     friend bool operator >=(const TableAddress& t1, const TableAddress& t2);
@@ -57,7 +57,7 @@ private:
     Version mVersion;
     mutable uint64_t mHash;
 
-    void Rehash() const;
+    void rehash() const;
 };
 
 bool operator >(const TableAddress& t1, const TableAddress& t2);

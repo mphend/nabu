@@ -150,7 +150,7 @@ void BranchImp::moveHead(const Version &newHead) {
 
     // put contents of old head, if present, into garbage
     // (unless the head didn't move!)
-    if (discarded.Valid() && (discarded != newHead)) {
+    if (discarded.valid() && (discarded != newHead)) {
         TableAddress ta(MetaKey(), TimePath(), discarded);
         Garbage::Entry entry(ta, FileType::eRoot);
         mDatabase.getGarbage().insert(entry);
@@ -562,7 +562,7 @@ TagImpPtr BranchImp::tagHead(const std::string &tagName, bool temporary) {
     Version tagVersion = getHead()->getTableAddress().getVersion();
 
     // DEFENSIVE; do not allow tag of empty branch
-    if (tagVersion.Invalid()) {
+    if (tagVersion.invalid()) {
         printf("Branch::CreateTag (%s) -- branch is empty\n", tagName.c_str());
         return TagImpPtr();
     }

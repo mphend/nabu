@@ -265,7 +265,7 @@ bool IOOperationImp::readSeek(const MetaKey &columnName,
     MetaDataTable root = getHead();
     Version version = root->lookupVersion(mDataBase, columnId, imp->mReadTimePath);
     bool b = false;
-    if (version.Invalid()) {
+    if (version.invalid()) {
         // no data at whence; look for next data
         if (root->rootAdvance(mDataBase, imp->mReadTimePath, columnId, mDirection)) {
             b = fetchFromFile(columnPtr->getId(), imp);
@@ -375,7 +375,7 @@ bool IOOperationImp::fetchFromFile(const ColumnId &columnId, ReadImp *imp) {
     Version version = root->lookupVersion(mDataBase, columnId.string(), fetchTimePath);
 
     // DEFENSIVE
-    if (version.Invalid()) {
+    if (version.invalid()) {
         throw FatalException(mAccessImp->getDatabase().getUrl(),
                              "IOOperationImp::FetchFromFile() -- %s tried to read non-existent data at %s:%s",
                              mHandle.string().c_str(),
@@ -426,7 +426,7 @@ void IOOperationImp::fetchAllInFile(const ColumnId &columnId,
 
     MetaDataTable root = getHead();
     Version version = root->lookupVersion(mDataBase, columnId.string(), timePath);
-    if (!version.Valid()) {
+    if (!version.valid()) {
         //printf("No data file for %s:%s\n", column.getLiteral().c_str(), timePath.getLiteral().c_str());
         return; // no data file
     }

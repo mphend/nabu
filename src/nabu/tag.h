@@ -37,7 +37,7 @@ public:
 
     const std::string& getLiteral() const { return mTagName; }
     Version getVersion() const { return mVersion; }
-    void MoveVersion(const Version& version) { mVersion = version; }
+    void moveVersion(const Version& version) { mVersion = version; }
 
     void toJson(Json::Value& v);
 

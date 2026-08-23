@@ -13,23 +13,20 @@
 #define DEBUG_LOCAL(fmt, ...) \
             do { if (DEBUG) fprintf(stderr, fmt, __VA_ARGS__); } while (0)
 
-
 namespace nabu {
 
-Tag::Tag(Database& database, const std::string& tagName, const Version& tagVersion) :
-    mDatabase(database),
+
+Tag::Tag(Database &database, const std::string &tagName, const Version &tagVersion) : mDatabase(database),
     mTagName(tagName),
-    mVersion(tagVersion)
-{
+    mVersion(tagVersion) {
 }
 
-Tag::~Tag()
-{
+
+Tag::~Tag() {
 }
 
-void
-Tag::toJson(Json::Value& v)
-{
+
+void Tag::toJson(Json::Value &v) {
     mVersion.toJson(v);
 }
 

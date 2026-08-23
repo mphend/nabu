@@ -113,7 +113,7 @@ bool Config::tryCreate(const UtcTimeScheme &timeScheme, const muuid::uuid &finge
     // to the file directly.
 
     Json::Value ts;
-    for (size_t i = 0; i < timeScheme.Size(); i++) {
+    for (size_t i = 0; i < timeScheme.size(); i++) {
         ts.append(timeScheme.getPeriods()[i]);
     }
 
