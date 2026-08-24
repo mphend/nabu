@@ -28,7 +28,7 @@ public:
     {}
     virtual ~AccessCreateIop() {}
 
-    void Process(fcgi::Request& request,
+    void process(fcgi::Request& request,
                  const fcgi::KeyedFieldMap& keyedFields,
                  const fcgi::ParameterMap& parameters);
 
@@ -68,7 +68,7 @@ public:
     {}
     virtual ~AccessQuery() {}
 
-    void Process(fcgi::Request& request,
+    void process(fcgi::Request& request,
                  const fcgi::KeyedFieldMap& keyedFields,
                  const fcgi::ParameterMap& parameters);
 
@@ -101,7 +101,7 @@ public:
     {}
     virtual ~AccessSelect() {}
 
-    void Process(fcgi::Request& request,
+    void process(fcgi::Request& request,
                  const fcgi::KeyedFieldMap& keyedFields,
                  const fcgi::ParameterMap& parameters);
 
@@ -124,7 +124,7 @@ public:
     {}
     virtual ~AccessAbortSelect() {}
 
-    void Process(fcgi::Request& request,
+    void process(fcgi::Request& request,
                  const fcgi::KeyedFieldMap& keyedFields,
                  const fcgi::ParameterMap& parameters);
 
@@ -141,7 +141,7 @@ public:
         mAccessCache(accessCache)
     {}
 
-    void Process(fcgi::Request& request,
+    void process(fcgi::Request& request,
                  const fcgi::KeyedFieldMap& keyedFields,
                  const fcgi::ParameterMap& parameters);
 
@@ -158,7 +158,7 @@ public:
         mAccessCache(accessCache)
     {}
 
-    void Process(fcgi::Request& request,
+    void process(fcgi::Request& request,
                  const fcgi::KeyedFieldMap& keyedFields,
                  const fcgi::ParameterMap& parameters);
 
@@ -179,7 +179,7 @@ public:
     {}
     virtual ~AccessExtents() {}
 
-    void Process(fcgi::Request& request,
+    void process(fcgi::Request& request,
                  const fcgi::KeyedFieldMap& keyedFields,
                  const fcgi::ParameterMap& parameters);
 
@@ -199,7 +199,7 @@ public:
     {}
     virtual ~AccessTick() {}
 
-    void Process(fcgi::Request& request,
+    void process(fcgi::Request& request,
                  const fcgi::KeyedFieldMap& keyedFields,
                  const fcgi::ParameterMap& parameters);
 
@@ -220,7 +220,7 @@ public:
     {}
     virtual ~AccessEnableGC() {}
 
-    void Process(fcgi::Request& request,
+    void process(fcgi::Request& request,
                  const fcgi::KeyedFieldMap& keyedFields,
                  const fcgi::ParameterMap& parameters);
 
@@ -241,7 +241,7 @@ public:
     {}
     virtual ~AccessClose() {}
 
-    void Process(fcgi::Request& request,
+    void process(fcgi::Request& request,
                  const fcgi::KeyedFieldMap& keyedFields,
                  const fcgi::ParameterMap& parameters);
 

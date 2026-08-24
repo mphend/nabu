@@ -136,7 +136,7 @@ int main(int argc, const char * argv[])
             Options().WebPortNumber());
         server.Start();
 
-        while (!server.IsStopped())
+        while (!server.isStopped())
         {
             sleep(1);
         }

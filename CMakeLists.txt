@@ -29,6 +29,7 @@ endif()
 include_directories(/usr/include)
 include_directories(src)
 include_directories(/opt/x86-jsoncpp/include)
+include_directories(/opt/x86-fcgi/include)
 
 add_executable(
         gur

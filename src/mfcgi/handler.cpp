@@ -3,12 +3,11 @@
 //
 //
 
-#include <errno.h>
 #include <json/reader.h>
 #include <sstream>
+#include <fcgiapp.h>
 
 #include <interweb/base64url.h>
-#include <mcor/mexception.h>
 #include <mcor/strutil.h>
 
 #include "exception.h"
@@ -19,8 +18,7 @@
 namespace fcgi {
 
 
-bool
-ParameterMap::getBool(const std::string& key) const
+bool ParameterMap::getBool(const std::string& key) const
 {
     const_iterator i = find(key);
     if (i == end())
@@ -30,8 +28,7 @@ ParameterMap::getBool(const std::string& key) const
 }
 
 
-bool
-ParameterMap::getBool(const std::string& key, bool def) const
+bool ParameterMap::getBool(const std::string& key, bool def) const
 {
     const_iterator i = find(key);
     if (i == end())
@@ -53,8 +50,7 @@ ParameterMap::getBool(const std::string& key, bool def) const
 }
 
 
-int
-ParameterMap::getInteger(const std::string& key) const
+int ParameterMap::getInteger(const std::string& key) const
 {
     const_iterator i = find(key);
     if (i == end())
@@ -64,8 +60,7 @@ ParameterMap::getInteger(const std::string& key) const
 }
 
 
-int
-ParameterMap::getInteger(const std::string& key, int def) const
+int ParameterMap::getInteger(const std::string& key, int def) const
 {
     const_iterator i = find(key);
     if (i == end())
@@ -82,8 +77,7 @@ ParameterMap::getInteger(const std::string& key, int def) const
 }
 
 
-std::string
-ParameterMap::getString(const std::string& key) const
+std::string ParameterMap::getString(const std::string& key) const
 {
     const_iterator i = find(key);
     if (i == end())
@@ -93,8 +87,7 @@ ParameterMap::getString(const std::string& key) const
 }
 
 
-std::string
-ParameterMap::getString(const std::string& key, const std::string& def) const
+std::string ParameterMap::getString(const std::string& key, const std::string& def) const
 {
     const_iterator i = find(key);
     if (i == end())
@@ -103,40 +96,35 @@ ParameterMap::getString(const std::string& key, const std::string& def) const
     return i->second;
 }
 
-cor::Time
-ParameterMap::getTime(const std::string &key) const
+cor::Time ParameterMap::getTime(const std::string &key) const
 {
     Json::Value v = getJson(key);
 
     return Json::timeFromJson(v);
 }
 
-cor::Time
-ParameterMap::getTime(const std::string &key, const cor::Time& def) const
+cor::Time ParameterMap::getTime(const std::string &key, const cor::Time& def) const
 {
     Json::Value v = getJson(key, Json::timeToJson(def));
 
     return Json::timeFromJson(v);
 }
 
-cor::TimeRange
-ParameterMap::getTimeRange(const std::string &key) const
+cor::TimeRange ParameterMap::getTimeRange(const std::string &key) const
 {
     Json::Value v = getJson(key);
 
     return Json::timeRangeFromJson(v);
 }
 
-cor::TimeRange
-ParameterMap::getTimeRange(const std::string &key, const cor::TimeRange& def) const
+cor::TimeRange ParameterMap::getTimeRange(const std::string &key, const cor::TimeRange& def) const
 {
     Json::Value v = getJson(key, Json::timeRangeToJson(def));
 
     return Json::timeRangeFromJson(v);
 }
 
-Json::Value
-ParameterMap::getJson(const std::string& key) const
+Json::Value ParameterMap::getJson(const std::string& key) const
 {
     const_iterator i = find(key);
     if (i == end())
@@ -146,8 +134,7 @@ ParameterMap::getJson(const std::string& key) const
 }
 
 
-Json::Value
-ParameterMap::getJson(const std::string& key, const Json::Value& def) const
+Json::Value ParameterMap::getJson(const std::string& key, const Json::Value& def) const
 {
     const_iterator i = find(key);
     if (i == end())

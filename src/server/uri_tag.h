@@ -21,7 +21,7 @@ public:
     TagGetHead(nabu::DatabaseMap& databases) :
         fcgi::DatabaseHandler(databases, "TagGetHead") {}
 
-    void Process(fcgi::Request& request,
+    void process(fcgi::Request& request,
                  const fcgi::KeyedFieldMap& keyedFields,
                  const fcgi::ParameterMap& parameters);
 };
@@ -33,7 +33,7 @@ public:
     TagPersist(nabu::DatabaseMap& databases) :
         fcgi::DatabaseHandler(databases, "TagPersist") {}
 
-    void Process(fcgi::Request& request,
+    void process(fcgi::Request& request,
                  const fcgi::KeyedFieldMap& keyedFields,
                  const fcgi::ParameterMap& parameters);
 };

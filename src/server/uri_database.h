@@ -27,7 +27,7 @@ public:
     {}
     virtual ~ListDatabasesHandler() {}
 
-    void Process(fcgi::Request& request,
+    void process(fcgi::Request& request,
                  const fcgi::KeyedFieldMap& keyedFields,
                  const fcgi::ParameterMap& parameters);
 
@@ -45,7 +45,7 @@ public:
     TimeoutHandler(int timeoutSeconds) :
         fcgi::Handler("getTimeout"), mTimeoutSeconds(timeoutSeconds) {}
 
-    void Process(fcgi::Request& request,
+    void process(fcgi::Request& request,
                  const fcgi::KeyedFieldMap& keyedFields,
                  const fcgi::ParameterMap& parameters);
 
@@ -61,7 +61,7 @@ public:
     DatabaseGetTags(DatabaseMap& databases) :
         DatabaseHandler(databases,"DatabaseGetTags") {}
 
-    void Process(fcgi::Request& request,
+    void process(fcgi::Request& request,
                  const fcgi::KeyedFieldMap& keyedFields,
                  const fcgi::ParameterMap& parameters);
 };
@@ -72,7 +72,7 @@ public:
     DatabaseCreateTagAtVersion(DatabaseMap& databases) :
         DatabaseHandler(databases,"DatabaseCreateTagAtVersion") {}
 
-    void Process(fcgi::Request& request,
+    void process(fcgi::Request& request,
                  const fcgi::KeyedFieldMap& keyedFields,
                  const fcgi::ParameterMap& parameters);
 };
@@ -83,7 +83,7 @@ public:
     DatabaseCreateTagFromTag(DatabaseMap& databases) :
         DatabaseHandler(databases,"DatabaseCreateTagFromTag") {}
 
-    void Process(fcgi::Request& request,
+    void process(fcgi::Request& request,
                  const fcgi::KeyedFieldMap& keyedFields,
                  const fcgi::ParameterMap& parameters);
 };
@@ -94,7 +94,7 @@ public:
     DatabaseCreateTagOfBranchHead(DatabaseMap& databases) :
         DatabaseHandler(databases,"DatabaseCreateTagOfBranchHead") {}
 
-    void Process(fcgi::Request& request,
+    void process(fcgi::Request& request,
                  const fcgi::KeyedFieldMap& keyedFields,
                  const fcgi::ParameterMap& parameters);
 };
@@ -105,7 +105,7 @@ public:
     DatabaseGetTag(DatabaseMap& databases) :
         DatabaseHandler(databases,"DatabaseGetTag") {}
 
-    void Process(fcgi::Request& request,
+    void process(fcgi::Request& request,
                  const fcgi::KeyedFieldMap& keyedFields,
                  const fcgi::ParameterMap& parameters);
 };
@@ -117,7 +117,7 @@ public:
     DatabaseDeleteTag(DatabaseMap& databases) :
         DatabaseHandler(databases,"DatabaseDeleteTag") {}
 
-    void Process(fcgi::Request& request,
+    void process(fcgi::Request& request,
                  const fcgi::KeyedFieldMap& keyedFields,
                  const fcgi::ParameterMap& parameters);
 };
@@ -129,7 +129,7 @@ public:
     DatabaseTrimTags(DatabaseMap& databases) :
         DatabaseHandler(databases,"DatabaseTrimTags") {}
 
-    void Process(fcgi::Request& request,
+    void process(fcgi::Request& request,
                  const fcgi::KeyedFieldMap& keyedFields,
                  const fcgi::ParameterMap& parameters);
 };
@@ -141,7 +141,7 @@ public:
     DatabaseGetBranch(DatabaseMap& databases) :
         DatabaseHandler(databases,"DatabaseGetBranch") {}
 
-    void Process(fcgi::Request& request,
+    void process(fcgi::Request& request,
                  const fcgi::KeyedFieldMap& keyedFields,
                  const fcgi::ParameterMap& parameters);
 };
@@ -153,7 +153,7 @@ public:
     DatabaseGetMain(DatabaseMap& databases) :
         DatabaseHandler(databases,"DatabaseGetMain") {}
 
-    void Process(fcgi::Request& request,
+    void process(fcgi::Request& request,
                  const fcgi::KeyedFieldMap& keyedFields,
                  const fcgi::ParameterMap& parameters);
 };
@@ -165,7 +165,7 @@ public:
     DatabaseGetBranches(DatabaseMap& databases) :
         DatabaseHandler(databases,"DatabaseGetBranches") {}
 
-    void Process(fcgi::Request& request,
+    void process(fcgi::Request& request,
                  const fcgi::KeyedFieldMap& keyedFields,
                  const fcgi::ParameterMap& parameters);
 };
@@ -177,7 +177,7 @@ public:
     DatabaseCreateBranch(DatabaseMap& databases) :
         DatabaseHandler(databases,"DatabaseCreateBranch") {}
 
-    void Process(fcgi::Request& request,
+    void process(fcgi::Request& request,
                  const fcgi::KeyedFieldMap& keyedFields,
                  const fcgi::ParameterMap& parameters);
 };
@@ -189,7 +189,7 @@ public:
     DatabaseCreateBranchFromTag(DatabaseMap& databases) :
         DatabaseHandler(databases,"DatabaseCreateBranchFromTag") {}
 
-    void Process(fcgi::Request& request,
+    void process(fcgi::Request& request,
                  const fcgi::KeyedFieldMap& keyedFields,
                  const fcgi::ParameterMap& parameters);
 };
@@ -201,7 +201,7 @@ public:
     DatabaseDeleteBranch(DatabaseMap& databases) :
         DatabaseHandler(databases,"DatabaseDeleteBranch") {}
 
-    void Process(fcgi::Request& request,
+    void process(fcgi::Request& request,
                  const fcgi::KeyedFieldMap& keyedFields,
                  const fcgi::ParameterMap& parameters);
 };
@@ -213,7 +213,7 @@ public:
     DatabaseTrimBranches(DatabaseMap& databases) :
         DatabaseHandler(databases,"DatabaseTrimBranches") {}
 
-    void Process(fcgi::Request& request,
+    void process(fcgi::Request& request,
                  const fcgi::KeyedFieldMap& keyedFields,
                  const fcgi::ParameterMap& parameters);
 };
@@ -225,7 +225,7 @@ public:
     DatabaseVersionInUse(DatabaseMap& databases) :
         DatabaseHandler(databases,"DatabaseVersionInUse") {}
 
-    void Process(fcgi::Request& request,
+    void process(fcgi::Request& request,
                  const fcgi::KeyedFieldMap& keyedFields,
                  const fcgi::ParameterMap& parameters);
 };
@@ -237,7 +237,7 @@ public:
     DatabaseGetUnusedVersions(DatabaseMap& databases) :
         DatabaseHandler(databases,"DatabaseGetUnusedVersions") {}
 
-    void Process(fcgi::Request& request,
+    void process(fcgi::Request& request,
                  const fcgi::KeyedFieldMap& keyedFields,
                  const fcgi::ParameterMap& parameters);
 };
@@ -249,7 +249,7 @@ public:
     DatabaseWriteFile(DatabaseMap& databases) :
         DatabaseHandler(databases,"DatabaseWriteFile") {}
 
-    void Process(fcgi::Request& request,
+    void process(fcgi::Request& request,
                  const fcgi::KeyedFieldMap& keyedFields,
                  const fcgi::ParameterMap& parameters);
 };
@@ -261,7 +261,7 @@ public:
     DatabaseReadFile(DatabaseMap& databases) :
         DatabaseHandler(databases,"DatabaseReadFile") {}
 
-    void Process(fcgi::Request& request,
+    void process(fcgi::Request& request,
                  const fcgi::KeyedFieldMap& keyedFields,
                  const fcgi::ParameterMap& parameters);
 };
@@ -273,7 +273,7 @@ public:
     DatabaseGetMetadata(DatabaseMap& databases) :
         DatabaseHandler(databases,"DatabaseGetMetadata") {}
 
-    void Process(fcgi::Request& request,
+    void process(fcgi::Request& request,
                  const fcgi::KeyedFieldMap& keyedFields,
                  const fcgi::ParameterMap& parameters);
 };
@@ -285,7 +285,7 @@ public:
     DatabasePersistMetadata(DatabaseMap& databases) :
         DatabaseHandler(databases,"DatabasePersistMetadata") {}
 
-    void Process(fcgi::Request& request,
+    void process(fcgi::Request& request,
                  const fcgi::KeyedFieldMap& keyedFields,
                  const fcgi::ParameterMap& parameters);
 };
@@ -297,7 +297,7 @@ public:
     DatabaseGetPeriods(DatabaseMap& databases) :
         DatabaseHandler(databases,"DatabaseGetPeriods") {}
 
-    void Process(fcgi::Request& request,
+    void process(fcgi::Request& request,
                  const fcgi::KeyedFieldMap& keyedFields,
                  const fcgi::ParameterMap& parameters);
 };
@@ -309,7 +309,7 @@ public:
     DatabaseGetFingerprint(DatabaseMap& databases) :
         DatabaseHandler(databases,"DatabaseGetFingerprint") {}
 
-    void Process(fcgi::Request& request,
+    void process(fcgi::Request& request,
                  const fcgi::KeyedFieldMap& keyedFields,
                  const fcgi::ParameterMap& parameters);
 };
@@ -324,7 +324,7 @@ public:
         mIopCache(iopCache)
     {}
 
-    void Process(fcgi::Request& request,
+    void process(fcgi::Request& request,
                  const fcgi::KeyedFieldMap& keyedFields,
                  const fcgi::ParameterMap& parameters);
 protected:
@@ -342,7 +342,7 @@ public:
         mIopCache(iopCache)
     {}
 
-    void Process(fcgi::Request& request,
+    void process(fcgi::Request& request,
                  const fcgi::KeyedFieldMap& keyedFields,
                  const fcgi::ParameterMap& parameters);
 
@@ -358,7 +358,7 @@ public:
     DatabaseWaitForGarbageEmpty(DatabaseMap& databases) :
         DatabaseHandler(databases,"DatabaseWaitForGarbageEmpty") {}
 
-    void Process(fcgi::Request& request,
+    void process(fcgi::Request& request,
                  const fcgi::KeyedFieldMap& keyedFields,
                  const fcgi::ParameterMap& parameters);
 };

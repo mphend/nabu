@@ -18,7 +18,7 @@
 
 namespace nabu {
 void
-BranchExtents::Process(fcgi::Request& request,
+BranchExtents::process(fcgi::Request& request,
                  const fcgi::KeyedFieldMap& keyedFields,
                  const fcgi::ParameterMap& parameters)
 {
@@ -59,7 +59,7 @@ BranchExtents::Process(fcgi::Request& request,
 }
 
 void
-BranchAppend::Process(fcgi::Request& request,
+BranchAppend::process(fcgi::Request& request,
                  const fcgi::KeyedFieldMap& keyedFields,
                  const fcgi::ParameterMap& parameters)
 {
@@ -118,7 +118,7 @@ BranchAppend::Process(fcgi::Request& request,
 }
 
 void
-BranchMoveHead::Process(fcgi::Request& request,
+BranchMoveHead::process(fcgi::Request& request,
                  const fcgi::KeyedFieldMap& keyedFields,
                  const fcgi::ParameterMap& parameters)
 {
@@ -143,7 +143,7 @@ BranchMoveHead::Process(fcgi::Request& request,
 }
 
 void
-BranchPersist::Process(fcgi::Request& request,
+BranchPersist::process(fcgi::Request& request,
                  const fcgi::KeyedFieldMap& keyedFields,
                  const fcgi::ParameterMap& parameters)
 {
@@ -164,7 +164,7 @@ BranchPersist::Process(fcgi::Request& request,
     request.reply(200, responseHeader);
 }
 
-void BranchgetColumns::Process(fcgi::Request &request,
+void BranchgetColumns::process(fcgi::Request &request,
     const fcgi::KeyedFieldMap &keyedFields,
     const fcgi::ParameterMap &parameters) {
 
@@ -193,7 +193,7 @@ void BranchgetColumns::Process(fcgi::Request &request,
 }
 
 void
-BranchDeleteColumn::Process(fcgi::Request& request,
+BranchDeleteColumn::process(fcgi::Request& request,
                  const fcgi::KeyedFieldMap& keyedFields,
                  const fcgi::ParameterMap& parameters)
 {
@@ -225,7 +225,7 @@ BranchDeleteColumn::Process(fcgi::Request& request,
 }
 
 void
-BranchTotalSize::Process(fcgi::Request& request,
+BranchTotalSize::process(fcgi::Request& request,
                  const fcgi::KeyedFieldMap& keyedFields,
                  const fcgi::ParameterMap& parameters)
 {

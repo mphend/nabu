@@ -16,7 +16,7 @@ namespace nabu {
 
 
 void
-ColumnsHandler::Process(fcgi::Request& request,
+ColumnsHandler::process(fcgi::Request& request,
                         const fcgi::KeyedFieldMap& keyedFields,
                         const fcgi::ParameterMap& parameters)
 {
@@ -55,7 +55,7 @@ ColumnsHandler::Process(fcgi::Request& request,
 
 
 void
-DeleteColumnBranchHandler::Process(fcgi::Request& request,
+DeleteColumnBranchHandler::process(fcgi::Request& request,
                              const fcgi::KeyedFieldMap& keyedFields,
                              const fcgi::ParameterMap& parameters)
 {
@@ -90,7 +90,7 @@ DeleteColumnBranchHandler::Process(fcgi::Request& request,
 
 
 void
-HasColumnHandler::Process(fcgi::Request& request,
+HasColumnHandler::process(fcgi::Request& request,
                                    const fcgi::KeyedFieldMap& keyedFields,
                                    const fcgi::ParameterMap& parameters)
 {

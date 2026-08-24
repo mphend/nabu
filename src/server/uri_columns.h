@@ -24,7 +24,7 @@ public:
     ColumnsHandler(nabu::DatabaseMap& databases) :
         fcgi::DatabaseHandler(databases, "getColumns") {}
 
-    void Process(fcgi::Request& request,
+    void process(fcgi::Request& request,
                  const fcgi::KeyedFieldMap& keyedFields,
                  const fcgi::ParameterMap& parameters);
 
@@ -40,7 +40,7 @@ public:
     DeleteColumnBranchHandler(nabu::DatabaseMap& databases) :
         fcgi::DatabaseHandler(databases, "DeleteBranchColumn") {}
 
-    void Process(fcgi::Request& request,
+    void process(fcgi::Request& request,
                  const fcgi::KeyedFieldMap& keyedFields,
                  const fcgi::ParameterMap& parameters);
 
@@ -56,7 +56,7 @@ public:
     HasColumnHandler(nabu::DatabaseMap& databases) :
             fcgi::DatabaseHandler(databases, "HasColumnHandler") {}
 
-    void Process(fcgi::Request& request,
+    void process(fcgi::Request& request,
                  const fcgi::KeyedFieldMap& keyedFields,
                  const fcgi::ParameterMap& parameters);
 

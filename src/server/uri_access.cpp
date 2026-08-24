@@ -18,7 +18,7 @@
 namespace nabu {
 
 void
-AccessCreateIop::Process(fcgi::Request& request,
+AccessCreateIop::process(fcgi::Request& request,
                         const fcgi::KeyedFieldMap& keyedFields,
                         const fcgi::ParameterMap& parameters)
 {
@@ -51,7 +51,7 @@ AccessCreateIop::Process(fcgi::Request& request,
 }
 
 void
-AccessQuery::Process(fcgi::Request& request,
+AccessQuery::process(fcgi::Request& request,
                          const fcgi::KeyedFieldMap& keyedFields,
                          const fcgi::ParameterMap& parameters)
 {
@@ -89,7 +89,7 @@ AccessQuery::Process(fcgi::Request& request,
 }
 
 void
-AccessSelect::Process(fcgi::Request& request,
+AccessSelect::process(fcgi::Request& request,
                             const fcgi::KeyedFieldMap& keyedFields,
                             const fcgi::ParameterMap& parameters)
 {
@@ -150,7 +150,7 @@ AccessSelect::Process(fcgi::Request& request,
 }
 
 void
-AccessAbortSelect::Process(fcgi::Request& request,
+AccessAbortSelect::process(fcgi::Request& request,
                              const fcgi::KeyedFieldMap& keyedFields,
                              const fcgi::ParameterMap& parameters)
 {
@@ -179,7 +179,7 @@ AccessAbortSelect::Process(fcgi::Request& request,
 }
 
 void
-AccessgetColumns::Process(fcgi::Request& request,
+AccessgetColumns::process(fcgi::Request& request,
                  const fcgi::KeyedFieldMap& keyedFields,
                  const fcgi::ParameterMap& parameters)
 {
@@ -214,7 +214,7 @@ AccessgetColumns::Process(fcgi::Request& request,
 }
 
 void
-AccessHasColumn::Process(fcgi::Request& request,
+AccessHasColumn::process(fcgi::Request& request,
                  const fcgi::KeyedFieldMap& keyedFields,
                  const fcgi::ParameterMap& parameters)
 {
@@ -253,7 +253,7 @@ AccessHasColumn::Process(fcgi::Request& request,
 }
 
 void
-AccessExtents::Process(fcgi::Request& request,
+AccessExtents::process(fcgi::Request& request,
                           const fcgi::KeyedFieldMap& keyedFields,
                           const fcgi::ParameterMap& parameters)
 {
@@ -304,7 +304,7 @@ AccessExtents::Process(fcgi::Request& request,
 
 
 void
-AccessTick::Process(fcgi::Request& request,
+AccessTick::process(fcgi::Request& request,
                              const fcgi::KeyedFieldMap& keyedFields,
                              const fcgi::ParameterMap& parameters)
 {
@@ -330,7 +330,7 @@ AccessTick::Process(fcgi::Request& request,
 }
 
 void
-AccessEnableGC::Process(fcgi::Request& request,
+AccessEnableGC::process(fcgi::Request& request,
                              const fcgi::KeyedFieldMap& keyedFields,
                              const fcgi::ParameterMap& parameters)
 {
@@ -360,7 +360,7 @@ AccessEnableGC::Process(fcgi::Request& request,
 }
 
 void
-AccessClose::Process(fcgi::Request& request,
+AccessClose::process(fcgi::Request& request,
                          const fcgi::KeyedFieldMap& keyedFields,
                          const fcgi::ParameterMap& parameters)
 {

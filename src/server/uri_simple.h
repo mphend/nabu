@@ -30,7 +30,7 @@ public:
     {}
     virtual ~SimpleAPIExtents() {}
 
-    void Process(Request& request,
+    void process(Request& request,
                  const KeyedFieldMap& keyedFields,
                  const ParameterMap& parameters) override;
 };
@@ -47,7 +47,7 @@ public:
     {}
     virtual ~SimpleAPIRead() {}
 
-    void Process(Request& request,
+    void process(Request& request,
                  const KeyedFieldMap& keyedFields,
                  const ParameterMap& parameters) override;
 };
@@ -64,7 +64,7 @@ public:
     {}
     virtual ~SimpleAPIReadLatest() {}
 
-    void Process(Request& request,
+    void process(Request& request,
                  const KeyedFieldMap& keyedFields,
                  const ParameterMap& parameters) override;
 };

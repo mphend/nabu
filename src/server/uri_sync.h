@@ -26,7 +26,7 @@ public:
     {}
     virtual ~SyncHandler() {}
 
-    void Process(fcgi::Request& request,
+    void process(fcgi::Request& request,
                  const fcgi::KeyedFieldMap& keyedFields,
                  const fcgi::ParameterMap& parameters);
 };

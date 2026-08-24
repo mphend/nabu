@@ -22,7 +22,7 @@ namespace nabu {
 
 
 void
-ListDatabasesHandler::Process(fcgi::Request& request,
+ListDatabasesHandler::process(fcgi::Request& request,
                         const fcgi::KeyedFieldMap& keyedFields,
                         const fcgi::ParameterMap& parameters)
 {
@@ -41,7 +41,7 @@ ListDatabasesHandler::Process(fcgi::Request& request,
 
 
 void
-TimeoutHandler::Process(fcgi::Request& request,
+TimeoutHandler::process(fcgi::Request& request,
                         const fcgi::KeyedFieldMap& keyedFields,
                         const fcgi::ParameterMap& parameters)
 {
@@ -52,7 +52,7 @@ TimeoutHandler::Process(fcgi::Request& request,
 }
 
 void
-DatabaseGetTags::Process(fcgi::Request& request,
+DatabaseGetTags::process(fcgi::Request& request,
                  const fcgi::KeyedFieldMap& keyedFields,
                  const fcgi::ParameterMap& parameters)
 {
@@ -73,7 +73,7 @@ DatabaseGetTags::Process(fcgi::Request& request,
 
 
 void
-DatabaseCreateTagAtVersion::Process(fcgi::Request& request,
+DatabaseCreateTagAtVersion::process(fcgi::Request& request,
                  const fcgi::KeyedFieldMap& keyedFields,
                  const fcgi::ParameterMap& parameters)
 {
@@ -111,7 +111,7 @@ DatabaseCreateTagAtVersion::Process(fcgi::Request& request,
 
 
 void
-DatabaseCreateTagFromTag::Process(fcgi::Request& request,
+DatabaseCreateTagFromTag::process(fcgi::Request& request,
                  const fcgi::KeyedFieldMap& keyedFields,
                  const fcgi::ParameterMap& parameters)
 {
@@ -147,7 +147,7 @@ DatabaseCreateTagFromTag::Process(fcgi::Request& request,
 
 
 void
-DatabaseCreateTagOfBranchHead::Process(fcgi::Request& request,
+DatabaseCreateTagOfBranchHead::process(fcgi::Request& request,
                  const fcgi::KeyedFieldMap& keyedFields,
                  const fcgi::ParameterMap& parameters)
 {
@@ -183,7 +183,7 @@ DatabaseCreateTagOfBranchHead::Process(fcgi::Request& request,
 
 
 void
-DatabaseGetTag::Process(fcgi::Request& request,
+DatabaseGetTag::process(fcgi::Request& request,
                  const fcgi::KeyedFieldMap& keyedFields,
                  const fcgi::ParameterMap& parameters)
 {
@@ -212,7 +212,7 @@ DatabaseGetTag::Process(fcgi::Request& request,
 
 
 void
-DatabaseDeleteTag::Process(fcgi::Request& request,
+DatabaseDeleteTag::process(fcgi::Request& request,
                  const fcgi::KeyedFieldMap& keyedFields,
                  const fcgi::ParameterMap& parameters)
 {
@@ -232,7 +232,7 @@ DatabaseDeleteTag::Process(fcgi::Request& request,
 
 
 void
-DatabaseTrimTags::Process(fcgi::Request& request,
+DatabaseTrimTags::process(fcgi::Request& request,
                  const fcgi::KeyedFieldMap& keyedFields,
                  const fcgi::ParameterMap& parameters)
 {
@@ -262,7 +262,7 @@ DatabaseTrimTags::Process(fcgi::Request& request,
 
 
 void
-DatabaseGetBranch::Process(fcgi::Request& request,
+DatabaseGetBranch::process(fcgi::Request& request,
                  const fcgi::KeyedFieldMap& keyedFields,
                  const fcgi::ParameterMap& parameters)
 {
@@ -288,7 +288,7 @@ DatabaseGetBranch::Process(fcgi::Request& request,
 
 
 void
-DatabaseGetMain::Process(fcgi::Request& request,
+DatabaseGetMain::process(fcgi::Request& request,
                  const fcgi::KeyedFieldMap& keyedFields,
                  const fcgi::ParameterMap& parameters)
 {
@@ -303,7 +303,7 @@ DatabaseGetMain::Process(fcgi::Request& request,
 
 
 void
-DatabaseGetBranches::Process(fcgi::Request& request,
+DatabaseGetBranches::process(fcgi::Request& request,
                  const fcgi::KeyedFieldMap& keyedFields,
                  const fcgi::ParameterMap& parameters)
 {
@@ -324,7 +324,7 @@ DatabaseGetBranches::Process(fcgi::Request& request,
 
 
 void
-DatabaseCreateBranch::Process(fcgi::Request& request,
+DatabaseCreateBranch::process(fcgi::Request& request,
                  const fcgi::KeyedFieldMap& keyedFields,
                  const fcgi::ParameterMap& parameters)
 {
@@ -352,7 +352,7 @@ DatabaseCreateBranch::Process(fcgi::Request& request,
 
 
 void
-DatabaseCreateBranchFromTag::Process(fcgi::Request& request,
+DatabaseCreateBranchFromTag::process(fcgi::Request& request,
                  const fcgi::KeyedFieldMap& keyedFields,
                  const fcgi::ParameterMap& parameters)
 {
@@ -380,7 +380,7 @@ DatabaseCreateBranchFromTag::Process(fcgi::Request& request,
 
 
 void
-DatabaseDeleteBranch::Process(fcgi::Request& request,
+DatabaseDeleteBranch::process(fcgi::Request& request,
                  const fcgi::KeyedFieldMap& keyedFields,
                  const fcgi::ParameterMap& parameters)
 {
@@ -400,7 +400,7 @@ DatabaseDeleteBranch::Process(fcgi::Request& request,
 
 
 void
-DatabaseTrimBranches::Process(fcgi::Request& request,
+DatabaseTrimBranches::process(fcgi::Request& request,
                  const fcgi::KeyedFieldMap& keyedFields,
                  const fcgi::ParameterMap& parameters)
 {
@@ -430,7 +430,7 @@ DatabaseTrimBranches::Process(fcgi::Request& request,
 
 
 void
-DatabaseVersionInUse::Process(fcgi::Request& request,
+DatabaseVersionInUse::process(fcgi::Request& request,
                  const fcgi::KeyedFieldMap& keyedFields,
                  const fcgi::ParameterMap& parameters)
 {
@@ -447,7 +447,7 @@ DatabaseVersionInUse::Process(fcgi::Request& request,
 
 
 void
-DatabaseGetUnusedVersions::Process(fcgi::Request& request,
+DatabaseGetUnusedVersions::process(fcgi::Request& request,
                  const fcgi::KeyedFieldMap& keyedFields,
                  const fcgi::ParameterMap& parameters)
 {
@@ -474,7 +474,7 @@ DatabaseGetUnusedVersions::Process(fcgi::Request& request,
 
 
 void
-DatabaseWriteFile::Process(fcgi::Request& request,
+DatabaseWriteFile::process(fcgi::Request& request,
                  const fcgi::KeyedFieldMap& keyedFields,
                  const fcgi::ParameterMap& parameters)
 {
@@ -508,7 +508,7 @@ DatabaseWriteFile::Process(fcgi::Request& request,
 
 
 void
-DatabaseReadFile::Process(fcgi::Request& request,
+DatabaseReadFile::process(fcgi::Request& request,
                  const fcgi::KeyedFieldMap& keyedFields,
                  const fcgi::ParameterMap& parameters)
 {
@@ -533,7 +533,7 @@ DatabaseReadFile::Process(fcgi::Request& request,
 
 
 void
-DatabaseGetMetadata::Process(fcgi::Request& request,
+DatabaseGetMetadata::process(fcgi::Request& request,
                  const fcgi::KeyedFieldMap& keyedFields,
                  const fcgi::ParameterMap& parameters)
 {
@@ -541,7 +541,7 @@ DatabaseGetMetadata::Process(fcgi::Request& request,
 
 
 void
-DatabasePersistMetadata::Process(fcgi::Request& request,
+DatabasePersistMetadata::process(fcgi::Request& request,
                  const fcgi::KeyedFieldMap& keyedFields,
                  const fcgi::ParameterMap& parameters)
 {
@@ -549,7 +549,7 @@ DatabasePersistMetadata::Process(fcgi::Request& request,
 
 
 void
-DatabaseGetPeriods::Process(fcgi::Request& request,
+DatabaseGetPeriods::process(fcgi::Request& request,
                  const fcgi::KeyedFieldMap& keyedFields,
                  const fcgi::ParameterMap& parameters)
 {
@@ -564,7 +564,7 @@ DatabaseGetPeriods::Process(fcgi::Request& request,
 
 
 void
-DatabaseGetFingerprint::Process(fcgi::Request& request,
+DatabaseGetFingerprint::process(fcgi::Request& request,
                  const fcgi::KeyedFieldMap& keyedFields,
                  const fcgi::ParameterMap& parameters)
 {
@@ -576,7 +576,7 @@ DatabaseGetFingerprint::Process(fcgi::Request& request,
 
 
 void
-DatabaseCreateAccess::Process(fcgi::Request& request,
+DatabaseCreateAccess::process(fcgi::Request& request,
                  const fcgi::KeyedFieldMap& keyedFields,
                  const fcgi::ParameterMap& parameters)
 {
@@ -606,7 +606,7 @@ DatabaseCreateAccess::Process(fcgi::Request& request,
 
 
 void
-DatabaseCreateTagAccess::Process(fcgi::Request& request,
+DatabaseCreateTagAccess::process(fcgi::Request& request,
                  const fcgi::KeyedFieldMap& keyedFields,
                  const fcgi::ParameterMap& parameters)
 {
@@ -635,7 +635,7 @@ DatabaseCreateTagAccess::Process(fcgi::Request& request,
 
 
 void
-DatabaseWaitForGarbageEmpty::Process(fcgi::Request& request,
+DatabaseWaitForGarbageEmpty::process(fcgi::Request& request,
                  const fcgi::KeyedFieldMap& keyedFields,
                  const fcgi::ParameterMap& parameters)
 {

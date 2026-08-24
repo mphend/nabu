@@ -25,7 +25,7 @@ namespace nabu {
 
 
 void
-IopRead::Process(fcgi::Request& request,
+IopRead::process(fcgi::Request& request,
              const fcgi::KeyedFieldMap& keyedFields,
              const fcgi::ParameterMap& parameters)
 {
@@ -110,7 +110,7 @@ IopRead::Process(fcgi::Request& request,
 
 
 void
-IopSeek::Process(fcgi::Request& request,
+IopSeek::process(fcgi::Request& request,
                              const fcgi::KeyedFieldMap& keyedFields,
                              const fcgi::ParameterMap& parameters)
 {
@@ -149,7 +149,7 @@ IopSeek::Process(fcgi::Request& request,
 }
 
 void
-IopWrite::Process(fcgi::Request& request,
+IopWrite::process(fcgi::Request& request,
                         const fcgi::KeyedFieldMap& keyedFields,
                         const fcgi::ParameterMap& parameters)
 {
@@ -242,7 +242,7 @@ IopWrite::Process(fcgi::Request& request,
 
 
 void
-IopClose::Process(fcgi::Request& request,
+IopClose::process(fcgi::Request& request,
                          const fcgi::KeyedFieldMap& keyedFields,
                          const fcgi::ParameterMap& parameters)
 {
@@ -268,7 +268,7 @@ IopClose::Process(fcgi::Request& request,
 
 
 void
-IopCommit::Process(fcgi::Request& request,
+IopCommit::process(fcgi::Request& request,
                          const fcgi::KeyedFieldMap& keyedFields,
                          const fcgi::ParameterMap& parameters)
 {

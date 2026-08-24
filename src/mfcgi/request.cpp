@@ -19,127 +19,106 @@
 
 namespace fcgi {
 
-
-int
-Environment::readInt(const std::string& key) const
-{
+int Environment::readInt(const std::string &key) const {
     try {
         return IStringMap::readInt(key);
-    }
-    catch (const cor::Exception& err)
-    {
+    } catch (const cor::Exception &err) {
         throw fcgi::Exception(400, "Header '%s' is not an integer", key.c_str());
     }
 }
 
-std::string
-Environment::readString(const std::string& key) const
-{
+
+std::string Environment::readString(const std::string &key) const {
     try {
         return IStringMap::readString(key);
-    }
-    catch (const cor::Exception& err)
-    {
+    } catch (const cor::Exception &err) {
         throw fcgi::Exception(400, "Missing header '%s'", key.c_str());
     }
 }
 
 
-
-
-Request::Request(FCGX_Request* request) : mRequest(request),
+Request::Request(FCGX_Request *request) : mRequest(request),
                                           mReader(request->in),
                                           mWriter(request->out),
                                           mError(request->err),
-                                          mEnvironmentValid(false)
-{
+                                          mEnvironmentValid(false) {
 }
 
-Request::~Request()
-{
+
+Request::~Request() {
     const int close_ipc_fd = 0;
     FCGX_Free(mRequest, close_ipc_fd);
     mRequest = NULL;
 }
 
-void
-Request::reply(int code, Header& header, const std::string& s, const char* contentType)
-{
+
+void Request::reply(int code, Header &header, const std::string &s, const char *contentType) {
     if (contentType == NULL)
-        header.Set("content-Type", "application/json");
+        header.set("content-Type", "application/json");
     else
-        header.Set("content-Type", contentType);
-    header.SetInt("status", code);
+        header.set("content-Type", contentType);
+    header.setInt("status", code);
     header.print(getWriter());
     getWriter().write(s.c_str(), s.size());
 }
 
-void
-Request::reply(int code, Header& header, const Json::Value& v)
-{
+
+void Request::reply(int code, Header &header, const Json::Value &v) {
     Json::FastWriter writer;
     std::string document = writer.write(v);
     reply(code, header, document, "application/json");
 }
 
-void
-Request::reply(int code, Header& header)
-{
+
+void Request::reply(int code, Header &header) {
     Json::Value v;
     reply(code, header, v);
 }
 
-void
-Request::reply(int code, Header& header,
-               const std::vector<char>& data,
-               const char* contentType)
-{
+
+void Request::reply(int code, Header &header,
+               const std::vector<char> &data,
+               const char *contentType) {
     if (contentType == NULL)
-        header.Set("content-Type", "application/octet-stream");
+        header.set("content-Type", "application/octet-stream");
     else
-        header.Set("content-Type", contentType);
-    header.SetInt("status", code);
+        header.set("content-Type", contentType);
+    header.setInt("status", code);
     header.print(getWriter());
     getWriter().write(data.data(), data.size());
 }
 
-void
-Request::reply(int code, Header& header,
-               const std::vector<unsigned char>& data,
-               const char* contentType)
-{
+
+void Request::reply(int code, Header &header,
+               const std::vector<unsigned char> &data,
+               const char *contentType) {
     if (contentType == NULL)
-        header.Set("content-Type", "application/octet-stream");
+        header.set("content-Type", "application/octet-stream");
     else
-        header.Set("content-Type", contentType);
-    header.SetInt("status", code);
+        header.set("content-Type", contentType);
+    header.setInt("status", code);
     header.print(getWriter());
-    getWriter().write((char*)data.data(), data.size());
+    getWriter().write((char *) data.data(), data.size());
 }
 
-const Environment&
-Request::getEnvironment()
-{
-    if (!mEnvironmentValid)
-    {
+
+const Environment& Request::getEnvironment() {
+    if (!mEnvironmentValid) {
         parseEnvironment();
         mEnvironmentValid = true;
     }
     return mEnvironment;
 }
 
-void
-Request::commit()
-{
+
+void Request::commit() {
     FCGX_Finish_r(mRequest);
 }
 
-void
-Request::parseEnvironment()
-{
-    char** p = mRequest->envp;
-    for (; *p != NULL; p++)
-    {
+
+void Request::parseEnvironment() {
+    char **p = mRequest->envp;
+    for (; *p != NULL; p++) {
         std::string line = *p;
 
         std::string::size_type equals = line.find('=');
@@ -150,6 +129,5 @@ Request::parseEnvironment()
         mEnvironment.insertString(key, value);
     }
 }
-
-
 }
+

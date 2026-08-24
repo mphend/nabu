@@ -23,7 +23,7 @@
 
 
 void
-SimpleAPIExtents::Process(Request& request,
+SimpleAPIExtents::process(Request& request,
              const KeyedFieldMap& keyedFields,
              const ParameterMap& parameters)
 {
@@ -54,7 +54,7 @@ SimpleAPIExtents::Process(Request& request,
 
 
 void
-SimpleAPIRead::Process(Request& request,
+SimpleAPIRead::process(Request& request,
                              const KeyedFieldMap& keyedFields,
                              const ParameterMap& parameters)
 {
@@ -145,7 +145,7 @@ SimpleAPIRead::Process(Request& request,
 }
 
 void
-SimpleAPIReadLatest::Process(Request& request,
+SimpleAPIReadLatest::process(Request& request,
                         const KeyedFieldMap& keyedFields,
                         const ParameterMap& parameters)
 {

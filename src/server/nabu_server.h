@@ -44,7 +44,7 @@ public:
     void Start();
     void Stop();
 
-    void ExecuteHandler(fcgi::Handler* handler,
+    void executeHandler(fcgi::Handler* handler,
                         fcgi::Request& request,
                         fcgi::KeyedFieldMap& keyed,
                         fcgi::ParameterMap& parameters);

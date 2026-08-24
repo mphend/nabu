@@ -5,8 +5,6 @@
 // https://www.opensource.org/licenses/MIT
 //
 
-#include <errno.h>
-
 #include <set>
 #include <sstream>
 
@@ -17,21 +15,18 @@
 #include "header.h"
 
 namespace fcgi {
-
-
 /* Class ValidFields : set to validate the field names
  *
  */
-class ValidFields : public std::set<std::string>
-{
+class ValidFields : public std::set<std::string> {
 public:
     ValidFields();
 
-    bool Find(const std::string& field) const;
+    bool Find(const std::string &field) const;
 } validFields;
 
-ValidFields::ValidFields()
-{
+
+ValidFields::ValidFields() {
     // following are 'standard' response fields
     // keep all lowercase
     insert("accept-ch");
@@ -84,9 +79,8 @@ ValidFields::ValidFields()
     insert("x-frame-options");
 }
 
-bool
-ValidFields::Find(const std::string& field) const
-{
+
+bool ValidFields::Find(const std::string &field) const {
     // fields are case-insensitive
     std::string s = cor::toLower(field);
     return find(s) != end();
@@ -97,44 +91,38 @@ ValidFields::Find(const std::string& field) const
  *
  */
 
-void
-Header::Set(const std::string& key, const std::string& value)
-{
+void Header::set(const std::string &key, const std::string &value) {
     if (!validFields.Find(key))
         throw cor::Exception("key '%s' is not a standard response field\n", key.c_str());
     mImp[cor::toLower(key)] = value;
 }
 
-void
-Header::SetInt(const std::string& key, int value)
-{
+
+void Header::setInt(const std::string &key, int value) {
     std::ostringstream oss;
     oss << value;
-    Set(key, oss.str());
+    set(key, oss.str());
 }
 
-std::string
-Header::get(const std::string& key)
-{
+
+std::string Header::get(const std::string &key) {
     Imp::const_iterator i = mImp.find(cor::toLower(key));
     if (i == mImp.end())
         return "";
     return i->second;
 }
 
-std::string
-Header::ReadString(const std::string& key) const
-{
+
+std::string Header::readString(const std::string &key) const {
     Imp::const_iterator i = mImp.find(cor::toLower(key));
     if (i == mImp.end())
         throw fcgi::Exception(400, "Failed to find header field '%s'", key.c_str());
     return i->second;
 }
 
-int
-Header::ReadInt(const std::string& key) const
-{
-    std::stringstream iss(ReadString(key));
+
+int Header::readInt(const std::string &key) const {
+    std::stringstream iss(readString(key));
     int r;
     iss >> r;
     if (iss.fail())
@@ -142,23 +130,19 @@ Header::ReadInt(const std::string& key) const
     return r;
 }
 
-void
-Header::print(std::string& out) const
-{
+
+void Header::print(std::string &out) const {
     Imp::const_iterator i = mImp.begin();
-    for (; i != mImp.end(); i++)
-    {
+    for (; i != mImp.end(); i++) {
         out += i->first + ": " + i->second + "\r\n";
     }
     out += "\r\n";
 }
 
-void
-Header::print(cor::File& out) const
-{
+
+void Header::print(cor::File &out) const {
     Imp::const_iterator i = mImp.begin();
-    for (; i != mImp.end(); i++)
-    {
+    for (; i != mImp.end(); i++) {
         std::string line = i->first + ": " + i->second + "\r\n";
         out.write(line.c_str(), line.size());
     }
@@ -166,8 +150,7 @@ Header::print(cor::File& out) const
 
     // force a bad reply if we miss status, just to make sure
     // it is returned everywhere
-    if (i == mImp.end())
-    {
+    if (i == mImp.end()) {
         out.write("status: 518\r\n", 13);
     }
 
@@ -175,4 +158,3 @@ Header::print(cor::File& out) const
 }
 
 }
-

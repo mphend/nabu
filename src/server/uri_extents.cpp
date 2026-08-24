@@ -20,7 +20,7 @@ namespace nabu {
 
 
 void
-ExtentsHandler::Process(fcgi::Request& request,
+ExtentsHandler::process(fcgi::Request& request,
                         const fcgi::KeyedFieldMap& keyedFields,
                         const fcgi::ParameterMap& parameters)
 {

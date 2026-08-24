@@ -10,10 +10,6 @@
 #include <map>
 #include <string>
 
-#include <fcgiapp.h>
-
-#include <mcor/mfile.h>
-
 #include "request.h"
 
 namespace fcgi {
@@ -31,14 +27,14 @@ public:
     virtual ~Header() {}
 
     // validates key
-    void Set(const std::string& key, const std::string& value);
-    void SetInt(const std::string& key, int value);
+    void set(const std::string& key, const std::string& value);
+    void setInt(const std::string& key, int value);
     // returns "" if key is missing
     std::string get(const std::string& key);
 
     // throws if key is missing
-    std::string ReadString(const std::string& key) const;
-    int ReadInt(const std::string& key) const;
+    std::string readString(const std::string& key) const;
+    int readInt(const std::string& key) const;
 
     // output in HTTP format
     void print(std::string& out) const;

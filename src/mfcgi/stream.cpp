@@ -16,7 +16,6 @@
 #include "stream.h"
 
 namespace fcgi {
-
 Stream::Stream(FCGX_Stream *stream) : mStream(stream) {
 }
 
@@ -47,8 +46,7 @@ void Stream::read(std::string &s) {
 }
 
 
-size_t
-Stream::write(const char *buffer, size_t count) {
+size_t Stream::write(const char *buffer, size_t count) {
     size_t n = FCGX_PutStr(buffer, count, mStream);
     if (n == -1)
         throw cor::Exception("Stream::Write() %s\n", getError().c_str());
@@ -179,4 +177,5 @@ std::string Stream::getError() {
 void Stream::flush() {
     FCGX_FFlush(mStream);
 }
+
 }

@@ -16,31 +16,26 @@
 #include "request.h"
 #include "server.h"
 
-
 #define DEBUG 0
 #define DEBUG_LOCAL(fmt, ...) \
             do { if (DEBUG) fprintf(stderr, fmt, __VA_ARGS__); } while (0)
 
-
 namespace fcgi {
 
-Server::Server(unsigned int port) :
-    mPort(port),
-    mSocketFd(0),
-    mStopNow(false)
-{
+
+Server::Server(unsigned int port) : mPort(port),
+                                    mSocketFd(0),
+                                    mStopNow(false) {
 }
 
-Server::~Server()
-{
+
+Server::~Server() {
 }
 
-void
-Server::Start()
-{
+
+void Server::start() {
     DEBUG_LOCAL("Starting FCGI connection on port %d\n", mPort);
-    if (mSocketFd == 0)
-    {
+    if (mSocketFd == 0) {
         int rc = FCGX_Init();
         if (rc == -1)
             throw cor::Exception("Could not initialize FCGX");
@@ -55,40 +50,33 @@ Server::Start()
         mSocketFd = rc;
     }
 
-    for (size_t i = 0; i < 32; i++)
-    {
+    for (size_t i = 0; i < 32; i++) {
         mWorkerThreads.push_back(std::unique_ptr<WorkerThread>(new WorkerThread(*this)));
         mWorkerThreads.back()->start();
     }
     DEBUG_LOCAL("FCGI server started with 32 worker threads%s\n", "");
 }
 
-void
-Server::Stop()
-{
-    for (size_t i = 0; i < mWorkerThreads.size(); i++)
-    {
+
+void Server::stop() {
+    for (size_t i = 0; i < mWorkerThreads.size(); i++) {
         mWorkerThreads[i]->askStop();
     }
-    for (size_t i = 0; i < mWorkerThreads.size(); i++)
-    {
+    for (size_t i = 0; i < mWorkerThreads.size(); i++) {
         mWorkerThreads[i]->stop();
     }
 }
 
-void
-ParseParametersFromURL(const std::string& url, ParameterMap& parameters)
-{
+
+void ParseParametersFromURL(const std::string &url, ParameterMap &parameters) {
     std::string ps = url;
     ps.erase(0, ps.find_first_of('?'));
-    if (!ps.empty())
-    {
+    if (!ps.empty()) {
         ps.erase(0, 1); // remove the '?'
         std::vector<std::string> pv;
         cor::split(ps, "&", pv);
         // pv is vector of key=value
-        for (size_t i = 0; i < pv.size(); i++)
-        {
+        for (size_t i = 0; i < pv.size(); i++) {
             std::vector<std::string> kvv;
             cor::split(pv[i], "=", kvv);
 
@@ -100,36 +88,30 @@ ParseParametersFromURL(const std::string& url, ParameterMap& parameters)
     }
 }
 
-Server::WorkerThread::WorkerThread(Server& server) :
-    mServer(server),
-    cor::Thread("FCGIServerWorker")
-{}
 
-void
-Server::WorkerThread::threadFunction()
-{
+Server::WorkerThread::WorkerThread(Server &server) : mServer(server),
+                                                     cor::Thread("FCGIServerWorker") {
+}
+
+
+void Server::WorkerThread::threadFunction() {
     // sanity
-    if (mServer.mSocketFd == 0)
-    {
+    if (mServer.mSocketFd == 0) {
         throw cor::ErrException("FCGI::Server() -- socket FD is zero");
     }
 
     DEBUG_LOCAL("FCGI Server worker thread 0x%lx starting\n", cor::Thread::self());
-    while (!stopNow())
-    {
-        try
-        {
+    while (!stopNow()) {
+        try {
             FCGX_Request req;
             int flags = FCGI_FAIL_ACCEPT_ON_INTR;
 
-            if (FCGX_InitRequest(&req, mServer.mSocketFd, flags) != 0)
-            {
+            if (FCGX_InitRequest(&req, mServer.mSocketFd, flags) != 0) {
                 printf("FCGX_InitRequest failed");
                 continue;
             }
 
-            if (FCGX_Accept_r(&req) != 0)
-            {
+            if (FCGX_Accept_r(&req) != 0) {
                 printf("FCGX_Accept_r failed");
                 continue;
             }
@@ -143,8 +125,7 @@ Server::WorkerThread::threadFunction()
             // to the remote caller. If this response raises an exception, the
             // outer try/catch in invoked.
             try {
-
-                const Environment& e = request.getEnvironment();
+                const Environment &e = request.getEnvironment();
                 //printf("Environment:\n%s\n", e.print().c_str());
                 std::string match = e.readString("SCRIPT_NAME");
                 // remove leading/trailing slashes and spaces
@@ -157,53 +138,40 @@ Server::WorkerThread::threadFunction()
 
                 HandlerMap::iterator hmci = mServer.mHandlers.begin();
                 DEBUG_LOCAL("Looking up handler for %s\n", match.c_str());
-                for (; hmci != mServer.mHandlers.end(); hmci++)
-                {
+                for (; hmci != mServer.mHandlers.end(); hmci++) {
                     KeyedFieldMap keyed;
-                    if (hmci->first.Equals(match, method, keyed))
-                    {
-                        std::string debug = hmci->second->DebugString(request, keyed, parameters).c_str();
+                    if (hmci->first.equals(match, method, keyed)) {
+                        std::string debug = hmci->second->debugString(request, keyed, parameters).c_str();
                         DEBUG_LOCAL("Running handler %s\n", debug.c_str());
-                        mServer.ExecuteHandler(hmci->second, request, keyed, parameters);
+                        mServer.executeHandler(hmci->second, request, keyed, parameters);
                         DEBUG_LOCAL("handler %s completed\n", debug.c_str());
                         break;
                     }
                 }
 
-                if (hmci == mServer.mHandlers.end())
-                {
+                if (hmci == mServer.mHandlers.end()) {
                     printf("Failed to find handler for %s:%s\n", match.c_str(), method.c_str());
                     throw fcgi::Exception(404, "Resource '%s' not found", match.c_str());
                 }
                 request.assertWriterStream();
-            } catch (const fcgi::Exception& err)
-            {
+            } catch (const fcgi::Exception &err) {
                 DEBUG_LOCAL("Handling fcgi exception '%s'\n", err.what());
 
                 fcgi::Header responseHeader;
-                request.reply(err.Code(), responseHeader, (std::string)err.what());
-            }
-            catch (const cor::Exception& err)
-            {
+                request.reply(err.code(), responseHeader, (std::string) err.what());
+            } catch (const cor::Exception &err) {
                 DEBUG_LOCAL("Handling exception '%s'\n", err.what());
 
                 fcgi::Header responseHeader;
-                request.reply(500, responseHeader, (std::string)err.what());
+                request.reply(500, responseHeader, (std::string) err.what());
             }
 
             request.commit();
-
-        }
-        catch (const cor::Exception& err)
-        {
+        } catch (const cor::Exception &err) {
             printf("%s\n", err.what());
-        }
-        catch (const std::exception& err)
-        {
+        } catch (const std::exception &err) {
             printf("%s\n", err.what());
-        }
-        catch (...)
-        {
+        } catch (...) {
             printf("%s eating unknown error\n", getName().c_str());
         }
     }
@@ -213,31 +181,29 @@ Server::WorkerThread::threadFunction()
     FCGX_ShutdownPending();
 }
 
-void
-Server::RegisterHandler(Handler& handler, const std::string& url, std::string methods)
-{
+
+void Server::registerHandler(Handler &handler, const std::string &url, std::string methods) {
     UrlMatcher m(url, methods);
     mHandlers[m] = &handler;
 
     DEBUG_LOCAL("Attaching %s endpoint at %s\n",
-               handler.Description().c_str(),
-               m.getLiteral().c_str());
+                handler.description().c_str(),
+                m.getLiteral().c_str());
 }
 
-std::string
-Server::PrintEndpoints() const
-{
+
+std::string Server::printEndpoints() const {
     std::string r;
     HandlerMap::const_iterator i = mHandlers.begin();
-    for (; i != mHandlers.end(); i++)
-    {
+    for (; i != mHandlers.end(); i++) {
         char buffer[400];
         snprintf(buffer, 400, "%-20s   %s\n",
-               i->second->Description().c_str(),
-               i->first.getLiteral().c_str());
+                 i->second->description().c_str(),
+                 i->first.getLiteral().c_str());
         r += buffer;
     }
     return r;
 }
+
 
 }

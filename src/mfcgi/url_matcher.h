@@ -53,7 +53,7 @@ public:
     // if url and method ("GET", "POST", etc.) match this, returns true and fills
     // in any wildcard components into 'keyed'
     // otherwise returns false
-    bool Equals(const std::string& url, const std::string& method, fcgi::KeyedFieldMap& keyed) const;
+    bool equals(const std::string& url, const std::string& method, fcgi::KeyedFieldMap& keyed) const;
 
     // used for container key value sorting only
     bool operator<(const UrlMatcher& other) const;

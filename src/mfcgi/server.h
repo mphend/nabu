@@ -9,8 +9,6 @@
 #include <memory>
 #include <string>
 
-#include <fcgiapp.h>
-
 #include <mcor/mthread.h>
 
 #include "handler.h"
@@ -35,26 +33,26 @@ public:
     // these calls handle creation of the socket and protocol with the
     // proxy server, and the threads used to service requests. Make sure
     // Stop is called before destroying this object.
-    void Start();
-    void Stop();
+    void start();
+    void stop();
 
-    bool IsStopped() const { return mStopNow; }
-    void StopNow() { mStopNow = true; }
+    bool isStopped() const { return mStopNow; }
+    void stopNow() { mStopNow = true; }
 
     // register callbacks based on URL, etc., similar to Flask
     //    if 'methods' is empty, all methods are a match; otherwise, slash delimited
     //       set of methods is used, e.g. "GET/POST/PUT"
     // see UrlMatcher for interpretation of urlMatch string
-    void RegisterHandler(Handler& handler, const std::string& urlMatch, std::string methods = "");
+    void registerHandler(Handler& handler, const std::string& urlMatch, std::string methods = "");
 
     // override of this allows subclasses to specialize how they handle exceptions
-    virtual void ExecuteHandler(Handler* handler, Request& request, KeyedFieldMap& keyed, ParameterMap& parameters)
+    virtual void executeHandler(Handler* handler, Request& request, KeyedFieldMap& keyed, ParameterMap& parameters)
     {
-        handler->Process(request, keyed, parameters);
+        handler->process(request, keyed, parameters);
     }
 
     // generate the endpoint attachments
-    std::string PrintEndpoints() const;
+    std::string printEndpoints() const;
 
 private:
     unsigned int mPort;

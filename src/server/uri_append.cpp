@@ -17,7 +17,7 @@ namespace nabu {
 
 
 void
-AppendHandler::Process(fcgi::Request& request,
+AppendHandler::process(fcgi::Request& request,
                         const fcgi::KeyedFieldMap& keyedFields,
                         const fcgi::ParameterMap& parameters)
 {

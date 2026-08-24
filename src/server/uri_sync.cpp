@@ -19,7 +19,7 @@ namespace nabu {
 
 
 void
-SyncHandler::Process(fcgi::Request& request,
+SyncHandler::process(fcgi::Request& request,
                         const fcgi::KeyedFieldMap& keyedFields,
                         const fcgi::ParameterMap& parameters)
 {

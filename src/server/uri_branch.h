@@ -20,7 +20,7 @@ public:
     BranchExtents(nabu::DatabaseMap& databases) :
         fcgi::DatabaseHandler(databases, "BranchExtents") {}
 
-    void Process(fcgi::Request& request,
+    void process(fcgi::Request& request,
                  const fcgi::KeyedFieldMap& keyedFields,
                  const fcgi::ParameterMap& parameters);
 };
@@ -32,7 +32,7 @@ public:
     BranchAppend(nabu::DatabaseMap& databases) :
         fcgi::DatabaseHandler(databases, "BranchAppend") {}
 
-    void Process(fcgi::Request& request,
+    void process(fcgi::Request& request,
                  const fcgi::KeyedFieldMap& keyedFields,
                  const fcgi::ParameterMap& parameters);
 };
@@ -44,7 +44,7 @@ public:
     BranchMoveHead(nabu::DatabaseMap& databases) :
         fcgi::DatabaseHandler(databases, "BranchMoveHead") {}
 
-    void Process(fcgi::Request& request,
+    void process(fcgi::Request& request,
                  const fcgi::KeyedFieldMap& keyedFields,
                  const fcgi::ParameterMap& parameters);
 };
@@ -56,7 +56,7 @@ public:
     BranchPersist(nabu::DatabaseMap& databases) :
         fcgi::DatabaseHandler(databases, "BranchPersist") {}
 
-    void Process(fcgi::Request& request,
+    void process(fcgi::Request& request,
                  const fcgi::KeyedFieldMap& keyedFields,
                  const fcgi::ParameterMap& parameters);
 };
@@ -67,7 +67,7 @@ public:
     BranchgetColumns(nabu::DatabaseMap& databases) :
         fcgi::DatabaseHandler(databases, "BranchgetColumns") {}
 
-    void Process(fcgi::Request& request,
+    void process(fcgi::Request& request,
                  const fcgi::KeyedFieldMap& keyedFields,
                  const fcgi::ParameterMap& parameters);
 };
@@ -79,7 +79,7 @@ public:
     BranchDeleteColumn(nabu::DatabaseMap& databases) :
         fcgi::DatabaseHandler(databases, "BranchDeleteColumn") {}
 
-    void Process(fcgi::Request& request,
+    void process(fcgi::Request& request,
                  const fcgi::KeyedFieldMap& keyedFields,
                  const fcgi::ParameterMap& parameters);
 };
@@ -90,7 +90,7 @@ public:
     BranchTotalSize(nabu::DatabaseMap& databases) :
         fcgi::DatabaseHandler(databases, "BranchTotalSize") {}
 
-    void Process(fcgi::Request& request,
+    void process(fcgi::Request& request,
                  const fcgi::KeyedFieldMap& keyedFields,
                  const fcgi::ParameterMap& parameters);
 };

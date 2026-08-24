@@ -15,7 +15,7 @@
 namespace nabu {
 
 void
-TagGetHead::Process(fcgi::Request& request,
+TagGetHead::process(fcgi::Request& request,
                  const fcgi::KeyedFieldMap& keyedFields,
                  const fcgi::ParameterMap& parameters)
 {
@@ -42,7 +42,7 @@ TagGetHead::Process(fcgi::Request& request,
 
 
 void
-TagPersist::Process(fcgi::Request& request,
+TagPersist::process(fcgi::Request& request,
                  const fcgi::KeyedFieldMap& keyedFields,
                  const fcgi::ParameterMap& parameters)
 {
