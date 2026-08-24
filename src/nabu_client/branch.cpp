@@ -40,7 +40,7 @@ Branch::extents(const MetaKey &column, ExtentsType extentsType) {
     try {
         http::ParameterMap p;
         if (extentsType == eWriteable)
-            p.SetString("type", "write");
+            p.setString("type", "write");
         http::Request rq;
 
         http::RequestPtr response = rq.get(mDatabase.getUrl() +
@@ -101,7 +101,7 @@ Branch::moveHead(const Version &newHeadVersion) {
     try {
         http::ParameterMap p;
         http::Request rq;
-        p.SetString("version", newHeadVersion.getLiteral());
+        p.setString("version", newHeadVersion.getLiteral());
 
         http::RequestPtr response = rq.post(mDatabase.getUrl() +
                                             "/database/" + mDatabase.getInstanceName() +

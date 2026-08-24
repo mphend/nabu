@@ -99,9 +99,9 @@ Database::createTagAtVersion(const std::string &tagName,
         http::Request rq;
 
         http::ParameterMap p;
-        p.SetBool("internal", internal);
-        p.SetTimeRange("limits", limits);
-        p.SetString("version", version.getLiteral());
+        p.setBool("internal", internal);
+        p.setTimeRange("limits", limits);
+        p.setString("version", version.getLiteral());
 
         http::RequestPtr response = rq.put(mUrl +
                                            "/database/" + getInstanceName() +
@@ -128,9 +128,9 @@ Database::createTagFromTag(const std::string &tagName,
         http::Request rq;
 
         http::ParameterMap p;
-        p.SetBool("internal", internal);
-        p.SetTimeRange("limits", limits);
-        p.SetString("sourceTag", sourceTagName);
+        p.setBool("internal", internal);
+        p.setTimeRange("limits", limits);
+        p.setString("sourceTag", sourceTagName);
 
         http::RequestPtr response = rq.post(mUrl +
                                             "/database/" + getInstanceName() +
@@ -166,9 +166,9 @@ Database::createTagOfBranchHead(const std::string &tagName,
 
         http::ParameterMap p;
 
-        p.SetBool("internal", internal);
-        p.SetTimeRange("limits", limits);
-        p.SetString("branchName", branchName);
+        p.setBool("internal", internal);
+        p.setTimeRange("limits", limits);
+        p.setString("branchName", branchName);
 
         http::RequestPtr response = rq.put(mUrl +
                                            "/database/" + getInstanceName() +
@@ -277,7 +277,7 @@ Database::getBranch(const std::string &branchName, BranchFlag flag) {
     try {
         http::Request rq;
         http::ParameterMap p;
-        p.SetString("flag", branchFlagToString(flag));
+        p.setString("flag", branchFlagToString(flag));
 
         http::RequestPtr response = rq.get(mUrl +
                                            "/database/" + getInstanceName() +
@@ -339,7 +339,7 @@ Database::createBranch(const std::string &branchName, const std::string &originB
         http::Request rq;
 
         http::ParameterMap p;
-        p.SetString("origin", originBranch);
+        p.setString("origin", originBranch);
 
         http::RequestPtr response = rq.post(mUrl +
                                             "/database/" + getInstanceName() +
@@ -433,8 +433,8 @@ Database::createAccess(const std::string &branchName,
     try {
         http::ParameterMap p;
 
-        p.SetTimeRange("timerange", timeRange);
-        p.SetString("type", accessTypeToString(type));
+        p.setTimeRange("timerange", timeRange);
+        p.setString("type", accessTypeToString(type));
 
         http::Request rq;
 
@@ -466,9 +466,9 @@ Database::createTagAccess(const std::string &branchName,
     try {
         http::ParameterMap p;
         if (timeRange.first().isOrdinary())
-            p.SetTime("start", timeRange.first());
+            p.setTime("start", timeRange.first());
         if (timeRange.final().isOrdinary())
-            p.SetTime("end", timeRange.final());
+            p.setTime("end", timeRange.final());
 
         http::Request rq;
         http::RequestPtr response = rq.post(mUrl +
@@ -562,11 +562,11 @@ Database::writeFile(const std::vector<unsigned char> &data,
     DEBUG_LOCAL("Database(client)::WriteFile %s\n", tableAddress.getLiteral().c_str());
     try {
         http::ParameterMap p;
-        p.SetString("column", tableAddress.getColumn().getLiteral('_'));
-        p.SetString("path", tableAddress.getTimePath().getLiteral('_'));
-        p.SetString("version", tableAddress.getVersion().getLiteral());
-        p.SetString("type", fileTypeToString(fileType));
-        p.SetInteger("size", data.size());
+        p.setString("column", tableAddress.getColumn().getLiteral('_'));
+        p.setString("path", tableAddress.getTimePath().getLiteral('_'));
+        p.setString("version", tableAddress.getVersion().getLiteral());
+        p.setString("type", fileTypeToString(fileType));
+        p.setInteger("size", data.size());
 
         http::Request rq;
         rq.setBinary(data);
@@ -588,10 +588,10 @@ Database::readFile(std::vector<unsigned char> &data,
     DEBUG_LOCAL("Database(client)::ReadFile %s\n", tableAddress.getLiteral().c_str());
     try {
         http::ParameterMap p;
-        p.SetString("column", tableAddress.getColumn().getLiteral(':'));
-        p.SetString("path", tableAddress.getTimePath().getLiteral(':'));
-        p.SetString("version", tableAddress.getVersion().getLiteral());
-        p.SetString("type", fileTypeToString(fileType));
+        p.setString("column", tableAddress.getColumn().getLiteral(':'));
+        p.setString("path", tableAddress.getTimePath().getLiteral(':'));
+        p.setString("version", tableAddress.getVersion().getLiteral());
+        p.setString("type", fileTypeToString(fileType));
 
         http::Request rq;
         http::RequestPtr response = rq.get(mUrl +
@@ -631,10 +631,10 @@ Database::persistMetadata(MetaDataMap metaDataMap, const TableAddress &ta) const
     DEBUG_LOCAL("Database(client)::PersistMetadata %s\n", ta.getLiteral().c_str());
     try {
         http::ParameterMap p;
-        p.SetString("column", ta.getColumn().getLiteral('_'));
-        p.SetString("path", ta.getTimePath().getLiteral('_'));
-        p.SetString("version", ta.getVersion().getLiteral());
-        p.SetString("type", fileTypeToString(eMetaData));
+        p.setString("column", ta.getColumn().getLiteral('_'));
+        p.setString("path", ta.getTimePath().getLiteral('_'));
+        p.setString("version", ta.getVersion().getLiteral());
+        p.setString("type", fileTypeToString(eMetaData));
 
         http::Request rq;
         std::string s;

@@ -5,7 +5,6 @@
 // https://www.opensource.org/licenses/MIT
 //
 
-
 #include <stdio.h>
 #include <sstream>
 
@@ -22,22 +21,20 @@
 
 namespace http {
 
-HeaderMap::HeaderMap() : mCode(0), mHeadersCurl(NULL)
-{}
+HeaderMap::HeaderMap() : mCode(0), mHeadersCurl(NULL) {
+}
 
-HeaderMap::~HeaderMap()
-{
+
+HeaderMap::~HeaderMap() {
     if (mHeadersCurl != NULL)
         curl_slist_free_all(mHeadersCurl);
 }
 
-void
-HeaderMap::parse(const std::string& headers)
-{
+
+void HeaderMap::parse(const std::string &headers) {
     clear();
 
-    if (mHeadersCurl != NULL)
-    {
+    if (mHeadersCurl != NULL) {
         curl_slist_free_all(mHeadersCurl);
         mHeadersCurl = NULL;
     }
@@ -53,8 +50,7 @@ HeaderMap::parse(const std::string& headers)
     // remainder are
     //    <key>: value (spaces allowed)
 
-    for (size_t i = 0; i < lines.size(); i++)
-    {
+    for (size_t i = 0; i < lines.size(); i++) {
         std::string line = cor::trim(lines[i]);
 
         if (line.empty())
@@ -62,16 +58,14 @@ HeaderMap::parse(const std::string& headers)
         std::string::size_type colon = line.find(':');
 
         // non-colon lines are "HTTP/1.1 301 Moved Permanently", etc.
-        if (colon == std::string::npos)
-        {
+        if (colon == std::string::npos) {
             std::vector<std::string> clumps;
             std::string line = cor::trim(lines[i]);
             if (line.empty())
                 continue; // ignore all-whitespace leading line(s)
 
             cor::split(line, " ", clumps);
-            if (clumps.size() >= 2)
-            {
+            if (clumps.size() >= 2) {
                 std::istringstream iss(clumps[1]);
                 iss >> mCode;
                 if (iss.bad() || iss.fail())
@@ -81,8 +75,7 @@ HeaderMap::parse(const std::string& headers)
                 if (mCode < 200)
                     continue;
             }
-            for (size_t j = 2; j < clumps.size(); j++)
-            {
+            for (size_t j = 2; j < clumps.size(); j++) {
                 mCodeString += clumps[j] + " ";
             }
             continue;
@@ -91,7 +84,7 @@ HeaderMap::parse(const std::string& headers)
         // this is a key: value line
         std::string key = line.substr(0, colon);
         // DEFENSIVE: colon should not be final character in line
-        if (colon == line.size()-1)
+        if (colon == line.size() - 1)
             throw cor::Exception("Error parsing header line '%s'", line.c_str());
         std::string value = line.substr(colon + 1);
         value = cor::trim(value);
@@ -101,8 +94,7 @@ HeaderMap::parse(const std::string& headers)
 }
 
 
-const struct curl_slist* HeaderMap::getCurlHeaders()
-{
+const struct curl_slist *HeaderMap::getCurlHeaders() {
     // free any existing one
     if (mHeadersCurl != NULL)
         curl_slist_free_all(mHeadersCurl);
@@ -113,11 +105,9 @@ const struct curl_slist* HeaderMap::getCurlHeaders()
     // a temp variable is required to check for this before updating the
     // pointer. See man page for curl_slist_append().
     const_iterator i = begin();
-    for (; i != end(); i++)
-    {
-        struct curl_slist* temp = curl_slist_append(mHeadersCurl, (i->first + ": " + i->second).c_str());
-        if (temp == NULL)
-        {
+    for (; i != end(); i++) {
+        struct curl_slist *temp = curl_slist_append(mHeadersCurl, (i->first + ": " + i->second).c_str());
+        if (temp == NULL) {
             curl_slist_free_all(mHeadersCurl);
             mHeadersCurl = NULL;
             throw cor::Exception("Http::HeaderMap() -- Error generating headers for packet");
@@ -129,17 +119,15 @@ const struct curl_slist* HeaderMap::getCurlHeaders()
 }
 
 
-std::string
-DumpCurlHeaders(const struct curl_slist* headers)
-{
+std::string dumpCurlHeaders(const struct curl_slist *headers) {
     std::string s;
-    const struct curl_slist* node = headers;
-    while (node != NULL)
-    {
+    const struct curl_slist *node = headers;
+    while (node != NULL) {
         s += std::string(node->data) + "\n";
         node = node->next;
     }
     return s;
 }
+
 
 }

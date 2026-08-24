@@ -112,8 +112,8 @@ Access::createIOOperation(const cor::TimeRange& timeRange, IterationDirection di
         http::Request rq;
         http::ParameterMap p;
 
-        p.SetTimeRange("timerange", timeRange);
-        p.SetBool("backwards_iteration", direction == eIterateBackwards);
+        p.setTimeRange("timerange", timeRange);
+        p.setBool("backwards_iteration", direction == eIterateBackwards);
 
         http::RequestPtr response = rq.post(mBranch->getDatabase().getUrl() + "/access/" + getHandle().string() + "/iop", p);
 
@@ -159,7 +159,7 @@ Access::open(int secWait)
 
             http::Request rq;
             http::ParameterMap p;
-            p.SetInteger("timeout", timeoutSec);
+            p.setInteger("timeout", timeoutSec);
 
             http::RequestPtr response = rq.post(mBranch->getDatabase().getUrl() + "/access/" + mHandle.string(), p, 35);
 
@@ -237,7 +237,7 @@ Access::select(const std::set<nabu::MetaKey>& columns,
             {
                 if (timeoutSecIn > 0)
                     callTimeoutSeconds += timeoutSecIn;
-                p.SetInteger("timeout", timeoutSecIn);
+                p.setInteger("timeout", timeoutSecIn);
             }
 
             http::RequestPtr response = rq.post(mBranch->getDatabase().getUrl() + "/access/" + mHandle.string() + "/select",
@@ -406,7 +406,7 @@ Access::disableGarbageCollection()
         http::ParameterMap p;
         http::Request rq;
 
-        p.SetBool("disable", true);
+        p.setBool("disable", true);
 
         http::RequestPtr response = rq.put(mBranch->getDatabase().getUrl() + "/access/" + mHandle.string() + "/garbage", p);
         response->assertNonErrorCode();
@@ -425,7 +425,7 @@ Access::enableGarbageCollection()
         http::ParameterMap p;
         http::Request rq;
 
-        p.SetBool("disable", false);
+        p.setBool("disable", false);
 
         http::RequestPtr response = rq.put(mBranch->getDatabase().getUrl() + "/access/" + mHandle.string() + "/garbage", p);
         response->assertNonErrorCode();

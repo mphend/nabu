@@ -59,11 +59,11 @@ void IOOperation::read(const MetaKey &column,
     DEBUG_LOCAL("IOOperation(client)::Read %s\n", column.getLiteral().c_str());
     try {
         http::ParameterMap p;
-        p.SetInteger("count", count);
+        p.setInteger("count", count);
         if (until.isNegativeInfinite())
             throw cor::Exception("Negative infinity invalid value for 'until'");
         if (until.isOrdinary())
-            p.SetTime("until", until);
+            p.setTime("until", until);
         // default for 'until' is positive infinite
 
         const size_t timeoutSeconds = 60;
@@ -172,7 +172,7 @@ bool IOOperation::readSeek(const MetaKey &column, const cor::Time &whence) {
 
     try {
         http::ParameterMap p;
-        p.SetTime("whence", whence);
+        p.setTime("whence", whence);
         http::Request rq;
 
         http::RequestPtr response = rq.post(mUrl +
@@ -262,7 +262,7 @@ void IOOperation::write(const MetaKey &column, const RecordVector &records) {
 void IOOperation::commitImp(bool abort) {
     try {
         http::ParameterMap p;
-        p.SetString("action", abort ? "abort" : "commit");
+        p.setString("action", abort ? "abort" : "commit");
         http::Request rq;
 
         http::RequestPtr response = rq.post(mUrl +

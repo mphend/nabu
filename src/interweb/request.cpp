@@ -22,19 +22,12 @@
             do { if (DEBUG) fprintf(stderr, fmt, __VA_ARGS__); } while (0)
 
 namespace http {
-/*  Iolaus, running native (not in a container) was crashing in the call
- *  curl_easy_perform. I could not find any violation of memory access
- *  before this call, and it seemed to crash only when multiple threads
- *  entered and did not return immediately. In other words, either each
- *  thread entered and exited quickly, or they would all enter, and then
- *  a segmentation fault would occur before any would exit. It appears
- *  that libcurl is threadsafe, at least as it is used here (only local
- *  variables being used, signals being caught, etc.). However, there are
- *  some caveats about OpenSSL and other items, and experiments suggested
- *  that single-threading the curl_easy_perform call eliminated the
- *  segmentation fault.
- *
- *  --MPH Jan 2025
+
+/*  Allow either a real or phony mutex to exist here to force single-threadedness
+ *  without the caller being aware of it. This was put it to deal with a probably
+ *  misguided fear that there thread-safety issues in Curl (along with some
+ *  small evidence). But probably Curl is fine, and the issue was something
+ *  specific to that situation. Still leaving this in just in case.
  */
 cor::MPhonyMutex phonyCurlMutex("curlMutex");
 cor::MMutex realCurlMutex("curlMutex");
@@ -326,12 +319,12 @@ BinaryPtr Request::getBinaryPtr() {
 
 
 int Request::code() const {
-    return mHeaders.Code();
+    return mHeaders.code();
 }
 
 
 std::string Request::codeString() const {
-    return mHeaders.CodeString();
+    return mHeaders.codeString();
 }
 
 
@@ -598,7 +591,7 @@ RequestPtr Request::transmit(const cor::Url &url,
         /* the DEBUGFUNCTION has no effect until we enable VERBOSE */
         curl_easy_setopt(mHandle, CURLOPT_VERBOSE, 0L);
 
-        std::string urlString = parameterMap.BuildURI(url.getHostAndResource());
+        std::string urlString = parameterMap.buildURI(url.getHostAndResource());
         if ((cr = curl_easy_setopt(mHandle, CURLOPT_URL, urlString.c_str())) != CURLE_OK)
             throw cor::Exception("CURLOPT_URL");
 

@@ -21,73 +21,60 @@
 #define DEBUG_LOCAL(fmt, ...) \
             do { if (DEBUG) fprintf(stderr, fmt, __VA_ARGS__); } while (0)
 
-
-
 namespace http {
 
-void
-ParameterMap::SetBool(const std::string& key, bool b)
-{
+
+void ParameterMap::setBool(const std::string &key, bool b) {
     this->operator[](key) = b ? "true" : "false";
 }
 
-void
-ParameterMap::SetInteger(const std::string& key, int i)
-{
+
+void ParameterMap::setInteger(const std::string &key, int i) {
     std::ostringstream oss;
     oss << i;
     this->operator[](key) = oss.str();
 }
 
-void
-ParameterMap::SetString(const std::string& key, const std::string& value)
-{
+
+void ParameterMap::setString(const std::string &key, const std::string &value) {
     this->operator[](key) = value;
 }
 
-void
-ParameterMap::SetTime(const std::string& key, const cor::Time& t)
-{
+
+void ParameterMap::setTime(const std::string &key, const cor::Time &t) {
     Json::Value v = Json::timeToJson(t);
     setJson(key, v);
 }
 
-void
-ParameterMap::SetTimeRange(const std::string& key, const cor::TimeRange& tr)
-{
+
+void ParameterMap::setTimeRange(const std::string &key, const cor::TimeRange &tr) {
     Json::Value v = Json::timeRangeToJson(tr);
     setJson(key, v);
 }
 
-void
-ParameterMap::setJson(const std::string& key, const Json::Value& v)
-{
+
+void ParameterMap::setJson(const std::string &key, const Json::Value &v) {
     std::string s = Json::FastWriter().write(v);
     this->operator[](key) = base64url_encode(s);
     //this->operator[](key) = s;
 }
 
-std::string
-ParameterMap::print() const
-{
+
+std::string ParameterMap::print() const {
     std::ostringstream oss;
-    for (const_iterator i = begin(); i != end(); i++)
-    {
+    for (const_iterator i = begin(); i != end(); i++) {
         oss << i->first << " = " << i->second << std::endl;
     }
     return oss.str();
 }
 
-std::string
-ParameterMap::BuildURI(const std::string& baseUrl) const
-{
+
+std::string ParameterMap::buildURI(const std::string &baseUrl) const {
     std::string r = baseUrl;
-    if (!empty())
-    {
+    if (!empty()) {
         r += "?";
         const_iterator i = begin();
-        while (true)
-        {
+        while (true) {
             std::string v = i->second;
             // replace spaces with '%20'
             cor::replaceSubstring(v, " ", "%20");
