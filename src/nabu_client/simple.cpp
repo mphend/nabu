@@ -12,7 +12,6 @@
 #include <json/writer.h>
 #include <json/value.h>
 #include <mcor/binary.h>
-#include <string.h>
 
 #include "access.h"
 #include "iop.h"
@@ -24,6 +23,8 @@
 
 namespace nabu {
 namespace client {
+
+
 void simpleExtents(const cor::Url &databaseUrl,
                    const std::string &database,
                    const std::string &branch,
@@ -225,5 +226,7 @@ void simpleReadLatest(const cor::Url &databaseUrl,
         throw cor::Exception("SimpleReadLatest() -- %s", err.what());
     }
 }
+
+
 } // end namespaces
 }

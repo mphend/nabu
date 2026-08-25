@@ -25,35 +25,35 @@ public:
     ~DatabaseMap();
 
     // load map file
-    void Load();
+    void load();
 
-    // deduce directories based on file paths
-    void Deduce();
+    // find all databases under 'rootDirectory' and name them based on their subdirectory
+    void deduce();
 
     // return the database at the given name, and its state; throws
     // an exception if not found
     DatabaseState get(const std::string& name, DatabaseImpPtr& database);
 
     // returns true if database of the given name exists
-    bool Has(const std::string& name) const;
+    bool has(const std::string& name) const;
 
     // return the names and states of the databases
     void getDatabases(std::map<std::string, DatabaseState>& databases);
 
     // reverse lookup; sets key to first entry value of 'url'; returns
     // if any key exists
-    bool FindByUrl(const cor::Url& url, std::string& key);
+    bool findByUrl(const cor::Url& url, std::string& key);
 
     // take the database online; ignored if it does not exist
-    void GoOnline(const std::string& name);
+    void goOnline(const std::string& name);
     // take the database offline; ignored if it does not exist
-    void GoOffline(const std::string& name);
+    void goOffline(const std::string& name);
 
     // add a database; throws if one already exists with that name
-    void Add(const std::string& name, DatabaseImpPtr newDatabase);
+    void add(const std::string& name, DatabaseImpPtr newDatabase);
 
     // remove a database; throws if not found
-    void Delete(const std::string& name);
+    void remove(const std::string& name);
 
     std::string print() const;
 
@@ -67,10 +67,10 @@ public:
     typedef Imp::const_iterator ConstIterator;
     typedef Imp::iterator Iterator;
 
-    Iterator Begin(cor::ObjectLocker& ol);
-    Iterator End();
-    ConstIterator Begin(cor::ObjectLocker& ol) const;
-    ConstIterator End() const;
+    Iterator begin(cor::ObjectLocker& ol);
+    Iterator end();
+    ConstIterator begin(cor::ObjectLocker& ol) const;
+    ConstIterator end() const;
 
 private:
     const int mSelectTimeoutSec;
@@ -80,7 +80,7 @@ private:
     const std::string mRootDirectory;
 
     // save the map of databases (not the databases themselves)
-    void Save();
+    void save();
 
 };
 

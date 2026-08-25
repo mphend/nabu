@@ -5,37 +5,34 @@
 // https://www.opensource.org/licenses/MIT
 //
 
-
 #include "access.h"
 
 #define DEBUG 0
 #define DEBUG_LOCAL(fmt, ...) \
             do { if (DEBUG) fprintf(stderr, fmt, __VA_ARGS__); } while (0)
 
-
 namespace nabu {
 namespace server {
 
-SelectProxyThread::SelectProxyThread(nabu::AccessImp* access,
-                                     const std::set<MetaKey>& selectColumns,
-                                     WrittenColumnsMap& writtenColumnsMap,
-                                     int waitSeconds) :
-    cor::Thread("SelectProxyThread"),
-    mAccess(access),
-    mSelectColumns(selectColumns),
-    mTimeout(waitSeconds),
-    mMutex("SelectProxyThreadMutex", false), // non-recursive
-    mCondition("SelectProxyCondition", mMutex),
-    mComplete(false),
-    mResult(eComplete),
-    mWcm(writtenColumnsMap),
-    mError(false),
-    mAbort(false)
-{
+
+SelectProxyThread::SelectProxyThread(nabu::AccessImp *access,
+                                     const std::set<MetaKey> &selectColumns,
+                                     WrittenColumnsMap &writtenColumnsMap,
+                                     int waitSeconds) : cor::Thread("SelectProxyThread"),
+                                                        mAccess(access),
+                                                        mSelectColumns(selectColumns),
+                                                        mTimeout(waitSeconds),
+                                                        mMutex("SelectProxyThreadMutex", false), // non-recursive
+                                                        mCondition("SelectProxyCondition", mMutex),
+                                                        mComplete(false),
+                                                        mResult(eComplete),
+                                                        mWcm(writtenColumnsMap),
+                                                        mError(false),
+                                                        mAbort(false) {
 }
 
-SelectProxyThread::~SelectProxyThread()
-{
+
+SelectProxyThread::~SelectProxyThread() {
     DEBUG_LOCAL("~SelectProxyThread%s\n", "");
     mAbort = true;
 
@@ -45,9 +42,7 @@ SelectProxyThread::~SelectProxyThread()
 }
 
 
-SelectResult
-SelectProxyThread::wait(const cor::Time& waitTime)
-{
+SelectResult SelectProxyThread::wait(const cor::Time &waitTime) {
     DEBUG_LOCAL("SelectProxyThread::wait()%s\n", "");
     cor::ObjectLocker ol(mMutex);
 
@@ -75,17 +70,15 @@ SelectProxyThread::wait(const cor::Time& waitTime)
     return eWaitAgain;
 }
 
-void
-SelectProxyThread::threadFunction()
-{
+
+void SelectProxyThread::threadFunction() {
     DEBUG_LOCAL("SelectProxyThread 0x%lx started\n", cor::Thread::self());
-    try
-    {
+    try {
         // note the use of the base-class (AccessImp) specification, to
         // prevent calling the child class 'Select' recursively here.
         SelectResult b = mAccess->AccessImp::select(mSelectColumns,
-                                 mWcm,
-                                 mTimeout.isInfinite() ? -1 : mTimeout.seconds());
+                                                    mWcm,
+                                                    mTimeout.isInfinite() ? -1 : mTimeout.seconds());
         DEBUG_LOCAL("SelectProxyThread 0x%lx select has completed\n", cor::Thread::self());
         cor::ObjectLocker ol(mMutex);
 
@@ -95,9 +88,7 @@ SelectProxyThread::threadFunction()
         DEBUG_LOCAL("SelectProxyThread 0x%lx 1...\n", cor::Thread::self());
         mCondition.signal();
         DEBUG_LOCAL("SelectProxyThread 0x%lx 2...\n", cor::Thread::self());
-
-    } catch (const cor::Exception& err)
-    {
+    } catch (const cor::Exception &err) {
         mError = true;
         mException = err;
         printf("SelectProxyThread Error: %s\n", err.what());
@@ -107,32 +98,28 @@ SelectProxyThread::threadFunction()
 
 
 Access::Access(std::shared_ptr<BranchImp> branch,
-            const muuid::uuid& handle,
-            AccessType type,
-            const cor::TimeRange& timeRange,
-            int selectTimeoutSec) :
-        AccessImp(branch, handle, type, timeRange),
-        mSelectTimeoutSeconds(selectTimeoutSec)
-{
+               const muuid::uuid &handle,
+               AccessType type,
+               const cor::TimeRange &timeRange,
+               int selectTimeoutSec) : AccessImp(branch, handle, type, timeRange),
+                                       mSelectTimeoutSeconds(selectTimeoutSec) {
     DEBUG_LOCAL("Creating server Access on branch %s\n", branch->getLiteral().c_str());
 }
 
-Access::~Access()
-{
+
+Access::~Access() {
     DEBUG_LOCAL("~Access (server) %s\n", print().c_str());
 }
 
-SelectResult
-Access::select(const std::set<MetaKey>& selectColumns,
-                          WrittenColumnsMap& writtenColumnsMap,
-                          int waitSeconds)
-{
+
+SelectResult Access::select(const std::set<MetaKey> &selectColumns,
+               WrittenColumnsMap &writtenColumnsMap,
+               int waitSeconds) {
     DEBUG_LOCAL("Access(server)::Select -- %d seconds\n", waitSeconds);
     std::shared_ptr<SelectProxyThread> thread;
     {
         cor::ObjectLocker ol(mMutex);
-        if (!mSelectProxyThread)
-        {
+        if (!mSelectProxyThread) {
             mSelectProxyThread.reset(new SelectProxyThread(this,
                                                            selectColumns,
                                                            writtenColumnsMap,
@@ -152,7 +139,6 @@ Access::select(const std::set<MetaKey>& selectColumns,
 
     return result;
 }
-
 
 } // end namespace
 } // end namespace

@@ -25,8 +25,7 @@
 
 namespace nabu {
 namespace client {
-void
-getDatabases(const cor::Url &url, std::set<std::string> &instances) {
+void getDatabases(const cor::Url &url, std::set<std::string> &instances) {
     try {
         http::Request rq;
         http::ParameterMap p;
@@ -57,8 +56,7 @@ Database::~Database() {
 }
 
 
-void
-Database::getTags(std::set<std::string> &tags) {
+void Database::getTags(std::set<std::string> &tags) {
     DEBUG_LOCAL("Database(client)::GetTags%s\n", "");
     try {
         http::Request rq;
@@ -89,11 +87,10 @@ Database::getTags(std::set<std::string> &tags) {
 }
 
 
-std::pair<bool, nabu::TagPtr>
-Database::createTagAtVersion(const std::string &tagName,
-                             const Version &version,
-                             bool internal,
-                             const cor::TimeRange &limits) {
+std::pair<bool, nabu::TagPtr> Database::createTagAtVersion(const std::string &tagName,
+                                                           const Version &version,
+                                                           bool internal,
+                                                           const cor::TimeRange &limits) {
     DEBUG_LOCAL("Database(client)::createTagAtVersion %s\n", tagName.c_str());
     try {
         http::Request rq;
@@ -118,11 +115,10 @@ Database::createTagAtVersion(const std::string &tagName,
 }
 
 
-std::pair<bool, nabu::TagPtr>
-Database::createTagFromTag(const std::string &tagName,
-                           const std::string &sourceTagName,
-                           bool internal,
-                           const cor::TimeRange &limits) {
+std::pair<bool, nabu::TagPtr> Database::createTagFromTag(const std::string &tagName,
+                                                         const std::string &sourceTagName,
+                                                         bool internal,
+                                                         const cor::TimeRange &limits) {
     DEBUG_LOCAL("Database(client)::createTagFromTag %s\n", tagName.c_str());
     try {
         http::Request rq;
@@ -155,11 +151,10 @@ Database::createTagFromTag(const std::string &tagName,
 }
 
 
-std::pair<bool, nabu::TagPtr>
-Database::createTagOfBranchHead(const std::string &tagName,
-                                const std::string &branchName,
-                                bool internal,
-                                const cor::TimeRange &limits) {
+std::pair<bool, nabu::TagPtr> Database::createTagOfBranchHead(const std::string &tagName,
+                                                              const std::string &branchName,
+                                                              bool internal,
+                                                              const cor::TimeRange &limits) {
     DEBUG_LOCAL("Database(client)::createTagOfBranchHead %s\n", branchName.c_str());
     try {
         http::Request rq;
@@ -193,8 +188,7 @@ Database::createTagOfBranchHead(const std::string &tagName,
 }
 
 
-std::shared_ptr<nabu::Tag>
-Database::getTag(const std::string &tagName) {
+std::shared_ptr<nabu::Tag> Database::getTag(const std::string &tagName) {
     DEBUG_LOCAL("Database(client)::GetTag %s\n", tagName.c_str());
     try {
         http::Request rq;
@@ -222,8 +216,7 @@ Database::getTag(const std::string &tagName) {
 }
 
 
-bool
-Database::deleteTag(const std::string &tagName) {
+bool Database::deleteTag(const std::string &tagName) {
     DEBUG_LOCAL("Database(client)::DeleteTag %s\n", tagName.c_str());
     try {
         http::Request rq;
@@ -242,8 +235,7 @@ Database::deleteTag(const std::string &tagName) {
 }
 
 
-CopyStats
-Database::trimTags(const std::set<std::string> &tagSet) {
+CopyStats Database::trimTags(const std::set<std::string> &tagSet) {
     DEBUG_LOCAL("Database(client)::trimTags%s\n", "");
     try {
         http::Request rq;
@@ -271,8 +263,7 @@ Database::trimTags(const std::set<std::string> &tagSet) {
 }
 
 
-std::pair<bool, nabu::BranchPtr>
-Database::getBranch(const std::string &branchName, BranchFlag flag) {
+std::pair<bool, nabu::BranchPtr> Database::getBranch(const std::string &branchName, BranchFlag flag) {
     DEBUG_LOCAL("Database(client)::getBranch %s\n", branchName.c_str());
     try {
         http::Request rq;
@@ -294,15 +285,13 @@ Database::getBranch(const std::string &branchName, BranchFlag flag) {
 }
 
 
-nabu::BranchPtr
-Database::getMain() {
+nabu::BranchPtr Database::getMain() {
     auto [isNew, main] = getBranch(nabu::MetaKey::mainBranch());
     return main;
 }
 
 
-void
-Database::getBranches(std::set<std::string> &branches) {
+void Database::getBranches(std::set<std::string> &branches) {
     DEBUG_LOCAL("Database(client)::GetBranches%s\n", "");
     try {
         http::Request rq;
@@ -332,8 +321,7 @@ Database::getBranches(std::set<std::string> &branches) {
 }
 
 
-nabu::BranchPtr
-Database::createBranch(const std::string &branchName, const std::string &originBranch) {
+nabu::BranchPtr Database::createBranch(const std::string &branchName, const std::string &originBranch) {
     DEBUG_LOCAL("Database(client)::CreateBranch %s\n", branchName.c_str());
     try {
         http::Request rq;
@@ -353,9 +341,8 @@ Database::createBranch(const std::string &branchName, const std::string &originB
 }
 
 
-nabu::BranchPtr
-Database::createBranchFromTag(const std::string &newBranchName,
-                              const std::string &tagName) {
+nabu::BranchPtr Database::createBranchFromTag(const std::string &newBranchName,
+                                              const std::string &tagName) {
     DEBUG_LOCAL("Database(client)::CreateBranchFromTag %s\n", tagName.c_str());
     try {
         http::Request rq;
@@ -378,8 +365,7 @@ Database::createBranchFromTag(const std::string &newBranchName,
 }
 
 
-bool
-Database::deleteBranch(const std::string &branchName) {
+bool Database::deleteBranch(const std::string &branchName) {
     DEBUG_LOCAL("Database(client)::DeleteBranch %s\n", branchName.c_str());
     try {
         http::Request rq;
@@ -396,8 +382,7 @@ Database::deleteBranch(const std::string &branchName) {
 }
 
 
-CopyStats
-Database::trimBranches(const std::set<std::string> &branchSet) {
+CopyStats Database::trimBranches(const std::set<std::string> &branchSet) {
     DEBUG_LOCAL("Database(client)::trimBranches%s\n", "");
     try {
         http::Request rq;
@@ -425,10 +410,9 @@ Database::trimBranches(const std::set<std::string> &branchSet) {
 }
 
 
-nabu::AccessPtr
-Database::createAccess(const std::string &branchName,
-                       const cor::TimeRange &timeRange,
-                       AccessType type) {
+nabu::AccessPtr Database::createAccess(const std::string &branchName,
+                                       const cor::TimeRange &timeRange,
+                                       AccessType type) {
     DEBUG_LOCAL("Database(client)::CreateAccess %s\n", branchName.c_str());
     try {
         http::ParameterMap p;
@@ -459,9 +443,8 @@ Database::createAccess(const std::string &branchName,
 }
 
 
-nabu::AccessPtr
-Database::createTagAccess(const std::string &branchName,
-                          const cor::TimeRange &timeRange) {
+nabu::AccessPtr Database::createTagAccess(const std::string &branchName,
+                                          const cor::TimeRange &timeRange) {
     DEBUG_LOCAL("Database(client)::CreateTagAccess %s\n", branchName.c_str());
     try {
         http::ParameterMap p;
@@ -492,8 +475,7 @@ Database::createTagAccess(const std::string &branchName,
 }
 
 
-bool
-Database::versionInUse(const TableAddress &nodeAddress) {
+bool Database::versionInUse(const TableAddress &nodeAddress) {
     DEBUG_LOCAL("Database(client)::VersionInUse %s\n", nodeAddress.getLiteral().c_str());
     try {
         http::ParameterMap p;
@@ -517,8 +499,7 @@ Database::versionInUse(const TableAddress &nodeAddress) {
 }
 
 
-void
-Database::getUnusedVersions(const TableAddress &ta, MetaDataMap diffs) {
+void Database::getUnusedVersions(const TableAddress &ta, MetaDataMap diffs) {
     DEBUG_LOCAL("Database(client)::GetUnusedVersions %s\n", ta.getLiteral().c_str());
     try {
         http::ParameterMap p;
@@ -555,10 +536,9 @@ Database::getUnusedVersions(const TableAddress &ta, MetaDataMap diffs) {
 }
 
 
-void
-Database::writeFile(const std::vector<unsigned char> &data,
-                    const TableAddress &tableAddress,
-                    FileType fileType) {
+void Database::writeFile(const std::vector<unsigned char> &data,
+                         const TableAddress &tableAddress,
+                         FileType fileType) {
     DEBUG_LOCAL("Database(client)::WriteFile %s\n", tableAddress.getLiteral().c_str());
     try {
         http::ParameterMap p;
@@ -581,10 +561,9 @@ Database::writeFile(const std::vector<unsigned char> &data,
 }
 
 
-void
-Database::readFile(std::vector<unsigned char> &data,
-                   const TableAddress &tableAddress,
-                   FileType fileType) const {
+void Database::readFile(std::vector<unsigned char> &data,
+                        const TableAddress &tableAddress,
+                        FileType fileType) const {
     DEBUG_LOCAL("Database(client)::ReadFile %s\n", tableAddress.getLiteral().c_str());
     try {
         http::ParameterMap p;
@@ -606,8 +585,7 @@ Database::readFile(std::vector<unsigned char> &data,
 }
 
 
-bool
-Database::getMetadata(MetaDataMap metaDataMap, const TableAddress &ta) const {
+bool Database::getMetadata(MetaDataMap metaDataMap, const TableAddress &ta) const {
     DEBUG_LOCAL("Database(client)::GetMetadata %s\n", ta.getLiteral().c_str());
     try {
         http::BinaryPtr data(new http::Binary);
@@ -626,8 +604,7 @@ Database::getMetadata(MetaDataMap metaDataMap, const TableAddress &ta) const {
 }
 
 
-void
-Database::persistMetadata(MetaDataMap metaDataMap, const TableAddress &ta) const {
+void Database::persistMetadata(MetaDataMap metaDataMap, const TableAddress &ta) const {
     DEBUG_LOCAL("Database(client)::PersistMetadata %s\n", ta.getLiteral().c_str());
     try {
         http::ParameterMap p;
@@ -651,8 +628,7 @@ Database::persistMetadata(MetaDataMap metaDataMap, const TableAddress &ta) const
 }
 
 
-std::vector<unsigned int>
-Database::getPeriods() const {
+std::vector<unsigned int> Database::getPeriods() const {
     DEBUG_LOCAL("Database(client)::GetPeriods %s\n", "");
     try {
         http::ParameterMap p;
@@ -678,8 +654,7 @@ Database::getPeriods() const {
 }
 
 
-muuid::uuid
-Database::getFingerprint() const {
+muuid::uuid Database::getFingerprint() const {
     DEBUG_LOCAL("Database(client)::GetFingerprint %s\n", "");
     try {
         http::ParameterMap p;
@@ -699,8 +674,7 @@ Database::getFingerprint() const {
 }
 
 
-int
-Database::getTimeout() {
+int Database::getTimeout() {
     DEBUG_LOCAL("Database(client)::getTimeout %s\n", "");
     try {
         http::ParameterMap p;
@@ -719,8 +693,7 @@ Database::getTimeout() {
 }
 
 
-void
-Database::waitForGarbageEmpty() {
+void Database::waitForGarbageEmpty() {
     DEBUG_LOCAL("Database(client)::WaitForGarbageEmpty %s\n", "");
     try {
         http::ParameterMap p;
@@ -734,5 +707,7 @@ Database::waitForGarbageEmpty() {
         throw cor::Exception("Database::WaitForGarbageEmpty() -- %s", err.what());
     }
 }
+
+
 } // end namespaces
 }

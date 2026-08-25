@@ -27,25 +27,24 @@
 namespace nabu {
 namespace client {
 
+
 /** Class TickThread
  *
  */
-class TickThread : public cor::Thread
-{
+class TickThread : public cor::Thread {
 public:
-    TickThread(nabu::Access* access) : cor::Thread("Tick"), mAccess(access)
-    {}
+    TickThread(nabu::Access *access) : cor::Thread("Tick"), mAccess(access) {
+    }
 
-    nabu::Access* mAccess;
 
-    void threadFunction()
-    {
-        while (!stopNow())
-        {
+    nabu::Access *mAccess;
+
+
+    void threadFunction() {
+        while (!stopNow()) {
             try {
                 mAccess->tick();
-            } catch (const cor::Exception& err)
-            {
+            } catch (const cor::Exception &err) {
                 printf("tick error: %s\n", err.what());
             }
             wait(10);
@@ -53,38 +52,35 @@ public:
     }
 };
 
+
 Access::Access(nabu::BranchPtr branch,
-               const muuid::uuid& handle,
+               const muuid::uuid &handle,
                nabu::AccessType type,
-               const cor::TimeRange& timeRange) :
-    nabu::Access(branch, handle, type, timeRange),
-    mBorrowed(false),
-    mTickThread(NULL)
-{
+               const cor::TimeRange &timeRange) : nabu::Access(branch, handle, type, timeRange),
+                                                  mBorrowed(false),
+                                                  mTickThread(NULL) {
     mTimeRange = timeRange;
 
     mTickThread = new TickThread(this);
     mTickThread->start();
 }
+
 
 Access::Access(nabu::TagPtr tag,
-               const muuid::uuid& handle,
-               const cor::TimeRange& timeRange) :
-    nabu::Access(tag, handle, timeRange),
-    mBorrowed(false),
-    mTickThread(NULL)
-{
+               const muuid::uuid &handle,
+               const cor::TimeRange &timeRange) : nabu::Access(tag, handle, timeRange),
+                                                  mBorrowed(false),
+                                                  mTickThread(NULL) {
     mTimeRange = timeRange;
 
     mTickThread = new TickThread(this);
     mTickThread->start();
 }
 
-Access::~Access()
-{
+
+Access::~Access() {
     //printf("~Access() %s %s\n", IsRead() ? "(read)" : "(write)", mTimeRange.print().c_str());
-    if (mTickThread)
-    {
+    if (mTickThread) {
         mTickThread->stop();
         delete mTickThread;
         mTickThread = NULL;
@@ -96,13 +92,12 @@ Access::~Access()
     // must eat exceptions that Close() could throw
     try {
         close();
-    } catch (...)
-    {}
+    } catch (...) {
+    }
 }
 
-nabu::IOOperationPtr
-Access::createIOOperation(const cor::TimeRange& timeRange, IterationDirection direction)
-{
+
+nabu::IOOperationPtr Access::createIOOperation(const cor::TimeRange &timeRange, IterationDirection direction) {
     DEBUG_LOCAL("Access(client)::CreateIOOperation %s%s\n",
                 timeRange.print().c_str(),
                 direction == eIterateForwards ? "" : " (backwards)");
@@ -115,7 +110,8 @@ Access::createIOOperation(const cor::TimeRange& timeRange, IterationDirection di
         p.setTimeRange("timerange", timeRange);
         p.setBool("backwards_iteration", direction == eIterateBackwards);
 
-        http::RequestPtr response = rq.post(mBranch->getDatabase().getUrl() + "/access/" + getHandle().string() + "/iop", p);
+        http::RequestPtr response = rq.post(
+            mBranch->getDatabase().getUrl() + "/access/" + getHandle().string() + "/iop", p);
 
         response->assertNonErrorCode();
         muuid::uuid handle;
@@ -123,21 +119,16 @@ Access::createIOOperation(const cor::TimeRange& timeRange, IterationDirection di
 
         IOOperationPtr r(new IOOperation(mBranch->getDatabase().getUrl(), this, timeRange, direction, handle));
         return r;
-
-    }
-    catch (cor::Exception& err)
-    {
+    } catch (cor::Exception &err) {
         err.setWhat("Access::CreateIOOperation() -- %s", err.what());
         throw err;
     }
 }
 
-bool
-Access::open(int secWait)
-{
+
+bool Access::open(int secWait) {
     DEBUG_LOCAL("Access(client)::Open%s\n", "");
-    try
-    {
+    try {
         // SANITY
         if (mHandle.is_nil())
             throw cor::Exception("Access has not yet been created");
@@ -154,25 +145,19 @@ Access::open(int secWait)
         int timeoutSec = timeoutSecIn;
 
         bool open = false;
-        while (!open)
-        {
-
+        while (!open) {
             http::Request rq;
             http::ParameterMap p;
             p.setInteger("timeout", timeoutSec);
 
             http::RequestPtr response = rq.post(mBranch->getDatabase().getUrl() + "/access/" + mHandle.string(), p, 35);
 
-            if (response->code() == 200)
-            {
+            if (response->code() == 200) {
                 open = true;
-            }
-            else if (response->code() == 202)
-            {
+            } else if (response->code() == 202) {
                 // if this is not an infinite timeout, decrement the total time
                 // waited
-                if (timeoutSecIn >= 0)
-                {
+                if (timeoutSecIn >= 0) {
                     timeoutSec -= response->getJson().asInt();
 
                     // DEFENSIVE
@@ -182,9 +167,7 @@ Access::open(int secWait)
                         timeoutSec = 0;
                     }
                 }
-            }
-            else
-            {
+            } else {
                 // any other code, throw; it can't be 200
                 response->assertNonErrorCode();
             }
@@ -197,36 +180,29 @@ Access::open(int secWait)
             mIsOpen = true;
         }
         return open;
-    }
-    catch (cor::Exception& err)
-    {
-
+    } catch (cor::Exception &err) {
         err.setWhat("Access::Open() -- %s", err.what());
         throw err;
     }
 }
 
-SelectResult
-Access::select(const std::set<nabu::MetaKey>& columns,
-               nabu::WrittenColumnsMap& wcm,
-               int timeoutSecIn)
-{
+
+SelectResult Access::select(const std::set<nabu::MetaKey> &columns,
+               nabu::WrittenColumnsMap &wcm,
+               int timeoutSecIn) {
     DEBUG_LOCAL("Access(client)::Select() -- timeout = %d\n", timeoutSecIn);
     if (!isOpen())
         throw cor::Exception("Cannot Select() when Access is not yet Open");
 
     try {
-
-        while (true)
-        {
+        while (true) {
             http::Request rq;
             http::ParameterMap p;
 
             // encode column set into JSON
             Json::Value v;
             std::set<nabu::MetaKey>::const_iterator j = columns.begin();
-            for (int i = 0; i < columns.size(); i++, j++)
-            {
+            for (int i = 0; i < columns.size(); i++, j++) {
                 v[i] = j->getLiteral();
             }
             p.setJson("columns", v);
@@ -240,42 +216,35 @@ Access::select(const std::set<nabu::MetaKey>& columns,
                 p.setInteger("timeout", timeoutSecIn);
             }
 
-            http::RequestPtr response = rq.post(mBranch->getDatabase().getUrl() + "/access/" + mHandle.string() + "/select",
-                                                p,
-                                                callTimeoutSeconds);
+            http::RequestPtr response = rq.post(
+                mBranch->getDatabase().getUrl() + "/access/" + mHandle.string() + "/select",
+                p,
+                callTimeoutSeconds);
 
             if (response->code() == 202) // wait again
             {
                 continue; // wait again
-            }
-            else if (response->code() == 408) // request timeout
+            } else if (response->code() == 408) // request timeout
             {
                 return eTimeout;
-            }
-            else if (response->code() == 410) // gone
+            } else if (response->code() == 410) // gone
             {
                 return eAbort;
-            }
-            else
-            {
+            } else {
                 response->assertNonErrorCode();
                 // parse WCM
                 wcm.fromJson(response->getJson());
                 return eComplete;
             }
-
         } // end while
-    }
-    catch (cor::Exception& err)
-    {
+    } catch (cor::Exception &err) {
         err.setWhat("Access::Select() -- %s", err.what());
         throw err;
     }
 }
 
-bool
-Access::abortSelect()
-{
+
+bool Access::abortSelect() {
     DEBUG_LOCAL("Access(client)::AbortSelect%s\n", "");
     if (!isOpen())
         throw cor::Exception("Cannot call AbortSelect() when Access is not yet Open");
@@ -284,30 +253,28 @@ Access::abortSelect()
         http::ParameterMap p;
         http::Request rq;
 
-        http::RequestPtr response = rq.post(mBranch->getDatabase().getUrl() + "/access/" + mHandle.string() + "/abortselect", p);
+        http::RequestPtr response = rq.post(
+            mBranch->getDatabase().getUrl() + "/access/" + mHandle.string() + "/abortselect", p);
         response->assertNonErrorCode();
 
         return response->getJson().asBool();
-    }
-    catch (cor::Exception& err)
-    {
+    } catch (cor::Exception &err) {
         err.setWhat("Access::AbortSelect() -- %s", err.what());
         throw err;
     }
 }
 
-void
-Access::getColumns(const MetaKey& column, std::vector<MetaKey>& columns)
-{
+
+void Access::getColumns(const MetaKey &column, std::vector<MetaKey> &columns) {
     DEBUG_LOCAL("Access(client)::getColumns%s\n", "");
     try {
         http::Request rq;
 
         http::ParameterMap p;
         http::RequestPtr response = rq.get(mDatabase.getUrl() +
-                                              "/database/" + mDatabase.getInstanceName() +
-                                              "/access/" + getHandle().string() +
-                                              "/columns", p);
+                                           "/database/" + mDatabase.getInstanceName() +
+                                           "/access/" + getHandle().string() +
+                                           "/columns", p);
         response->assertNonErrorCode();
 
         // convert JSON into Metakeys
@@ -316,21 +283,17 @@ Access::getColumns(const MetaKey& column, std::vector<MetaKey>& columns)
         if (!v->isArray())
             throw cor::Exception("expected Array response");
         Json::ValueIterator i = v->begin();
-        for (; i != v->end(); i++)
-        {
+        for (; i != v->end(); i++) {
             std::string s = (*i).asString();
             columns.push_back(nabu::MetaKey(s)); // constructor parses slash-delimited string
         }
-    }
-    catch (const std::exception& err)
-    {
+    } catch (const std::exception &err) {
         throw cor::Exception("Access::getColumns() -- %s", err.what());
     }
 }
 
-bool
-Access::hasColumn(const nabu::MetaKey &column)
-{
+
+bool Access::hasColumn(const nabu::MetaKey &column) {
     DEBUG_LOCAL("Access(client)::HasColumn %s\n", column.getLiteral().c_str());
     try {
         http::Request rq;
@@ -343,16 +306,13 @@ Access::hasColumn(const nabu::MetaKey &column)
         response->assertNonErrorCode();
 
         return response->getJson().asBool();
-    }
-    catch (const std::exception& err)
-    {
+    } catch (const std::exception &err) {
         throw cor::Exception("Access::HasColumn() -- %s", err.what());
     }
 }
 
-void
-Access::extents(const std::set<MetaKey>& columns, WrittenColumnsMap& wcm)
-{
+
+void Access::extents(const std::set<MetaKey> &columns, WrittenColumnsMap &wcm) {
     DEBUG_LOCAL("Access(client)::Extents%s\n", "");
     if (!isOpen())
         throw cor::Exception("Cannot call Extents() when Access is not yet Open");
@@ -364,99 +324,89 @@ Access::extents(const std::set<MetaKey>& columns, WrittenColumnsMap& wcm)
         // encode column set into JSON
         Json::Value v;
         std::set<nabu::MetaKey>::const_iterator j = columns.begin();
-        for (int i = 0; i < columns.size(); i++, j++)
-        {
+        for (int i = 0; i < columns.size(); i++, j++) {
             v[i] = j->getLiteral();
         }
         p.setJson("columns", v);
 
-        http::RequestPtr response = rq.post(mBranch->getDatabase().getUrl() + "/access/" + mHandle.string() + "/extents", p);
+        http::RequestPtr response = rq.post(
+            mBranch->getDatabase().getUrl() + "/access/" + mHandle.string() + "/extents", p);
         response->assertNonErrorCode();
 
         wcm.fromJson(response->getJson());
-    }
-    catch (cor::Exception& err)
-    {
+    } catch (cor::Exception &err) {
         err.setWhat("Access::Extents() -- %s", err.what());
         throw err;
     }
 }
 
-void
-Access::tick()
-{
+
+void Access::tick() {
     try {
         http::ParameterMap p;
         http::Request rq;
 
-        http::RequestPtr response = rq.put(mBranch->getDatabase().getUrl() + "/access/" + mHandle.string() + "/tick", p);
+        http::RequestPtr response = rq.put(mBranch->getDatabase().getUrl() + "/access/" + mHandle.string() + "/tick",
+                                           p);
         response->assertNonErrorCode();
-    }
-    catch (cor::Exception& err)
-    {
+    } catch (cor::Exception &err) {
         err.setWhat("Access::Tick() -- %s", err.what());
         throw err;
     }
 }
 
-void
-Access::disableGarbageCollection()
-{
+
+void Access::disableGarbageCollection() {
     try {
         http::ParameterMap p;
         http::Request rq;
 
         p.setBool("disable", true);
 
-        http::RequestPtr response = rq.put(mBranch->getDatabase().getUrl() + "/access/" + mHandle.string() + "/garbage", p);
+        http::RequestPtr response = rq.put(mBranch->getDatabase().getUrl() + "/access/" + mHandle.string() + "/garbage",
+                                           p);
         response->assertNonErrorCode();
-    }
-    catch (cor::Exception& err)
-    {
+    } catch (cor::Exception &err) {
         err.setWhat("Access::DisableGarbageCollection() -- %s", err.what());
         throw err;
     }
 }
 
-void
-Access::enableGarbageCollection()
-{
+
+void Access::enableGarbageCollection() {
     try {
         http::ParameterMap p;
         http::Request rq;
 
         p.setBool("disable", false);
 
-        http::RequestPtr response = rq.put(mBranch->getDatabase().getUrl() + "/access/" + mHandle.string() + "/garbage", p);
+        http::RequestPtr response = rq.put(mBranch->getDatabase().getUrl() + "/access/" + mHandle.string() + "/garbage",
+                                           p);
         response->assertNonErrorCode();
-    }
-    catch (cor::Exception& err)
-    {
+    } catch (cor::Exception &err) {
         err.setWhat("Access::EnableGarbageCollection() -- %s", err.what());
         throw err;
     }
 }
 
-const muuid::uuid&
-Access::getHandle() const
-{
+
+const muuid::uuid& Access::getHandle() const {
     // Don't allow stringification of an invalid handle
-    if (mHandle.is_nil())
-    {
+    if (mHandle.is_nil()) {
         throw cor::Exception("Access::GetHandle() -- access is not yet opened\n");
     }
 
     return mHandle;
 }
 
-void
-Access::toJson(Json::Value& v) const
-{
+
+void Access::toJson(Json::Value &v) const {
     v["url"] = mBranch->getDatabase().getUrl().getLiteral();
     v["uuid"] = mHandle.string();
     v["type"] = mType == eRead ? "read" : "write";
     Json::timeRangeToJson(mTimeRange, v["timerange"]);
 }
+
 
 void Access::borrow() {
     cor::ObjectLocker lock(mMutex);
@@ -464,9 +414,8 @@ void Access::borrow() {
     mIsOpen = true;
 }
 
-void
-Access::close()
-{
+
+void Access::close() {
     DEBUG_LOCAL("Access(client)::Close%s\n", "");
     // SANITY
     if (mHandle.is_nil())
@@ -482,14 +431,11 @@ Access::close()
         mHandle.string() = "";
         cor::ObjectLocker lock(mMutex);
         mIsOpen = false;
-    }
-    catch (cor::Exception& err)
-    {
+    } catch (cor::Exception &err) {
         err.setWhat("Access::Close() -- %s", err.what());
         throw err;
     }
 }
-
 
 } // end namespace
 }

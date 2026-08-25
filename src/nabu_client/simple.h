@@ -17,7 +17,6 @@
 
 
 namespace nabu {
-
 namespace client {
 
 void simpleExtents(const cor::Url& databaseUrl,

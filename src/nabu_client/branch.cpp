@@ -34,8 +34,7 @@ Branch::~Branch() {
 }
 
 
-cor::TimeRange
-Branch::extents(const MetaKey &column, ExtentsType extentsType) {
+cor::TimeRange Branch::extents(const MetaKey &column, ExtentsType extentsType) {
     DEBUG_LOCAL("Branch(client)::Extents%s\n", "");
     try {
         http::ParameterMap p;
@@ -56,8 +55,7 @@ Branch::extents(const MetaKey &column, ExtentsType extentsType) {
 }
 
 
-size_t
-Branch::append(const MetaKey &column, const RecordVector &data) {
+size_t Branch::append(const MetaKey &column, const RecordVector &data) {
     DEBUG_LOCAL("Branch(client)::Append %s\n", column.getLiteral().c_str());
     try {
         http::Request rq;
@@ -95,8 +93,7 @@ Branch::append(const MetaKey &column, const RecordVector &data) {
 }
 
 
-void
-Branch::moveHead(const Version &newHeadVersion) {
+void Branch::moveHead(const Version &newHeadVersion) {
     DEBUG_LOCAL("Branch(client)::MoveHead%s\n", "");
     try {
         http::ParameterMap p;
@@ -135,8 +132,7 @@ void Branch::setColumns(const ColumnTable &columns) {
 }
 
 
-void
-Branch::persist() {
+void Branch::persist() {
     DEBUG_LOCAL("Branch(client)::Persist%s\n", "");
     try {
         http::ParameterMap p;
@@ -176,8 +172,7 @@ void Branch::getColumns(std::set<MetaKey> &columns) const {
 }
 
 
-void
-Branch::deleteColumn(const MetaKey &column) {
+void Branch::deleteColumn(const MetaKey &column) {
     DEBUG_LOCAL("Branch(client)::DeleteColumn %s\n", column.getLiteral().c_str());
     try {
         http::Request rq;
@@ -194,8 +189,7 @@ Branch::deleteColumn(const MetaKey &column) {
 }
 
 
-size_t
-Branch::totalSize() {
+size_t Branch::totalSize() {
     DEBUG_LOCAL("Branch(client)::TotalSize%s\n", "");
     try {
         http::Request rq;
@@ -212,5 +206,6 @@ Branch::totalSize() {
         throw cor::Exception("Branch::TotalSize() -- %s", err.what());
     }
 }
+
 } // end namespace
 }

@@ -29,8 +29,8 @@ ListDatabasesHandler::process(fcgi::Request& request,
     Json::Value v;
     v[(int)0];  // force to array type
     cor::ObjectLocker ol;
-    DatabaseMap::Iterator i = mDatabaseMap.Begin(ol);
-    for (int n = 0; i != mDatabaseMap.End(); i++, n++)
+    DatabaseMap::Iterator i = mDatabaseMap.begin(ol);
+    for (int n = 0; i != mDatabaseMap.end(); i++, n++)
     {
         // XXX not transmitting online/offline status, just the name
         v[n] = i->first.c_str();

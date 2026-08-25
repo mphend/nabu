@@ -20,6 +20,8 @@
 
 namespace nabu {
 namespace client {
+
+
 Tag::Tag(nabu::Database &database,
          const std::string &tagName,
          const Version &tagVersion) : nabu::Tag(database, tagName, tagVersion),
@@ -89,5 +91,7 @@ void Tag::persist() {
         throw err;
     }
 }
+
+
 }
 }

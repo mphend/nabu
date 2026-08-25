@@ -83,10 +83,10 @@ Server::executeHandler(fcgi::Handler* handler,
         printf("\n**** Fatal exception in database at %s:\n", err.mDatabaseUrl.getLiteral().c_str());
         // for fatal exceptions, take the database offline
         std::string key;
-        if (mDatabases.FindByUrl(err.mDatabaseUrl, key))
+        if (mDatabases.findByUrl(err.mDatabaseUrl, key))
         {
             printf("taking database %s offline\n", key.c_str());
-            mDatabases.GoOffline(key);
+            mDatabases.goOffline(key);
         }
         printf("%s\n", err.what());
     }

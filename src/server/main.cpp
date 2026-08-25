@@ -57,13 +57,13 @@ int main(int argc, const char * argv[])
 
         nabu::DatabaseMap databases(Options().NabuDirectory(), Options().SelectBlockPeriodSeconds());
         try {
-            databases.Load();
+            databases.load();
         } catch (const cor::Exception& err)
         {
             printf("Warning: %s\n", err.what());
             printf("Adding databases automatically...\n");
             try {
-                databases.Deduce();
+                databases.deduce();
             }
             catch (const cor::Exception& err)
             {
@@ -78,9 +78,9 @@ int main(int argc, const char * argv[])
         // set up each database
         {
             cor::ObjectLocker ol;
-            nabu::DatabaseMap::Iterator i = databases.Begin(ol);
+            nabu::DatabaseMap::Iterator i = databases.begin(ol);
 
-            for (; i != databases.End(); i++)
+            for (; i != databases.end(); i++)
             {
                 nabu::DatabaseMap::Entry dbe = i->second;
                 try
@@ -123,7 +123,7 @@ int main(int argc, const char * argv[])
                 {
                     printf("Could not initialize database '%s' : %s\n",
                            i->first.c_str(), err.what());
-                    databases.GoOffline(i->first);
+                    databases.goOffline(i->first);
                     printf("Database '%s' is OFFLINE\n", i->first.c_str());
                 }
             }

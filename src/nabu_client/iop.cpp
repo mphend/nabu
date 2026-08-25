@@ -22,6 +22,8 @@
 
 namespace nabu {
 namespace client {
+
+
 IOOperation::IOOperation(const cor::Url &url,
                          nabu::Access *access,
                          const cor::TimeRange &timeRange,
@@ -31,14 +33,6 @@ IOOperation::IOOperation(const cor::Url &url,
                                                       mAccess(access) {
 }
 
-
-/*IOOperation::IOOperation(const Json::Value &v)
-{
-    mUrl = v["url"].asString();
-    mAccessHandle = v["access_uuid"].asString();
-    mHandle.set(v["uuid"].asString());
-    mTimeRange = Json::TimeRangefromJson(v["timerange"]);
-}*/
 
 IOOperation::~IOOperation() {
     // must eat exceptions that Close() could throw
@@ -273,5 +267,7 @@ void IOOperation::commitImp(bool abort) {
         throw cor::Exception("IOOperation::Commit() -- %s", err.what());
     }
 }
+
+
 } // end namespaces
 }

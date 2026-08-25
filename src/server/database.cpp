@@ -13,24 +13,22 @@
 #define DEBUG_LOCAL(fmt, ...) \
             do { if (DEBUG) fprintf(stderr, fmt, __VA_ARGS__); } while (0)
 
-
 namespace nabu {
 namespace server {
 
-Database::Database(const std::string& rootDirectory, int selectTimeoutSec) :
-    DatabaseImp(rootDirectory),
-    mAccessTimeoutSeconds(selectTimeoutSec)
-{
+
+Database::Database(const std::string &rootDirectory, int selectTimeoutSec) : DatabaseImp(rootDirectory),
+                                                                             mAccessTimeoutSeconds(selectTimeoutSec) {
 }
 
-Database::~Database()
-{}
 
-AccessPtr
-Database::createAccess(const std::string& branchName,
-                                   const cor::TimeRange& timeRange,
-                                   AccessType type)
-{
+Database::~Database() {
+}
+
+
+AccessPtr Database::createAccess(const std::string &branchName,
+                       const cor::TimeRange &timeRange,
+                       AccessType type) {
     // XXX this is mostly a copy of pkg/nabu/database_imp.cpp; not sure if
     // there is a way to factor this out
 
@@ -42,22 +40,18 @@ Database::createAccess(const std::string& branchName,
     AccessPtr newAccess;
 
     BranchImpPtr branch = getBranchImp(branchName);
-    if (branch)
-    {
+    if (branch) {
         newAccess.reset(new nabu::server::Access(branch, // XXX this is the only change
-                                          muuid::uuid::random(),
-                                          type,
-                                          timeRange,
-                                          mAccessTimeoutSeconds));
-    }
-    else
-    {
+                                                 muuid::uuid::random(),
+                                                 type,
+                                                 timeRange,
+                                                 mAccessTimeoutSeconds));
+    } else {
         printf("Could not create access at branch '%s': branch not found\n", branchName.c_str());
     }
 
     return newAccess;
 }
-
 
 } // end namespace
 } // end namespace
