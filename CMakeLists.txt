@@ -30,6 +30,7 @@ include_directories(/usr/include)
 include_directories(src)
 include_directories(/opt/x86-jsoncpp/include)
 include_directories(/opt/x86-fcgi/include)
+include_directories(/opt/cli11)
 
 add_executable(
         gur
@@ -175,18 +176,12 @@ add_executable(
         src/server/uri_append.h
         src/server/uri_branch.cpp
         src/server/uri_branch.h
-        src/server/uri_columns.cpp
-        src/server/uri_columns.h
         src/server/uri_database.cpp
         src/server/uri_database.h
-        src/server/uri_extents.cpp
-        src/server/uri_extents.h
         src/server/uri_iop.cpp
         src/server/uri_iop.h
         src/server/uri_simple.cpp
         src/server/uri_simple.h
-        src/server/uri_sync.cpp
-        src/server/uri_sync.h
         src/server/uri_tag.cpp
         src/server/uri_tag.h
         src/nabu_client/simple.h
