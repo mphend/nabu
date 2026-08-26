@@ -30,6 +30,8 @@
             do { if (DEBUG) fprintf(stderr, fmt, __VA_ARGS__); } while (0)
 
 namespace nabu {
+
+
 DatabaseImp::DatabaseImp(const std::string &rootDirectory) : Database("file://" + rootDirectory),
                                                              mFileNamer(rootDirectory),
                                                              mGarbageCollector(*this),
@@ -93,8 +95,9 @@ std::pair<bool, TagPtr> DatabaseImp::createTagAtVersion(const std::string &tagNa
     {
         TagImpTable::const_iterator i = mTagImpTable.find(tagName);
         if (i != mTagImpTable.end()) {
-            if (i->second->getVersion() == version)
+            if (i->second->getVersion() == version) {
                 return {false, i->second}; //  tag exists already
+            }
             throw cor::Exception("DatabaseImp:::createTagAtVersion -- tag '%s' already exists at different version\n",
                                  tagName.c_str());
         }
@@ -125,8 +128,7 @@ std::pair<bool, TagPtr> DatabaseImp::createTagAtVersion(const std::string &tagNa
             if (op) {
                 std::vector<MetaKey> columns;
                 access->getColumns(MetaKey(), columns);
-                for (size_t i = 0; i < columns.size(); i++) {
-                    const MetaKey &column = columns[i];
+                for (const MetaKey &column : columns) {
                     op->write(column, RecordVector());
                 }
                 op->commit();
@@ -140,8 +142,7 @@ std::pair<bool, TagPtr> DatabaseImp::createTagAtVersion(const std::string &tagNa
             if (op) {
                 std::vector<MetaKey> columns;
                 access->getColumns(MetaKey(), columns);
-                for (size_t i = 0; i < columns.size(); i++) {
-                    const MetaKey &column = columns[i];
+                for (const MetaKey &column : columns) {
                     op->write(column, RecordVector());
                 }
                 op->commit();
@@ -229,8 +230,7 @@ std::pair<bool, TagPtr> DatabaseImp::createTagFromTag(const std::string &tagName
             if (op) {
                 std::vector<MetaKey> columns;
                 access->getColumns(MetaKey(), columns);
-                for (size_t i = 0; i < columns.size(); i++) {
-                    const MetaKey &column = columns[i];
+                for (const MetaKey &column : columns) {
                     op->write(column, RecordVector());
                 }
                 op->commit();
@@ -244,8 +244,7 @@ std::pair<bool, TagPtr> DatabaseImp::createTagFromTag(const std::string &tagName
             if (op) {
                 std::vector<MetaKey> columns;
                 access->getColumns(MetaKey(), columns);
-                for (size_t i = 0; i < columns.size(); i++) {
-                    const MetaKey &column = columns[i];
+                for (const MetaKey &column : columns) {
                     op->write(column, RecordVector());
                 }
                 op->commit();
@@ -325,8 +324,7 @@ std::pair<bool, TagPtr> DatabaseImp::createTagOfBranchHead(const std::string &ta
             if (op) {
                 std::vector<MetaKey> columns;
                 access->getColumns(MetaKey(), columns);
-                for (size_t i = 0; i < columns.size(); i++) {
-                    const MetaKey &column = columns[i];
+                for (const MetaKey &column : columns) {
                     op->write(column, RecordVector());
                 }
                 op->commit();
@@ -340,8 +338,7 @@ std::pair<bool, TagPtr> DatabaseImp::createTagOfBranchHead(const std::string &ta
             if (op) {
                 std::vector<MetaKey> columns;
                 access->getColumns(MetaKey(), columns);
-                for (size_t i = 0; i < columns.size(); i++) {
-                    const MetaKey &column = columns[i];
+                for (const MetaKey &column : columns) {
                     op->write(column, RecordVector());
                 }
                 op->commit();
@@ -391,7 +388,6 @@ bool DatabaseImp::deleteTag(const std::string &tagName) {
         return false;
     }
 
-    //printf("0x%lx DeleteTag -- erasing tag %s, this = 0x%lx\n", cor::Thread::Self(), tagName.c_str(), (unsigned long)this);
     i->second->Delete();
     mTagImpTable.erase(i);
 
@@ -592,7 +588,6 @@ bool DatabaseImp::deleteBranch(const std::string &branchName) {
         return false;
     }
 
-    //printf("0x%lx DeleteBranch -- erasing branch %s, this = 0x%lx\n", cor::Thread::Self(), branchName.c_str(), (unsigned long)this);
     i->second->remove();
     mBranchTable.erase(i);
 
