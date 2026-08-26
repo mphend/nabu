@@ -14,30 +14,25 @@
 
 #include "uri_access.h"
 
-
 namespace nabu {
 
-void
-AccessCreateIop::process(fcgi::Request& request,
-                        const fcgi::KeyedFieldMap& keyedFields,
-                        const fcgi::ParameterMap& parameters)
-{
+void AccessCreateIop::process(fcgi::Request &request,
+                         const fcgi::KeyedFieldMap &keyedFields,
+                         const fcgi::ParameterMap &parameters) {
     cor::TimeRange tr = parameters.getTimeRange("timerange");
     IterationDirection direction = parameters.getBool("backwards_iteration") ? eIterateBackwards : eIterateForwards;
 
     std::string accessUuid;
     try {
         accessUuid = keyedFields.at("access_handle");
-    } catch (const cor::Exception&)
-    {
+    } catch (const cor::Exception &) {
         throw fcgi::Exception(400, "missing operation ID");
     }
 
     IOAccess ac;
     try {
         ac = mAccessCache.get(accessUuid);
-    } catch (...)
-    {
+    } catch (...) {
         throw fcgi::Exception(404, "unknown or expired access '%s'", accessUuid.c_str());
     }
 
@@ -50,17 +45,15 @@ AccessCreateIop::process(fcgi::Request& request,
     request.reply(200, responseHeader, newUuid);
 }
 
-void
-AccessQuery::process(fcgi::Request& request,
-                         const fcgi::KeyedFieldMap& keyedFields,
-                         const fcgi::ParameterMap& parameters)
-{
+
+void AccessQuery::process(fcgi::Request &request,
+                     const fcgi::KeyedFieldMap &keyedFields,
+                     const fcgi::ParameterMap &parameters) {
     std::string accessHandle;
 
     try {
         accessHandle = keyedFields.at("access_handle");
-    } catch (const cor::Exception&)
-    {
+    } catch (const cor::Exception &) {
         throw fcgi::Exception(400, "missing access ID");
     }
 
@@ -72,8 +65,7 @@ AccessQuery::process(fcgi::Request& request,
     IOAccess ac;
     try {
         ac = mAccessCache.get(accessHandle);
-    } catch (const cor::Exception&)
-    {
+    } catch (const cor::Exception &) {
         throw fcgi::Exception(404, "unknown or expired access ID");
     }
     bool ready = (*ac)->open(timeout);
@@ -88,24 +80,21 @@ AccessQuery::process(fcgi::Request& request,
     request.reply(ready ? 200 : 202, responseHeader, v);
 }
 
-void
-AccessSelect::process(fcgi::Request& request,
-                            const fcgi::KeyedFieldMap& keyedFields,
-                            const fcgi::ParameterMap& parameters)
-{
+
+void AccessSelect::process(fcgi::Request &request,
+                      const fcgi::KeyedFieldMap &keyedFields,
+                      const fcgi::ParameterMap &parameters) {
     std::string iopUuid;
     try {
         iopUuid = keyedFields.at("access_handle");
-    } catch (const cor::Exception&)
-    {
+    } catch (const cor::Exception &) {
         throw fcgi::Exception(400, "missing access ID");
     }
 
     IOAccess ac;
     try {
         ac = mAccessCache.get(iopUuid);
-    } catch (const cor::Exception&)
-    {
+    } catch (const cor::Exception &) {
         throw fcgi::Exception(404, "unknown or expired access ID");
     }
 
@@ -119,8 +108,7 @@ AccessSelect::process(fcgi::Request& request,
     if (!root.isArray())
         throw fcgi::Exception(400, "bad JSON document: should be an Array");
     Json::ValueIterator i = root.begin();
-    for (size_t j = 0; i != root.end(); i++, j++)
-    {
+    for (size_t j = 0; i != root.end(); i++, j++) {
         // DEFENSIVE; expect sequential index
         if (i.key().asInt() != j)
             throw fcgi::Exception(400, "bad JSON document: expected sequential index %ld, got %d", j, i.key().asInt());
@@ -133,8 +121,7 @@ AccessSelect::process(fcgi::Request& request,
     SelectResult r = (*ac)->select(selectColumns, wcm, timeoutRequested);
 
     Json::Value v;
-    if (r == eComplete)
-    {
+    if (r == eComplete) {
         wcm.toJson(v);
     }
 
@@ -149,24 +136,21 @@ AccessSelect::process(fcgi::Request& request,
     request.reply(code, responseHeader, v);
 }
 
-void
-AccessAbortSelect::process(fcgi::Request& request,
-                             const fcgi::KeyedFieldMap& keyedFields,
-                             const fcgi::ParameterMap& parameters)
-{
+
+void AccessAbortSelect::process(fcgi::Request &request,
+                           const fcgi::KeyedFieldMap &keyedFields,
+                           const fcgi::ParameterMap &parameters) {
     std::string iopUuid;
     try {
         iopUuid = keyedFields.at("access_handle");
-    } catch (const cor::Exception&)
-    {
+    } catch (const cor::Exception &) {
         throw fcgi::Exception(400, "missing access ID");
     }
 
     IOAccess ac;
     try {
         ac = mAccessCache.get(iopUuid);
-    } catch (const cor::Exception&)
-    {
+    } catch (const cor::Exception &) {
         throw fcgi::Exception(404, "unknown or expired access ID");
     }
 
@@ -178,34 +162,30 @@ AccessAbortSelect::process(fcgi::Request& request,
     request.reply(200, responseHeader, v);
 }
 
-void
-AccessgetColumns::process(fcgi::Request& request,
-                 const fcgi::KeyedFieldMap& keyedFields,
-                 const fcgi::ParameterMap& parameters)
-{
+
+void AccessgetColumns::process(fcgi::Request &request,
+                          const fcgi::KeyedFieldMap &keyedFields,
+                          const fcgi::ParameterMap &parameters) {
     std::string iopUuid;
     try {
         iopUuid = keyedFields.at("access_handle");
-    } catch (const cor::Exception&)
-    {
+    } catch (const cor::Exception &) {
         throw fcgi::Exception(400, "missing access ID");
     }
 
     IOAccess ac;
     try {
         ac = mAccessCache.get(iopUuid);
-    } catch (const cor::Exception&)
-    {
+    } catch (const cor::Exception &) {
         throw fcgi::Exception(404, "unknown or expired access ID");
     }
-    
+
     std::vector<nabu::MetaKey> columns;
     ac->getColumns(nabu::MetaKey(), columns);
 
     Json::Value v;
-    v[(int)0]; // force to empty array type
-    for (int i = 0; i < columns.size(); i++)
-    {
+    v[(int) 0]; // force to empty array type
+    for (int i = 0; i < columns.size(); i++) {
         v[i] = columns[i].getLiteral();
     }
 
@@ -213,24 +193,21 @@ AccessgetColumns::process(fcgi::Request& request,
     request.reply(200, responseHeader, v);
 }
 
-void
-AccessHasColumn::process(fcgi::Request& request,
-                 const fcgi::KeyedFieldMap& keyedFields,
-                 const fcgi::ParameterMap& parameters)
-{
+
+void AccessHasColumn::process(fcgi::Request &request,
+                         const fcgi::KeyedFieldMap &keyedFields,
+                         const fcgi::ParameterMap &parameters) {
     std::string iopUuid;
     try {
         iopUuid = keyedFields.at("access_handle");
-    } catch (const cor::Exception&)
-    {
+    } catch (const cor::Exception &) {
         throw fcgi::Exception(400, "missing access ID");
     }
 
     IOAccess ac;
     try {
         ac = mAccessCache.get(iopUuid);
-    } catch (const cor::Exception&)
-    {
+    } catch (const cor::Exception &) {
         throw fcgi::Exception(404, "unknown or expired access ID");
     }
 
@@ -238,8 +215,7 @@ AccessHasColumn::process(fcgi::Request& request,
 
     try {
         columnString = keyedFields.at("column");
-    } catch (const cor::Exception&)
-    {
+    } catch (const cor::Exception &) {
         throw fcgi::Exception(400, "missing column name");
     }
 
@@ -252,24 +228,21 @@ AccessHasColumn::process(fcgi::Request& request,
     request.reply(200, responseHeader, r);
 }
 
-void
-AccessExtents::process(fcgi::Request& request,
-                          const fcgi::KeyedFieldMap& keyedFields,
-                          const fcgi::ParameterMap& parameters)
-{
+
+void AccessExtents::process(fcgi::Request &request,
+                       const fcgi::KeyedFieldMap &keyedFields,
+                       const fcgi::ParameterMap &parameters) {
     std::string iopUuid;
     try {
         iopUuid = keyedFields.at("access_handle");
-    } catch (const cor::Exception&)
-    {
+    } catch (const cor::Exception &) {
         throw fcgi::Exception(400, "missing access ID");
     }
 
     IOAccess ac;
     try {
         ac = mAccessCache.get(iopUuid);
-    } catch (const cor::Exception&)
-    {
+    } catch (const cor::Exception &) {
         throw fcgi::Exception(404, "unknown or expired access ID");
     }
 
@@ -283,8 +256,7 @@ AccessExtents::process(fcgi::Request& request,
     if (!root.isArray())
         throw fcgi::Exception(400, "bad JSON document: should be an Array");
     Json::ValueIterator i = root.begin();
-    for (size_t j = 0; i != root.end(); i++, j++)
-    {
+    for (size_t j = 0; i != root.end(); i++, j++) {
         // DEFENSIVE; expect sequential index
         if (i.key().asInt() != j)
             throw fcgi::Exception(400, "bad JSON document: expected sequential index %ld, got %d", j, i.key().asInt());
@@ -303,16 +275,13 @@ AccessExtents::process(fcgi::Request& request,
 }
 
 
-void
-AccessTick::process(fcgi::Request& request,
-                             const fcgi::KeyedFieldMap& keyedFields,
-                             const fcgi::ParameterMap& parameters)
-{
+void AccessTick::process(fcgi::Request &request,
+                    const fcgi::KeyedFieldMap &keyedFields,
+                    const fcgi::ParameterMap &parameters) {
     std::string accessUuid;
     try {
         accessUuid = keyedFields.at("access_handle");
-    } catch (const cor::Exception&)
-    {
+    } catch (const cor::Exception &) {
         throw fcgi::Exception(400, "missing access ID");
     }
 
@@ -320,8 +289,7 @@ AccessTick::process(fcgi::Request& request,
     try {
         // fetching from the cache itself refreshes the timeout
         ac = mAccessCache.get(accessUuid);
-    } catch (const cor::Exception&)
-    {
+    } catch (const cor::Exception &) {
         throw fcgi::Exception(404, "unknown or expired access ID");
     }
 
@@ -329,24 +297,21 @@ AccessTick::process(fcgi::Request& request,
     request.reply(200, responseHeader);
 }
 
-void
-AccessEnableGC::process(fcgi::Request& request,
-                             const fcgi::KeyedFieldMap& keyedFields,
-                             const fcgi::ParameterMap& parameters)
-{
+
+void AccessEnableGC::process(fcgi::Request &request,
+                        const fcgi::KeyedFieldMap &keyedFields,
+                        const fcgi::ParameterMap &parameters) {
     std::string accessUuid;
     try {
         accessUuid = keyedFields.at("access_handle");
-    } catch (const cor::Exception&)
-    {
+    } catch (const cor::Exception &) {
         throw fcgi::Exception(400, "missing access ID");
     }
 
     IOAccess ac;
     try {
         ac = mAccessCache.get(accessUuid);
-    } catch (const cor::Exception&)
-    {
+    } catch (const cor::Exception &) {
         throw fcgi::Exception(404, "unknown or expired access ID");
     }
     bool disable = parameters.getBool("disable");
@@ -359,30 +324,26 @@ AccessEnableGC::process(fcgi::Request& request,
     request.reply(200, responseHeader);
 }
 
-void
-AccessClose::process(fcgi::Request& request,
-                         const fcgi::KeyedFieldMap& keyedFields,
-                         const fcgi::ParameterMap& parameters)
-{
+
+void AccessClose::process(fcgi::Request &request,
+                     const fcgi::KeyedFieldMap &keyedFields,
+                     const fcgi::ParameterMap &parameters) {
     std::string iopUuid;
 
     try {
         iopUuid = keyedFields.at("access_handle");
-    } catch (...)
-    {
+    } catch (...) {
         throw fcgi::Exception(400, "missing access handle");
     }
 
     try {
         mAccessCache.remove(iopUuid);
-    } catch (...)
-    {
+    } catch (...) {
         throw fcgi::Exception(404, "unknown or expired access handle");
     }
 
     fcgi::Header responseHeader;
     request.reply(200, responseHeader);
 }
-
 
 } // end namespace

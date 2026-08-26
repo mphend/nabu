@@ -15,24 +15,18 @@
 
 #include "uri_simple.h"
 
-
 #define JSON_SIZE_LIMIT 1e5
 #define RECORD_SIZE_LIMIT 100e6
 
 
-
-
-void
-SimpleAPIExtents::process(Request& request,
-             const KeyedFieldMap& keyedFields,
-             const ParameterMap& parameters)
-{
+void SimpleAPIExtents::process(Request &request,
+                          const KeyedFieldMap &keyedFields,
+                          const ParameterMap &parameters) {
     std::string branchName;
 
     try {
         branchName = keyedFields.at("branch_name");
-    } catch (const cor::Exception&)
-    {
+    } catch (const cor::Exception &) {
         throw Exception(400, "missing branch name");
     }
 
@@ -53,18 +47,15 @@ SimpleAPIExtents::process(Request& request,
 }
 
 
-void
-SimpleAPIRead::process(Request& request,
-                             const KeyedFieldMap& keyedFields,
-                             const ParameterMap& parameters)
-{
+void SimpleAPIRead::process(Request &request,
+                       const KeyedFieldMap &keyedFields,
+                       const ParameterMap &parameters) {
     std::string columnString;
     std::string branchName;
     try {
         columnString = keyedFields.at("column");
         branchName = keyedFields.at("branch_name");
-    } catch (const cor::Exception&)
-    {
+    } catch (const cor::Exception &) {
         throw Exception(404, "missing parameters");
     }
     MetaKey column(columnString, ':');
@@ -98,21 +89,19 @@ SimpleAPIRead::process(Request& request,
     size_t totalSize = 0;
     const size_t recordHeaderSize =
             (4 * 8) + // start and stop timestamps
-            (2 * 4);  // json size and data size
+            (2 * 4); // json size and data size
     std::vector<std::string> jsonSerialized(records.size());
-    for (size_t i = 0; i < records.size(); i++)
-    {
+    for (size_t i = 0; i < records.size(); i++) {
         Record r = records[i];
 
-        if (!r.mDataObject.isNull())
-        {
+        if (!r.mDataObject.isNull()) {
             Json::FastWriter writer;
             jsonSerialized[i] = writer.write(r.mDataObject);
         }
 
         totalSize += recordHeaderSize + jsonSerialized[i].size() + r.mData->size();
     }
-    totalSize += sizeof (uint32_t); // 4 bytes for the number of records, below
+    totalSize += sizeof(uint32_t); // 4 bytes for the number of records, below
     std::vector<char> dataReturned;
     dataReturned.resize(totalSize);
 
@@ -120,14 +109,13 @@ SimpleAPIRead::process(Request& request,
     cor::pack32(reinterpret_cast<unsigned char *>(dataReturned.data()), records.size());
 
     // the data
-    unsigned char* d = (unsigned char*)dataReturned.data() + sizeof(uint32_t);
-    for (size_t i = 0; i < records.size(); i++)
-    {
+    unsigned char *d = (unsigned char *) dataReturned.data() + sizeof(uint32_t);
+    for (size_t i = 0; i < records.size(); i++) {
         Record r = records[i];
-        const cor::Time& tfirst = r.mTimeRange.first();
+        const cor::Time &tfirst = r.mTimeRange.first();
         cor::pack64(&d, tfirst.secondPortion());
         cor::pack64(&d, tfirst.attoSecondPortion());
-        const cor::Time& tfinal = r.mTimeRange.final();
+        const cor::Time &tfinal = r.mTimeRange.final();
         cor::pack64(&d, tfinal.secondPortion());
         cor::pack64(&d, tfinal.attoSecondPortion());
 
@@ -144,18 +132,16 @@ SimpleAPIRead::process(Request& request,
     request.reply(200, responseHeader, dataReturned);
 }
 
-void
-SimpleAPIReadLatest::process(Request& request,
-                        const KeyedFieldMap& keyedFields,
-                        const ParameterMap& parameters)
-{
+
+void SimpleAPIReadLatest::process(Request &request,
+                             const KeyedFieldMap &keyedFields,
+                             const ParameterMap &parameters) {
     std::string branchName;
     MetaKey column;
     try {
         branchName = keyedFields.at("branch_name");
         column.parse(keyedFields.at("column"), ':');
-    } catch (const cor::Exception&)
-    {
+    } catch (const cor::Exception &) {
         throw Exception(404, "missing parameters");
     }
     int delaySec = parameters.getInteger("delay");
@@ -197,21 +183,19 @@ SimpleAPIReadLatest::process(Request& request,
     size_t totalSize = 0;
     const size_t recordHeaderSize =
             (4 * 8) + // start and stop timestamps
-            (2 * 4);  // json size and data size
+            (2 * 4); // json size and data size
     std::vector<std::string> jsonSerialized(records.size());
-    for (size_t i = 0; i < records.size(); i++)
-    {
+    for (size_t i = 0; i < records.size(); i++) {
         Record r = records[i];
 
-        if (!r.mDataObject.isNull())
-        {
+        if (!r.mDataObject.isNull()) {
             Json::FastWriter writer;
             jsonSerialized[i] = writer.write(r.mDataObject);
         }
 
         totalSize += recordHeaderSize + jsonSerialized[i].size() + r.mData->size();
     }
-    totalSize += sizeof (uint32_t); // 4 bytes for the number of records, below
+    totalSize += sizeof(uint32_t); // 4 bytes for the number of records, below
     std::vector<char> dataReturned;
     dataReturned.resize(totalSize);
 
@@ -219,14 +203,13 @@ SimpleAPIReadLatest::process(Request& request,
     cor::pack32(reinterpret_cast<unsigned char *>(dataReturned.data()), records.size());
 
     // the data
-    unsigned char* d = (unsigned char*)dataReturned.data() + sizeof(uint32_t);
-    for (size_t i = 0; i < records.size(); i++)
-    {
+    unsigned char *d = (unsigned char *) dataReturned.data() + sizeof(uint32_t);
+    for (size_t i = 0; i < records.size(); i++) {
         Record r = records[i];
-        const cor::Time& tfirst = r.mTimeRange.first();
+        const cor::Time &tfirst = r.mTimeRange.first();
         cor::pack64(&d, tfirst.secondPortion());
         cor::pack64(&d, tfirst.attoSecondPortion());
-        const cor::Time& tfinal = r.mTimeRange.final();
+        const cor::Time &tfinal = r.mTimeRange.final();
         cor::pack64(&d, tfinal.secondPortion());
         cor::pack64(&d, tfinal.attoSecondPortion());
 
@@ -243,4 +226,3 @@ SimpleAPIReadLatest::process(Request& request,
     Header responseHeader;
     request.reply(200, responseHeader, dataReturned);
 }
-

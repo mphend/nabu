@@ -17,21 +17,17 @@
 
 #include <mfcgi/json_parameters.h>
 
-
 namespace nabu {
 
 
-void
-ListDatabasesHandler::process(fcgi::Request& request,
-                        const fcgi::KeyedFieldMap& keyedFields,
-                        const fcgi::ParameterMap& parameters)
-{
+void ListDatabasesHandler::process(fcgi::Request &request,
+                              const fcgi::KeyedFieldMap &keyedFields,
+                              const fcgi::ParameterMap &parameters) {
     Json::Value v;
-    v[(int)0];  // force to array type
+    v[(int) 0]; // force to array type
     cor::ObjectLocker ol;
     DatabaseMap::Iterator i = mDatabaseMap.begin(ol);
-    for (int n = 0; i != mDatabaseMap.end(); i++, n++)
-    {
+    for (int n = 0; i != mDatabaseMap.end(); i++, n++) {
         // XXX not transmitting online/offline status, just the name
         v[n] = i->first.c_str();
     }
@@ -40,30 +36,26 @@ ListDatabasesHandler::process(fcgi::Request& request,
 }
 
 
-void
-TimeoutHandler::process(fcgi::Request& request,
-                        const fcgi::KeyedFieldMap& keyedFields,
-                        const fcgi::ParameterMap& parameters)
-{
+void TimeoutHandler::process(fcgi::Request &request,
+                        const fcgi::KeyedFieldMap &keyedFields,
+                        const fcgi::ParameterMap &parameters) {
     Json::Value v = mTimeoutSeconds;
 
     fcgi::Header responseHeader;
     request.reply(200, responseHeader, v);
 }
 
-void
-DatabaseGetTags::process(fcgi::Request& request,
-                 const fcgi::KeyedFieldMap& keyedFields,
-                 const fcgi::ParameterMap& parameters)
-{
+
+void DatabaseGetTags::process(fcgi::Request &request,
+                         const fcgi::KeyedFieldMap &keyedFields,
+                         const fcgi::ParameterMap &parameters) {
     std::set<std::string> tags;
     getDatabase(keyedFields)->getTags(tags);
 
     // create JSON array of tag names
     Json::Value vr;
     std::set<std::string>::const_iterator i = tags.begin();
-    for (int n = 0; i != tags.end(); n++, i++)
-    {
+    for (int n = 0; i != tags.end(); n++, i++) {
         vr[n] = *i;
     }
 
@@ -72,20 +64,17 @@ DatabaseGetTags::process(fcgi::Request& request,
 }
 
 
-void
-DatabaseCreateTagAtVersion::process(fcgi::Request& request,
-                 const fcgi::KeyedFieldMap& keyedFields,
-                 const fcgi::ParameterMap& parameters)
-{
+void DatabaseCreateTagAtVersion::process(fcgi::Request &request,
+                                    const fcgi::KeyedFieldMap &keyedFields,
+                                    const fcgi::ParameterMap &parameters) {
     std::string tagName;
     try {
         tagName = keyedFields.at("tag_name");
-    } catch (const cor::Exception&)
-    {
+    } catch (const cor::Exception &) {
         throw fcgi::Exception(400, "missing tag name");
     }
 
-    cor::TimeRange limits =  parameters.getTimeRange("limits");
+    cor::TimeRange limits = parameters.getTimeRange("limits");
     bool internal = parameters.getBool("internal");
     Version version;
     version.parse(parameters.getString("version"));
@@ -96,9 +85,7 @@ DatabaseCreateTagAtVersion::process(fcgi::Request& request,
     if (tag) {
         tag->getVersion().toJson(v["version"]);
         v["isNew"] = isNew;
-    }
-    else
-    {
+    } else {
         // XXX this should be impossible, I think
         printf("!!! DatabaseCreateTagAtVersion() -- Returning NULL tag!\n");
         Version().toJson(v["version"]);
@@ -110,20 +97,17 @@ DatabaseCreateTagAtVersion::process(fcgi::Request& request,
 }
 
 
-void
-DatabaseCreateTagFromTag::process(fcgi::Request& request,
-                 const fcgi::KeyedFieldMap& keyedFields,
-                 const fcgi::ParameterMap& parameters)
-{
+void DatabaseCreateTagFromTag::process(fcgi::Request &request,
+                                  const fcgi::KeyedFieldMap &keyedFields,
+                                  const fcgi::ParameterMap &parameters) {
     std::string tagName;
     try {
         tagName = keyedFields.at("tag_name");
-    } catch (const cor::Exception&)
-    {
+    } catch (const cor::Exception &) {
         throw fcgi::Exception(400, "missing tag name");
     }
 
-    cor::TimeRange limits =  parameters.getTimeRange("limits");
+    cor::TimeRange limits = parameters.getTimeRange("limits");
     bool internal = parameters.getBool("internal");
     std::string sourceTag = parameters.getString("sourceTag");
 
@@ -133,9 +117,7 @@ DatabaseCreateTagFromTag::process(fcgi::Request& request,
     if (tag) {
         tag->getVersion().toJson(v["version"]);
         v["isNew"] = isNew;
-    }
-    else
-    {
+    } else {
         printf("!!! DatabaseCreateTagFromTag() -- Returning NULL tag!\n");
         Version().toJson(v["version"]);
         v["isNew"] = false;
@@ -146,20 +128,17 @@ DatabaseCreateTagFromTag::process(fcgi::Request& request,
 }
 
 
-void
-DatabaseCreateTagOfBranchHead::process(fcgi::Request& request,
-                 const fcgi::KeyedFieldMap& keyedFields,
-                 const fcgi::ParameterMap& parameters)
-{
+void DatabaseCreateTagOfBranchHead::process(fcgi::Request &request,
+                                       const fcgi::KeyedFieldMap &keyedFields,
+                                       const fcgi::ParameterMap &parameters) {
     std::string tagName;
     try {
         tagName = keyedFields.at("tag_name");
-    } catch (const cor::Exception&)
-    {
+    } catch (const cor::Exception &) {
         throw fcgi::Exception(400, "missing tag name");
     }
 
-    cor::TimeRange limits =  parameters.getTimeRange("limits");
+    cor::TimeRange limits = parameters.getTimeRange("limits");
     bool internal = parameters.getBool("internal");
     std::string branchName = parameters.getString("branchName");
 
@@ -169,9 +148,7 @@ DatabaseCreateTagOfBranchHead::process(fcgi::Request& request,
     if (tag) {
         tag->getVersion().toJson(v["version"]);
         v["isNew"] = isNew;
-    }
-    else
-    {
+    } else {
         printf("!!! DatabaseCreateTagOfBranchHead() -- Returning NULL tag!\n");
         Version().toJson(v["version"]);
         v["isNew"] = false;
@@ -182,16 +159,13 @@ DatabaseCreateTagOfBranchHead::process(fcgi::Request& request,
 }
 
 
-void
-DatabaseGetTag::process(fcgi::Request& request,
-                 const fcgi::KeyedFieldMap& keyedFields,
-                 const fcgi::ParameterMap& parameters)
-{
+void DatabaseGetTag::process(fcgi::Request &request,
+                        const fcgi::KeyedFieldMap &keyedFields,
+                        const fcgi::ParameterMap &parameters) {
     std::string tagName;
     try {
         tagName = keyedFields.at("tag_name");
-    } catch (const cor::Exception&)
-    {
+    } catch (const cor::Exception &) {
         throw fcgi::Exception(400, "missing tag name");
     }
 
@@ -200,8 +174,7 @@ DatabaseGetTag::process(fcgi::Request& request,
     Json::Value v;
     if (tag)
         tag->getVersion().toJson(v);
-    else
-    {
+    else {
         printf("!!! DatabaseGetTag() -- Returning NULL for %s!\n", tagName.c_str());
         Version().toJson(v);
     }
@@ -211,16 +184,13 @@ DatabaseGetTag::process(fcgi::Request& request,
 }
 
 
-void
-DatabaseDeleteTag::process(fcgi::Request& request,
-                 const fcgi::KeyedFieldMap& keyedFields,
-                 const fcgi::ParameterMap& parameters)
-{
+void DatabaseDeleteTag::process(fcgi::Request &request,
+                           const fcgi::KeyedFieldMap &keyedFields,
+                           const fcgi::ParameterMap &parameters) {
     std::string tagName;
     try {
         tagName = keyedFields.at("tag_name");
-    } catch (const cor::Exception&)
-    {
+    } catch (const cor::Exception &) {
         throw fcgi::Exception(400, "missing tag name");
     }
 
@@ -231,24 +201,19 @@ DatabaseDeleteTag::process(fcgi::Request& request,
 }
 
 
-void
-DatabaseTrimTags::process(fcgi::Request& request,
-                 const fcgi::KeyedFieldMap& keyedFields,
-                 const fcgi::ParameterMap& parameters)
-{
+void DatabaseTrimTags::process(fcgi::Request &request,
+                          const fcgi::KeyedFieldMap &keyedFields,
+                          const fcgi::ParameterMap &parameters) {
     std::set<std::string> tagNames;
     Json::Value vIn = parameters.getJson("tags");
 
     if (!vIn.isNull() && !vIn.isArray())
         throw fcgi::Exception(400, "Expected JSON array payload");
     Json::Value::iterator i = vIn.begin();
-    try
-    {
+    try {
         for (; i != vIn.end(); i++)
             tagNames.insert((*i).asString());
-    }
-    catch (...)
-    {
+    } catch (...) {
         throw fcgi::Exception(400, "Expected tag names");
     }
 
@@ -261,16 +226,13 @@ DatabaseTrimTags::process(fcgi::Request& request,
 }
 
 
-void
-DatabaseGetBranch::process(fcgi::Request& request,
-                 const fcgi::KeyedFieldMap& keyedFields,
-                 const fcgi::ParameterMap& parameters)
-{
+void DatabaseGetBranch::process(fcgi::Request &request,
+                           const fcgi::KeyedFieldMap &keyedFields,
+                           const fcgi::ParameterMap &parameters) {
     std::string branchName;
     try {
         branchName = keyedFields.at("branch_name");
-    } catch (const cor::Exception&)
-    {
+    } catch (const cor::Exception &) {
         throw fcgi::Exception(400, "missing branch name");
     }
 
@@ -287,11 +249,9 @@ DatabaseGetBranch::process(fcgi::Request& request,
 }
 
 
-void
-DatabaseGetMain::process(fcgi::Request& request,
-                 const fcgi::KeyedFieldMap& keyedFields,
-                 const fcgi::ParameterMap& parameters)
-{
+void DatabaseGetMain::process(fcgi::Request &request,
+                         const fcgi::KeyedFieldMap &keyedFields,
+                         const fcgi::ParameterMap &parameters) {
     auto [isNew, branch] = getDatabase(keyedFields)->getBranch(MetaKey::mainBranch(), eExists);
 
     // force to boolean
@@ -302,19 +262,16 @@ DatabaseGetMain::process(fcgi::Request& request,
 }
 
 
-void
-DatabaseGetBranches::process(fcgi::Request& request,
-                 const fcgi::KeyedFieldMap& keyedFields,
-                 const fcgi::ParameterMap& parameters)
-{
+void DatabaseGetBranches::process(fcgi::Request &request,
+                             const fcgi::KeyedFieldMap &keyedFields,
+                             const fcgi::ParameterMap &parameters) {
     std::set<std::string> branches;
     getDatabase(keyedFields)->getBranches(branches);
 
     // create JSON array of tag names
     Json::Value vr;
     std::set<std::string>::const_iterator i = branches.begin();
-    for (int n = 0; i != branches.end(); n++, i++)
-    {
+    for (int n = 0; i != branches.end(); n++, i++) {
         vr[n] = *i;
     }
 
@@ -323,24 +280,20 @@ DatabaseGetBranches::process(fcgi::Request& request,
 }
 
 
-void
-DatabaseCreateBranch::process(fcgi::Request& request,
-                 const fcgi::KeyedFieldMap& keyedFields,
-                 const fcgi::ParameterMap& parameters)
-{
+void DatabaseCreateBranch::process(fcgi::Request &request,
+                              const fcgi::KeyedFieldMap &keyedFields,
+                              const fcgi::ParameterMap &parameters) {
     std::string branchName;
     try {
         branchName = keyedFields.at("branch_name");
-    } catch (const cor::Exception&)
-    {
+    } catch (const cor::Exception &) {
         throw fcgi::Exception(400, "missing branch name");
     }
 
     std::string originBranchName = parameters.getString("origin", MetaKey::mainBranch());
 
     std::string problem;
-    if (!FileNamer::validateLabelName(branchName, problem))
-    {
+    if (!FileNamer::validateLabelName(branchName, problem)) {
         throw fcgi::Exception(400, "illegal branch name, '%s': %s", branchName.c_str(), problem.c_str());
     }
 
@@ -351,22 +304,18 @@ DatabaseCreateBranch::process(fcgi::Request& request,
 }
 
 
-void
-DatabaseCreateBranchFromTag::process(fcgi::Request& request,
-                 const fcgi::KeyedFieldMap& keyedFields,
-                 const fcgi::ParameterMap& parameters)
-{
+void DatabaseCreateBranchFromTag::process(fcgi::Request &request,
+                                     const fcgi::KeyedFieldMap &keyedFields,
+                                     const fcgi::ParameterMap &parameters) {
     std::string branchName;
     try {
         branchName = keyedFields.at("branch_name");
-    } catch (const cor::Exception&)
-    {
+    } catch (const cor::Exception &) {
         throw fcgi::Exception(400, "missing branch name");
     }
 
     std::string problem;
-    if (!FileNamer::validateLabelName(branchName, problem))
-    {
+    if (!FileNamer::validateLabelName(branchName, problem)) {
         throw fcgi::Exception(400, "illegal branch name, '%s': %s", branchName.c_str(), problem.c_str());
     }
 
@@ -379,16 +328,13 @@ DatabaseCreateBranchFromTag::process(fcgi::Request& request,
 }
 
 
-void
-DatabaseDeleteBranch::process(fcgi::Request& request,
-                 const fcgi::KeyedFieldMap& keyedFields,
-                 const fcgi::ParameterMap& parameters)
-{
+void DatabaseDeleteBranch::process(fcgi::Request &request,
+                              const fcgi::KeyedFieldMap &keyedFields,
+                              const fcgi::ParameterMap &parameters) {
     std::string branchName;
     try {
         branchName = keyedFields.at("branch_name");
-    } catch (const cor::Exception&)
-    {
+    } catch (const cor::Exception &) {
         throw fcgi::Exception(400, "missing branch name");
     }
 
@@ -399,24 +345,19 @@ DatabaseDeleteBranch::process(fcgi::Request& request,
 }
 
 
-void
-DatabaseTrimBranches::process(fcgi::Request& request,
-                 const fcgi::KeyedFieldMap& keyedFields,
-                 const fcgi::ParameterMap& parameters)
-{
+void DatabaseTrimBranches::process(fcgi::Request &request,
+                              const fcgi::KeyedFieldMap &keyedFields,
+                              const fcgi::ParameterMap &parameters) {
     Json::Value vIn = parameters.getJson("branches");
 
     std::set<std::string> branchNames;
     if (!vIn.isArray())
         throw fcgi::Exception(400, "Expected JSON array payload");
     Json::Value::iterator i = vIn.begin();
-    try
-    {
+    try {
         for (; i != vIn.end(); i++)
             branchNames.insert((*i).asString());
-    }
-    catch (...)
-    {
+    } catch (...) {
         throw fcgi::Exception(400, "Expected branch names");
     }
 
@@ -429,11 +370,9 @@ DatabaseTrimBranches::process(fcgi::Request& request,
 }
 
 
-void
-DatabaseVersionInUse::process(fcgi::Request& request,
-                 const fcgi::KeyedFieldMap& keyedFields,
-                 const fcgi::ParameterMap& parameters)
-{
+void DatabaseVersionInUse::process(fcgi::Request &request,
+                              const fcgi::KeyedFieldMap &keyedFields,
+                              const fcgi::ParameterMap &parameters) {
     nabu::TableAddress ta;
     Json::Value v = parameters.getJson("tableAddress");
     ta.fromJson(v);
@@ -446,11 +385,9 @@ DatabaseVersionInUse::process(fcgi::Request& request,
 }
 
 
-void
-DatabaseGetUnusedVersions::process(fcgi::Request& request,
-                 const fcgi::KeyedFieldMap& keyedFields,
-                 const fcgi::ParameterMap& parameters)
-{
+void DatabaseGetUnusedVersions::process(fcgi::Request &request,
+                                   const fcgi::KeyedFieldMap &keyedFields,
+                                   const fcgi::ParameterMap &parameters) {
     nabu::TableAddress ta;
 
     ta.fromJson(parameters.getJson("address"));
@@ -473,11 +410,9 @@ DatabaseGetUnusedVersions::process(fcgi::Request& request,
 }
 
 
-void
-DatabaseWriteFile::process(fcgi::Request& request,
-                 const fcgi::KeyedFieldMap& keyedFields,
-                 const fcgi::ParameterMap& parameters)
-{
+void DatabaseWriteFile::process(fcgi::Request &request,
+                           const fcgi::KeyedFieldMap &keyedFields,
+                           const fcgi::ParameterMap &parameters) {
     MetaKey column;
     column.parse(parameters.getString("column"), '_');
 
@@ -493,9 +428,8 @@ DatabaseWriteFile::process(fcgi::Request& request,
     size_t size = parameters.getInteger("size");
 
     std::vector<unsigned char> data(size);
-    size_t n = request.getReader().read((char*)data.data(), data.size());
-    if (n != size)
-    {
+    size_t n = request.getReader().read((char *) data.data(), data.size());
+    if (n != size) {
         // should be impossible
         printf("DatabaseWriteFile() -- size = %ld but %ld bytes read from payload\n", size, n);
     }
@@ -507,11 +441,9 @@ DatabaseWriteFile::process(fcgi::Request& request,
 }
 
 
-void
-DatabaseReadFile::process(fcgi::Request& request,
-                 const fcgi::KeyedFieldMap& keyedFields,
-                 const fcgi::ParameterMap& parameters)
-{
+void DatabaseReadFile::process(fcgi::Request &request,
+                          const fcgi::KeyedFieldMap &keyedFields,
+                          const fcgi::ParameterMap &parameters) {
     MetaKey column;
     column.parse(parameters.getString("column"), ':');
 
@@ -532,27 +464,21 @@ DatabaseReadFile::process(fcgi::Request& request,
 }
 
 
-void
-DatabaseGetMetadata::process(fcgi::Request& request,
-                 const fcgi::KeyedFieldMap& keyedFields,
-                 const fcgi::ParameterMap& parameters)
-{
+void DatabaseGetMetadata::process(fcgi::Request &request,
+                             const fcgi::KeyedFieldMap &keyedFields,
+                             const fcgi::ParameterMap &parameters) {
 }
 
 
-void
-DatabasePersistMetadata::process(fcgi::Request& request,
-                 const fcgi::KeyedFieldMap& keyedFields,
-                 const fcgi::ParameterMap& parameters)
-{
+void DatabasePersistMetadata::process(fcgi::Request &request,
+                                 const fcgi::KeyedFieldMap &keyedFields,
+                                 const fcgi::ParameterMap &parameters) {
 }
 
 
-void
-DatabaseGetPeriods::process(fcgi::Request& request,
-                 const fcgi::KeyedFieldMap& keyedFields,
-                 const fcgi::ParameterMap& parameters)
-{
+void DatabaseGetPeriods::process(fcgi::Request &request,
+                            const fcgi::KeyedFieldMap &keyedFields,
+                            const fcgi::ParameterMap &parameters) {
     std::vector<unsigned int> tp = getDatabase(keyedFields)->getPeriods();
     Json::Value v;
     for (int i = 0; i < tp.size(); i++)
@@ -563,11 +489,9 @@ DatabaseGetPeriods::process(fcgi::Request& request,
 }
 
 
-void
-DatabaseGetFingerprint::process(fcgi::Request& request,
-                 const fcgi::KeyedFieldMap& keyedFields,
-                 const fcgi::ParameterMap& parameters)
-{
+void DatabaseGetFingerprint::process(fcgi::Request &request,
+                                const fcgi::KeyedFieldMap &keyedFields,
+                                const fcgi::ParameterMap &parameters) {
     Json::Value v = getDatabase(keyedFields)->getFingerprint().string();
 
     fcgi::Header responseHeader;
@@ -575,16 +499,13 @@ DatabaseGetFingerprint::process(fcgi::Request& request,
 }
 
 
-void
-DatabaseCreateAccess::process(fcgi::Request& request,
-                 const fcgi::KeyedFieldMap& keyedFields,
-                 const fcgi::ParameterMap& parameters)
-{
+void DatabaseCreateAccess::process(fcgi::Request &request,
+                              const fcgi::KeyedFieldMap &keyedFields,
+                              const fcgi::ParameterMap &parameters) {
     std::string branchName;
     try {
         branchName = keyedFields.at("branch_name");
-    } catch (const cor::Exception&)
-    {
+    } catch (const cor::Exception &) {
         throw fcgi::Exception(400, "missing branch name");
     }
 
@@ -605,16 +526,13 @@ DatabaseCreateAccess::process(fcgi::Request& request,
 }
 
 
-void
-DatabaseCreateTagAccess::process(fcgi::Request& request,
-                 const fcgi::KeyedFieldMap& keyedFields,
-                 const fcgi::ParameterMap& parameters)
-{
+void DatabaseCreateTagAccess::process(fcgi::Request &request,
+                                 const fcgi::KeyedFieldMap &keyedFields,
+                                 const fcgi::ParameterMap &parameters) {
     std::string tagName;
     try {
         tagName = keyedFields.at("tag_name");
-    } catch (const cor::Exception&)
-    {
+    } catch (const cor::Exception &) {
         throw fcgi::Exception(400, "missing tag name");
     }
 
@@ -634,15 +552,14 @@ DatabaseCreateTagAccess::process(fcgi::Request& request,
 }
 
 
-void
-DatabaseWaitForGarbageEmpty::process(fcgi::Request& request,
-                 const fcgi::KeyedFieldMap& keyedFields,
-                 const fcgi::ParameterMap& parameters)
-{
+void DatabaseWaitForGarbageEmpty::process(fcgi::Request &request,
+                                     const fcgi::KeyedFieldMap &keyedFields,
+                                     const fcgi::ParameterMap &parameters) {
     getDatabase(keyedFields)->waitForGarbageEmpty();
 
     fcgi::Header responseHeader;
     request.reply(200, responseHeader);
 }
+
 
 } // end namespace

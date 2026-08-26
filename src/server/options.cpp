@@ -14,94 +14,43 @@
 #include "options.h"
 
 
-
-std::string
-ProgOptions::NabuDirectory()
-{
+std::string ProgOptions::nabuDirectory() {
     return readString("NabuDirectory");
 }
 
-int
-ProgOptions::WebPortNumber() const
-{
+
+int ProgOptions::webPortNumber() const {
     return readInt("WebPortNumber");
 }
 
-std::string
-ProgOptions::Prefix() const
-{
+
+std::string ProgOptions::prefix() const {
     return readString("Prefix");
 }
 
+
 std::string
-ProgOptions::SimplifiedPrefix() const
-{
+ProgOptions::simplifiedPrefix() const {
     return readString("SimplifiedPrefix");
 }
 
-int
-ProgOptions::CacheSizeLimit() const
-{
+
+int ProgOptions::cacheSizeLimit() const {
     return readInt("CacheLimit");
 }
 
-int
-ProgOptions::IOAccessTimeoutSeconds() const
-{
+
+int ProgOptions::IOAccessTimeoutSeconds() const {
     return readInt("IOAccessTimeoutSeconds");
 }
 
-int
-ProgOptions::SelectBlockPeriodSeconds() const
-{
+
+int ProgOptions::selectBlockPeriodSeconds() const {
     return readInt("SelectBlockPeriodSeconds");
 }
 
-// log level
-std::string
-ProgOptions::LogLevel() const
-{
-    return readString("LogLevel");
-}
 
-bool
-ProgOptions::LogEcho() const
-{
-    return readBool("LogEcho");
-}
-
-void
-ProgOptions::SimulationColumns(std::set<nabu::MetaKey>& columns) const
-{
-    columns.clear();
-    if (!hasMember("SimulationColumns"))
-        return;
-
-    const Json::Value& array = getJson("SimulationColumns");
-    if (!array.isArray())
-        throw cor::Exception("Expected an Array for 'SimulationColumns'");
-
-    Json::ValueConstIterator i = array.begin();
-    for (; i != array.end(); i++)
-    {
-        columns.insert(nabu::MetaKey((*i).asString()));
-    }
-}
-
-int
-ProgOptions::SimulationChunk() const
-{
-    return readInt("SimulationChunk");
-}
-
-int
-ProgOptions::SimulationBackfillSeconds() const
-{
-    return readInt("SimulationBackfillSeconds");
-}
-
-ProgOptions& Options()
-{
+ProgOptions &Options() {
     static ProgOptions p;
 
     return p;

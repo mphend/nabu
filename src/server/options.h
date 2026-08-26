@@ -31,21 +31,21 @@ public:
     ProgOptions() : cor::JsonConfig() {}
 
     // get directory of database
-    std::string NabuDirectory();
+    std::string nabuDirectory();
 
     // web port number
-    int WebPortNumber() const;
+    int webPortNumber() const;
 
     // URL prefix
     // "nabu/v1" or similar
-    std::string Prefix() const;
+    std::string prefix() const;
 
     // URL prefix for simplified API
     // "simplenabu/v1" or similar
-    std::string SimplifiedPrefix() const;
+    std::string simplifiedPrefix() const;
 
     // cache size limit (in entries)
-    int CacheSizeLimit() const;
+    int cacheSizeLimit() const;
 
     // number of seconds of inactivity after which an IO Operation is discarded
     int IOAccessTimeoutSeconds() const;
@@ -53,22 +53,10 @@ public:
     // number of seconds that a single Select call is allowed to wait
     // (the total wait time is unlimited, but it is broken up into chunks
     //  this long each, if necessary)
-    int SelectBlockPeriodSeconds() const;
-
-    // log level
-    std::string LogLevel() const;
-
-    // log echo to stdout
-    bool LogEcho() const;
-
-    // simulation columns
-    void SimulationColumns(std::set<nabu::MetaKey>& columns) const;
-
-    // simulation update period, in seconds
-    int SimulationChunk() const;
+    int selectBlockPeriodSeconds() const;
 
     // simulation data backfill, in seconds
-    int SimulationBackfillSeconds() const;
+    int simulationBackfillSeconds() const;
 };
 
 

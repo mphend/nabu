@@ -5,7 +5,6 @@
 // https://www.opensource.org/licenses/MIT
 //
 
-
 #include <mfcgi/exception.h>
 #include <mfcgi/header.h>
 
@@ -16,18 +15,15 @@
 namespace nabu {
 
 
-void
-AppendHandler::process(fcgi::Request& request,
-                        const fcgi::KeyedFieldMap& keyedFields,
-                        const fcgi::ParameterMap& parameters)
-{
+void AppendHandler::process(fcgi::Request &request,
+                       const fcgi::KeyedFieldMap &keyedFields,
+                       const fcgi::ParameterMap &parameters) {
     std::string iopUuid;
     std::string columnString;
 
     try {
         columnString = keyedFields.at("column");
-    } catch (const cor::Exception&)
-    {
+    } catch (const cor::Exception &) {
         throw fcgi::Exception(400, "missing column name");
     }
 
@@ -38,8 +34,7 @@ AppendHandler::process(fcgi::Request& request,
     RecordVector records;
     records.resize(size);
 
-    for (size_t i = 0; i < size; i++)
-    {
+    for (size_t i = 0; i < size; i++) {
         int64_t sec = request.getReader().read64();
         int64_t asec = request.getReader().read64();
         uint32_t length = request.getReader().read32();
@@ -49,7 +44,7 @@ AppendHandler::process(fcgi::Request& request,
         r.mData.reset(new std::vector<unsigned char>);
         r.mData->resize(length);
 
-        size_t n = request.getReader().read((char*)r.mData->data(), length);
+        size_t n = request.getReader().read((char *) r.mData->data(), length);
         if (n != length)
             throw fcgi::Exception(400, "Unexpected EOF");
         records[i] = r;
@@ -64,7 +59,7 @@ AppendHandler::process(fcgi::Request& request,
     }
 
     Json::Value v;
-    v = (int)r;
+    v = (int) r;
     fcgi::Header responseHeader;
 
     request.reply(200, responseHeader, v);

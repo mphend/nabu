@@ -7,7 +7,6 @@
 
 #include <iostream>
 #include <stdio.h>
-#include <stdlib.h>
 #include <unistd.h>
 
 #include <mcor/url.h>
@@ -21,8 +20,7 @@
 #include "options.h"
 
 
-void sig_int_handler(int signum)
-{
+void sig_int_handler(int signum) {
     printf("\nNabu Server: stopping\nThreads:");
     cor::ThreadAnalysis::get().dump();
 
@@ -34,20 +32,19 @@ void sig_int_handler(int signum)
     exit(0);
 }
 
-void sig_float_exception_handler(int signum)
-{
+
+void sig_float_exception_handler(int signum) {
     printf("Nabu Server: Floating point exception signal caught\nDatabase context:\n");
     nabu::dumpContext();
     exit(0);
 }
 
-int main(int argc, const char * argv[])
-{
+
+int main(int argc, const char *argv[]) {
     signal(SIGINT, sig_int_handler);
     signal(SIGFPE, sig_float_exception_handler);
 
     try {
-
         // load the config for this program
         std::string overridesConfigFile = "/etc/nabu/local/nabu_overrides.conf";
         Options().merge(std::string("/etc/nabu/nabu.conf"));
@@ -55,18 +52,15 @@ int main(int argc, const char * argv[])
             printf("Warning: no installation file found (/etc/nabu/local/nabu_installation.conf)\n");
         Options().mergeIfExists(overridesConfigFile);
 
-        nabu::DatabaseMap databases(Options().NabuDirectory(), Options().SelectBlockPeriodSeconds());
+        nabu::DatabaseMap databases(Options().nabuDirectory(), Options().selectBlockPeriodSeconds());
         try {
             databases.load();
-        } catch (const cor::Exception& err)
-        {
+        } catch (const cor::Exception &err) {
             printf("Warning: %s\n", err.what());
             printf("Adding databases automatically...\n");
             try {
                 databases.deduce();
-            }
-            catch (const cor::Exception& err)
-            {
+            } catch (const cor::Exception &err) {
                 printf("Could not deduce databases: %s\n", err.what());
                 printf("Exiting\n");
                 exit(0);
@@ -80,13 +74,11 @@ int main(int argc, const char * argv[])
             cor::ObjectLocker ol;
             nabu::DatabaseMap::Iterator i = databases.begin(ol);
 
-            for (; i != databases.end(); i++)
-            {
+            for (; i != databases.end(); i++) {
                 nabu::DatabaseMap::Entry dbe = i->second;
-                try
-                {
+                try {
                     dbe.mDatabase->initialize();
-                    dbe.mDatabase->setCacheLimit(Options().CacheSizeLimit());
+                    dbe.mDatabase->setCacheLimit(Options().cacheSizeLimit());
 
                     // clean orphans
                     printf("Cleaning orphans...\n");
@@ -97,8 +89,7 @@ int main(int argc, const char * argv[])
                     // check for missing files
                     printf("Checking for missing files...\n");
                     status = dbe.mDatabase->countMissing(std::cout);
-                    if (status.count() != 0)
-                    {
+                    if (status.count() != 0) {
                         printf("\n%ld missing found in %ld files\n", status.count(), status.processed());
                         throw cor::Exception("Database '%s' is corrupted, %ld files missing",
                                              i->first.c_str(),
@@ -118,9 +109,7 @@ int main(int argc, const char * argv[])
                     // start garbage collection
                     printf("Starting garbage collection\n");
                     dbe.mDatabase->getGarbage().start();
-                }
-                catch (const cor::Exception& err)
-                {
+                } catch (const cor::Exception &err) {
                     printf("Could not initialize database '%s' : %s\n",
                            i->first.c_str(), err.what());
                     databases.goOffline(i->first);
@@ -131,31 +120,26 @@ int main(int argc, const char * argv[])
 
         // start a server
         nabu::Server server(databases,
-            Options().Prefix(),
-            Options().SimplifiedPrefix(),
-            Options().WebPortNumber());
-        server.Start();
+                            Options().prefix(),
+                            Options().simplifiedPrefix(),
+                            Options().webPortNumber());
+        server.start();
 
-        while (!server.isStopped())
-        {
+        while (!server.isStopped()) {
             sleep(1);
         }
 
-        server.Stop();
-
-
-    } catch (const nabu::FatalException& err) {
+        server.stop();
+    } catch (const nabu::FatalException &err) {
         std::cout << "Fatal Error: " << err.what() << std::endl;
         abort();
-    }
-    catch (const cor::Exception& err) {
+    } catch (const cor::Exception &err) {
         std::cout << "Error: " << err.what() << std::endl;
         abort();
-    } catch (const std::exception& err) {
+    } catch (const std::exception &err) {
         std::cout << "std Error: " << err.what() << std::endl;
         abort();
     }
 
     return 0;
 }
-

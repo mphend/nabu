@@ -11,19 +11,15 @@
 
 #include "uri_tag.h"
 
-
 namespace nabu {
 
-void
-TagGetHead::process(fcgi::Request& request,
-                 const fcgi::KeyedFieldMap& keyedFields,
-                 const fcgi::ParameterMap& parameters)
-{
+void TagGetHead::process(fcgi::Request &request,
+                    const fcgi::KeyedFieldMap &keyedFields,
+                    const fcgi::ParameterMap &parameters) {
     std::string tagName;
     try {
         tagName = keyedFields.at("tag_name");
-    } catch (const cor::Exception&)
-    {
+    } catch (const cor::Exception &) {
         throw fcgi::Exception(400, "missing tag name");
     }
 
@@ -41,16 +37,13 @@ TagGetHead::process(fcgi::Request& request,
 }
 
 
-void
-TagPersist::process(fcgi::Request& request,
-                 const fcgi::KeyedFieldMap& keyedFields,
-                 const fcgi::ParameterMap& parameters)
-{
+void TagPersist::process(fcgi::Request &request,
+                    const fcgi::KeyedFieldMap &keyedFields,
+                    const fcgi::ParameterMap &parameters) {
     std::string tagName;
     try {
         tagName = keyedFields.at("tag_name");
-    } catch (const cor::Exception&)
-    {
+    } catch (const cor::Exception &) {
         throw fcgi::Exception(400, "missing tag name");
     }
 
@@ -62,5 +55,6 @@ TagPersist::process(fcgi::Request& request,
     fcgi::Header responseHeader;
     request.reply(200, responseHeader);
 }
+
 
 } // end namespace

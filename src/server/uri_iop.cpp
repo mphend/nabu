@@ -15,28 +15,21 @@
 
 #include "uri_iop.h"
 
-
 namespace nabu {
-
 #define JSON_SIZE_LIMIT 1e5
 #define RECORD_SIZE_LIMIT 100e6
 
 
-
-
-void
-IopRead::process(fcgi::Request& request,
-             const fcgi::KeyedFieldMap& keyedFields,
-             const fcgi::ParameterMap& parameters)
-{
+void IopRead::process(fcgi::Request &request,
+                 const fcgi::KeyedFieldMap &keyedFields,
+                 const fcgi::ParameterMap &parameters) {
     std::string iopUuid;
     std::string columnString;
 
     try {
         iopUuid = keyedFields.at("iop_handle");
         columnString = keyedFields.at("column");
-    } catch (const cor::Exception&)
-    {
+    } catch (const cor::Exception &) {
         throw fcgi::Exception(400, "missing operation ID or column name");
     }
 
@@ -46,8 +39,7 @@ IopRead::process(fcgi::Request& request,
     IOP op;
     try {
         op = mIOPCache.get(iopUuid);
-    } catch (const cor::Exception&)
-    {
+    } catch (const cor::Exception &) {
         throw fcgi::Exception(404, "unknown or expired operation ID");
     }
 
@@ -62,21 +54,19 @@ IopRead::process(fcgi::Request& request,
     size_t totalSize = 0;
     const size_t recordHeaderSize =
             (4 * 8) + // start and stop timestamps
-            (2 * 4);  // json size and data size
+            (2 * 4); // json size and data size
     std::vector<std::string> jsonSerialized(records.size());
-    for (size_t i = 0; i < records.size(); i++)
-    {
+    for (size_t i = 0; i < records.size(); i++) {
         nabu::Record r = records[i];
 
-        if (!r.mDataObject.isNull())
-        {
+        if (!r.mDataObject.isNull()) {
             Json::FastWriter writer;
             jsonSerialized[i] = writer.write(r.mDataObject);
         }
 
         totalSize += recordHeaderSize + jsonSerialized[i].size() + r.mData->size();
     }
-    totalSize += sizeof (uint32_t); // 4 bytes for the number of records, below
+    totalSize += sizeof(uint32_t); // 4 bytes for the number of records, below
     std::vector<char> dataReturned;
     dataReturned.resize(totalSize);
 
@@ -84,20 +74,19 @@ IopRead::process(fcgi::Request& request,
     cor::pack32(reinterpret_cast<unsigned char *>(dataReturned.data()), records.size());
 
     // the data
-    unsigned char* d = (unsigned char*)dataReturned.data() + sizeof(uint32_t);
-    for (size_t i = 0; i < records.size(); i++)
-    {
+    unsigned char *d = (unsigned char *) dataReturned.data() + sizeof(uint32_t);
+    for (size_t i = 0; i < records.size(); i++) {
         nabu::Record r = records[i];
-        const cor::Time& tfirst = r.mTimeRange.first();
+        const cor::Time &tfirst = r.mTimeRange.first();
         cor::pack64(&d, tfirst.secondPortion());
         cor::pack64(&d, tfirst.attoSecondPortion());
-        const cor::Time& tfinal = r.mTimeRange.final();
+        const cor::Time &tfinal = r.mTimeRange.final();
         cor::pack64(&d, tfinal.secondPortion());
         cor::pack64(&d, tfinal.attoSecondPortion());
 
         cor::pack32(&d, jsonSerialized[i].size());
         cor::pack32(&d, r.mData->size());
-        
+
         memcpy(d, jsonSerialized[i].data(), jsonSerialized[i].size());
         d += jsonSerialized[i].size();
         memcpy(d, r.mData->data(), r.mData->size());
@@ -109,18 +98,15 @@ IopRead::process(fcgi::Request& request,
 }
 
 
-void
-IopSeek::process(fcgi::Request& request,
-                             const fcgi::KeyedFieldMap& keyedFields,
-                             const fcgi::ParameterMap& parameters)
-{
+void IopSeek::process(fcgi::Request &request,
+                 const fcgi::KeyedFieldMap &keyedFields,
+                 const fcgi::ParameterMap &parameters) {
     std::string iopUuid;
     std::string columnString;
     try {
         iopUuid = keyedFields.at("iop_handle");
         columnString = keyedFields.at("column");
-    } catch (const cor::Exception&)
-    {
+    } catch (const cor::Exception &) {
         throw fcgi::Exception(404, "missing operation ID or column name");
     }
     MetaKey column(columnString, ':');
@@ -131,14 +117,14 @@ IopSeek::process(fcgi::Request& request,
     IOP op;
     try {
         op = mIOPCache.get(iopUuid);
-    } catch (...)
-    {
+    } catch (...) {
         throw fcgi::Exception(404, "unknown or expired operation ID");
     }
 
-    const cor::TimeRange& tr = op->getTimeRange();
+    const cor::TimeRange &tr = op->getTimeRange();
     if (!tr.in(whence))
-        throw fcgi::Exception(400, "Cannot seek to %s, outside of IOP time range (%s)", whence.print().c_str(), tr.print().c_str());
+        throw fcgi::Exception(400, "Cannot seek to %s, outside of IOP time range (%s)", whence.print().c_str(),
+                              tr.print().c_str());
 
     bool b = op->readSeek(column, whence);
 
@@ -148,19 +134,17 @@ IopSeek::process(fcgi::Request& request,
     request.reply(200, responseHeader, v);
 }
 
-void
-IopWrite::process(fcgi::Request& request,
-                        const fcgi::KeyedFieldMap& keyedFields,
-                        const fcgi::ParameterMap& parameters)
-{
+
+void IopWrite::process(fcgi::Request &request,
+                  const fcgi::KeyedFieldMap &keyedFields,
+                  const fcgi::ParameterMap &parameters) {
     std::string iopUuid;
     std::string columnString;
 
     try {
         iopUuid = keyedFields.at("iop_handle");
         columnString = keyedFields.at("column");
-    } catch (const cor::Exception&)
-    {
+    } catch (const cor::Exception &) {
         throw fcgi::Exception(400, "missing operation ID or column name");
     }
 
@@ -168,8 +152,7 @@ IopWrite::process(fcgi::Request& request,
     IOP op;
     try {
         op = mIOPCache.get(iopUuid);
-    } catch (const cor::Exception&)
-    {
+    } catch (const cor::Exception &) {
         throw fcgi::Exception(404, "unknown or expired operation ID");
     }
 
@@ -179,8 +162,7 @@ IopWrite::process(fcgi::Request& request,
     RecordVector records;
     records.resize(size);
 
-    for (size_t i = 0; i < size; i++)
-    {
+    for (size_t i = 0; i < size; i++) {
         Record r;
         int64_t sec = request.getReader().read64();
         int64_t asec = request.getReader().read64();
@@ -200,20 +182,17 @@ IopWrite::process(fcgi::Request& request,
             throw cor::Exception("Record too large (%ld)", dataSize);
 
         // searchable JSON
-        if (jsonSize != 0)
-        {
+        if (jsonSize != 0) {
             char buffer[jsonSize];
             size_t n = request.getReader().read(buffer, jsonSize);
-            if (n != jsonSize)
-            {
+            if (n != jsonSize) {
                 throw fcgi::Exception(400,
                                       "Unexpected EOF in searchable JSON, record %ld of %ld",
                                       i + 1,
                                       size);
             }
             Json::Reader reader;
-            if (!reader.parse(buffer, buffer + jsonSize, r.mDataObject))
-            {
+            if (!reader.parse(buffer, buffer + jsonSize, r.mDataObject)) {
                 throw fcgi::Exception(400,
                                       "Badly formatted searchable JSON, record %ld of %ld: %s",
                                       i + 1,
@@ -225,7 +204,7 @@ IopWrite::process(fcgi::Request& request,
         // data payload
         r.mData.reset(new std::vector<unsigned char>);
         r.mData->resize(dataSize);
-        size_t n = request.getReader().read((char*)r.mData->data(), dataSize);
+        size_t n = request.getReader().read((char *) r.mData->data(), dataSize);
         if (n != dataSize)
             throw fcgi::Exception(400, "Unexpected EOF in data payload, record %ld of %ld", i + 1, size);
         records[i] = r;
@@ -237,28 +216,23 @@ IopWrite::process(fcgi::Request& request,
 
     fcgi::Header responseHeader;
     request.reply(200, responseHeader);
-
 }
 
 
-void
-IopClose::process(fcgi::Request& request,
-                         const fcgi::KeyedFieldMap& keyedFields,
-                         const fcgi::ParameterMap& parameters)
-{
+void IopClose::process(fcgi::Request &request,
+                  const fcgi::KeyedFieldMap &keyedFields,
+                  const fcgi::ParameterMap &parameters) {
     std::string iopUuid;
 
     try {
         iopUuid = keyedFields.at("iop_handle");
-    } catch (...)
-    {
+    } catch (...) {
         throw fcgi::Exception(400, "missing operation ID");
     }
 
     try {
         mIOPCache.remove(iopUuid);
-    } catch (...)
-    {
+    } catch (...) {
         throw fcgi::Exception(404, "unknown or expired operation ID");
     }
 
@@ -267,17 +241,14 @@ IopClose::process(fcgi::Request& request,
 }
 
 
-void
-IopCommit::process(fcgi::Request& request,
-                         const fcgi::KeyedFieldMap& keyedFields,
-                         const fcgi::ParameterMap& parameters)
-{
+void IopCommit::process(fcgi::Request &request,
+                   const fcgi::KeyedFieldMap &keyedFields,
+                   const fcgi::ParameterMap &parameters) {
     std::string iopUuid;
 
     try {
         iopUuid = keyedFields.at("iop_handle");
-    } catch (...)
-    {
+    } catch (...) {
         throw fcgi::Exception(400, "missing operation ID");
     }
 
@@ -294,8 +265,7 @@ IopCommit::process(fcgi::Request& request,
         IOP op;
         try {
             op = mIOPCache.get(iopUuid);
-        } catch (...)
-        {
+        } catch (...) {
             throw fcgi::Exception(404, "unknown or expired operation ID");
         }
 
@@ -307,7 +277,7 @@ IopCommit::process(fcgi::Request& request,
 
     fcgi::Header responseHeader;
     request.reply(200, responseHeader);
-
 }
-    
+
+
 } // end namespace

@@ -9,7 +9,6 @@
 
 #include <mfcgi/handler.h>
 
-#include "database_handler.h"
 #include "nabu_server.h"
 
 namespace nabu {

@@ -15,26 +15,23 @@
 
 #include "uri_branch.h"
 
-
 namespace nabu {
-void
-BranchExtents::process(fcgi::Request& request,
-                 const fcgi::KeyedFieldMap& keyedFields,
-                 const fcgi::ParameterMap& parameters)
-{
+
+
+void BranchExtents::process(fcgi::Request &request,
+                       const fcgi::KeyedFieldMap &keyedFields,
+                       const fcgi::ParameterMap &parameters) {
     std::string branchName;
     try {
         branchName = keyedFields.at("branch_name");
-    } catch (const cor::Exception&)
-    {
+    } catch (const cor::Exception &) {
         throw fcgi::Exception(400, "missing branch name");
     }
 
     std::string columnString;
     try {
         columnString = keyedFields.at("column");
-    } catch (const cor::Exception&)
-    {
+    } catch (const cor::Exception &) {
         throw fcgi::Exception(400, "missing column name");
     }
 
@@ -58,24 +55,21 @@ BranchExtents::process(fcgi::Request& request,
     request.reply(200, responseHeader, v);
 }
 
-void
-BranchAppend::process(fcgi::Request& request,
-                 const fcgi::KeyedFieldMap& keyedFields,
-                 const fcgi::ParameterMap& parameters)
-{
+
+void BranchAppend::process(fcgi::Request &request,
+                      const fcgi::KeyedFieldMap &keyedFields,
+                      const fcgi::ParameterMap &parameters) {
     std::string branchName;
     try {
         branchName = keyedFields.at("branch_name");
-    } catch (const cor::Exception&)
-    {
+    } catch (const cor::Exception &) {
         throw fcgi::Exception(400, "missing branch name in URL");
     }
 
     std::string columnString;
     try {
         columnString = keyedFields.at("column");
-    } catch (const cor::Exception&)
-    {
+    } catch (const cor::Exception &) {
         throw fcgi::Exception(400, "missing column name");
     }
 
@@ -89,8 +83,7 @@ BranchAppend::process(fcgi::Request& request,
     RecordVector records;
     records.resize(size);
 
-    for (size_t i = 0; i < size; i++)
-    {
+    for (size_t i = 0; i < size; i++) {
         int64_t sec = request.getReader().read64();
         int64_t asec = request.getReader().read64();
         uint32_t length = request.getReader().read32();
@@ -100,7 +93,7 @@ BranchAppend::process(fcgi::Request& request,
         r.mData.reset(new std::vector<unsigned char>);
         r.mData->resize(length);
 
-        size_t n = request.getReader().read((char*)r.mData->data(), length);
+        size_t n = request.getReader().read((char *) r.mData->data(), length);
         if (n != length)
             throw fcgi::Exception(400, "Unexpected EOF");
         records[i] = r;
@@ -111,22 +104,20 @@ BranchAppend::process(fcgi::Request& request,
     branch->append(column, records);
 
     Json::Value v;
-    v = (int)r;
+    v = (int) r;
     fcgi::Header responseHeader;
 
     request.reply(200, responseHeader, v);
 }
 
-void
-BranchMoveHead::process(fcgi::Request& request,
-                 const fcgi::KeyedFieldMap& keyedFields,
-                 const fcgi::ParameterMap& parameters)
-{
+
+void BranchMoveHead::process(fcgi::Request &request,
+                        const fcgi::KeyedFieldMap &keyedFields,
+                        const fcgi::ParameterMap &parameters) {
     std::string branchName;
     try {
         branchName = keyedFields.at("branch_name");
-    } catch (const cor::Exception&)
-    {
+    } catch (const cor::Exception &) {
         throw fcgi::Exception(400, "missing branch name in URL");
     }
 
@@ -142,16 +133,14 @@ BranchMoveHead::process(fcgi::Request& request,
     request.reply(200, responseHeader);
 }
 
-void
-BranchPersist::process(fcgi::Request& request,
-                 const fcgi::KeyedFieldMap& keyedFields,
-                 const fcgi::ParameterMap& parameters)
-{
+
+void BranchPersist::process(fcgi::Request &request,
+                       const fcgi::KeyedFieldMap &keyedFields,
+                       const fcgi::ParameterMap &parameters) {
     std::string branchName;
     try {
         branchName = keyedFields.at("branch_name");
-    } catch (const cor::Exception&)
-    {
+    } catch (const cor::Exception &) {
         throw fcgi::Exception(400, "missing branch name in URL");
     }
 
@@ -164,15 +153,14 @@ BranchPersist::process(fcgi::Request& request,
     request.reply(200, responseHeader);
 }
 
-void BranchgetColumns::process(fcgi::Request &request,
-    const fcgi::KeyedFieldMap &keyedFields,
-    const fcgi::ParameterMap &parameters) {
 
+void BranchgetColumns::process(fcgi::Request &request,
+                               const fcgi::KeyedFieldMap &keyedFields,
+                               const fcgi::ParameterMap &parameters) {
     std::string branchName;
     try {
         branchName = keyedFields.at("branch_name");
-    } catch (const cor::Exception&)
-    {
+    } catch (const cor::Exception &) {
         throw fcgi::Exception(400, "missing branch path");
     }
 
@@ -192,31 +180,28 @@ void BranchgetColumns::process(fcgi::Request &request,
     request.reply(200, responseHeader, v);
 }
 
-void
-BranchDeleteColumn::process(fcgi::Request& request,
-                 const fcgi::KeyedFieldMap& keyedFields,
-                 const fcgi::ParameterMap& parameters)
-{
+
+void BranchDeleteColumn::process(fcgi::Request &request,
+                            const fcgi::KeyedFieldMap &keyedFields,
+                            const fcgi::ParameterMap &parameters) {
     std::string columnString;
     try {
         columnString = keyedFields.at("column_name");
-    } catch (const cor::Exception&)
-    {
+    } catch (const cor::Exception &) {
         throw fcgi::Exception(400, "missing column name");
     }
 
     std::string branchName;
     try {
         branchName = keyedFields.at("branch_name");
-    } catch (const cor::Exception&)
-    {
+    } catch (const cor::Exception &) {
         throw fcgi::Exception(400, "missing branch path");
     }
 
     auto [isNew, branch] = getDatabase(keyedFields)->getBranch(branchName);
     if (!branch)
         throw fcgi::Exception(404, "no such branch '%s'", branchName.c_str());
-    
+
     nabu::MetaKey column(columnString, ':');
     branch->deleteColumn(column);
 
@@ -224,16 +209,14 @@ BranchDeleteColumn::process(fcgi::Request& request,
     request.reply(200, responseHeader);
 }
 
-void
-BranchTotalSize::process(fcgi::Request& request,
-                 const fcgi::KeyedFieldMap& keyedFields,
-                 const fcgi::ParameterMap& parameters)
-{
+
+void BranchTotalSize::process(fcgi::Request &request,
+                         const fcgi::KeyedFieldMap &keyedFields,
+                         const fcgi::ParameterMap &parameters) {
     std::string branchName;
     try {
         branchName = keyedFields.at("branch_name");
-    } catch (const cor::Exception&)
-    {
+    } catch (const cor::Exception &) {
         throw fcgi::Exception(400, "missing branch name");
     }
 
@@ -246,7 +229,8 @@ BranchTotalSize::process(fcgi::Request& request,
     }
 
     fcgi::Header responseHeader;
-    request.reply(200, responseHeader, (int)r);
+    request.reply(200, responseHeader, (int) r);
 }
+
 
 } // end namespace

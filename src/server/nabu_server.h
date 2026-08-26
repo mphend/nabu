@@ -27,8 +27,8 @@ typedef cor::ResourceAccessor<TagPtr> TagAccessor;
 
 /** class Server : Wraps the library and listening socket
  *
- *  This is NOT a web server. It is not threadsafe; register everything
- *  before starting it. One request is handled at a time.
+ *  This is NOT a web server. Register everything
+ *  before starting it for thread safety. One request is handled at a time.
  *
  */
 class Server : public fcgi::Server
@@ -41,8 +41,8 @@ public:
         unsigned int port);
     ~Server();
 
-    void Start();
-    void Stop();
+    void start();
+    void stop();
 
     void executeHandler(fcgi::Handler* handler,
                         fcgi::Request& request,
@@ -59,7 +59,7 @@ protected:
     IOPCache mIOPCache;
 
     // instantiate and attach handlers
-    void CreateHandlers();
+    void createHandlers();
 };
 
 }
