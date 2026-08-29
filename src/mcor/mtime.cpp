@@ -1525,73 +1525,8 @@ operator<<(std::ostream &os, const Time &t) {
     return os;
 }
 
-
-LocalTime::LocalTime(const std::string &timezone) : Time(),
-                                                    mTimezone(timezone) {
-    setTimezone();
-}
-
-
-LocalTime::LocalTime(const std::string &timezone, const Time &t) : Time(t),
-                                                                   mTimezone(timezone) {
-    setTimezone();
-}
-
-
-LocalTime::LocalTime(const std::string &timezone, const time_t &t) : Time(t),
-                                                                     mTimezone(timezone) {
-    setTimezone();
-}
-
-
-LocalTime::LocalTime(const std::string &timezone, const timespec &t) : Time(t),
-                                                                       mTimezone(timezone) {
-    setTimezone();
-}
-
-
-LocalTime::LocalTime(const std::string &timezone, const struct tm &t) : Time(t),
-                                                                        mTimezone(timezone) {
-    setTimezone();
-}
-
-
-LocalTime::~LocalTime() {
-}
-
-
-int
-LocalTime::hourOfDay() const {
-    struct tm t;
-    time_t l = mBigTime.mSeconds;
-    localtime_r(&l, &t);
-
-    return t.tm_hour;
-}
-
-
-std::string LocalTime::print() const {
-    struct tm t;
-    time_t l = mBigTime.mSeconds;
-    localtime_r(&l, &t);
-
-    char buffer[500];
-    asctime_r(&t, buffer);
-    std::string r(buffer);
-    r = cor::trim(r);
-    return r;
-}
-
-
-void
-LocalTime::setTimezone() {
-    setenv("TZ", mTimezone.c_str(), 1);
-    tzset();
-}
-
-
 // source: https://gist.github.com/diabloneo/9619917
-double
+/*double
 operator-(struct timespec &x, struct timespec &y) {
     struct timespec result;
 
@@ -1603,5 +1538,5 @@ operator-(struct timespec &x, struct timespec &y) {
     }
 
     return result.tv_sec >= 0 ? result.tv_sec + result.tv_nsec / 1e9 : result.tv_sec - result.tv_nsec / 1e9;
-}
+}*/
 }

@@ -294,31 +294,6 @@ bool operator ==(const Time &t1, const Time &t2);
 
 bool operator !=(const Time &t1, const Time &t2);
 
-class LocalTime : public Time {
-public:
-    LocalTime(const std::string &timezone); // now
-    LocalTime(const std::string &timezone, const cor::Time &t);
-
-    LocalTime(const std::string &timezone, const time_t &t);
-
-    LocalTime(const std::string &timezone, const timespec &t);
-
-    LocalTime(const std::string &timezone, const struct tm &t);
-
-    virtual ~LocalTime();
-
-    int hourOfDay() const;
-
-    std::string print() const;
-
-    void print(std::ostream &) const;
-
-protected:
-    void setTimezone();
-
-    const std::string mTimezone;
-};
-
 std::ostream &operator<<(std::ostream &os, const Time &t);
 
 // returns time, in seconds, between timespecs

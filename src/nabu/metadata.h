@@ -26,7 +26,7 @@ struct MetaData
     TimePath mPath;
     Version mVersion;
 
-    void MD5Update(struct MD5state_st& ctx) const;
+    void MD5Update(EVP_MD_CTX* ctx) const;
 
     std::string print() const;
 

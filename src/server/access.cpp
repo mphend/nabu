@@ -42,7 +42,7 @@ SelectProxyThread::~SelectProxyThread() {
 }
 
 
-SelectResult SelectProxyThread::wait(const cor::Time &waitTime) {
+SelectResult SelectProxyThread::waitForSelect(const cor::Time &waitTime) {
     DEBUG_LOCAL("SelectProxyThread::wait()%s\n", "");
     cor::ObjectLocker ol(mMutex);
 
@@ -128,7 +128,7 @@ SelectResult Access::select(const std::set<MetaKey> &selectColumns,
         }
         thread = mSelectProxyThread;
     }
-    nabu::SelectResult result = thread->wait(mSelectTimeoutSeconds);
+    nabu::SelectResult result = thread->waitForSelect(mSelectTimeoutSeconds);
 
     /*printf("   waited %d seconds, latest result is %s\n",
                       mSelectTimeoutSeconds,

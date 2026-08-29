@@ -13,7 +13,7 @@
 #include <mcor/mexception.h>
 #include <mcor/strutil.h>
 
-#include <openssl/md5.h>
+#include <openssl/evp.h>
 
 #include "safe_file.h"
 
@@ -55,14 +55,14 @@ SafeFile::load() {
         }
 
         // test integrity of candidate via CRC
-        MD5_CTX md5Ctx;
-        MD5_Init(&md5Ctx);
+        EVP_MD_CTX* ctx = EVP_MD_CTX_new();
+        EVP_DigestInit_ex(ctx, EVP_md5(), nullptr);
 
         cor::File file(*ri, O_RDONLY);
         size_t fs = file.size();
         char buffer[fs + 1];
         size_t n = file.readAll(buffer, fs, 0);
-        if ((fs < MD5_DIGEST_LENGTH) || (n != fs)) {
+        if ((fs < EVP_MAX_MD_SIZE) || (n != fs)) {
             DEBUG_LOCAL("SafeFile::Load() -- ignoring invalid or corrupted file %s\n",
                         ri->c_str());
             versions.erase(versions.end() - 1);
@@ -70,16 +70,18 @@ SafeFile::load() {
             continue;
         }
 
-        MD5_Update(&md5Ctx, buffer, fs - MD5_DIGEST_LENGTH);
+        EVP_DigestUpdate(ctx, buffer, fs - EVP_MAX_MD_SIZE);
 
-        unsigned char md[MD5_DIGEST_LENGTH];
-        MD5_Final(md, &md5Ctx);
+        unsigned char md[EVP_MAX_MD_SIZE];
+        unsigned int md5Len = 0;
+        EVP_DigestFinal_ex(ctx, md, &md5Len);
+        EVP_MD_CTX_free(ctx);
 
         size_t i;
-        for (i = 0; i < MD5_DIGEST_LENGTH; i++) {
-            if (md[i] != (unsigned char) buffer[fs - MD5_DIGEST_LENGTH + i]) {
-                //printf("    Read CS %s", cor::hexDump(buffer, MD5_DIGEST_LENGTH).c_str());
-                //printf("Computed CS %s", cor::hexDump(md, MD5_DIGEST_LENGTH).c_str());
+        for (i = 0; i < EVP_MAX_MD_SIZE; i++) {
+            if (md[i] != (unsigned char) buffer[fs - EVP_MAX_MD_SIZE + i]) {
+                //printf("    Read CS %s", cor::hexDump(buffer, EVP_MAX_MD_SIZE).c_str());
+                //printf("Computed CS %s", cor::hexDump(md, EVP_MAX_MD_SIZE).c_str());
                 DEBUG_LOCAL("SafeFile::Load() -- ignoring file %s with bad CRC\n",
                             ri->c_str());
                 versions.erase(versions.end() - 1);
@@ -87,7 +89,7 @@ SafeFile::load() {
                 break;
             }
         }
-        if (i != MD5_DIGEST_LENGTH)
+        if (i != EVP_MAX_MD_SIZE)
             continue;
 
         ri++;
@@ -130,7 +132,7 @@ SafeFile::load() {
     // parse the chosen file for real now
     if (!versions.empty()) {
         cor::File file(candidateFiles[maxIndex], O_RDONLY);
-        parse(file, file.size() - MD5_DIGEST_LENGTH);
+        parse(file, file.size() - EVP_MAX_MD_SIZE);
     }
 
     // clean up any files found that were valid, but not the max
@@ -163,20 +165,22 @@ SafeFile::save() {
 
     newFile.seek(0, SEEK_SET);
 
-    MD5_CTX md5Ctx;
-    MD5_Init(&md5Ctx);
+    EVP_MD_CTX* ctx = EVP_MD_CTX_new();
+    EVP_DigestInit_ex(ctx, EVP_md5(), nullptr);
 
     char buffer[10000];
     while (true) {
         size_t n = newFile.readAll(buffer, sizeof(buffer), 0);
-        MD5_Update(&md5Ctx, buffer, n);
+        EVP_DigestUpdate(ctx, buffer, n);
 
         if (n != sizeof(buffer))
             break; // done
     }
 
-    unsigned char md[MD5_DIGEST_LENGTH];
-    MD5_Final(md, &md5Ctx);
+    unsigned char md[EVP_MAX_MD_SIZE];
+    unsigned int md5Len = 0;
+        EVP_DigestFinal_ex(ctx, md, &md5Len);
+        EVP_MD_CTX_free(ctx);
     newFile.write((const char *) md, sizeof(md));
 
     newFile.sync(); // go to disk

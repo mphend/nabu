@@ -6,7 +6,7 @@
 //
 
 #include <fstream>
-#include <openssl/md5.h>
+#include <openssl/evp.h>
 
 #include <mcor/mfile.h>
 
@@ -34,12 +34,12 @@ MetaData::~MetaData() {
 }
 
 
-void MetaData::MD5Update(MD5_CTX &ctx) const {
+void MetaData::MD5Update(EVP_MD_CTX* ctx) const {
     for (size_t i = 0; i < mPath.size(); i++) {
-        ::MD5_Update(&ctx, &(mPath[i]), sizeof(Chunk));
+        EVP_DigestUpdate(ctx, &(mPath[i]), sizeof(Chunk));
     }
 
-    ::MD5_Update(&ctx, mVersion.bytes(), mVersion.length());
+    EVP_DigestUpdate(ctx, mVersion.bytes(), mVersion.length());
 }
 
 

@@ -7,7 +7,7 @@
 
 #include <string.h>
 
-#include <openssl/md5.h>
+#include <openssl/evp.h>
 
 #include <mcor/binary.h>
 #include <nabu/record.h>
@@ -213,8 +213,8 @@ void JournalImp::parseFile(const std::string &filename) {
 
         while (true) {
             // compute md5
-            MD5_CTX md5Ctx;
-            MD5_Init(&md5Ctx);
+            EVP_MD_CTX* ctx = EVP_MD_CTX_new();
+            EVP_DigestInit_ex(ctx, EVP_md5(), nullptr);
 
             // read timestamp
             const size_t timeStampSize = 16; // two 64-bit values, sec and asec
@@ -231,13 +231,13 @@ void JournalImp::parseFile(const std::string &filename) {
 
             int64_t sec = cor::unpack64(buffer);
             int64_t asec = cor::unpack64(buffer + 8);
-            MD5_Update(&md5Ctx, buffer, timeStampSize);
+            EVP_DigestUpdate(ctx, buffer, timeStampSize);
 
             n = file.read((char *) buffer, 4);
             if (n != 4)
                 throw cor::Exception("EOF encountered reading size for record %d", i);
             size_t recordSize = cor::unpack32(buffer);
-            MD5_Update(&md5Ctx, buffer, 4);
+            EVP_DigestUpdate(ctx, buffer, 4);
 
             Record record;
             // XXX need to support TRR type as well here
@@ -248,15 +248,17 @@ void JournalImp::parseFile(const std::string &filename) {
             n = file.read((char *) record.mData->data(), recordSize);
             if (n != recordSize)
                 throw cor::Exception("EOF encountered reading data for record %d", i);
-            MD5_Update(&md5Ctx, record.mData->data(), recordSize);
+            EVP_DigestUpdate(ctx, record.mData->data(), recordSize);
 
             n = file.read((char *) buffer, 16);
             if (n != 16)
                 throw cor::Exception("EOF encountered reading checksum");
 
-            unsigned char md[MD5_DIGEST_LENGTH];
-            MD5_Final(md, &md5Ctx);
-            for (size_t i = 0; i < MD5_DIGEST_LENGTH; i++) {
+            unsigned char md[EVP_MAX_MD_SIZE];
+            unsigned int md5Len = 0;
+        EVP_DigestFinal_ex(ctx, md, &md5Len);
+        EVP_MD_CTX_free(ctx);
+            for (size_t i = 0; i < EVP_MAX_MD_SIZE; i++) {
                 if (md[i] != buffer[i]) {
                     printf("Checksum error in record %ld, skipping\n", i);
                 }
@@ -346,8 +348,8 @@ void JournalImp::writeHeader(cor::File &file) {
 
 
 void JournalImp::writeRecord(cor::File &file, Record r) {
-    MD5_CTX md5Ctx;
-    MD5_Init(&md5Ctx);
+    EVP_MD_CTX* ctx = EVP_MD_CTX_new();
+    EVP_DigestInit_ex(ctx, EVP_md5(), nullptr);
 
     unsigned char buffer[20];
     cor::pack64(buffer, r.getTime().secondPortion());
@@ -355,23 +357,25 @@ void JournalImp::writeRecord(cor::File &file, Record r) {
     size_t n = file.write((char *) buffer, 8);
     if (n != 8)
         throw cor::Exception("EOF writing timestamp in record");
-    MD5_Update(&md5Ctx, buffer, 8);
+    EVP_DigestUpdate(ctx, buffer, 8);
 
     cor::pack32(buffer, r.mData->size());
     n = file.write((char *) buffer, 4);
     if (n != 4)
         throw cor::Exception("EOF writing size for record");
-    MD5_Update(&md5Ctx, buffer, 4);
+    EVP_DigestUpdate(ctx, buffer, 4);
 
     n = file.write((char *) r.mData->data(), r.mData->size());
     if (n != r.mData->size())
         throw cor::Exception("EOF writing data for record");
-    MD5_Update(&md5Ctx, r.mData->data(), r.mData->size());
+    EVP_DigestUpdate(ctx, r.mData->data(), r.mData->size());
 
-    unsigned char md[MD5_DIGEST_LENGTH];
-    MD5_Final(md, &md5Ctx);
-    n = file.write((char *) md, MD5_DIGEST_LENGTH);
-    if (n != MD5_DIGEST_LENGTH)
+    unsigned char md[EVP_MAX_MD_SIZE];
+    unsigned int md5Len = 0;
+        EVP_DigestFinal_ex(ctx, md, &md5Len);
+        EVP_MD_CTX_free(ctx);
+    n = file.write((char *) md, EVP_MAX_MD_SIZE);
+    if (n != EVP_MAX_MD_SIZE)
         throw cor::Exception("EOF writing checksum");
 }
 }

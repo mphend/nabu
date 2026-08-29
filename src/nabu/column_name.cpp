@@ -8,7 +8,7 @@
 #include <limits>
 #include <sstream>
 
-#include <openssl/md5.h>
+#include <openssl/evp.h>
 
 #include <mcor/binary.h>
 #include <mcor/hash_md5.h>

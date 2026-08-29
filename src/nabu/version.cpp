@@ -9,7 +9,7 @@
 #include <string.h>
 #include <sstream>
 
-#include <openssl/md5.h>
+#include <openssl/evp.h>
 
 #include <mcor/binary.h>
 #include <mcor/mexception.h>
@@ -51,8 +51,8 @@ void Version::fromJson(const Json::Value &v) {
 }
 
 
-void Version::MD5_Update(MD5_CTX &ctx) const {
-    ::MD5_Update(&ctx, mUuid.data().data(), mUuid.data().size());
+void Version::MD5_Update(EVP_MD_CTX* ctx) const {
+    EVP_DigestUpdate(ctx, mUuid.data().data(), mUuid.data().size());
 }
 
 
@@ -82,7 +82,7 @@ void Version::parse(const std::string &s) {
 }
 
 
-void Version::fromHash(const unsigned char (*hash)[16]) {
+void Version::fromHash(const unsigned char (*hash)[EVP_MAX_MD_SIZE]) {
     mUuid.set(*hash);
 }
 

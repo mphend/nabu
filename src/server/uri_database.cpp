@@ -481,7 +481,7 @@ void DatabaseGetPeriods::process(fcgi::Request &request,
                             const fcgi::ParameterMap &parameters) {
     std::vector<unsigned int> tp = getDatabase(keyedFields)->getPeriods();
     Json::Value v;
-    for (int i = 0; i < tp.size(); i++)
+    for (unsigned int i = 0; i < tp.size(); i++)
         v[i] = tp[i];
 
     fcgi::Header responseHeader;

@@ -10,8 +10,6 @@
 #include <mcor/strutil.h>
 #include <mcor/json_time.h>
 
-#include <nabu/filenamer.h>
-
 #include "uri_access.h"
 
 namespace nabu {
@@ -110,7 +108,7 @@ void AccessSelect::process(fcgi::Request &request,
     Json::ValueIterator i = root.begin();
     for (size_t j = 0; i != root.end(); i++, j++) {
         // DEFENSIVE; expect sequential index
-        if (i.key().asInt() != j)
+        if (i.key().asInt() != (int)j)
             throw fcgi::Exception(400, "bad JSON document: expected sequential index %ld, got %d", j, i.key().asInt());
         std::string s = (*i).asString();
         selectColumns.insert(s);
@@ -185,7 +183,7 @@ void AccessgetColumns::process(fcgi::Request &request,
 
     Json::Value v;
     v[(int) 0]; // force to empty array type
-    for (int i = 0; i < columns.size(); i++) {
+    for (int i = 0; i < (int)columns.size(); i++) {
         v[i] = columns[i].getLiteral();
     }
 
@@ -258,13 +256,12 @@ void AccessExtents::process(fcgi::Request &request,
     Json::ValueIterator i = root.begin();
     for (size_t j = 0; i != root.end(); i++, j++) {
         // DEFENSIVE; expect sequential index
-        if (i.key().asInt() != j)
+        if (i.key().asInt() != (int)j)
             throw fcgi::Exception(400, "bad JSON document: expected sequential index %ld, got %d", j, i.key().asInt());
         std::string s = (*i).asString();
         selectColumns.insert(s);
     }
 
-    std::set<MetaKey>::const_iterator j = selectColumns.begin();
     (*ac)->extents(selectColumns, wcm);
 
     Json::Value v;

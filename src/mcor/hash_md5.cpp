@@ -22,12 +22,12 @@ HashValue::HashValue(const HashValue &other) {
 
 
 std::string HashValue::print() const {
-    return cor::toHex(mValue, MD5_DIGEST_LENGTH);
+    return cor::toHex(mValue, EVP_MAX_MD_SIZE);
 }
 
 
 void HashValue::reset() {
-    memset(mValue, 0, MD5_DIGEST_LENGTH);
+    memset(mValue, 0, EVP_MAX_MD_SIZE);
 }
 
 
@@ -38,7 +38,7 @@ void HashValue::operator=(const HashValue &other) {
 
 bool operator<(const HashValue &v1, const HashValue &v2) {
     //printf("Operator < %s to %s\n", v1.print().c_str(), v2.print().c_str());
-    for (size_t i = 0; i < MD5_DIGEST_LENGTH; i++) {
+    for (size_t i = 0; i < EVP_MAX_MD_SIZE; i++) {
         if (v1.mValue[i] > v2.mValue[i]) {
             //printf("False\n");
             return false;
@@ -55,7 +55,7 @@ bool operator<(const HashValue &v1, const HashValue &v2) {
 
 bool operator>(const HashValue &v1, const HashValue &v2) {
     //printf("Operator > %s to %s\n", v1.print().c_str(), v2.print().c_str());
-    for (size_t i = 0; i < MD5_DIGEST_LENGTH; i++) {
+    for (size_t i = 0; i < EVP_MAX_MD_SIZE; i++) {
         if (v1.mValue[i] < v2.mValue[i]) {
             //printf("False\n");
             return false;
@@ -72,7 +72,7 @@ bool operator>(const HashValue &v1, const HashValue &v2) {
 
 bool operator==(const HashValue &v1, const HashValue &v2) {
     //printf("Comparing %s to %s\n", v1.print().c_str(), v2.print().c_str());
-    for (size_t i = 0; i < MD5_DIGEST_LENGTH; i++) {
+    for (size_t i = 0; i < EVP_MAX_MD_SIZE; i++) {
         if (v1.mValue[i] != v2.mValue[i]) {
             //printf("octed %ld is not equal\n", i);
             return false;

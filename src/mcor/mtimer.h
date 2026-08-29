@@ -44,7 +44,7 @@ public:
 private:
     mutable cor::MMutex mMutex;
     double mTimeoutSec;
-    timespec mResetTime;
+    cor::Time mResetTime;
 };
 
 /** class WallClockTimer : a timer that expires on an integer number of

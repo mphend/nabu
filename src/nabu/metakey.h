@@ -13,8 +13,7 @@
 #include <vector>
 
 #include <json/json.h>
-
-class MD5state_st;
+#include <openssl/evp.h>
 
 namespace nabu
 {
@@ -82,7 +81,7 @@ public:
 
     Chunk getChunk() const;
 
-    void MD5Update(struct MD5state_st& ctx) const;
+    void MD5Update(EVP_MD_CTX* ctx) const;
 
     std::string& at(size_t index);
     std::string at(size_t index) const;

@@ -34,7 +34,7 @@ public:
     void toJson(Json::Value& v) const;
     void fromJson(const Json::Value& v);
 
-    void MD5_Update(struct MD5state_st& ctx) const;
+    void MD5_Update(EVP_MD_CTX* ctx) const;
 
     bool valid() const { return !mUuid.is_nil(); }
     bool invalid() const { return !valid(); }
@@ -50,7 +50,7 @@ public:
     void parse(const std::string& s);
 
     // data hash interface
-    void fromHash(const unsigned char (*hash)[16]);
+    void fromHash(const unsigned char (*hash)[EVP_MAX_MD_SIZE]);
     const unsigned char* bytes() const { return mUuid.Bytes(); }
     size_t length() const { return mUuid.size(); }
 

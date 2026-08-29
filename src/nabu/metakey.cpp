@@ -9,7 +9,7 @@
 #include <limits>
 #include <sstream>
 
-#include <openssl/md5.h>
+#include <openssl/evp.h>
 
 #include <mcor/mexception.h>
 #include <mcor/strutil.h>
@@ -194,12 +194,12 @@ Chunk MetaKey::getChunk() const {
 }
 
 
-void MetaKey::MD5Update(MD5_CTX &ctx) const {
+void MetaKey::MD5Update(EVP_MD_CTX* ctx) const {
     if (isAddress()) {
         for (size_t i = 0; i < mPath.size(); i++)
-            ::MD5_Update(&ctx, mPath[i].data(), mPath[i].length());
+            EVP_DigestUpdate(ctx, mPath[i].data(), mPath[i].length());
     } else {
-        ::MD5_Update(&ctx, &mChunk, sizeof(Chunk));
+        EVP_DigestUpdate(ctx, &mChunk, sizeof(Chunk));
     }
 }
 

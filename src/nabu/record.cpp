@@ -8,7 +8,7 @@
 #include <string.h>
 #include <stdio.h>
 
-#include <openssl/md5.h>
+#include <openssl/evp.h>
 
 #include <mcor/binary.h>
 #include <json/json.h>
@@ -29,13 +29,6 @@ const uint16_t currentVersion = 2;
 Record::Record() : mTimeRange(cor::Time::eInvalid, cor::Time::eInvalid) {
     LeakDetector::get().increment("Record");
     mData.reset(new std::vector<unsigned char>);
-}
-
-
-Record::Record(const Record &other) : mTimeRange(other.mTimeRange),
-                                      mDataObject(other.mDataObject),
-                                      mData(other.mData) {
-    LeakDetector::get().increment("Record");
 }
 
 

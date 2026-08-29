@@ -25,7 +25,9 @@ Timer::reset(double timeoutSec) {
     cor::ObjectLocker ol(mMutex);
     if (timeoutSec > 0)
         mTimeoutSec = timeoutSec;
-    clock_gettime(CLOCK_MONOTONIC, &mResetTime);
+    timespec spec;
+    clock_gettime(CLOCK_MONOTONIC, &spec);
+    mResetTime = spec;
 }
 
 
@@ -35,7 +37,7 @@ Timer::elapsedSeconds() {
     clock_gettime(CLOCK_MONOTONIC, &now);
 
     cor::ObjectLocker ol(mMutex);
-    double e = now - mResetTime;
+    double e = (cor::Time(now) - mResetTime).toDouble();
     return e;
 }
 

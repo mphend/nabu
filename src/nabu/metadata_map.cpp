@@ -10,7 +10,7 @@
 
 #include <mcor/mfile.h>
 #include <mcor/strutil.h>
-#include <openssl/md5.h>
+#include <openssl/evp.h>
 
 #include "filenamer.h"
 #include "garbage.h"
@@ -118,9 +118,9 @@ void MetaDataMapImp::persistDocument(std::ostream &os) const {
         throw cor::Exception("Could not write file header");
 
     // compute md5
-    MD5_CTX md5Ctx;
-    MD5_Init(&md5Ctx);
-    unsigned char md[MD5_DIGEST_LENGTH];
+    EVP_MD_CTX* ctx = EVP_MD_CTX_new();
+    EVP_DigestInit_ex(ctx, EVP_md5(), nullptr);
+    unsigned char md[EVP_MAX_MD_SIZE];
 
     size_t line = 4;
     Base::const_iterator i = Base::begin();
@@ -129,14 +129,16 @@ void MetaDataMapImp::persistDocument(std::ostream &os) const {
         if (os.fail() || os.bad())
             throw cor::Exception("Could not write line %ld", line);
 
-        i->second.mVersion.MD5_Update(md5Ctx);
-        i->first.MD5Update(md5Ctx);
+        i->second.mVersion.MD5_Update(ctx);
+        i->first.MD5Update(ctx);
     }
 
-    MD5_Final(md, &md5Ctx);
-    char md5buffer[MD5_DIGEST_LENGTH * 2];
+    unsigned int md5Len = 0;
+    EVP_DigestFinal_ex(ctx, md, &md5Len);
+    EVP_MD_CTX_free(ctx);
+    char md5buffer[EVP_MAX_MD_SIZE * 2];
     char *md5ptr = md5buffer;
-    for (size_t i = 0; i < MD5_DIGEST_LENGTH; i++) {
+    for (size_t i = 0; i < EVP_MAX_MD_SIZE; i++) {
         snprintf(md5ptr, 3, "%02x", md[i]);
         md5ptr += 2;
     }
@@ -153,20 +155,22 @@ void MetaDataMapImp::loadDocument(const std::string &document) {
 }
 
 
-void MetaDataMapImp::hash(unsigned char (*hash)[16]) const {
-    MD5_CTX md5Ctx;
-    MD5_Init(&md5Ctx);
+void MetaDataMapImp::hash(unsigned char (*hash)[EVP_MAX_MD_SIZE]) const {
+    EVP_MD_CTX* ctx = EVP_MD_CTX_new();
+    EVP_DigestInit_ex(ctx, EVP_md5(), nullptr);
 
     const_iterator i = begin();
     for (; i != end(); i++) {
-        i->first.MD5Update(md5Ctx);
-        i->second.MD5Update(md5Ctx);
+        i->first.MD5Update(ctx);
+        i->second.MD5Update(ctx);
     }
 
-    unsigned char md[MD5_DIGEST_LENGTH];
-    MD5_Final(md, &md5Ctx);
+    unsigned char md[EVP_MAX_MD_SIZE];
+    unsigned int md5Len = 0;
+    EVP_DigestFinal_ex(ctx, md, &md5Len);
+    EVP_MD_CTX_free(ctx);
 
-    memcpy(hash, md, MD5_DIGEST_LENGTH);
+    memcpy(hash, md, EVP_MAX_MD_SIZE);
     //printf("MetadataMap:\n%s", print().c_str());
     //printf("Computed MetadataMap hash: %s", cor::hexDump(hash, 16).c_str());
 }
@@ -229,8 +233,8 @@ void MetaDataMapImp::loadDocument(std::istream &ifs, bool permissive) {
 
     DEBUG_LOCAL("MetaDataMapImp::Load -- format version %d, %ld entries\n", formatVersion, size);
 
-    MD5_CTX md5Ctx;
-    MD5_Init(&md5Ctx);
+    EVP_MD_CTX* ctx = EVP_MD_CTX_new();
+    EVP_DigestInit_ex(ctx, EVP_md5(), nullptr);
 
     if (permissive) {
         char c;
@@ -262,13 +266,13 @@ void MetaDataMapImp::loadDocument(std::istream &ifs, bool permissive) {
             uint32_t n;
             ifs >> n;
             version.asNumber(n);
-            MD5_Update(&md5Ctx, &n, sizeof(uint32_t));
+            EVP_DigestUpdate(ctx, &n, sizeof(uint32_t));
         } else if (formatVersion == 2) {
             uint32_t n;
             std::string branchIgnored;
             ifs >> branchIgnored >> n;
             version.asNumber(n);
-            MD5_Update(&md5Ctx, &n, sizeof(uint32_t));
+            EVP_DigestUpdate(ctx, &n, sizeof(uint32_t));
         } else if (formatVersion == 3) {
             std::string suuid;
             std::string branchIgnored;
@@ -276,14 +280,14 @@ void MetaDataMapImp::loadDocument(std::istream &ifs, bool permissive) {
             if (!muuid::uuid::is_valid(suuid))
                 throw cor::Exception("line %d: invalid GUID '%s'", lineNo, suuid.c_str());
             version.parse(suuid);
-            version.MD5_Update(md5Ctx);
+            version.MD5_Update(ctx);
         } else {
             std::string suuid;
             ifs >> suuid;
             if (!muuid::uuid::is_valid(suuid))
                 throw cor::Exception("line %d: invalid GUID '%s'", lineNo, suuid.c_str());
             version.parse(suuid);
-            version.MD5_Update(md5Ctx);
+            version.MD5_Update(ctx);
         }
         if (ifs.fail() || ifs.bad())
             throw cor::Exception("incomplete or corrupted line %d", lineNo);
@@ -291,11 +295,13 @@ void MetaDataMapImp::loadDocument(std::istream &ifs, bool permissive) {
         md.mVersion = version;
         incoming[key] = md;
 
-        key.MD5Update(md5Ctx);
+        key.MD5Update(ctx);
     }
 
-    unsigned char md5[MD5_DIGEST_LENGTH];
-    MD5_Final(md5, &md5Ctx);
+    unsigned char md5[EVP_MAX_MD_SIZE];
+    unsigned int md5_len = 0;
+    EVP_DigestFinal_ex(ctx, md5, &md5_len);
+    EVP_MD_CTX_free(ctx);
 
     std::string md5check;
     ifs >> md5check;
@@ -305,7 +311,7 @@ void MetaDataMapImp::loadDocument(std::istream &ifs, bool permissive) {
     // print the parsed and computed MD5s
     /*
     printf("file MD5 is %s\n", md5check.c_str());
-    for (size_t i = 0; i < MD5_DIGEST_LENGTH; i++)
+    for (size_t i = 0; i < EVP_MAX_MD_SIZE; i++)
     {
         printf("%02x", md5[i]);
     }
@@ -314,7 +320,7 @@ void MetaDataMapImp::loadDocument(std::istream &ifs, bool permissive) {
 
     if (!permissive) {
         const char *md5ptr = md5check.c_str();
-        for (size_t i = 0; i < MD5_DIGEST_LENGTH; i++) {
+        for (size_t i = 0; i < EVP_MAX_MD_SIZE; i++) {
             unsigned int digit;
             sscanf(md5ptr, "%02x", &digit);
             md5ptr += 2;

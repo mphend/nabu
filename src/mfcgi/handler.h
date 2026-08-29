@@ -89,9 +89,9 @@ public:
                          const ParameterMap& parameters) = 0;
 
     // produce a log-type entry about this request
-    virtual std::string debugString(Request& request,
-                            const KeyedFieldMap& keyedFields,
-                            const ParameterMap& parameters)
+    virtual std::string debugString([[maybe_unused]] Request& request,
+                            [[maybe_unused]] const KeyedFieldMap& keyedFields,
+                            [[maybe_unused]] const ParameterMap& parameters)
     {
         return mDescriptiveName;
     }

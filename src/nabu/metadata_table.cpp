@@ -1021,7 +1021,7 @@ void MetaDataTableImp::countMissing(const DatabaseImp &database, AsyncStatus &st
 
 
 void MetaDataTableImp::hash(Version &version) const {
-    unsigned char hash[16];
+    unsigned char hash[EVP_MAX_MD_SIZE];
     mMetaDataMap->hash(&hash);
     version.fromHash(&hash);
 }

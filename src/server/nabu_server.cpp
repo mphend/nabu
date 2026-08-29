@@ -29,10 +29,11 @@ Server::Server(DatabaseMap &databases,
                                     mDatabases(databases),
                                     mPrefix(prefix),
                                     mSimplePrefix(simplifiedPrefix),
-                                    mIOPCache("IOP", Options().IOAccessTimeoutSeconds()),
                                     // add a few seconds to try to let IO accesses time out first;
                                     // if not, this is handled by the server, but it is less expected
-                                    mAccessCache("Access", Options().IOAccessTimeoutSeconds() + 5) {
+                                    mAccessCache("Access", Options().IOAccessTimeoutSeconds() + 5),
+                                    mIOPCache("IOP", Options().IOAccessTimeoutSeconds())
+                                    {
     createHandlers();
 }
 

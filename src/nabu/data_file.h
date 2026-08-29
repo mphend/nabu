@@ -7,7 +7,7 @@
 
 #pragma once
 
-#include <openssl/md5.h>
+#include <openssl/evp.h>
 
 #include <mcor/mfile.h>
 #include <mcor/timerange.h>
@@ -74,20 +74,20 @@ protected:
     void readHeaderOnly(cor::File& file, void* md5Ctx);
 
     void readCompressedRecords(cor::File& file,
-                        MD5_CTX& md5Ctx,
+                        EVP_MD_CTX* ctx,
                         RecordVector& records,
                         IterationDirection direction);
     void readUncompressedRecords(cor::File& file,
-                          MD5_CTX& md5Ctx,
+                          EVP_MD_CTX* ctx,
                           RecordVector& records,
                           IterationDirection direction);
 
     void writeCompressedRecords(cor::File& file,
-                         MD5_CTX& md5Ctx,
+                         EVP_MD_CTX* ctx,
                          const RecordVector& records,
                          IterationDirection direction);
     void writeUncompressedRecords(cor::File& file,
-                           MD5_CTX& md5Ctx,
+                           EVP_MD_CTX* ctx,
                            const RecordVector& records,
                            IterationDirection direction);
 

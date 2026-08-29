@@ -606,7 +606,7 @@ RequestPtr Request::transmit(const cor::Url &url,
             if ((cr = curl_easy_setopt(mHandle, CURLOPT_POST, 1)) != CURLE_OK)
                 throw cor::Exception("CURLOPT_POST");
         } else if (method == ePut) {
-            if ((cr = curl_easy_setopt(mHandle, CURLOPT_PUT, 1)) != CURLE_OK)
+            if ((cr = curl_easy_setopt(mHandle, CURLOPT_UPLOAD, 1)) != CURLE_OK)
                 throw cor::Exception("CURLOPT_PUT");
         }
 

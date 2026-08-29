@@ -353,7 +353,7 @@ foreach(_myapp_target nabu nabu_server)
     if(MSVC)
         target_compile_options(${_myapp_target} PRIVATE /W4)
     else()
-        target_compile_options(${_myapp_target} PRIVATE -Wall -Wextra -Wpedantic)
+        target_compile_options(${_myapp_target} PRIVATE -Wall)
     endif()
 endforeach()
 

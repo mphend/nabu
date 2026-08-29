@@ -167,7 +167,7 @@ IOOperationPtr AccessImp::createIOOperation(const cor::TimeRange &timeRange, Ite
 
 
 bool AccessImp::open(int waitSeconds) {
-    DEBUG_LOCAL("AccessImp::open  %ld second timeout\n", waitSeconds);
+    DEBUG_LOCAL("AccessImp::open() -- timeout is %jd seconds\n", (intmax_t)waitSeconds);
     cor::ObjectLocker ol(mMutex);
 
     if (mBranchImp) {

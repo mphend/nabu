@@ -27,7 +27,6 @@ namespace nabu
 struct Record
 {
     Record();
-    Record(const Record& other);
     Record(const cor::Time& time, size_t size);
     Record(const cor::Time& time, const std::vector<unsigned char>& data);
     Record(const cor::Time& time, unsigned char* data, size_t size);

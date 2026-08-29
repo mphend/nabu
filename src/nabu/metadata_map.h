@@ -38,7 +38,7 @@ public:
     MetaKey::Type getType() const { return mType; }
 
     // compute the hash of the contents
-    void hash(unsigned char (*hash)[16]) const;
+    void hash(unsigned char (*hash)[EVP_MAX_MD_SIZE]) const;
 
     // serialization over network
     void toJson(Json::Value& json) const;
