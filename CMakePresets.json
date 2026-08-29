@@ -1,0 +1,96 @@
+{
+  "version": 4,
+  "cmakeMinimumRequired": { "major": 3, "minor": 21, "patch": 0 },
+  "configurePresets": [
+    {
+      "name": "base",
+      "hidden": true,
+      "binaryDir": "${sourceDir}/build/${presetName}",
+      "cacheVariables": {
+        "CMAKE_TOOLCHAIN_FILE": "$env{VCPKG_ROOT}/scripts/buildsystems/vcpkg.cmake",
+        "CMAKE_EXPORT_COMPILE_COMMANDS": "ON",
+        "CMAKE_BUILD_TYPE": "Debug"
+      }
+    },
+    {
+      "name": "linux-base",
+      "hidden": true,
+      "inherits": "base",
+      "generator": "Ninja",
+      "condition": {
+        "type": "equals",
+        "lhs": "${hostSystemName}",
+        "rhs": "Linux"
+      }
+    },
+    {
+      "name": "linux-x64",
+      "inherits": "linux-base",
+      "displayName": "Linux x86_64 (native)",
+      "cacheVariables": { "VCPKG_TARGET_TRIPLET": "x64-linux" }
+    },
+    {
+      "name": "linux-arm64",
+      "inherits": "linux-base",
+      "displayName": "Linux arm64 (native — run this on an arm64 host/runner)",
+      "cacheVariables": { "VCPKG_TARGET_TRIPLET": "arm64-linux" }
+    },
+    {
+      "name": "linux-arm64-cross",
+      "inherits": "linux-base",
+      "displayName": "Linux arm64 (cross-compiled from an x86_64 host)",
+      "cacheVariables": {
+        "VCPKG_TARGET_TRIPLET": "arm64-linux",
+        "VCPKG_CHAINLOAD_TOOLCHAIN_FILE": "${sourceDir}/cmake/toolchains/linux-aarch64.cmake"
+      }
+    },
+    {
+      "name": "linux-arm32-cross",
+      "inherits": "linux-base",
+      "displayName": "Linux armhf/arm32 (cross-compiled from an x86_64 host)",
+      "cacheVariables": {
+        "VCPKG_TARGET_TRIPLET": "arm-linux",
+        "VCPKG_CHAINLOAD_TOOLCHAIN_FILE": "${sourceDir}/cmake/toolchains/linux-arm-gnueabihf.cmake"
+      }
+    },
+    {
+      "name": "windows-x64",
+      "inherits": "base",
+      "displayName": "Windows x86_64",
+      "generator": "Visual Studio 17 2022",
+      "architecture": "x64",
+      "condition": {
+        "type": "equals",
+        "lhs": "${hostSystemName}",
+        "rhs": "Windows"
+      },
+      "cacheVariables": { "VCPKG_TARGET_TRIPLET": "x64-windows" }
+    },
+    {
+      "name": "windows-arm64",
+      "inherits": "base",
+      "displayName": "Windows arm64 (cross-compiled via MSVC)",
+      "generator": "Visual Studio 17 2022",
+      "architecture": "ARM64",
+      "condition": {
+        "type": "equals",
+        "lhs": "${hostSystemName}",
+        "rhs": "Windows"
+      },
+      "cacheVariables": { "VCPKG_TARGET_TRIPLET": "arm64-windows" }
+    }
+  ],
+  "buildPresets": [
+    { "name": "linux-x64", "configurePreset": "linux-x64" },
+    { "name": "linux-arm64", "configurePreset": "linux-arm64" },
+    { "name": "linux-arm64-cross", "configurePreset": "linux-arm64-cross" },
+    { "name": "linux-arm32-cross", "configurePreset": "linux-arm32-cross" },
+    { "name": "windows-x64", "configurePreset": "windows-x64" },
+    { "name": "windows-arm64", "configurePreset": "windows-arm64" }
+  ],
+  "testPresets": [
+    { "name": "linux-x64", "configurePreset": "linux-x64", "output": { "outputOnFailure": true } },
+    { "name": "linux-arm64", "configurePreset": "linux-arm64", "output": { "outputOnFailure": true } },
+    { "name": "windows-x64", "configurePreset": "windows-x64", "output": { "outputOnFailure": true } }
+  ]
+}

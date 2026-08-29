@@ -11,7 +11,7 @@
 #include <sstream>
 #include <stdio.h>
 
-#include <CLI11.hpp>
+#include <CLI/CLI.hpp>
 
 #include <mcor/mexception.h>
 #include <mcor/json_safe_file.h>

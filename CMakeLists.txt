@@ -1,39 +1,115 @@
-cmake_minimum_required(VERSION 3.16)
-set(CMAKE_CXX_COMPILER /usr/bin/gcc)
-set (CMAKE_C_FLAGS "${CMAKE_C_FLAGS} -std=c++98") # enable C99 standard
-project(gur)
+cmake_minimum_required(VERSION 3.21)
 
-set(CMAKE_CXX_STANDARD 14)
+project(nabu
+    VERSION 0.1.0
+    DESCRIPTION "nabu database"
+    LANGUAGES CXX
+)
 
-# Set GUR_ROOT to CMAKE_CURRENT_SOURCE_DIR or error out:
-if(DEFINED CMAKE_CURRENT_SOURCE_DIR)
-        set(GUR_ROOT ${CMAKE_CURRENT_SOURCE_DIR})
-else()
-        message(FATAL_ERROR "CMAKE_CURRENT_SOURCE_DIR is not set!")
+set(CMAKE_CXX_STANDARD 17)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+set(CMAKE_CXX_EXTENSIONS OFF)
+
+if(NOT CMAKE_BUILD_TYPE AND NOT CMAKE_CONFIGURATION_TYPES)
+    set(CMAKE_BUILD_TYPE "Release" CACHE STRING "Build type" FORCE)
 endif()
 
-# Set GICM_ROOT to ${GUR_ROOT}/common/gicm or error out:
-if(DEFINED GUR_ROOT)
-        set(GICM_ROOT ${GUR_ROOT}/common/gicm)
+option(MYAPP_BUILD_TESTS "Build the test suite" ON)
+
+# -----------------------------------------------------------------------
+# Dependencies (all resolved through vcpkg — see vcpkg.json)
+# -----------------------------------------------------------------------
+
+find_package(OpenSSL REQUIRED)
+find_package(CURL REQUIRED)
+find_package(ZLIB REQUIRED)
+find_package(jsoncpp CONFIG REQUIRED)
+find_package(xxHash CONFIG REQUIRED)
+find_package(CLI11 CONFIG REQUIRED)
+
+# fcgiapp (fastcgi) is old-school and must be installed already
+find_path(FCGI_INCLUDE_DIR
+        HINTS /opt/x86-fcgi/include
+        NAMES fcgiapp.h
+)
+
+find_library(FCGI_LIBRARY
+        HINTS /opt/x86-fcgi/lib
+        NAMES fcgi
+)
+
+# Verify dependencies exist
+include(FindPackageHandleStandardArgs)
+find_package_handle_standard_args(FCGI
+        DEFAULT_MSG
+        FCGI_LIBRARY
+        FCGI_INCLUDE_DIR
+)
+
+# libuuid must be installed manually
+find_path(LIBUUID_INCLUDE_DIR uuid/uuid.h)
+
+# Locate the library file path
+find_library(LIBUUID_LIBRARY NAMES uuid libuuid)
+
+# Handle the REQUIRED status variables
+include(FindPackageHandleStandardArgs)
+find_package_handle_standard_args(UUID DEFAULT_MSG LIBUUID_LIBRARY LIBUUID_INCLUDE_DIR)
+
+# jsoncpp's exported CMake target name has changed across releases and
+# vcpkg versions. Normalize it once here instead of guessing at the call
+# site. If this ever hits the FATAL_ERROR below, run
+# `vcpkg install jsoncpp --triplet <your-triplet>` directly and read the
+# "Usage" text it prints for the current target name.
+if(TARGET JsonCpp::JsonCpp)
+    set(_myapp_jsoncpp_target JsonCpp::JsonCpp)
+elseif(TARGET jsoncpp_lib)
+    set(_myapp_jsoncpp_target jsoncpp_lib)
+elseif(TARGET jsoncpp_static)
+    set(_myapp_jsoncpp_target jsoncpp_static)
 else()
-        message(FATAL_ERROR "GUR_ROOT is not set!")
+    message(FATAL_ERROR
+        "Could not determine the jsoncpp CMake target name for this vcpkg "
+        "version. Run `vcpkg install jsoncpp` and check the 'Usage' text "
+        "it prints, then update CMakeLists.txt accordingly.")
 endif()
 
-# Set HOME_DIR to ENV{HOME} or error out:
-if(DEFINED ENV{HOME})
-        set(HOME_DIR $ENV{HOME})
+# Same situation for xxHash.
+if(TARGET xxHash::xxhash)
+    set(_myapp_xxhash_target xxHash::xxhash)
+elseif(TARGET xxHash::xxhash_static)
+    set(_myapp_xxhash_target xxHash::xxhash_static)
 else()
-        message(FATAL_ERROR "HOME environment variable is not set!")
+    message(FATAL_ERROR
+        "Could not determine the xxHash CMake target name for this vcpkg "
+        "version. Run `vcpkg install xxhash` and check the 'Usage' text "
+        "it prints, then update CMakeLists.txt accordingly.")
 endif()
 
-include_directories(/usr/include)
-include_directories(src)
-include_directories(/opt/x86-jsoncpp/include)
-include_directories(/opt/x86-fcgi/include)
-include_directories(/opt/cli11)
+# libuuid is a Linux/util-linux concept and has no Windows package in
+# vcpkg.json (see the "!windows" platform guard there). Windows generates
+# UUIDs through the OS-provided RPC API instead — linked further down —
+# so there is nothing to find() here on Windows.
+#
+# vcpkg's "libuuid" port exports its own CMake package named
+# "unofficial-libuuid" with target unofficial::UUID::uuid (confirmed
+# against the port's CMakeLists.txt/export namespace directly, since this
+# doesn't follow the plain "libuuid::libuuid" pattern you'd guess).
+if(NOT WIN32)
+    find_package(unofficial-libuuid CONFIG REQUIRED)
+endif()
 
-add_executable(
-        gur
+# -----------------------------------------------------------------------
+# nabu: the testable library — hashing, compression, JSON, UUIDs.
+# Deliberately excludes libcurl, which only the CLI entry point needs;
+# keeping the dependency graph precise per-target is the point of doing
+# this with a library split rather than one flat executable.
+# -----------------------------------------------------------------------
+
+# -----------------------------------------------------------------------
+# myapp: the CLI executable
+# -----------------------------------------------------------------------
+add_library(mcor STATIC
         src/mcor/bigtime.cpp
         src/mcor/bigtime.h
         src/mcor/binary.cpp
@@ -81,6 +157,70 @@ add_executable(
         src/mcor/timerange.h
         src/mcor/url.cpp
         src/mcor/url.h
+        src/mcor/json_config.cpp
+        src/mcor/json_config.h
+        src/mcor/json_safe_file.cpp
+        src/mcor/json_safe_file.h
+        src/mcor/json_strutil.cpp
+        src/mcor/json_strutil.h
+        src/mcor/json_time.cpp
+        src/mcor/json_time.h
+        src/mcor/muuid.cpp
+        src/mcor/string_map.h
+)
+target_include_directories(mcor PUBLIC src)
+target_link_libraries(mcor ${_myapp_jsoncpp_target})
+
+add_library(mfcgi STATIC
+        src/mfcgi/header.cpp
+        src/mfcgi/stream.h
+        src/mfcgi/server.cpp
+        src/mfcgi/header.h
+        src/mfcgi/json_parameters.cpp
+        src/mfcgi/stream.cpp
+        src/mfcgi/url_matcher.cpp
+        src/mfcgi/url_matcher.h
+        src/mfcgi/json_parameters.h
+        src/mfcgi/handler.cpp
+        src/mfcgi/request.h
+        src/mfcgi/handler.h
+        src/mfcgi/exception.cpp
+        src/mfcgi/exception.h
+        src/mfcgi/server.h
+        src/mfcgi/request.cpp
+)
+target_include_directories(mfcgi PRIVATE ${FCGI_INCLUDE_DIR} PUBLIC src)
+target_link_libraries(mfcgi
+        ${FCGI_LIBRARY}
+        ${_myapp_jsoncpp_target})
+
+add_library(nabu_client STATIC
+        src/nabu_client/simple.h
+        src/nabu_client/simple.cpp
+        src/nabu_client/branch.cpp
+        src/nabu_client/access.cpp
+        src/nabu_client/iop.h
+        src/nabu_client/database.cpp
+        src/nabu_client/access.h
+        src/nabu_client/tag.cpp
+        src/nabu_client/iop.cpp
+        src/nabu_client/database.h
+        src/nabu_client/branch.h
+        src/nabu_client/tag.h
+        src/interweb/http_parameters.h
+        src/interweb/base64url.h
+        src/interweb/http_parameters.cpp
+        src/interweb/http_headers.cpp
+        src/interweb/request.h
+        src/interweb/request.cpp
+        src/interweb/base64url.cpp
+        src/interweb/http_headers.h
+)
+target_include_directories(nabu_client PUBLIC src)
+target_link_libraries(nabu_client PUBLIC
+        ${_myapp_jsoncpp_target})
+
+add_library(nabulib STATIC
         src/nabu/access.cpp
         src/nabu/access_imp.cpp
         src/nabu/access.h
@@ -156,82 +296,72 @@ add_executable(
         src/nabu/version.h
         src/nabu/wcm.cpp
         src/nabu/wcm.h
-        src/server/access.cpp
-        src/server/access.h
-        src/server/database.cpp
-        src/server/database.h
-        src/server/database_handler.cpp
-        src/server/database_handler.h
-        src/server/database_map.cpp
-        src/server/database_map.h
-        src/server/main.cpp
-        src/server/Makefile
-        src/server/nabu_server.cpp
-        src/server/nabu_server.h
-        src/server/options.cpp
-        src/server/options.h
-        src/server/uri_access.cpp
-        src/server/uri_access.h
-        src/server/uri_append.cpp
-        src/server/uri_append.h
-        src/server/uri_branch.cpp
-        src/server/uri_branch.h
-        src/server/uri_database.cpp
-        src/server/uri_database.h
-        src/server/uri_iop.cpp
-        src/server/uri_iop.h
-        src/server/uri_simple.cpp
-        src/server/uri_simple.h
-        src/server/uri_tag.cpp
-        src/server/uri_tag.h
-        src/nabu_client/simple.h
-        src/nabu_client/simple.cpp
-        src/nabu_client/branch.cpp
-        src/nabu_client/access.cpp
-        src/nabu_client/iop.h
-        src/nabu_client/database.cpp
-        src/nabu_client/access.h
-        src/nabu_client/tag.cpp
-        src/nabu_client/iop.cpp
-        src/nabu_client/database.h
-        src/nabu_client/branch.h
-        src/nabu_client/tag.h
-        src/interweb/http_parameters.h
-        src/interweb/base64url.h
-        src/interweb/http_parameters.cpp
-        src/interweb/http_headers.cpp
-        src/interweb/request.h
-        src/interweb/request.cpp
-        src/interweb/base64url.cpp
-        src/interweb/http_headers.h
-        src/mfcgi/header.cpp
-        src/mfcgi/stream.h
-        src/mfcgi/server.cpp
-        src/mfcgi/header.h
-        src/mfcgi/json_parameters.cpp
-        src/mfcgi/stream.cpp
-        src/mfcgi/url_matcher.cpp
-        src/mfcgi/url_matcher.h
-        src/mfcgi/json_parameters.h
-        src/mfcgi/handler.cpp
-        src/mfcgi/request.h
-        src/mfcgi/handler.h
-        src/mfcgi/exception.cpp
-        src/mfcgi/exception.h
-        src/mfcgi/server.h
-        src/mfcgi/request.cpp
-        src/utilities/nabu/main.cpp
-        src/mcor/json_config.cpp
-        src/mcor/json_config.h
-        src/mcor/json_safe_file.cpp
-        src/mcor/json_safe_file.h
-        src/mcor/json_strutil.cpp
-        src/mcor/json_strutil.h
-        src/mcor/json_time.cpp
-        src/mcor/json_time.h
-        src/mcor/muuid.cpp
-        src/mcor/string_map.h
         src/nabu/column.cpp
         src/nabu/column.h
         src/nabu/interface_types.cpp
 )
+target_compile_features(nabulib PUBLIC cxx_std_17)
+target_include_directories(nabulib PUBLIC src)
+target_link_libraries(nabulib PUBLIC
+        OpenSSL::Crypto
+        ZLIB::ZLIB
+        ${_myapp_jsoncpp_target}
+        ${_myapp_xxhash_target}
+)
+
+add_executable(nabu
+    src/utilities/nabu/main.cpp
+)
+target_include_directories(nabu PUBLIC src)
+target_link_libraries(nabu PRIVATE nabu_client nabulib mcor
+    CLI11::CLI11
+    nabulib
+    nabu_client
+    mcor
+    JsonCpp::JsonCpp
+    CURL::libcurl
+    unofficial::UUID::uuid)
+
+add_executable(nabu_server
+    src/server/access.cpp
+    src/server/database_handler.cpp
+    src/server/main.cpp
+    src/server/options.cpp
+    src/server/uri_append.cpp
+    src/server/uri_database.cpp
+    src/server/uri_simple.cpp
+    src/server/database.cpp
+    src/server/database_map.cpp
+    src/server/nabu_server.cpp
+    src/server/uri_access.cpp
+    src/server/uri_branch.cpp
+    src/server/uri_iop.cpp
+    src/server/uri_tag.cpp
+)
+target_include_directories(nabu_server PRIVATE ${FCGI_INCLUDE_DIR})
+target_link_libraries(nabu_server PRIVATE
+    nabulib
+    mfcgi
+    nabu_client
+    mcor
+    JsonCpp::JsonCpp
+    CURL::libcurl
+    unofficial::UUID::uuid
+)
+
+foreach(_myapp_target nabu nabu_server)
+    if(MSVC)
+        target_compile_options(${_myapp_target} PRIVATE /W4)
+    else()
+        target_compile_options(${_myapp_target} PRIVATE -Wall -Wextra -Wpedantic)
+    endif()
+endforeach()
+
+# -----------------------------------------------------------------------
+# Tests
+# -----------------------------------------------------------------------
+
+if(MYAPP_BUILD_TESTS)
+    enable_testing()
+    #add_subdirectory(tests)
+endif()
