@@ -1,9 +1,9 @@
 cmake_minimum_required(VERSION 3.21)
 
 project(nabu
-    VERSION 0.1.0
-    DESCRIPTION "nabu database"
-    LANGUAGES CXX
+        VERSION 0.1.0
+        DESCRIPTION "nabu database"
+        LANGUAGES CXX
 )
 
 set(CMAKE_CXX_STANDARD 17)
@@ -27,15 +27,40 @@ find_package(jsoncpp CONFIG REQUIRED)
 find_package(xxHash CONFIG REQUIRED)
 find_package(CLI11 CONFIG REQUIRED)
 
-# fcgiapp (fastcgi) is old-school and must be installed already
+# fcgiapp (fastcgi) is old-school, has no vcpkg port, and must be
+# installed already as a prebuilt tree matching the TARGET architecture —
+# not the build host. A prebuilt x86_64 fcgi cannot be linked into an
+# armhf binary, so the search root has to vary with CMAKE_SYSTEM_PROCESSOR
+# (set by the cross toolchain file) rather than being a single hardcoded
+# path.
+#
+# NOTE: "/opt/arm-fcgi" below is a guess mirroring the existing
+# "/opt/x86-fcgi" convention — point it at wherever you actually place an
+# armhf-built fcgi, or override at configure time with
+# `-DFCGI_ROOT=/path/to/armhf/fcgi` without editing this file.
+if(CMAKE_SYSTEM_PROCESSOR STREQUAL "arm")
+    set(_fcgi_default_root "/opt/arm-fcgi")
+elseif(CMAKE_SYSTEM_PROCESSOR STREQUAL "aarch64")
+    set(_fcgi_default_root "/opt/arm64-fcgi")
+else()
+    set(_fcgi_default_root "/opt/x86-fcgi")
+endif()
+
+set(FCGI_ROOT "${_fcgi_default_root}" CACHE PATH
+        "Root directory containing include/ and lib/ for a prebuilt fcgi matching CMAKE_SYSTEM_PROCESSOR")
+
 find_path(FCGI_INCLUDE_DIR
-        HINTS /opt/x86-fcgi/include
+        HINTS "${FCGI_ROOT}/include"
         NAMES fcgiapp.h
+        NO_CMAKE_FIND_ROOT_PATH
 )
 
 find_library(FCGI_LIBRARY
-        HINTS /opt/x86-fcgi/lib
+        HINTS "${FCGI_ROOT}/lib"
         NAMES fcgi
+        # ignore the usual root path restriction, and look more broadly
+        # (for instance, in /opt, etc.)
+        NO_CMAKE_FIND_ROOT_PATH
 )
 
 # Verify dependencies exist
@@ -45,16 +70,6 @@ find_package_handle_standard_args(FCGI
         FCGI_LIBRARY
         FCGI_INCLUDE_DIR
 )
-
-# libuuid must be installed manually
-find_path(LIBUUID_INCLUDE_DIR uuid/uuid.h)
-
-# Locate the library file path
-find_library(LIBUUID_LIBRARY NAMES uuid libuuid)
-
-# Handle the REQUIRED status variables
-include(FindPackageHandleStandardArgs)
-find_package_handle_standard_args(UUID DEFAULT_MSG LIBUUID_LIBRARY LIBUUID_INCLUDE_DIR)
 
 # jsoncpp's exported CMake target name has changed across releases and
 # vcpkg versions. Normalize it once here instead of guessing at the call
@@ -69,9 +84,9 @@ elseif(TARGET jsoncpp_static)
     set(_myapp_jsoncpp_target jsoncpp_static)
 else()
     message(FATAL_ERROR
-        "Could not determine the jsoncpp CMake target name for this vcpkg "
-        "version. Run `vcpkg install jsoncpp` and check the 'Usage' text "
-        "it prints, then update CMakeLists.txt accordingly.")
+            "Could not determine the jsoncpp CMake target name for this vcpkg "
+            "version. Run `vcpkg install jsoncpp` and check the 'Usage' text "
+            "it prints, then update CMakeLists.txt accordingly.")
 endif()
 
 # Same situation for xxHash.
@@ -81,9 +96,9 @@ elseif(TARGET xxHash::xxhash_static)
     set(_myapp_xxhash_target xxHash::xxhash_static)
 else()
     message(FATAL_ERROR
-        "Could not determine the xxHash CMake target name for this vcpkg "
-        "version. Run `vcpkg install xxhash` and check the 'Usage' text "
-        "it prints, then update CMakeLists.txt accordingly.")
+            "Could not determine the xxHash CMake target name for this vcpkg "
+            "version. Run `vcpkg install xxhash` and check the 'Usage' text "
+            "it prints, then update CMakeLists.txt accordingly.")
 endif()
 
 # libuuid is a Linux/util-linux concept and has no Windows package in
@@ -95,6 +110,9 @@ endif()
 # "unofficial-libuuid" with target unofficial::UUID::uuid (confirmed
 # against the port's CMakeLists.txt/export namespace directly, since this
 # doesn't follow the plain "libuuid::libuuid" pattern you'd guess).
+# vcpkg cross-builds this correctly for the arm-linux triplet along with
+# everything else, so it needs no per-architecture handling here — unlike
+# fcgi above, which vcpkg doesn't know about at all.
 if(NOT WIN32)
     find_package(unofficial-libuuid CONFIG REQUIRED)
 endif()
@@ -310,43 +328,43 @@ target_link_libraries(nabulib PUBLIC
 )
 
 add_executable(nabu
-    src/utilities/nabu/main.cpp
+        src/utilities/nabu/main.cpp
 )
 target_include_directories(nabu PUBLIC src)
-target_link_libraries(nabu PRIVATE nabu_client nabulib mcor
-    CLI11::CLI11
-    nabulib
-    nabu_client
-    mcor
-    JsonCpp::JsonCpp
-    CURL::libcurl
-    unofficial::UUID::uuid)
+target_link_libraries(nabu PRIVATE
+        nabu_client
+        nabulib
+        mcor
+        CLI11::CLI11
+        ${_myapp_jsoncpp_target}
+        CURL::libcurl
+        unofficial::UUID::uuid)
 
 add_executable(nabu_server
-    src/server/access.cpp
-    src/server/database_handler.cpp
-    src/server/main.cpp
-    src/server/options.cpp
-    src/server/uri_append.cpp
-    src/server/uri_database.cpp
-    src/server/uri_simple.cpp
-    src/server/database.cpp
-    src/server/database_map.cpp
-    src/server/nabu_server.cpp
-    src/server/uri_access.cpp
-    src/server/uri_branch.cpp
-    src/server/uri_iop.cpp
-    src/server/uri_tag.cpp
+        src/server/access.cpp
+        src/server/database_handler.cpp
+        src/server/main.cpp
+        src/server/options.cpp
+        src/server/uri_append.cpp
+        src/server/uri_database.cpp
+        src/server/uri_simple.cpp
+        src/server/database.cpp
+        src/server/database_map.cpp
+        src/server/nabu_server.cpp
+        src/server/uri_access.cpp
+        src/server/uri_branch.cpp
+        src/server/uri_iop.cpp
+        src/server/uri_tag.cpp
 )
 target_include_directories(nabu_server PRIVATE ${FCGI_INCLUDE_DIR})
 target_link_libraries(nabu_server PRIVATE
-    nabulib
-    mfcgi
-    nabu_client
-    mcor
-    JsonCpp::JsonCpp
-    CURL::libcurl
-    unofficial::UUID::uuid
+        nabulib
+        mfcgi
+        nabu_client
+        mcor
+        ${_myapp_jsoncpp_target}
+        CURL::libcurl
+        unofficial::UUID::uuid
 )
 
 foreach(_myapp_target nabu nabu_server)

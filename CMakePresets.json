@@ -17,6 +17,7 @@
       "hidden": true,
       "inherits": "base",
       "generator": "Ninja",
+      "environment": { "VCPKG_ROOT": "/home/mike/vcpkg" },
       "condition": {
         "type": "equals",
         "lhs": "${hostSystemName}",
@@ -51,6 +52,10 @@
       "cacheVariables": {
         "VCPKG_TARGET_TRIPLET": "arm-linux",
         "VCPKG_CHAINLOAD_TOOLCHAIN_FILE": "${sourceDir}/cmake/toolchains/linux-arm-gnueabihf.cmake"
+      },
+      "environment": {
+        "CC": "arm-linux-gnueabihf-gcc",
+        "CXX": "arm-linux-gnueabihf-g++"
       }
     },
     {
