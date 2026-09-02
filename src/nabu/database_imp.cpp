@@ -1029,13 +1029,13 @@ void DatabaseImp::cleanOrphans() {
         //   delete the file if it is not
 
         // first, quickly count the number of files
-        mAsyncData.total(0);
-        mAsyncData.processed(0);
+        mAsyncData.setTotal(0);
+        mAsyncData.setProcessed(0);
         nftwData = &mAsyncData;
         nftw(getFileNamer().getRoot().c_str(), countFileNode, maxNumberOpenFds, FTW_PHYS);
 
         // now iterate all files and delete them
-        mAsyncData.count(0);
+        mAsyncData.setCount(0);
         cleanOrphansThread *coThread = new cleanOrphansThread(*this, mAsyncData);
         coThread->startDetached();
     } catch (cor::Exception &err) {
@@ -1119,8 +1119,7 @@ DatabaseImp::countMissing() {
     verifyInitialized();
 
     // zero out existing results
-    mAsyncData.processed(0);
-    mAsyncData.count(0);
+    mAsyncData = AsyncStatus();
 
     // count the total nodes
     size_t total = 0;
@@ -1143,7 +1142,7 @@ DatabaseImp::countMissing() {
             }
         }
     }
-    mAsyncData.total(total);
+    mAsyncData.setTotal(total);
 
     // spawn a thread to test all nodes
     countMissingThread *thread = new countMissingThread(*this);
@@ -1245,18 +1244,15 @@ void DatabaseImp::updateFiles() {
     verifyInitialized();
 
     // zero out existing results
-    mAsyncData.processed(0);
-    mAsyncData.count(0);
+    mAsyncData = AsyncStatus();
 
-    // first, quickly count the number of files
-    mAsyncData.total(0);
-    mAsyncData.processed(0);
+    // first, count the number of files
     nftwData = &mAsyncData;
     nftw(getFileNamer().getRoot().c_str(), countFileNode, maxNumberOpenFds, FTW_PHYS);
 
     // now iterate all files and delete them
-    mAsyncData.count(0);
-    mAsyncData.processed(0);
+    mAsyncData.setCount(0);
+    mAsyncData.setProcessed(0);
 
     // spawn a thread to test all nodes
     UpdateFilesThread *thread = new UpdateFilesThread(*this, mAsyncData);

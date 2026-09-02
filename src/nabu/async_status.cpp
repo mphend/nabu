@@ -33,7 +33,7 @@ size_t AsyncStatus::total() const {
 }
 
 
-void AsyncStatus::total(size_t x) {
+void AsyncStatus::setTotal(size_t x) {
     cor::ObjectLocker ol(mMutex);
     mTotal = x;
 }
@@ -51,7 +51,7 @@ size_t AsyncStatus::processed() const {
 }
 
 
-void AsyncStatus::processed(size_t x) {
+void AsyncStatus::setProcessed(size_t x) {
     cor::ObjectLocker ol(mMutex);
     mProcessed = x;
 }
@@ -69,7 +69,7 @@ size_t AsyncStatus::count() const {
 }
 
 
-void AsyncStatus::count(size_t x) {
+void AsyncStatus::setCount(size_t x) {
     cor::ObjectLocker ol(mMutex);
     mCount = x;
 }
