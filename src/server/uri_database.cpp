@@ -431,7 +431,7 @@ void DatabaseWriteFile::process(fcgi::Request &request,
     size_t n = request.getReader().read((char *) data.data(), data.size());
     if (n != size) {
         // should be impossible
-        printf("DatabaseWriteFile() -- size = %ld but %ld bytes read from payload\n", size, n);
+        printf("DatabaseWriteFile() -- size = %jd but %jd bytes read from payload\n", (intmax_t)size, (intmax_t)n);
     }
 
     getDatabase(keyedFields)->writeFile(data, ta, fileType);
