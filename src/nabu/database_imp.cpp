@@ -709,7 +709,7 @@ void DatabaseImp::initialize() {
 
 
 void DatabaseImp::setCacheLimit(int entries) {
-    DEBUG_LOCAL("DatabaseImp::SetCacheLimit() -- cache limit was %ld, now %d\n",
+    DEBUG_LOCAL("DatabaseImp::SetCacheLimit() -- cache limit was %zu, now %d\n",
                 Cache::get().getLimit(),
                 entries);
     Cache::get().setLimit(entries);
@@ -1183,7 +1183,7 @@ void DatabaseImp::doCountMissing() {
             for (; i != mTagImpTable.end(); i++) {
                 MetaDataTable tag = getTagMetaData(i->first);
 
-                tag->rootcountMissing(*this, mAsyncData);
+                tag->rootCountMissing(*this, mAsyncData);
             }
         }
 
@@ -1658,7 +1658,7 @@ void DatabaseImp::initializeBranches() {
         std::vector<std::string> candidateFiles;
 
         cor::filesystem::findFilenames(glob, candidateFiles);
-        DEBUG_LOCAL("LabelFile::Load() -- Found %ld candidates from search '%s'\n",
+        DEBUG_LOCAL("LabelFile::Load() -- Found %zu candidates from search '%s'\n",
                     candidateFiles.size(),
                     glob.c_str());
 
@@ -1714,7 +1714,7 @@ void DatabaseImp::initializeTags() {
         std::vector<std::string> candidateFiles;
 
         cor::filesystem::findFilenames(glob, candidateFiles);
-        DEBUG_LOCAL("InitializeTags() -- Found %ld candidates from search '%s'\n",
+        DEBUG_LOCAL("InitializeTags() -- Found %zu candidates from search '%s'\n",
                     candidateFiles.size(),
                     glob.c_str());
 

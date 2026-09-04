@@ -5,6 +5,8 @@
 // https://www.opensource.org/licenses/MIT
 //
 
+#include <cinttypes>
+
 #include <mcor/mthread.h>
 #include <mcor/profiler.h>
 #include <mcor/thread_analysis.h>
@@ -434,14 +436,14 @@ void BranchImp::flushJournals() {
             AccessPtr ac = mDatabase.createAccess(mBranchName, tr, eWrite);
             ac->open();
 
-            DEBUG_LOCAL("[BranchImp::FlushJournals] [%s] flushing [%ld] to [%ld].\n",
+            DEBUG_LOCAL("[BranchImp::FlushJournals] [%s] flushing [%" PRId64 "] to [%" PRId64 "].\n",
                         jmi->first.getLiteral().c_str(),
                         tr.first().secondPortion(),
                         tr.final().secondPortion());
             RecordVector records;
             bool exclusiveBeginning = tr.first() == tr.final() ? false : true;
             journal->read(tr, records, exclusiveBeginning);
-            DEBUG_LOCAL("[BranchImp::FlushJournals] [%s] has [%ld] records to flush.\n",
+            DEBUG_LOCAL("[BranchImp::FlushJournals] [%s] has [%zu] records to flush.\n",
                         jmi->first.getLiteral().c_str(), records.size());
             DEBUG_LOCAL(
                 "[BranchImp::FlushJournals] Journal [%s] w/ Extents [%s].\n",
@@ -449,7 +451,7 @@ void BranchImp::flushJournals() {
                 journal->extents().print().c_str()
             );
             if (!records.empty()) {
-                DEBUG_LOCAL("[BranchImp::FlushJournals] Read [%ld] records, [%ld] to [%ld] from journal.\n",
+                DEBUG_LOCAL("[BranchImp::FlushJournals] Read [%zu] records, [%" PRId64 "] to [%" PRId64 "] from journal.\n",
                             records.size(),
                             records.front().getTime().secondPortion(),
                             records.back().getTime().secondPortion());
@@ -467,7 +469,7 @@ void BranchImp::flushJournals() {
             op->write(jmi->first, records);
             op->commit();
 
-            DEBUG_LOCAL("[BranchImp::FlushJournals] [%s] wrote [%ld] records ending at [%ld], flushing up to [%ld].\n",
+            DEBUG_LOCAL("[BranchImp::FlushJournals] [%s] wrote [%zu] records ending at [%" PRId64 "], flushing up to [%" PRId64 "].\n",
                         jmi->first.getLiteral().c_str(),
                         records.size(),
                         records.back().getTime().secondPortion(),
@@ -549,7 +551,7 @@ void BranchImp::countMissing(AsyncStatus &stats) {
 
     // check head
     MetaDataTable head = getHead();
-    head->rootcountMissing(mDatabase, stats);
+    head->rootCountMissing(mDatabase, stats);
 }
 
 

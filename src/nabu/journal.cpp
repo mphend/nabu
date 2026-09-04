@@ -98,7 +98,7 @@ bool JournalImp::read(const cor::Time &time, Record &records) {
 
 
 void JournalImp::append(RecordVector &records) {
-    DEBUG_LOCAL("JournalImp::append() -- appending %ld records to %s\n", records.size(),
+    DEBUG_LOCAL("JournalImp::append() -- appending %zu records to %s\n", records.size(),
                 mColumnAddress.getLiteral().c_str());
     cor::ObjectLocker ol(mMutex);
 
@@ -130,12 +130,12 @@ void JournalImp::append(RecordVector &records) {
             writeRecord(file, records[i]);
         }
 
-        DEBUG_LOCAL("JournalImp::append() -- wrote %ld records, skipped %ld\n", records.size() - skipped, skipped);
+        DEBUG_LOCAL("JournalImp::append() -- wrote %zu records, skipped %zu\n", records.size() - skipped, skipped);
         file.sync();
     }
 
     if (skipped != 0) {
-        printf("JournalImp::append() -- Warning, skipped %ld stale records writing to %s\n",
+        printf("JournalImp::append() -- Warning, skipped %zu stale records writing to %s\n",
                skipped, mColumnAddress.getLiteral().c_str());
     }
 }
@@ -187,7 +187,7 @@ void JournalImp::load() {
         parseFile(fileNames[j]);
     }
 
-    DEBUG_LOCAL("JournalImp::load() -- read %ld records for %s from %ld files\n",
+    DEBUG_LOCAL("JournalImp::load() -- read %zu records for %s from %zu files\n",
                 mRecords.size(), mColumnAddress.getLiteral().c_str(), fileNames.size());
 }
 
@@ -260,7 +260,7 @@ void JournalImp::parseFile(const std::string &filename) {
         EVP_MD_CTX_free(ctx);
             for (size_t i = 0; i < EVP_MAX_MD_SIZE; i++) {
                 if (md[i] != buffer[i]) {
-                    printf("Checksum error in record %ld, skipping\n", i);
+                    printf("Checksum error in record %zu, skipping\n", i);
                 }
             }
 
@@ -268,7 +268,7 @@ void JournalImp::parseFile(const std::string &filename) {
         }
     } catch (const cor::Exception &err) {
         printf("Incomplete or corrupted journal file '%s': %s\n", filename.c_str(), err.what());
-        printf("%ld records recovered\n", i);
+        printf("%zu records recovered\n", i);
     }
 }
 
@@ -318,7 +318,7 @@ void JournalImp::clear(const cor::Time &final) {
         }
     }
 
-    DEBUG_LOCAL("DataFile::Write of %ld records to %s complete\n", mRecords.size(), fileName.c_str());
+    DEBUG_LOCAL("DataFile::Write of %zu records to %s complete\n", mRecords.size(), fileName.c_str());
 
     version.asNumber(normalVersion);
     std::string standardName =

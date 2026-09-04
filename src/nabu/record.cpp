@@ -347,7 +347,7 @@ std::string RecordMap::printSummary() const {
         else {
             cor::TimeRange tr(i->second.front().mTimeRange.first(),
                               i->second.back().mTimeRange.final());
-            printf(" [%ld] - %s\n", i->second.size(), tr.print().c_str());
+            printf(" [%zu] - %s\n", i->second.size(), tr.print().c_str());
             oss << " [" << i->second.size() << "] - " << tr.print() << std::endl;
         }
     }

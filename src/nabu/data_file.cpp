@@ -216,8 +216,8 @@ void DataFile::readHeaderOnly(cor::File &file, void *ctxPtr) {
     DEBUG_LOCAL("version           : %d\n", mFormatVersion);
     DEBUG_LOCAL("compression       : %s\n", CompressionString(mCompressionType).c_str());
     DEBUG_LOCAL("time range        : %s\n", mTimeRange.print().c_str());
-    DEBUG_LOCAL("count             : %ld\n", mCount);
-    DEBUG_LOCAL("uncompressed size : %ld\n", mUncompressedSize);
+    DEBUG_LOCAL("count             : %zu\n", mCount);
+    DEBUG_LOCAL("uncompressed size : %zu\n", mUncompressedSize);
 }
 
 
@@ -398,7 +398,7 @@ void DataFile::read(RecordVector &records, IterationDirection direction) {
         throw out;
     }
 
-    DEBUG_LOCAL("DataFile::Read of %ld records from %s complete\n", records.size(), mName.c_str());
+    DEBUG_LOCAL("DataFile::Read of %zu records from %s complete\n", records.size(), mName.c_str());
 }
 
 
@@ -406,7 +406,7 @@ void DataFile::readCompressedRecords(cor::File &file,
                                 EVP_MD_CTX* ctx,
                                 nabu::RecordVector &records,
                                 IterationDirection direction) {
-    DEBUG_LOCAL("DataFile::ReadCompressed() -- Reading %ld records\n", mCount);
+    DEBUG_LOCAL("DataFile::ReadCompressed() -- Reading %zu records\n", mCount);
 
     if (mCount == 0)
         return;
@@ -674,7 +674,7 @@ void DataFile::readCompressedRecords(cor::File &file,
         //printf("Read %ld CRC bytes\n", n);
 
         if (n + strm.avail_in != EVP_MAX_MD_SIZE) {
-            printf("where = %ld\n", file.where());
+            printf("where = %zu\n", file.where());
             throw cor::Exception("EOF encountered reading CRC: read = %ld, remainder = %ld, total expected = %ld",
                                  n,
                                  strm.avail_in,
@@ -707,7 +707,7 @@ void DataFile::readUncompressedRecords(cor::File &file,
                                   IterationDirection direction) {
     unsigned char buffer[100];
 
-    DEBUG_LOCAL("DataFile::ReadUncompressed() -- Reading %ld records\n", mCount);
+    DEBUG_LOCAL("DataFile::ReadUncompressed() -- Reading %zu records\n", mCount);
     //printf("version = %d\n", mVersion);
     for (size_t i = 0; i < mCount; i++) {
         Record record;
@@ -775,7 +775,7 @@ void DataFile::readUncompressedRecords(cor::File &file,
         // {
         //    record.SetTime(begin);
         // }
-        DEBUG_LOCAL("DataFile::ReadUncompressed() -- record %ld: %s\n", i, record.mTimeRange.print().c_str());
+        DEBUG_LOCAL("DataFile::ReadUncompressed() -- record %zu: %s\n", i, record.mTimeRange.print().c_str());
 
         //if (mVersion > 3)
         {
@@ -797,7 +797,7 @@ void DataFile::readUncompressedRecords(cor::File &file,
             jsonSize = cor::unpack32(buffer);
             EVP_DigestUpdate(ctx, buffer, 4);
         }
-        DEBUG_LOCAL("DataFile::ReadUncompressed() -- record %ld: jsonSize %ld\n", i, jsonSize);
+        DEBUG_LOCAL("DataFile::ReadUncompressed() -- record %zu: jsonSize %zu\n", i, jsonSize);
 
         // size of record
         size_t n = file.read((char *) buffer, 4);
@@ -805,7 +805,7 @@ void DataFile::readUncompressedRecords(cor::File &file,
             throw cor::Exception("EOF encountered reading size for record %ld", i);
         size_t recordSize = cor::unpack32(buffer);
         EVP_DigestUpdate(ctx, buffer, 4);
-        DEBUG_LOCAL("DataFile::ReadUncompressed() -- record %ld: recordSize %ld\n", i, recordSize);
+        DEBUG_LOCAL("DataFile::ReadUncompressed() -- record %zu: recordSize %zu\n", i, recordSize);
 
         // SANITY
         if (jsonSize > JSON_SIZE_LIMIT) {
@@ -898,7 +898,7 @@ Version DataFile::write(const RecordVector &records,
                 IterationDirection direction,
                 CompressionType compress
 ) {
-    DEBUG_LOCAL("DataFile::Write %s %ld records, %s\n",
+    DEBUG_LOCAL("DataFile::Write %s %zu records, %s\n",
                 mName.c_str(),
                 records.size(),
                 CompressionString(compress).c_str());
@@ -1016,7 +1016,7 @@ Version DataFile::write(const RecordVector &records,
         throw out;
     }
 
-    DEBUG_LOCAL("DataFile::Write of %ld records to %s complete\n", records.size(), mName.c_str());
+    DEBUG_LOCAL("DataFile::Write of %zu records to %s complete\n", records.size(), mName.c_str());
     return r;
 }
 

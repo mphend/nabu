@@ -84,13 +84,13 @@ int main(int argc, const char *argv[]) {
                     printf("Cleaning orphans...\n");
                     nabu::AsyncStatus status = dbe.mDatabase->cleanOrphans(std::cout);
                     if (status.count() != 0)
-                        printf("\n%ld orphans found in %ld files\n", status.count(), status.processed());
+                        printf("\n%zu orphans found in %zu files\n", status.count(), status.processed());
 
                     // check for missing files
                     printf("Checking for missing files...\n");
                     status = dbe.mDatabase->countMissing(std::cout);
                     if (status.count() != 0) {
-                        printf("\n%ld missing found in %ld files\n", status.count(), status.processed());
+                        printf("\n%zu missing found in %zu files\n", status.count(), status.processed());
                         throw cor::Exception("Database '%s' is corrupted, %ld files missing",
                                              i->first.c_str(),
                                              status.count());

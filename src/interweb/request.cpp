@@ -475,7 +475,7 @@ void Request::parseJson() const {
 
 
 size_t binaryReadCallback(void *ptr, size_t size, size_t nmemb, void *userp) {
-    DEBUG_LOCAL("BinaryReadCallback entered, size = %ld, nmemb = %ld\n", size, nmemb);
+    DEBUG_LOCAL("BinaryReadCallback entered, size = %zu, nmemb = %zu\n", size, nmemb);
     Binary *v = static_cast<std::vector<unsigned char> *>(userp);
 
     // minimum of length of data, or requested size
@@ -495,7 +495,7 @@ size_t binaryReadCallback(void *ptr, size_t size, size_t nmemb, void *userp) {
 
 
 size_t binaryWriteCallback(void *contents, size_t size, size_t nmemb, void *userp) {
-    DEBUG_LOCAL("BinaryWriteCallback entered, size = %ld, nmemb = %ld\n", size, nmemb);
+    DEBUG_LOCAL("BinaryWriteCallback entered, size = %zu, nmemb = %zu\n", size, nmemb);
     Binary *v = static_cast<std::vector<unsigned char> *>(userp);
     size_t end = v->size();
     v->resize(v->size() + size * nmemb);
@@ -504,8 +504,8 @@ size_t binaryWriteCallback(void *contents, size_t size, size_t nmemb, void *user
         (*v)[end + i] = ((unsigned char *) contents)[i];
     }
 
-    DEBUG_LOCAL("v->size = %ld\n", v->size());
-    DEBUG_LOCAL("Read %ld bytes\n", size * nmemb);
+    DEBUG_LOCAL("v->size = %zu\n", v->size());
+    DEBUG_LOCAL("Read %zu bytes\n", size * nmemb);
     return size * nmemb;
 }
 
@@ -544,8 +544,8 @@ RequestPtr Request::transmit(const cor::Url &url,
     DEBUG_LOCAL("Request::Transmit()%s\n", "");
     DEBUG_LOCAL("   url = %s %s\n", methodString(method).c_str(), url.getLiteral().c_str());
     DEBUG_LOCAL("   type = %s\n", mBinary ? getContentTypeString(mType).c_str() : "NA");
-    DEBUG_LOCAL("   binary size() = %ld\n", mBinary ? mBinary->size() : 0);
-    DEBUG_LOCAL("   headers.size() = %ld\n", mHeaders.size());
+    DEBUG_LOCAL("   binary size() = %zu\n", mBinary ? mBinary->size() : (size_t) 0);
+    DEBUG_LOCAL("   headers.size() = %zu\n", mHeaders.size());
     DEBUG_LOCAL("   timeoutSec = %ld\n", timeoutSec);
     open();
 

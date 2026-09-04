@@ -87,15 +87,15 @@ size_t Garbage::emptyAll() {
 
 void Garbage::emptyAllInteractive() {
     size_t total = size();
-    fprintf(stderr, "Emptying %ld files...\n", total);
+    fprintf(stderr, "Emptying %zu files...\n", total);
     if (!isRunning())
         start();
     while (!isEmpty()) {
         size_t n = size();
-        fprintf(stderr, "\r%ld of %ld...", total - n, total);
+        fprintf(stderr, "\r%zu of %zu...", total - n, total);
         usleep(250000);
     }
-    fprintf(stderr, "\r%ld of %ld...", total, total);
+    fprintf(stderr, "\r%zu of %zu...", total, total);
     printf("\n");
 
     stop();

@@ -117,6 +117,9 @@ if(NOT WIN32)
     find_package(unofficial-libuuid CONFIG REQUIRED)
 endif()
 
+# suppress an annoying warning from GCC about an abi change
+add_definitions(-Wno-psabi)
+
 # -----------------------------------------------------------------------
 # nabu: the testable library — hashing, compression, JSON, UUIDs.
 # Deliberately excludes libcurl, which only the CLI entry point needs;
@@ -371,7 +374,7 @@ foreach(_myapp_target nabu nabu_server)
     if(MSVC)
         target_compile_options(${_myapp_target} PRIVATE /W4)
     else()
-        target_compile_options(${_myapp_target} PRIVATE -Wall)
+        target_compile_options(${_myapp_target} PRIVATE -Wall )
     endif()
 endforeach()
 

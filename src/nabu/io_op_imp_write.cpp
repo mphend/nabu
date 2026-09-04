@@ -132,7 +132,7 @@ IOOperationImp::write(Column& column, const RecordVector& records)
 void
 IOOperationImp::writeImpl(const ColumnId& columnId, const RecordVector& recordsIn)
 {
-    DEBUG_LOCAL("IOOperationImp::Write -- %s %ld records\n",
+    DEBUG_LOCAL("IOOperationImp::Write -- %s %zu records\n",
                 columnId.string().c_str(), recordsIn.size());
     cor::TimeRange tr; // used only for Context statement below
     if (!recordsIn.empty())
@@ -365,7 +365,7 @@ IOOperationImp::commit()
         // use post-increment because pre-C++11 no iterator is returned
         mWriteImpMap.erase(i++);
     }
-    DEBUG_LOCAL("IOOperation::Commit() -- %s committed %ld files\n", mHandle.string().c_str(), total);
+    DEBUG_LOCAL("IOOperation::Commit() -- %s committed %zu files\n", mHandle.string().c_str(), total);
 }
 
 void
@@ -409,7 +409,7 @@ IOOperationImp::commitColumn(const ColumnId& columnId)
     }
     total += imp.mNewFiles.size();
 
-    DEBUG_LOCAL("IOOperation::CommitImp() -- %s committed %ld files\n", mHandle.string().c_str(), total);
+    DEBUG_LOCAL("IOOperation::CommitImp() -- %s committed %zu files\n", mHandle.string().c_str(), total);
 }
 
 
@@ -444,7 +444,7 @@ IOOperationImp::abort()
         mWriteImpMap.erase(i++);
     }
 
-    DEBUG_LOCAL("IOOperationImp::Abort() %s aborted %ld files\n", mHandle.string().c_str(), total);
+    DEBUG_LOCAL("IOOperationImp::Abort() %s aborted %zu files\n", mHandle.string().c_str(), total);
 }
 
 void
@@ -492,7 +492,7 @@ IOOperationImp::writeAllToFile(WriteImp* imp,
                                const TimePath& timePath,
                                RecordVector& records)
 {
-    DEBUG_LOCAL("WriteAllToFile %s length = %ld\n",
+    DEBUG_LOCAL("WriteAllToFile %s length = %zu\n",
                 columnId.string().c_str(),
                 records.size());
 
@@ -525,7 +525,7 @@ IOOperationImp::writeAllToFile(WriteImp* imp,
     Version v;
     if (!records.empty())
     {
-        DEBUG_LOCAL("WriteAllToFile : file = '%s', %ld records from %s to %s\n",
+        DEBUG_LOCAL("WriteAllToFile : file = '%s', %zu records from %s to %s\n",
                     newFileName.c_str(),
                     records.size(),
                     records.front().getTime().print().c_str(),
@@ -547,7 +547,7 @@ IOOperationImp::flushToFile(const ColumnId& columnId,
                             const cor::Time& timeOfData)
 {
     Context ctx("IOOperation::FlushToFile %s", columnId.string().c_str());
-    DEBUG_LOCAL("IOOperationImp::FlushToFile() -- column %s, %ld records, time %s\n",
+    DEBUG_LOCAL("IOOperationImp::FlushToFile() -- column %s, %zu records, time %s\n",
                 columnId.string().c_str(),
                 imp->mWriteBuffer.size(),
                 timeOfData.print().c_str());
@@ -622,7 +622,7 @@ IOOperationImp::flushToFile(const ColumnId& columnId,
     imp->mNewFiles[taNew.getTimePath()] = Garbage::Entry(taNew, FileType::eData);
     imp->mOldFiles[taOld.getTimePath()] = Garbage::Entry(taOld, FileType::eData);
 
-    DEBUG_LOCAL("IOOperationImp::FlushToFile() -- writing file '%s', %ld records from %s to %s\n",
+    DEBUG_LOCAL("IOOperationImp::FlushToFile() -- writing file '%s', %zu records from %s to %s\n",
                 newFileName.c_str(),
                 imp->mWriteBuffer.size(),
                 imp->mWriteBuffer.front().getTime().print().c_str(),

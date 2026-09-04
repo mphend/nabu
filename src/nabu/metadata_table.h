@@ -176,7 +176,7 @@ public:
     // count the number of missing files referenced by this table and its
     // children; the number could be higher, since once metadata is corrupted,
     // all bets are off.
-    void rootcountMissing(const DatabaseImp& database, AsyncStatus& stats);
+    void rootCountMissing(const DatabaseImp& database, AsyncStatus& stats);
     void countMissing(const DatabaseImp& database, AsyncStatus& stats);
 
     // compute the hash of the table

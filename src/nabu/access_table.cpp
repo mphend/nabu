@@ -448,7 +448,7 @@ AccessTable::consumePending()
     cor::ObjectLocker ol(mMutex);
 
     DEBUG_LOCAL("ConsumePending() table %s\n", mName.c_str());
-    DEBUG_LOCAL("   Pending queue size %ld\n", mPendingQueue.size());
+    DEBUG_LOCAL("   Pending queue size %zu\n", mPendingQueue.size());
 
     std::list<AccessState>::iterator ali = mPendingQueue.begin();
     for (; ali != mPendingQueue.end();)
@@ -507,7 +507,7 @@ AccessTable::consumePending()
         }
 
         DEBUG_LOCAL("   Activating %s\n", next->print().c_str());
-        DEBUG_LOCAL("   which has %ld written columns\n", next->mWrittenColumnMap.size());
+        DEBUG_LOCAL("   which has %zu written columns\n", next->mWrittenColumnMap.size());
         next->setState(AccessStateImp::eActive);
         ali = mPendingQueue.erase(ali);
         next->signal();
@@ -522,8 +522,8 @@ AccessTable::consumeSelected(const WrittenColumnsMap& wcm, const cor::TimeRange&
     cor::ObjectLocker ol(mMutex);
 
     DEBUG_LOCAL("ConsumeSelected() table %s\n", mName.c_str());
-    DEBUG_LOCAL("   Number of accesses in Select state: %ld\n", mSelects.size());
-    DEBUG_LOCAL("   %ld time ranges written\n", wcm.size());
+    DEBUG_LOCAL("   Number of accesses in Select state: %zu\n", mSelects.size());
+    DEBUG_LOCAL("   %zu time ranges written\n", wcm.size());
     DEBUG_LOCAL("   extents: %s\n", extents.print().c_str());
 
     // iterate all accesses in select queue

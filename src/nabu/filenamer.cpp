@@ -7,6 +7,7 @@
 
 #include <sstream>
 #include <stdio.h>
+#include <cinttypes>
 
 #include <mcor/mfile.h>
 #include <mcor/mexception.h>
@@ -118,7 +119,7 @@ bool FileNamer::parse(const std::string &filePath, TableAddress &ta, FileType &t
     // remove leading directories that are part of the root path
     pathFields.erase(pathFields.begin(), pathFields.begin() + mRootDepth);
 
-    DEBUG_LOCAL("   %ld path fields\n", pathFields.size());
+    DEBUG_LOCAL("   %zu path fields\n", pathFields.size());
 
     MetaKey column;
     // use the rest minus the final clump (filename) to produce the Address
@@ -156,7 +157,7 @@ bool FileNamer::parse(const std::string &filePath, TableAddress &ta, FileType &t
         DEBUG_LOCAL("   splitting %s with '_'\n", dotFields.front().c_str());
         cor::split(dotFields.front(), "_", timeFields);
 
-        DEBUG_LOCAL("   %ld '_' fields\n", timeFields.size());
+        DEBUG_LOCAL("   %zu '_' fields\n", timeFields.size());
 
         // DEFENSIVE -- sanity
         if (timeFields.empty()) {
@@ -167,7 +168,7 @@ bool FileNamer::parse(const std::string &filePath, TableAddress &ta, FileType &t
             if (i == 0) {
                 std::vector<std::string> colonFields;
                 cor::split(timeFields[i], ":", colonFields);
-                DEBUG_LOCAL("   %ld ':' fields in timefield %d, '%s'\n", colonFields.size(), i, timeFields[i].c_str());
+                DEBUG_LOCAL("   %zu ':' fields in timefield %d, '%s'\n", colonFields.size(), i, timeFields[i].c_str());
                 if (colonFields.size() == 2) {
                     //version.mBranch = colonFields[0];
                 }
@@ -252,7 +253,7 @@ bool FileNamer::parse(const std::string &filePath, TableAddress &ta, FileType &t
             uint64_t n = version.toNumber();
             // DEFENSIVE
             if ((n < 1) || (n > 2)) {
-                printf("Unexpected version %lu in journal file '%s'\n", n, pathFields.front().c_str());
+                printf("Unexpected version %" PRIu64 " in journal file '%s'\n", n, pathFields.front().c_str());
                 return false;
             }
         } catch (...) {

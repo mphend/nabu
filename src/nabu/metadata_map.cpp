@@ -231,7 +231,7 @@ void MetaDataMapImp::loadDocument(std::istream &ifs, bool permissive) {
             throw cor::Exception("bad length on line %ld", lineNo);
     }
 
-    DEBUG_LOCAL("MetaDataMapImp::Load -- format version %d, %ld entries\n", formatVersion, size);
+    DEBUG_LOCAL("MetaDataMapImp::Load -- format version %d, %zu entries\n", formatVersion, size);
 
     EVP_MD_CTX* ctx = EVP_MD_CTX_new();
     EVP_DigestInit_ex(ctx, EVP_md5(), nullptr);

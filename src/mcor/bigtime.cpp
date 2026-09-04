@@ -9,6 +9,7 @@
 //  Daniel Collins (2017) and Alex Forencich (2019).
 
 #include <stdio.h>
+#include <cinttypes>
 #include <iostream>
 
 #include "mexception.h"
@@ -106,7 +107,7 @@ void BigTime::normalize() {
 std::string BigTime::printFractional() const {
     char buffer[120];
     // print integer part
-    size_t n = snprintf(buffer, sizeof(buffer), "%ld", mSeconds);
+    size_t n = snprintf(buffer, sizeof(buffer), "%" PRId64, mSeconds);
 
     // decimal potion
     if (mAttoSeconds != 0) {
@@ -132,8 +133,8 @@ std::string BigTime::printFractional() const {
 std::string BigTime::printFractionalHex() const {
     char buffer[120];
     // print integer part
-    size_t n = snprintf(buffer, sizeof(buffer), "0x%016lx", mSeconds);
-    snprintf(buffer + n, sizeof(buffer) - n, " 0x%016lx", mAttoSeconds);
+    size_t n = snprintf(buffer, sizeof(buffer), "0x%016" PRIx64, mSeconds);
+    snprintf(buffer + n, sizeof(buffer) - n, " 0x%016" PRIx64, mAttoSeconds);
 
     return buffer;
 }
@@ -142,7 +143,7 @@ std::string BigTime::printFractionalHex() const {
 std::string BigTime::printUnifiedHex() const {
     char buffer[120];
     // print integer part
-    size_t n = snprintf(buffer, sizeof(buffer), "%016lx%016lx", mSeconds, mAttoSeconds);
+    size_t n = snprintf(buffer, sizeof(buffer), "%016" PRIx64 "%016" PRIx64, mSeconds, mAttoSeconds);
 
     return buffer;
 }
@@ -150,14 +151,14 @@ std::string BigTime::printUnifiedHex() const {
 
 std::string BigTime::print() const {
     char buffer[120];
-    snprintf(buffer, sizeof(buffer), "%ld sec, %ld asec", mSeconds, mAttoSeconds);
+    snprintf(buffer, sizeof(buffer), "%" PRId64 " sec, %" PRId64 " asec", mSeconds, mAttoSeconds);
     return buffer;
 }
 
 
 std::string BigTime::hexDump() const {
     char buffer[120];
-    snprintf(buffer, sizeof(buffer), "0x%lx sec, 0x%lx asec", mSeconds, mAttoSeconds);
+    snprintf(buffer, sizeof(buffer), "0x%" PRIx64 " sec, 0x%" PRIx64 " asec", mSeconds, mAttoSeconds);
     return buffer;
 }
 
@@ -165,8 +166,11 @@ std::string BigTime::hexDump() const {
 void BigTime::fromUnifiedHex(const std::string &hex) {
     if (hex.size() != 32)
         throw cor::Exception("BigTime::FromUnifiedHex() -- argument is not valid");
-    sscanf(hex.c_str(), "%16lx", &mSeconds);
-    sscanf(hex.c_str() + 16, "%16lx", &mAttoSeconds);
+    uint64_t seconds = 0, attoSeconds = 0;
+    sscanf(hex.c_str(), "%16" SCNx64, &seconds);
+    sscanf(hex.c_str() + 16, "%16" SCNx64, &attoSeconds);
+    mSeconds = (int64_t) seconds;
+    mAttoSeconds = (int64_t) attoSeconds;
 }
 
 

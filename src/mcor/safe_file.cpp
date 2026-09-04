@@ -6,6 +6,7 @@
 //
 
 #include <stdio.h>
+#include <cinttypes>
 #include <sstream>
 #include <set>
 #include <vector>
@@ -126,7 +127,7 @@ SafeFile::load() {
     }
 
 
-    DEBUG_LOCAL("SafeFile::Load() -- Latest version is %lu out of %zu valid files\n",
+    DEBUG_LOCAL("SafeFile::Load() -- Latest version is %" PRIu64 " out of %zu valid files\n",
                 vmax, versions.size());
 
     // parse the chosen file for real now
@@ -191,7 +192,7 @@ SafeFile::save() {
     mCurrentVersion = newVersion;
 
 
-    DEBUG_LOCAL("SafeFile::Save() -- saved version %lu\n", mCurrentVersion);
+    DEBUG_LOCAL("SafeFile::Save() -- saved version %" PRIu64 "\n", mCurrentVersion);
 }
 
 

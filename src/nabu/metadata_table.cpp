@@ -63,13 +63,13 @@ MetaDataTableImp::MetaDataTableImp(const UtcTimeScheme &timeScheme, const TableA
                                                    mMetaDataMap(new MetaDataMapImp(
                                                        address.isRoot() ? MetaKey::eAddress : MetaKey::eChunk)) {
     LeakDetector::get().increment("MetaDataTableImp");
-    DEBUG_LOCAL("MetaDataTableImp constructor -- %s layer %ld\n", mTableAddress.getLiteral().c_str(), mLayer);
+    DEBUG_LOCAL("MetaDataTableImp constructor -- %s layer %zu\n", mTableAddress.getLiteral().c_str(), mLayer);
 }
 
 
 MetaDataTableImp::~MetaDataTableImp() {
     LeakDetector::get().decrement("MetaDataTableImp");
-    DEBUG_LOCAL("MetaDataTableImp destructor -- %s layer %ld\n", mTableAddress.getLiteral().c_str(), mLayer);
+    DEBUG_LOCAL("MetaDataTableImp destructor -- %s layer %zu\n", mTableAddress.getLiteral().c_str(), mLayer);
 }
 
 
@@ -77,7 +77,7 @@ Version MetaDataTableImp::lookupVersion(const DatabaseImp &database,
                                 const MetaKey &lookupKey,
                                 const nabu::TimePath &fullPath) {
     try {
-        DEBUG_LOCAL("MetaDataTableImp::LookupVersion -- %s (layer %ld), resolving %s:%s\n",
+        DEBUG_LOCAL("MetaDataTableImp::LookupVersion -- %s (layer %zu), resolving %s:%s\n",
                     getLiteral().c_str(),
                     mLayer,
                     lookupKey.getLiteral().c_str(),
@@ -135,7 +135,7 @@ Version MetaDataTableImp::lookupVersion(const DatabaseImp &database,
 
 cor::TimeRange MetaDataTableImp::extents(const DatabaseImp &database, const Version &version, Side side) {
     try {
-        DEBUG_LOCAL("MetaDataTableImp::Extents layer %ld, table %s, request version %s, %s side\n",
+        DEBUG_LOCAL("MetaDataTableImp::Extents layer %zu, table %s, request version %s, %s side\n",
                     mLayer,
                     getLiteral().c_str(),
                     version.getLiteral().c_str(),
@@ -266,7 +266,7 @@ void MetaDataTableImp::rootCommit(DatabaseImp &database,
         Context ctx("MetaDataTable::RootCommit %s %s",
                     column.getLiteral().c_str(),
                     extent.print().c_str());
-        DEBUG_LOCAL("MetaDataTableImp::RootCommit %s:%s committing %ld leaves\n",
+        DEBUG_LOCAL("MetaDataTableImp::RootCommit %s:%s committing %zu leaves\n",
                     mTableAddress.getColumn().getLiteral().c_str(),
                     mTableAddress.getTimePath().getLiteral().c_str(),
                     writtenLeaves.size());
@@ -593,7 +593,7 @@ void MetaDataTableImp::commit(const DatabaseImp &database,
         Context ctx("MetaDataTable::Commit %s, leaf %s", column.getLiteral().c_str(), writtenLeaf.getLiteral().c_str());
         CacheLocker cl(this);
 
-        DEBUG_LOCAL("MetaDataTableImp::Commit layer %ld\n", mLayer);
+        DEBUG_LOCAL("MetaDataTableImp::Commit layer %zu\n", mLayer);
         DEBUG_LOCAL("    committing leaf %s:%s\n", column.getLiteral().c_str(), writtenLeaf.getLiteral().c_str());
 
         // * This is always called on the newly replicated node
@@ -691,7 +691,7 @@ size_t MetaDataTableImp::remove(const DatabaseImp &database,
         Context ctx("MetaDataTable::Remove %s, leaf %s", column.getLiteral().c_str(), erasedLeaf.getLiteral().c_str());
         CacheLocker cl(this);
 
-        DEBUG_LOCAL("Remove layer %ld\n", mLayer);
+        DEBUG_LOCAL("Remove layer %zu\n", mLayer);
 
         size_t r = 0;
 
@@ -802,7 +802,7 @@ size_t MetaDataTableImp::remove(const DatabaseImp &database,
 
 
 size_t MetaDataTableImp::deleteUnused(DatabaseImp &database) {
-    DEBUG_LOCAL("MetaDataTableImp::DeleteUnused() layer %ld\n", mLayer);
+    DEBUG_LOCAL("MetaDataTableImp::DeleteUnused() layer %zu\n", mLayer);
 
     size_t removed = 0;
 
@@ -876,7 +876,7 @@ CopyStats MetaDataTableImp::rootPullUniqueNodes(const Database &source,
 
 CopyStats MetaDataTableImp::pullUniqueNodes(const Database &source,
                                   DatabaseImp &destination) {
-    DEBUG_LOCAL("MetaDataTableImp::PullUniqueNodes() layer %ld\n", mLayer);
+    DEBUG_LOCAL("MetaDataTableImp::PullUniqueNodes() layer %zu\n", mLayer);
 
     CopyStats copied;
 
@@ -933,7 +933,7 @@ CopyStats MetaDataTableImp::rootPushUniqueNodes(const DatabaseImp &source,
 
 CopyStats MetaDataTableImp::pushUniqueNodes(const DatabaseImp &source,
                                   Database &destination) {
-    DEBUG_LOCAL("MetaDataTableImp::PushUniqueNodes() layer %ld, table %s\n", mLayer, getLiteral().c_str());
+    DEBUG_LOCAL("MetaDataTableImp::PushUniqueNodes() layer %zu, table %s\n", mLayer, getLiteral().c_str());
 
     CopyStats copied;
 
@@ -963,12 +963,12 @@ CopyStats MetaDataTableImp::pushUniqueNodes(const DatabaseImp &source,
 }
 
 
-void MetaDataTableImp::rootcountMissing(const DatabaseImp &database, AsyncStatus &stats) {
-    DEBUG_LOCAL("MetaDataTableImp::RootcountMissing()%s\n", "");
+void MetaDataTableImp::rootCountMissing(const DatabaseImp &database, AsyncStatus &stats) {
+    DEBUG_LOCAL("MetaDataTableImp::rootCountMissing()%s\n", "");
 
     // DEFENSIVE
     if (!isRoot()) {
-        throw cor::Exception("MetaDataTable::RootcountMissing -- table '%s' is not root", getLiteral().c_str());
+        throw cor::Exception("MetaDataTable::rootCountMissing -- table '%s' is not root", getLiteral().c_str());
     }
 
     std::string s = database.getFileNamer().nameOf(getTableAddress(), FileType::eMetaData);
@@ -977,13 +977,13 @@ void MetaDataTableImp::rootcountMissing(const DatabaseImp &database, AsyncStatus
         countMissing(database, stats);
     } else {
         stats.countInc(1); // ++
-        DEBUG_LOCAL("MetaDataTableImp::RootcountMissing() -- missing root metadata '%s'\n", s.c_str());
+        DEBUG_LOCAL("MetaDataTableImp::rootCountMissing() -- missing root metadata '%s'\n", s.c_str());
     }
 }
 
 
 void MetaDataTableImp::countMissing(const DatabaseImp &database, AsyncStatus &stats) {
-    DEBUG_LOCAL("MetaDataTableImp::countMissing() layer %ld\n", mLayer);
+    DEBUG_LOCAL("MetaDataTableImp::countMissing() layer %zu\n", mLayer);
 
     MetaDataMapImp::iterator i = mMetaDataMap->begin();
     for (; i != mMetaDataMap->end(); i++) {
@@ -1041,7 +1041,7 @@ bool MetaDataTableImp::find(const DatabaseImp &database,
                        const TimePath &startIn) const {
     CacheLocker cl(this);
 
-    DEBUG_LOCAL("MetaDataTableImp::Find -- index %ld, timePathReversed %s, start %s\n",
+    DEBUG_LOCAL("MetaDataTableImp::find() -- index %zu, timePathReversed %s, start %s\n",
                 index,
                 timePathReversed.getLiteral().c_str(),
                 startIn.getLiteral().c_str());
@@ -1051,7 +1051,7 @@ bool MetaDataTableImp::find(const DatabaseImp &database,
     // DEFENSIVE
     if (mMetaDataMap->empty()) {
         // this should never happen
-        printf("MetaDataTableImp::Find() -- No metadata in table!!!!!!\n");
+        printf("MetaDataTableImp::find() -- No metadata in table!!!!!!\n");
         return false;
     }
 
@@ -1114,7 +1114,7 @@ bool MetaDataTableImp::find(const DatabaseImp &database,
         // DEFENSIVE
 #ifndef USE_INCREMENTING_NUMBERS
         if (sub->mTableAddress.getVersion() == Version())
-            throw cor::Exception("MetaDataTable::Find() -- tried to create new table at '%s'",
+            throw cor::Exception("MetaDataTable::find() -- tried to create new table at '%s'",
                                  mTableAddress.getColumn().getLiteral().c_str());
 #endif
         bool r = sub->find(database, timePathReversed, index + 1, direction, start);
@@ -1161,7 +1161,7 @@ bool MetaDataTableImp::find(const DatabaseImp &database,
     // DEFENSIVE
 #ifndef USE_INCREMENTING_NUMBERS
     if (i->second.mVersion.invalid()) {
-        throw cor::Exception("MetaDataTableImp::Find() -- returning entry (%s) with no version",
+        throw cor::Exception("MetaDataTableImp::find() -- returning entry (%s) with no version",
                              timePathReversed.getLiteral().c_str());
     }
 #endif
@@ -1178,7 +1178,7 @@ bool MetaDataTableImp::advance(const DatabaseImp &database,
                           IterationDirection direction) const {
     CacheLocker cl(this);
 
-    DEBUG_LOCAL("MetaDataTableImp::Advance() %s, index %ld, timePath %s, direction %s\n",
+    DEBUG_LOCAL("MetaDataTableImp::advance() %s, index %zu, timePath %s, direction %s\n",
                 getLiteral().c_str(),
                 index,
                 timePath.getLiteral().c_str(),
@@ -1229,14 +1229,14 @@ bool MetaDataTableImp::advance(const DatabaseImp &database,
             // DEFENSIVE
 #ifndef USE_INCREMENTING_NUMBERS
             if (sub->mTableAddress.getVersion() == Version())
-                throw cor::Exception("MetaDataTable::Advance() -- tried to create new table at '%s'",
+                throw cor::Exception("MetaDataTable::advance() -- tried to create new table at '%s'",
                                      mTableAddress.getColumn().getLiteral().c_str());
 #endif
 
             // DEFENSIVE -- avoid infinite recursion
             if (sub.get() == this) {
                 throw FatalException(database.getUrl(),
-                                     "MetaDataTableImp::Advance() -- infinite recursion detected");
+                                     "MetaDataTableImp::advance() -- infinite recursion detected");
             }
 
             //printf("Advance -- %ld descending\n", index);
@@ -1288,7 +1288,7 @@ bool MetaDataTableImp::advance(const DatabaseImp &database,
     // DEFENSIVE
 #ifndef USE_INCREMENTING_NUMBERS
     if (i->second.mVersion.invalid()) {
-        throw cor::Exception("MetaDataTableImp::Advance() -- returning entry (%s) with no version",
+        throw cor::Exception("MetaDataTableImp::advance() -- returning entry (%s) with no version",
                              timePath.getLiteral().c_str());
     }
 #endif
@@ -1317,7 +1317,7 @@ void MetaDataTableImp::printAll(const DatabaseImp &database, std::ostream &os, u
             // DEFENSIVE: avoid infinite recursion
             if (sub.get() == this) {
                 throw FatalException(database.getUrl(),
-                                     "MetaDataTableImp::PrintAll() -- infinite recursion detected");
+                                     "MetaDataTableImp::printAll() -- infinite recursion detected");
             }
             sub->printAll(database, os, indent + 4);
         }
@@ -1326,7 +1326,7 @@ void MetaDataTableImp::printAll(const DatabaseImp &database, std::ostream &os, u
 
 
 size_t MetaDataTableImp::totalSize(const DatabaseImp &database) {
-    DEBUG_LOCAL("MetaDataTableImp::TotalSize() layer %ld\n", mLayer);
+    DEBUG_LOCAL("MetaDataTableImp::totalSize() layer %zu\n", mLayer);
     CacheLocker cl(this);
 
     size_t count = 1; // one for this table itself
@@ -1343,7 +1343,7 @@ size_t MetaDataTableImp::totalSize(const DatabaseImp &database) {
         // DEFENSIVE
         if (!sub) {
             throw FatalException(database.getUrl(),
-                                 "MetaDataTable::TotalSize() -- empty table returned");
+                                 "MetaDataTable::totalSize() -- empty table returned");
         }
 
         count += sub->totalSize(database);
@@ -1353,8 +1353,8 @@ size_t MetaDataTableImp::totalSize(const DatabaseImp &database) {
 
 
 void MetaDataTableImp::persist(const Database &database) {
-    DEBUG_LOCAL("MetaDataTableImp::Persist() -- %s\n", getLiteral().c_str());
-    Context ctx("MetaDataTable::Persist");
+    DEBUG_LOCAL("MetaDataTableImp::persist() -- %s\n", getLiteral().c_str());
+    Context ctx("MetaDataTable::persist");
 
     database.persistMetadata(mMetaDataMap, mTableAddress);
 }
@@ -1398,7 +1398,7 @@ bool MetaDataTableImp::load(const Database &database) {
         for (; ci != mMetaDataMap->end(); ci++) {
             TimePath newPath = ci->first + mTableAddress.getTimePath();
 
-            DEBUG_LOCAL("MetaDataTableImp::Load -- creating new sub-table at key '%s', timepath '%s'\n",
+            DEBUG_LOCAL("MetaDataTableImp::load() -- creating new sub-table at key '%s', timepath '%s'\n",
                         ci->first.getLiteral().c_str(), newPath.getLiteral().c_str());
 
             if (!isRoot())
@@ -1412,11 +1412,11 @@ bool MetaDataTableImp::load(const Database &database) {
                     mTableAddress.getTimePath().getLiteral().c_str(),
                     version.getLiteral().c_str());
     } catch (cor::Exception &err) {
-        err.setWhat("MetaDataTable::Load() table '%s' : %s", getLiteral().c_str(), err.what());
+        err.setWhat("MetaDataTable::load() table '%s' : %s", getLiteral().c_str(), err.what());
         throw err;
     }
 
-    DEBUG_LOCAL("MetaDataTableImp::Load -- complete for %s\n", getLiteral().c_str());
+    DEBUG_LOCAL("MetaDataTableImp::load() -- complete for %s\n", getLiteral().c_str());
     return true;
 }
 
@@ -1424,12 +1424,12 @@ bool MetaDataTableImp::load(const Database &database) {
 void MetaDataTableImp::loadDocument(const std::string &document) {
     // DEFENSIVE!
     if (valid())
-        throw cor::Exception("MetaDataTableImp::LoadDocument() -- table is already valid");
+        throw cor::Exception("MetaDataTableImp::loadDocument() -- table is already valid");
 
     Json::Value v;
     Json::Reader reader;
     if (!reader.parse(document, v))
-        throw cor::Exception("MetaDataTableImp::LoadDocument() -- document is not JSON");
+        throw cor::Exception("MetaDataTableImp::loadDocument() -- document is not JSON");
 
     fromJson(v);
 }

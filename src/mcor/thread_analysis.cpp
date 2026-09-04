@@ -347,7 +347,7 @@ ThreadAnalysis::unregisterThread(Thread *thread) {
 
     if (!i->second.mLockInfo.empty()) {
         const LockInfoVector &miv = i->second.mLockInfo;
-        printf("Thread id 0x%lx ('%s') unregistering with %ld mutexes\n", thread->getId(), thread->getName().c_str(),
+        printf("Thread id 0x%lx ('%s') unregistering with %zu mutexes\n", thread->getId(), thread->getName().c_str(),
                miv.size());
         for (size_t j = 0; j < miv.size(); j++) {
             printf("   %s\n", miv[j].getLiteral().c_str());

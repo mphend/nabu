@@ -96,14 +96,14 @@ MetaDataTable Cache::at(const DatabaseImp &database, const TableAddress &ta) {
 void Cache::print() const {
     cor::ObjectLocker ol(mMutex, "Cache::Print");
 
-    printf("Table (size %ld):\n", mMap.size());
+    printf("Table (size %zu):\n", mMap.size());
     Map::const_iterator i = mMap.begin();
     for (; i != mMap.end(); i++) {
         printf("%s\n", i->first.getLiteral().c_str());
         List::iterator li = i->second;
         printf("   %s\n", (*li)->getLiteral().c_str());
     }
-    printf("List (size %ld):\n", mList.size());
+    printf("List (size %zu):\n", mList.size());
     List::const_iterator li = mList.begin();
     for (; li != mList.end(); li++) {
         printf("%s\n", (*li)->getLiteral().c_str());

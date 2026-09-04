@@ -13,6 +13,8 @@
 #include "io_op_imp.h"
 #include "leak_detector.h"
 
+#include <cinttypes>
+
 #include <mcor/profiler.h>
 
 #define DEBUG 0
@@ -144,7 +146,7 @@ void IOOperationImp::readImpl(const ColumnId &columnId,
                          RecordVector &records,
                          size_t count,
                          cor::Time until) {
-    DEBUG_LOCAL("IOOperationImp::ReadImpl() -- reading up to %ld from '%s' until %s\n",
+    DEBUG_LOCAL("IOOperationImp::ReadImpl() -- reading up to %zu from '%s' until %s\n",
                 count,
                 columnId.string().c_str(),
                 until.print().c_str());
@@ -232,7 +234,7 @@ void IOOperationImp::readImpl(const ColumnId &columnId,
 
         n++;
     }
-    DEBUG_LOCAL("IOOperationImp::ReadImpl() -- Read %ld records\n", records.size());
+    DEBUG_LOCAL("IOOperationImp::ReadImpl() -- Read %zu records\n", records.size());
 }
 
 
@@ -560,13 +562,13 @@ bool IOOperationImp::fetchFromJournal(const ColumnId &columnId, ReadImp *imp) {
     imp->mReadIndex = 0;
 
 
-    DEBUG_LOCAL("Reading from journal %ld to %ld\n",
+    DEBUG_LOCAL("Reading from journal %" PRId64 " to %" PRId64 "\n",
                 readStart.secondPortion(),
                 mTimeRange.final().secondPortion());
     j->read(cor::TimeRange(readStart, mTimeRange.final()), imp->mReadBuffer);
 
     if (!imp->mReadBuffer.empty()) {
-        DEBUG_LOCAL("Fetched %ld to %ld from journal\n",
+        DEBUG_LOCAL("Fetched %" PRId64 " to %" PRId64 " from journal\n",
                     imp->mReadBuffer.front().getTime().secondPortion(),
                     imp->mReadBuffer.back().getTime().secondPortion());
         imp->mLastTimeRead = imp->mReadBuffer.back().getTime();
