@@ -108,15 +108,15 @@ bool ColumnName::find(const std::string &component) const {
 }
 
 
-BigTime ColumnName::hash() const {
+BigNumber ColumnName::hash() const {
     cor::Hash hash;
     for (size_t i = 0; i < size(); i++)
         hash.add(mPath[i]);
 
-    BigTime r;
+    BigNumber r;
 
-    r.mSeconds = cor::unpack64(hash.get().mValue);
-    r.mAttoSeconds = cor::unpack64(hash.get().mValue + 8);
+    r.integerPart(cor::unpack64(hash.get().mValue));
+    r.fractionalPart(cor::unpack64(hash.get().mValue + 8));
 
     return r;
 }

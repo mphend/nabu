@@ -573,12 +573,8 @@ void DataFile::readCompressedRecords(cor::File &file,
                             if (mFormatVersion <= 3) {
                                 throw cor::Exception("Obsolete data format encountered");
                             } else {
-                                BigTime bt1;
-                                bt1.mSeconds = cor::unpack64(&headerPtr);
-                                bt1.mAttoSeconds = cor::unpack64(&headerPtr);
-                                BigTime bt2;
-                                bt2.mSeconds = cor::unpack64(&headerPtr);
-                                bt2.mAttoSeconds = cor::unpack64(&headerPtr);
+                                BigNumber bt1(cor::unpack64(&headerPtr),cor::unpack64(&headerPtr));
+                                BigNumber bt2(cor::unpack64(&headerPtr),cor::unpack64(&headerPtr));
 
                                 record.setTimeRange(cor::TimeRange(bt1, bt2));
                             }
@@ -707,7 +703,7 @@ void DataFile::readUncompressedRecords(cor::File &file,
                                   IterationDirection direction) {
     unsigned char buffer[100];
 
-    DEBUG_LOCAL("DataFile::ReadUncompressed() -- Reading %zu records\n", mCount);
+    DEBUG_LOCAL("DataFile::readUncompressed() -- Reading %zu records\n", mCount);
     //printf("version = %d\n", mVersion);
     for (size_t i = 0; i < mCount; i++) {
         Record record;
@@ -729,9 +725,7 @@ void DataFile::readUncompressedRecords(cor::File &file,
             if (n != 16)
                 throw cor::Exception("EOF encountered reading timestamp in record %d", i);
 
-            BigTime bt;
-            bt.mSeconds = cor::unpack64(buffer);
-            bt.mAttoSeconds = cor::unpack64(buffer + 8);
+            BigNumber bt(cor::unpack64(buffer), cor::unpack64(buffer + 8));
             EVP_DigestUpdate(ctx, buffer, 16);
             begin = cor::Time(bt);
         }
@@ -761,9 +755,7 @@ void DataFile::readUncompressedRecords(cor::File &file,
                 if (n != 16)
                     throw cor::Exception("EOF encountered reading timestamp in record %d", i);
 
-                BigTime bt;
-                bt.mSeconds = cor::unpack64(buffer);
-                bt.mAttoSeconds = cor::unpack64(buffer + 8);
+                BigNumber bt(cor::unpack64(buffer),cor::unpack64(buffer + 8));
                 end = bt;
                 EVP_DigestUpdate(ctx, buffer, 16);
                 //printf("end = %s\n", end.print().c_str());
@@ -775,7 +767,7 @@ void DataFile::readUncompressedRecords(cor::File &file,
         // {
         //    record.SetTime(begin);
         // }
-        DEBUG_LOCAL("DataFile::ReadUncompressed() -- record %zu: %s\n", i, record.mTimeRange.print().c_str());
+        DEBUG_LOCAL("DataFile::readUncompressed() -- record %zu: %s\n", i, record.mTimeRange.print().c_str());
 
         //if (mVersion > 3)
         {
@@ -797,7 +789,7 @@ void DataFile::readUncompressedRecords(cor::File &file,
             jsonSize = cor::unpack32(buffer);
             EVP_DigestUpdate(ctx, buffer, 4);
         }
-        DEBUG_LOCAL("DataFile::ReadUncompressed() -- record %zu: jsonSize %zu\n", i, jsonSize);
+        DEBUG_LOCAL("DataFile::readUncompressed() -- record %zu: jsonSize %zu\n", i, jsonSize);
 
         // size of record
         size_t n = file.read((char *) buffer, 4);
@@ -805,7 +797,7 @@ void DataFile::readUncompressedRecords(cor::File &file,
             throw cor::Exception("EOF encountered reading size for record %ld", i);
         size_t recordSize = cor::unpack32(buffer);
         EVP_DigestUpdate(ctx, buffer, 4);
-        DEBUG_LOCAL("DataFile::ReadUncompressed() -- record %zu: recordSize %zu\n", i, recordSize);
+        DEBUG_LOCAL("DataFile::readUncompressed() -- record %zu: recordSize %zu\n", i, recordSize);
 
         // SANITY
         if (jsonSize > JSON_SIZE_LIMIT) {
@@ -855,7 +847,7 @@ void DataFile::readUncompressedRecords(cor::File &file,
             records[records.size() - i - 1] = record;
     }
 
-    DEBUG_LOCAL("DataFile::ReadUncompressed() -- Reading checksum%s\n", "");
+    DEBUG_LOCAL("DataFile::readUncompressed() -- Reading checksum%s\n", "");
     size_t n = file.read((char *) buffer, 16);
     if (n != 16)
         throw cor::Exception("EOF encountered reading checksum");

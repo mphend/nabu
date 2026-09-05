@@ -166,7 +166,7 @@ cor::Time UtcTimeScheme::snapFirst(const cor::Time &in) const {
         return in;
 
     nabu::TimePath p1 = getPath(in);
-    return in.seconds() - cor::Time(p1.mRemainder);
+    return cor::Time(in.seconds()) - cor::Time(p1.mRemainder);
 }
 
 
@@ -176,7 +176,7 @@ cor::Time UtcTimeScheme::snapFinal(const cor::Time &in) const {
 
     nabu::TimePath p2 = getPath(in);
     // XXX exclusive
-    return in.seconds() + cor::Time(mPeriods[0] - p2.mRemainder - 1, MAX_ATTOSECONDS_PER_SECOND);
+    return cor::Time(in.seconds()) + cor::Time(mPeriods[0] - p2.mRemainder - 1, MAX_ATTOSECONDS_PER_SECOND);
 }
 
 

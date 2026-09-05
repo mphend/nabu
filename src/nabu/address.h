@@ -16,7 +16,7 @@
 #include <vector>
 
 #include <json/json.h>
-#include <mcor/bigtime.h>
+#include <mcor/big_number.h>
 
 #include "column_name.h"
 
@@ -35,11 +35,11 @@ namespace nabu
 /** class Coordinate : a multi-dimensional number
  *
  */
-struct Coordinate : public std::vector<BigTime>
+struct Coordinate : public std::vector<BigNumber>
 {
     Coordinate() {};
-    Coordinate(const BigTime& bt);
-    Coordinate(const BigTime& bt1, const BigTime& bt2);
+    Coordinate(const BigNumber& bt);
+    Coordinate(const BigNumber& bt1, const BigNumber& bt2);
     Coordinate(size_t size);
 
     std::string print() const;

@@ -17,17 +17,17 @@
 #include "address.h"
 
 namespace nabu {
-Coordinate::Coordinate(const BigTime &bt) : std::vector<BigTime>(1, bt) {
+Coordinate::Coordinate(const BigNumber &bt) : std::vector<BigNumber>(1, bt) {
 }
 
 
-Coordinate::Coordinate(const BigTime &bt1, const BigTime &bt2) : std::vector<BigTime>(2) {
+Coordinate::Coordinate(const BigNumber &bt1, const BigNumber &bt2) : std::vector<BigNumber>(2) {
     (*this)[0] = bt1;
     (*this)[1] = bt2;
 }
 
 
-Coordinate::Coordinate(size_t size) : std::vector<BigTime>(size) {
+Coordinate::Coordinate(size_t size) : std::vector<BigNumber>(size) {
 }
 
 
@@ -105,8 +105,8 @@ void AddressResolver::pushRadix(const Coordinate &radix) {
     Coordinate totalMask(radix.size());
     for (size_t i = 0; i < mRadixes.size(); i++) {
         for (size_t j = 0; j < mRadixes[i].size(); j++) {
-            totalMask[j].mAttoSeconds |= mRadixes[i][j].mAttoSeconds;
-            totalMask[j].mSeconds |= mRadixes[i][j].mSeconds;
+            totalMask[j].fractionalPart( totalMask[j].fractionalPart() | mRadixes[i][j].fractionalPart());
+            totalMask[j].integerPart(totalMask[j].integerPart() | mRadixes[i][j].integerPart());
         }
     }
     //printf("totalMask existing = %s\n", totalMask.PrintHex().c_str());
@@ -117,17 +117,17 @@ void AddressResolver::pushRadix(const Coordinate &radix) {
         int count = 0;
 
         for (size_t f = 0; f < 2; f++) {
-            const int64_t *field = f == 0 ? &(radix[i].mSeconds) : &(radix[i].mAttoSeconds);
+            const int64_t field = f == 0 ? (radix[i].integerPart()) : (radix[i].fractionalPart());
             uint64_t bit = 0x8000000000000000ll;
             for (size_t j = 0; j < 64; j++) {
-                if (bit & *field) {
-                    //printf("0x%lx & 0x%lx is set\n", bit, *field);
+                if (bit & field) {
+                    //printf("0x%lx & 0x%lx is set\n", bit, field);
                     if (!set) {
                         set = true;
                         count++;
                     }
                 } else {
-                    //printf("0x%lx & 0x%lx is clear\n", bit, *field);
+                    //printf("0x%lx & 0x%lx is clear\n", bit, field);
                     if (set)
                         set = false;
                 }
@@ -148,25 +148,25 @@ void AddressResolver::pushRadix(const Coordinate &radix) {
         for (size_t f = 0; f < 2; f++) {
             int64_t x;
             if (f == 0) {
-                x = totalMask[i].mSeconds;
-                if (x & radix[i].mSeconds) {
+                x = totalMask[i].integerPart();
+                if (x & radix[i].integerPart()) {
                     throw cor::Exception(
                         "AddressResolver::PushRadix() -- radix[%ld] 0x%lx overlaps existing bits (0x%lx)",
                         i,
-                        radix[i].mSeconds,
-                        totalMask[i].mSeconds);
+                        radix[i].integerPart(),
+                        totalMask[i].integerPart());
                 }
-                x = x | radix[i].mSeconds;
+                x = x | radix[i].integerPart();
             } else {
-                x = totalMask[i].mAttoSeconds;
-                if (x & radix[i].mAttoSeconds) {
+                x = totalMask[i].fractionalPart();
+                if (x & radix[i].fractionalPart()) {
                     throw cor::Exception(
                         "AddressResolver::PushRadix() -- radix[%ld] 0x%lx overlaps existing bits (0x%lx)",
                         i,
-                        radix[i].mAttoSeconds,
-                        totalMask[i].mAttoSeconds);
+                        radix[i].fractionalPart(),
+                        totalMask[i].fractionalPart());
                 }
-                x = x | radix[i].mAttoSeconds;
+                x = x | radix[i].fractionalPart();
             }
             //printf("%ld: x = 0x%lx\n", f, x);
 

@@ -17,10 +17,8 @@ void timeToJson(const cor::Time &t, Json::Value &v) {
     if (!t.valid()) {
         v["invalid"] = true;
     } else {
-        BigTime bt = t.toBigTime();
-        //std::cout << "TimeToJson: "  << ts.tv_sec << ", " << ts.tv_nsec << std::endl;
-        v["sec"] = Json::Value::Int64(bt.mSeconds);
-        v["asec"] = Json::Value::Int64(bt.mAttoSeconds);
+        v["sec"] = Json::Value::Int64(t.integerPart());
+        v["asec"] = Json::Value::Int64(t.fractionalPart());
     }
 }
 
@@ -36,9 +34,9 @@ cor::Time timeFromJson(const Json::Value &v) {
     if (v.isMember("invalid"))
         return cor::Time(cor::Time::eInvalid);
 
-    BigTime bt;
-    bt.mSeconds = v["sec"].asInt64();
-    bt.mAttoSeconds = v["asec"].asInt64();
+    BigNumber bt;
+    bt.integerPart(v["sec"].asInt64());
+    bt.fractionalPart(v["asec"].asInt64());
 
     return cor::Time(bt);
 }

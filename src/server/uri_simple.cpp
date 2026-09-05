@@ -144,8 +144,8 @@ void SimpleAPIReadLatest::process(Request &request,
     } catch (const cor::Exception &) {
         throw Exception(404, "missing parameters");
     }
-    int delaySec = parameters.getInteger("delay");
-    if (delaySec < 0) {
+    cor::Time delaySec = parameters.getInteger("delay");
+    if (delaySec < cor::Time::zero()) {
         throw Exception(404, "delay must be greater than zero");
     }
 

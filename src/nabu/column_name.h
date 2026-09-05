@@ -11,7 +11,7 @@
 #include <vector>
 
 #include <json/json.h>
-#include <mcor/bigtime.h>
+#include <mcor/big_number.h>
 
 class MD5state_st;
 
@@ -59,8 +59,8 @@ public:
     // returns if the given component is found in an Address metakey
     bool find(const std::string& component) const;
 
-    // XXX BigTime should be 'BigNumber' someday
-    BigTime hash() const;
+    // XXX BigNumber should be 'BigNumber' someday
+    BigNumber hash() const;
 
     std::string& at(size_t index);
     std::string at(size_t index) const;

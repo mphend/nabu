@@ -10,15 +10,15 @@
 #include <string>
 #include <time.h>
 
-#include <mcor/bigtime.h>
+#include <mcor/big_number.h>
 
 namespace cor {
 
 /** Converts time representations around and provides common time math operations.
  *
- *  This uses BigTime for its representation, see that class for its limits and granularity.
+ *  This uses BigNumber for its representation, see that class for its limits and granularity.
  */
-class Time {
+class Time : public BigNumber {
 public:
     enum Initialize { eNow, eInvalid };
 
@@ -27,7 +27,7 @@ public:
 
     Time(const timespec &t);
 
-    Time(const BigTime &t);
+    Time(const BigNumber &t);
 
     Time(int64_t seconds, int64_t attoSeconds);
 
@@ -112,8 +112,9 @@ public:
 
     double toDouble() const;
 
-    struct timespec toTimeSpec() const { return mBigTime.toTimeSpec(); }
-    BigTime toBigTime() const { return mBigTime; }
+    struct timespec toTimeSpec() const;
+    void fromTimeSpec(const struct timespec &t);
+
 
     Time &operator +=(const cor::Time &other);
     Time &operator +=(double seconds);
@@ -259,7 +260,6 @@ protected:
     enum State { eStateInvalid, eStateOrdinary, eStatePositiveInf, eStateNegativeInf };
 
     State mState;
-    BigTime mBigTime;
 };
 
 Time operator +(const Time &t, double seconds);

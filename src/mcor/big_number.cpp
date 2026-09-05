@@ -1,0 +1,242 @@
+//  bigtime.cpp : timespec-like representation of time, but 64 bits
+//
+// Copyright notice:
+// Free use is permitted under the guidelines and in accordance with the most current
+// version of the MIT License.
+// https://www.opensource.org/licenses/MIT
+//
+//  This work is based on timespec math routines originally by
+//  Daniel Collins (2017) and Alex Forencich (2019).
+
+#include <stdio.h>
+#include <cinttypes>
+#include <iostream>
+
+#include "mexception.h"
+
+#include "big_number.h"
+
+#define ATTOS_PER_INTEGER 1000000000000000000ll
+
+
+BigNumber::BigNumber() : mIntegerPart(0), mFractionalPart(0) {
+}
+
+
+BigNumber::BigNumber(int64_t seconds, int64_t attoSeconds, bool normalizeNow) : mIntegerPart(seconds),
+                                                                            mFractionalPart(attoSeconds) {
+    if (normalizeNow)
+        normalize();
+}
+
+
+BigNumber::BigNumber(double d) {
+    mIntegerPart = (int64_t) d;
+    mFractionalPart = (d - (int64_t) (d)) * ATTOS_PER_INTEGER;
+
+    normalize();
+}
+
+
+BigNumber &BigNumber::operator +=(BigNumber other) {
+    other.normalize();
+    *this = *this + other;
+    return *this;
+}
+
+
+BigNumber &BigNumber::operator -=(BigNumber other) {
+    other.normalize();
+    *this = *this - other;
+    return *this;
+}
+
+
+BigNumber::operator double() const {
+    return ((double) (mIntegerPart) + ((double) (mFractionalPart) / ATTOS_PER_INTEGER));
+}
+
+
+BigNumber BigNumber::maxPositive() {
+    const int64_t v = ~0x8000000000000000;
+    return BigNumber(v, v);
+}
+
+
+BigNumber BigNumber::maxNegative() {
+    const int64_t v = 0x8000000000000000;
+    return BigNumber(v, v);
+}
+
+
+bool BigNumber::isMaxPositive() const {
+    return *this == maxPositive();
+}
+
+
+bool BigNumber::isMaxNegative() const {
+    return *this == maxNegative();
+}
+
+
+void BigNumber::normalize() {
+    while (mFractionalPart >= ATTOS_PER_INTEGER) {
+        ++(mIntegerPart);
+        mFractionalPart -= ATTOS_PER_INTEGER;
+    }
+
+    while (mFractionalPart <= -ATTOS_PER_INTEGER) {
+        --(mIntegerPart);
+        mFractionalPart += ATTOS_PER_INTEGER;
+    }
+
+    if (mFractionalPart < 0) {
+        // Decrement mSeconds and roll mAttoSeconds over.
+
+        --(mIntegerPart);
+        mFractionalPart = (ATTOS_PER_INTEGER + mFractionalPart);
+    }
+}
+
+
+std::string BigNumber::printFractional() const {
+    char buffer[120];
+    // print integer part
+    size_t n = snprintf(buffer, sizeof(buffer), "%" PRId64, mIntegerPart);
+
+    // decimal potion
+    if (mFractionalPart != 0) {
+        buffer[n++] = '.';
+        uint64_t a = mFractionalPart;
+        uint64_t d = ATTOS_PER_INTEGER / 10;
+        for (size_t i = 0; i < 64; i++) {
+            if (a == 0) {
+                break;
+            }
+            unsigned digit = (a / d);
+            buffer[n++] = digit + '0'; // ASCII only
+            a -= d * digit;
+            d /= 10;
+        }
+        buffer[n] = 0; // terminate
+    }
+
+    return buffer;
+}
+
+
+std::string BigNumber::printFractionalHex() const {
+    char buffer[120];
+    // print integer part
+    size_t n = snprintf(buffer, sizeof(buffer), "0x%016" PRIx64, mIntegerPart);
+    snprintf(buffer + n, sizeof(buffer) - n, " 0x%016" PRIx64, mFractionalPart);
+
+    return buffer;
+}
+
+
+std::string BigNumber::printUnifiedHex() const {
+    char buffer[120];
+    // print integer part
+    size_t n = snprintf(buffer, sizeof(buffer), "%016" PRIx64 "%016" PRIx64, mIntegerPart, mFractionalPart);
+
+    return buffer;
+}
+
+
+std::string BigNumber::print() const {
+    char buffer[120];
+    snprintf(buffer, sizeof(buffer), "%" PRId64 " sec, %" PRId64 " asec", mIntegerPart, mFractionalPart);
+    return buffer;
+}
+
+
+std::string BigNumber::hexDump() const {
+    char buffer[120];
+    snprintf(buffer, sizeof(buffer), "0x%" PRIx64 " sec, 0x%" PRIx64 " asec", mIntegerPart, mFractionalPart);
+    return buffer;
+}
+
+
+void BigNumber::fromUnifiedHex(const std::string &hex) {
+    if (hex.size() != 32)
+        throw cor::Exception("BigNumber::FromUnifiedHex() -- argument is not valid");
+    uint64_t seconds = 0, attoSeconds = 0;
+    sscanf(hex.c_str(), "%16" SCNx64, &seconds);
+    sscanf(hex.c_str() + 16, "%16" SCNx64, &attoSeconds);
+    mIntegerPart = (int64_t) seconds;
+    mFractionalPart = (int64_t) attoSeconds;
+}
+
+
+BigNumber operator+(BigNumber ts1, BigNumber ts2) {
+    ts1.normalize();
+    ts2.normalize();
+
+    ts1.mIntegerPart += ts2.mIntegerPart;
+    ts1.mFractionalPart += ts2.mFractionalPart;
+
+    ts1.normalize();
+    return ts1;
+}
+
+
+BigNumber operator-(BigNumber ts1, BigNumber ts2) {
+    ts1.normalize();
+    ts2.normalize();
+
+    ts1.mIntegerPart -= ts2.mIntegerPart;
+    ts1.mFractionalPart -= ts2.mFractionalPart;
+
+    ts1.normalize();
+    return ts1;
+}
+
+
+bool operator==(BigNumber ts1, BigNumber ts2) {
+    ts1.normalize();
+    ts2.normalize();
+
+    return (ts1.mIntegerPart == ts2.mIntegerPart &&
+            ts1.mFractionalPart == ts2.mFractionalPart);
+}
+
+
+bool operator>(BigNumber ts1, BigNumber ts2) {
+    ts1.normalize();
+    ts2.normalize();
+
+    return (ts1.mIntegerPart > ts2.mIntegerPart ||
+            (ts1.mIntegerPart == ts2.mIntegerPart &&
+             ts1.mFractionalPart > ts2.mFractionalPart));
+}
+
+
+bool operator>=(BigNumber ts1, BigNumber ts2) {
+    ts1.normalize();
+    ts2.normalize();
+
+    return (ts1.mIntegerPart > ts2.mIntegerPart ||
+            (ts1.mIntegerPart == ts2.mIntegerPart &&
+             ts1.mFractionalPart >= ts2.mFractionalPart));
+}
+
+
+bool operator<(BigNumber ts1, BigNumber ts2) {
+    ts1.normalize();
+    ts2.normalize();
+
+    return (ts1.mIntegerPart < ts2.mIntegerPart ||
+            (ts1.mIntegerPart == ts2.mIntegerPart &&
+             ts1.mFractionalPart < ts2.mFractionalPart));
+}
+
+
+bool operator<=(BigNumber ts1, BigNumber ts2) {
+    ts1.normalize();
+    ts2.normalize();
+
+    return (ts1.mIntegerPart < ts2.mIntegerPart ||
+            (ts1.mIntegerPart == ts2.mIntegerPart &&
+             ts1.mFractionalPart <= ts2.mFractionalPart));
+}
