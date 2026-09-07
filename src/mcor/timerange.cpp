@@ -13,6 +13,7 @@
 
 namespace cor {
 
+
 TimeRange::TimeRange() : mFirst(Time::eInvalid),
                          mFinal(Time::eInvalid) {
 }
@@ -41,32 +42,27 @@ TimeRange::~TimeRange() {
 }
 
 
-const Time &
-TimeRange::first() const {
+const Time& TimeRange::first() const {
     return mFirst;
 }
 
 
-Time &
-TimeRange::first() {
+Time& TimeRange::first() {
     return mFirst;
 }
 
 
-const Time &
-TimeRange::final() const {
+const Time& TimeRange::final() const {
     return mFinal;
 }
 
 
-Time &
-TimeRange::final() {
+Time&TimeRange::final() {
     return mFinal;
 }
 
 
-Time
-TimeRange::length() const {
+Time TimeRange::length() const {
     if (!valid())
         throw cor::Exception("TimeRange::Length() -- invalid timerange");
     if (isInfinite())
@@ -75,8 +71,7 @@ TimeRange::length() const {
 }
 
 
-size_t
-TimeRange::integerSecondCount() const {
+size_t TimeRange::integerSecondCount() const {
     double d = length().toDouble();
     size_t r = d;
     if (d == r) {
@@ -89,8 +84,7 @@ TimeRange::integerSecondCount() const {
 }
 
 
-size_t
-TimeRange::utcSecondCount() const {
+size_t TimeRange::utcSecondCount() const {
     double d = length().toDouble();
     size_t r = d;
     // if exactly integer number of seconds, the endpoints must be considered
@@ -117,8 +111,7 @@ TimeRange::utcSecondCount() const {
 }
 
 
-void
-TimeRange::intersection(const TimeRangeSet &other,
+void TimeRange::intersection(const TimeRangeSet &other,
                         TimeRangeSet &intersection) const {
     intersection.clear();
 
@@ -131,8 +124,7 @@ TimeRange::intersection(const TimeRangeSet &other,
 }
 
 
-TimeRange
-TimeRange::superUnion(const TimeRangeSet &in) {
+TimeRange TimeRange::superUnion(const TimeRangeSet &in) {
     TimeRange r;
     TimeRangeSet::const_iterator i = in.begin();
     if (i != in.end())
@@ -143,8 +135,7 @@ TimeRange::superUnion(const TimeRangeSet &in) {
 }
 
 
-TimeRange
-TimeRange::superUnion(const std::vector<cor::TimeRange> &in) {
+TimeRange TimeRange::superUnion(const std::vector<cor::TimeRange> &in) {
     TimeRange r;
     std::vector<cor::TimeRange>::const_iterator i = in.begin();
     if (i != in.end())
@@ -155,8 +146,7 @@ TimeRange::superUnion(const std::vector<cor::TimeRange> &in) {
 }
 
 
-void
-TimeRange::unionOf(const std::vector<TimeRange> &in, std::vector<TimeRange> &out) {
+void TimeRange::unionOf(const std::vector<TimeRange> &in, std::vector<TimeRange> &out) {
     TimeRangeSet inS;
     for (size_t i = 0; i < in.size(); i++)
         inS.insert(in[i]);
@@ -164,8 +154,7 @@ TimeRange::unionOf(const std::vector<TimeRange> &in, std::vector<TimeRange> &out
 }
 
 
-void
-TimeRange::unionOf(const TimeRangeSet &in, std::vector<TimeRange> &out) {
+void TimeRange::unionOf(const TimeRangeSet &in, std::vector<TimeRange> &out) {
     out.clear();
 
     // walk trs and join
@@ -184,8 +173,7 @@ TimeRange::unionOf(const TimeRangeSet &in, std::vector<TimeRange> &out) {
 }
 
 
-void
-TimeRange::unionOf(const TimeRangeSet &in, TimeRangeSet &out) {
+void TimeRange::unionOf(const TimeRangeSet &in, TimeRangeSet &out) {
     std::vector<TimeRange> ov;
     unionOf(in, ov);
 
@@ -198,8 +186,7 @@ TimeRange::unionOf(const TimeRangeSet &in, TimeRangeSet &out) {
 }
 
 
-void
-TimeRange::trim(TimeRangeSet &in, const cor::TimeRange &limit) {
+void TimeRange::trim(TimeRangeSet &in, const cor::TimeRange &limit) {
     std::vector<TimeRange> out;
     TimeRangeSet::iterator i = in.begin();
     for (; i != in.end(); i++) {
@@ -214,14 +201,12 @@ TimeRange::trim(TimeRangeSet &in, const cor::TimeRange &limit) {
 }
 
 
-bool
-TimeRange::valid() const {
+bool TimeRange::valid() const {
     return mFirst.valid() && mFinal.valid() && (mFinal >= mFirst);
 }
 
 
-TimeRange &
-TimeRange::operator +=(const Time &t) {
+TimeRange& TimeRange::operator +=(const Time &t) {
     if (!valid())
         throw cor::Exception("TimeRange::+=() -- invalid TimeRange");
     if (!t.isOrdinary())
@@ -236,8 +221,7 @@ TimeRange::operator +=(const Time &t) {
 }
 
 
-TimeRange &
-TimeRange::operator -=(const Time &t) {
+TimeRange& TimeRange::operator -=(const Time &t) {
     if (!valid())
         throw cor::Exception("TimeRange::-=() -- invalid TimeRange");
     if (!t.isOrdinary())
@@ -252,8 +236,7 @@ TimeRange::operator -=(const Time &t) {
 }
 
 
-std::string
-TimeRange::print(bool decimal) const {
+std::string TimeRange::print(bool decimal) const {
     if (!valid())
         return "invalid";
 
@@ -262,8 +245,7 @@ TimeRange::print(bool decimal) const {
 }
 
 
-std::string
-TimeRange::printRaw() const {
+std::string TimeRange::printRaw() const {
     std::string r;
     if (!valid())
         r = "invalid ";
@@ -273,21 +255,18 @@ TimeRange::printRaw() const {
 }
 
 
-void
-TimeRange::print(std::ostream &os, bool decimal) const {
+void TimeRange::print(std::ostream &os, bool decimal) const {
     os << print(decimal);
 }
 
 
 // return the midpoint
-Time
-TimeRange::midpoint() const {
+Time TimeRange::midpoint() const {
     return mFirst.average(mFinal);
 }
 
 
-TimeRange
-TimeRange::utcDayOf(const cor::Time &t) {
+TimeRange TimeRange::utcDayOf(const cor::Time &t) {
     struct tm bdt = t.toTm();
     bdt.tm_sec = bdt.tm_min = bdt.tm_hour = 0;
     cor::Time snap(bdt);
@@ -296,8 +275,7 @@ TimeRange::utcDayOf(const cor::Time &t) {
 }
 
 
-void
-TimeRangeSet::merge(const TimeRangeSet &other) {
+void TimeRangeSet::merge(const TimeRangeSet &other) {
     TimeRangeSet::const_iterator i = other.begin();
     for (; i != other.end(); i++) {
         insert(*i);
@@ -305,8 +283,7 @@ TimeRangeSet::merge(const TimeRangeSet &other) {
 }
 
 
-void
-TimeRangeSet::span(const cor::Time &start, const cor::Time &stop, const cor::Time &step) {
+void TimeRangeSet::span(const cor::Time &start, const cor::Time &stop, const cor::Time &step) {
     clear();
 
     cor::Time t = start;
@@ -317,27 +294,23 @@ TimeRangeSet::span(const cor::Time &start, const cor::Time &stop, const cor::Tim
 }
 
 
-bool
-operator ==(const TimeRange &tr, const Time &t) {
+bool operator ==(const TimeRange &tr, const Time &t) {
     return tr.in(t);
 }
 
 
-bool
-operator ==(const Time &t, const TimeRange &tr) {
+bool operator ==(const Time &t, const TimeRange &tr) {
     return tr == t;
 }
 
 
-std::ostream &
-operator<<(std::ostream &os, const TimeRange &t) {
+std::ostream& operator<<(std::ostream &os, const TimeRange &t) {
     t.print(os);
     return os;
 }
 
 
-void
-projection(const TimeRangeSet &source,
+void projection(const TimeRangeSet &source,
            const TimeRangeSet &snap,
            TimeRangeSet &projection,
            bool unify) {
@@ -359,8 +332,7 @@ projection(const TimeRangeSet &source,
 }
 
 
-std::string
-print(const TimeRangeSet &trv) {
+std::string print(const TimeRangeSet &trv) {
     std::ostringstream oss;
     TimeRangeSet::const_iterator i = trv.begin();
     for (; i != trv.end(); i++)

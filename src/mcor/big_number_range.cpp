@@ -59,15 +59,15 @@ bool bnGreaterEqual(const BigNumber &a, const BigNumber &b) {
 }
 
 
-BigNumberRange::BigNumberRange() : mFirst(),
-                                   mFinal(),
-                                   mValid(false) {
+BigNumberRange::BigNumberRange() : mValid(false) {
 }
 
 
-BigNumberRange::BigNumberRange(const BigNumber &first, const BigNumber &final) : mFirst(first),
-                                                                                mFinal(final),
-                                                                                mValid(true) {
+BigNumberRange::BigNumberRange(const BigNumber &first,
+    const BigNumber &final) :
+    mFirst(first),
+    mFinal(final),
+    mValid(true) {
 }
 
 
@@ -80,32 +80,27 @@ BigNumberRange::~BigNumberRange() {
 }
 
 
-const BigNumber &
-BigNumberRange::first() const {
+const BigNumber &BigNumberRange::first() const {
     return mFirst;
 }
 
 
-BigNumber &
-BigNumberRange::first() {
+BigNumber& BigNumberRange::first() {
     return mFirst;
 }
 
 
-const BigNumber &
-BigNumberRange::final() const {
+const BigNumber &BigNumberRange::final() const {
     return mFinal;
 }
 
 
-BigNumber &
-BigNumberRange::final() {
+BigNumber &BigNumberRange::final() {
     return mFinal;
 }
 
 
-BigNumber
-BigNumberRange::length() const {
+BigNumber BigNumberRange::length() const {
     if (!valid())
         throw cor::Exception("BigNumberRange::length() -- invalid range");
     if (isInfinite())
@@ -114,8 +109,7 @@ BigNumberRange::length() const {
 }
 
 
-bool
-BigNumberRange::isDegenerate() const {
+bool BigNumberRange::isDegenerate() const {
     if (!valid())
         throw cor::Exception("BigNumberRange::isDegenerate() -- invalid range");
     if (isInfinite())
@@ -124,8 +118,7 @@ BigNumberRange::isDegenerate() const {
 }
 
 
-bool
-BigNumberRange::isInfinite() const {
+bool BigNumberRange::isInfinite() const {
     if (!valid())
         throw cor::Exception("BigNumberRange::isInfinite() -- invalid range");
     return first().isMaxNegative() || first().isMaxPositive() ||
@@ -133,42 +126,36 @@ BigNumberRange::isInfinite() const {
 }
 
 
-bool
-BigNumberRange::goesToPositiveInfinity() const {
+bool BigNumberRange::goesToPositiveInfinity() const {
     if (!valid())
         throw cor::Exception("BigNumberRange::goesToPositiveInfinity() -- invalid range");
     return final().isMaxPositive();
 }
 
 
-bool
-BigNumberRange::goesToNegativeInfinity() const {
+bool BigNumberRange::goesToNegativeInfinity() const {
     if (!valid())
         throw cor::Exception("BigNumberRange::goesToNegativeInfinity() -- invalid range");
     return first().isMaxNegative();
 }
 
 
-bool
-BigNumberRange::in(const BigNumber &v) const {
+bool BigNumberRange::in(const BigNumber &v) const {
     return bnGreaterEqual(v, first()) && bnLessEqual(v, final());
 }
 
 
-bool
-BigNumberRange::within(const BigNumberRange &other) const {
+bool BigNumberRange::within(const BigNumberRange &other) const {
     return intersection(other) == *this;
 }
 
 
-bool
-BigNumberRange::intersects(const BigNumberRange &other) const {
+bool BigNumberRange::intersects(const BigNumberRange &other) const {
     return (bool) intersection(other);
 }
 
 
-BigNumberRange
-BigNumberRange::intersection(const BigNumberRange &other) const {
+BigNumberRange BigNumberRange::intersection(const BigNumberRange &other) const {
     if (!valid() || !other.valid())
         return BigNumberRange(); // invalid
 
@@ -187,8 +174,7 @@ BigNumberRange::intersection(const BigNumberRange &other) const {
 }
 
 
-BigNumberRange
-BigNumberRange::unionOf(const BigNumberRange &other) const {
+BigNumberRange BigNumberRange::unionOf(const BigNumberRange &other) const {
     if (!intersects(other))
         return BigNumberRange();
 
@@ -196,8 +182,7 @@ BigNumberRange::unionOf(const BigNumberRange &other) const {
 }
 
 
-BigNumberRange
-BigNumberRange::superUnion(const BigNumberRange &other) const {
+BigNumberRange BigNumberRange::superUnion(const BigNumberRange &other) const {
     // superUnion of any range with an invalid range returns the valid one.
     // Build a fresh range through the virtual accessors -- a bare `return
     // *this` would slice-copy this base subobject's storage, not the
@@ -224,32 +209,28 @@ BigNumberRange::superUnion(const BigNumberRange &other) const {
 }
 
 
-bool
-BigNumberRange::follows(const BigNumberRange &other) const {
+bool BigNumberRange::follows(const BigNumberRange &other) const {
     if (!valid() || !other.valid())
         throw cor::Exception("BigNumberRange::follows() -- invalid range");
     return bnEqual(first(), other.final());
 }
 
 
-bool
-BigNumberRange::precedes(const BigNumberRange &other) const {
+bool BigNumberRange::precedes(const BigNumberRange &other) const {
     if (!valid() || !other.valid())
         throw cor::Exception("BigNumberRange::precedes() -- invalid range");
     return other.follows(*this);
 }
 
 
-bool
-BigNumberRange::isAdjacent(const BigNumberRange &other) const {
+bool BigNumberRange::isAdjacent(const BigNumberRange &other) const {
     if (!valid() || !other.valid())
         throw cor::Exception("BigNumberRange::isAdjacent() -- invalid range");
     return other.follows(*this) || this->follows(other);
 }
 
 
-BigNumberRange
-BigNumberRange::superUnion(const std::vector<BigNumberRange> &in) {
+BigNumberRange BigNumberRange::superUnion(const std::vector<BigNumberRange> &in) {
     BigNumberRange r;
     for (size_t i = 0; i < in.size(); i++)
         r = r.superUnion(in[i]);
@@ -257,8 +238,7 @@ BigNumberRange::superUnion(const std::vector<BigNumberRange> &in) {
 }
 
 
-void
-BigNumberRange::unionOf(const std::vector<BigNumberRange> &in, std::vector<BigNumberRange> &out) {
+void BigNumberRange::unionOf(const std::vector<BigNumberRange> &in, std::vector<BigNumberRange> &out) {
     // sort ascending by first endpoint, dropping duplicates
     std::set<BigNumberRange> sorted(in.begin(), in.end());
 
@@ -279,8 +259,7 @@ BigNumberRange::unionOf(const std::vector<BigNumberRange> &in, std::vector<BigNu
 }
 
 
-void
-BigNumberRange::remove(const std::vector<BigNumberRange> &in, std::vector<BigNumberRange> &out) const {
+void BigNumberRange::remove(const std::vector<BigNumberRange> &in, std::vector<BigNumberRange> &out) const {
     // sorts ascending by first endpoint and removes duplicates
     std::set<BigNumberRange> sorted(in.begin(), in.end());
 
@@ -305,14 +284,12 @@ BigNumberRange::remove(const std::vector<BigNumberRange> &in, std::vector<BigNum
 }
 
 
-bool
-BigNumberRange::valid() const {
+bool BigNumberRange::valid() const {
     return mValid && bnGreaterEqual(final(), first());
 }
 
 
-BigNumberRange &
-BigNumberRange::operator +=(const BigNumber &delta) {
+BigNumberRange &BigNumberRange::operator +=(const BigNumber &delta) {
     if (!valid())
         throw cor::Exception("BigNumberRange::+=() -- invalid range");
 
@@ -325,8 +302,7 @@ BigNumberRange::operator +=(const BigNumber &delta) {
 }
 
 
-BigNumberRange &
-BigNumberRange::operator -=(const BigNumber &delta) {
+BigNumberRange &BigNumberRange::operator -=(const BigNumber &delta) {
     if (!valid())
         throw cor::Exception("BigNumberRange::-=() -- invalid range");
 
@@ -339,8 +315,7 @@ BigNumberRange::operator -=(const BigNumber &delta) {
 }
 
 
-std::string
-BigNumberRange::print() const {
+std::string BigNumberRange::print() const {
     if (!valid())
         return "invalid";
 
@@ -348,8 +323,7 @@ BigNumberRange::print() const {
 }
 
 
-std::string
-BigNumberRange::printRaw() const {
+std::string BigNumberRange::printRaw() const {
     std::string r;
     if (!valid())
         r = "invalid ";
@@ -359,14 +333,12 @@ BigNumberRange::printRaw() const {
 }
 
 
-void
-BigNumberRange::print(std::ostream &os) const {
+void BigNumberRange::print(std::ostream &os) const {
     os << print();
 }
 
 
-BigNumber
-BigNumberRange::midpoint() const {
+BigNumber BigNumberRange::midpoint() const {
     BigNumber r = first() + final();
     r.integerPart(r.integerPart() / 2);
     r.fractionalPart(r.fractionalPart() / 2);
@@ -374,8 +346,7 @@ BigNumberRange::midpoint() const {
 }
 
 
-bool
-operator >(const BigNumberRange &a, const BigNumberRange &b) {
+bool operator >(const BigNumberRange &a, const BigNumberRange &b) {
     if (bnEqual(a.first(), b.first())) {
         if (bnEqual(a.final(), b.final()))
             return false; // equal
@@ -385,16 +356,14 @@ operator >(const BigNumberRange &a, const BigNumberRange &b) {
 }
 
 
-bool
-operator >=(const BigNumberRange &a, const BigNumberRange &b) {
+bool operator >=(const BigNumberRange &a, const BigNumberRange &b) {
     if (bnEqual(a.first(), b.first()))
         return bnGreaterEqual(a.final(), b.final());
     return bnGreaterEqual(a.first(), b.first());
 }
 
 
-bool
-operator <(const BigNumberRange &a, const BigNumberRange &b) {
+bool operator <(const BigNumberRange &a, const BigNumberRange &b) {
     if (bnEqual(a.first(), b.first())) {
         if (bnEqual(a.final(), b.final()))
             return false; // equal
@@ -404,40 +373,34 @@ operator <(const BigNumberRange &a, const BigNumberRange &b) {
 }
 
 
-bool
-operator <=(const BigNumberRange &a, const BigNumberRange &b) {
+bool operator <=(const BigNumberRange &a, const BigNumberRange &b) {
     if (bnEqual(a.first(), b.first()))
         return bnLessEqual(a.final(), b.final());
     return bnLessEqual(a.first(), b.first());
 }
 
 
-bool
-operator ==(const BigNumberRange &a, const BigNumberRange &b) {
+bool operator ==(const BigNumberRange &a, const BigNumberRange &b) {
     return bnEqual(a.first(), b.first()) && bnEqual(a.final(), b.final());
 }
 
 
-bool
-operator !=(const BigNumberRange &a, const BigNumberRange &b) {
+bool operator !=(const BigNumberRange &a, const BigNumberRange &b) {
     return !(a == b);
 }
 
 
-bool
-operator ==(const BigNumberRange &r, const BigNumber &v) {
+bool operator ==(const BigNumberRange &r, const BigNumber &v) {
     return r.in(v);
 }
 
 
-bool
-operator ==(const BigNumber &v, const BigNumberRange &r) {
+bool operator ==(const BigNumber &v, const BigNumberRange &r) {
     return r.in(v);
 }
 
 
-std::ostream &
-operator<<(std::ostream &os, const BigNumberRange &r) {
+std::ostream &operator<<(std::ostream &os, const BigNumberRange &r) {
     r.print(os);
     return os;
 }
