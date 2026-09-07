@@ -17,13 +17,13 @@
 #include "address.h"
 
 namespace nabu {
-Coordinate::Coordinate(const BigNumber &bt) : std::vector<BigNumber>(1, bt) {
+Coordinate::Coordinate(const BigNumber &n) : std::vector<BigNumber>(1, n) {
 }
 
 
-Coordinate::Coordinate(const BigNumber &bt1, const BigNumber &bt2) : std::vector<BigNumber>(2) {
-    (*this)[0] = bt1;
-    (*this)[1] = bt2;
+Coordinate::Coordinate(const BigNumber &n1, const BigNumber &n2) : std::vector<BigNumber>(2) {
+    (*this)[0] = n1;
+    (*this)[1] = n2;
 }
 
 
