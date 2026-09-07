@@ -12,6 +12,7 @@
     "cli11",
     "jsoncpp",
     "xxhash",
+    "catch2",
     {
       "name": "libuuid",
       "platform": "!windows"
