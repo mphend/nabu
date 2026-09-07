@@ -131,8 +131,10 @@ add_definitions(-Wno-psabi)
 # myapp: the CLI executable
 # -----------------------------------------------------------------------
 add_library(mcor STATIC
-        src/mcor/bigtime.cpp
-        src/mcor/bigtime.h
+        src/mcor/big_number.cpp
+        src/mcor/big_number.h
+        src/mcor/big_number_range.cpp
+        src/mcor/big_number_range.h
         src/mcor/binary.cpp
         src/mcor/binary.h
         src/mcor/condition_queue.h

@@ -35,7 +35,7 @@ Time::Time(Initialize init) : mState(eStateInvalid) {
 
 
 Time::Time(const time_t &t) {
-    *this = BigNumber(t,0);
+    static_cast<BigNumber &>(*this) = BigNumber(t, 0);
     mState = eStateOrdinary;
 }
 
@@ -47,7 +47,7 @@ Time::Time(const timespec &t) {
 
 
 Time::Time(const BigNumber &t) {
-    *this = t;
+    static_cast<BigNumber &>(*this) = t;
     if (t == BigNumber::maxPositive())
         mState = eStatePositiveInf;
     else if (t == BigNumber::maxNegative())
@@ -60,7 +60,7 @@ Time::Time(const BigNumber &t) {
 
 
 Time::Time(int64_t seconds, int64_t attoSeconds) {
-    *this = BigNumber(seconds, attoSeconds);
+    static_cast<BigNumber &>(*this) = BigNumber(seconds, attoSeconds);
     if (isMaxPositive())
         mState = eStatePositiveInf;
     else if (isMaxNegative())
@@ -74,7 +74,7 @@ Time::Time(int64_t seconds, int64_t attoSeconds) {
 
 Time::Time(const struct tm &t) {
     struct tm tc = t;
-    *this = BigNumber(timegm(&tc), 0);
+    static_cast<BigNumber &>(*this) = BigNumber(timegm(&tc), 0);
     mState = eStateOrdinary;
 }
 
@@ -90,7 +90,7 @@ Time::Time(int year, int month, int day, double second) {
     // fractional part only
     second -= (long) second;
 
-    *this = BigNumber(timegm(&tc), second * ATTOSECONDS_PER_SECOND);
+    static_cast<BigNumber &>(*this) = BigNumber(timegm(&tc), second * ATTOSECONDS_PER_SECOND);
 
     mState = eStateOrdinary;
 }
@@ -257,7 +257,7 @@ Time::fromString(const std::string &s, const char *format) {
     // is this too strict???  Looking for trailing garbage or whitespace
     if (*c != 0)
         throw cor::Exception("Unexpected trailing digits in '%s' as time in format %s", s.c_str(), format);
-    *this = BigNumber(timegm(&tc), 0);
+    static_cast<BigNumber &>(*this) = BigNumber(timegm(&tc), 0);
     mState = eStateOrdinary;
 }
 
@@ -272,7 +272,7 @@ Time::timeOfDayFromString(const std::string &s) {
     tc.tm_mon = 0;
     tc.tm_mday = 1;
     tc.tm_year = 100;
-    *this = BigNumber(timegm(&tc), 0);
+    static_cast<BigNumber &>(*this) = BigNumber(timegm(&tc), 0);
     mState = eStateOrdinary;
 }
 
@@ -336,7 +336,7 @@ struct timespec Time::toTimeSpec() const {
 
 
 void Time::fromTimeSpec(const struct timespec &ts) {
-    *this = BigNumber(ts.tv_sec, ts.tv_nsec * ATTOSECONDS_PER_NANOSECOND);
+    static_cast<BigNumber &>(*this) = BigNumber(ts.tv_sec, ts.tv_nsec * ATTOSECONDS_PER_NANOSECOND);
 }
 
 

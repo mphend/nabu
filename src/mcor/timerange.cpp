@@ -23,6 +23,15 @@ TimeRange::TimeRange(const Time &first, const Time &final) : mFirst(first),
 }
 
 
+TimeRange::TimeRange(const BigNumberRange &other) : mFirst(Time::eInvalid),
+                                                    mFinal(Time::eInvalid) {
+    if (other.valid()) {
+        mFirst = Time(other.first());
+        mFinal = Time(other.final());
+    }
+}
+
+
 TimeRange TimeRange::infinity() {
     return TimeRange(Time::negativeInf(), Time::positiveInf());
 }
@@ -108,113 +117,6 @@ TimeRange::utcSecondCount() const {
 }
 
 
-bool
-TimeRange::isDegenerate() const {
-    if (!valid())
-        throw cor::Exception("TimeRange::IsDegenerate() -- invalid timerange");
-    if (isInfinite())
-        return false;
-    return (mFirst == mFinal);
-}
-
-
-bool
-TimeRange::isInfinite() const {
-    if (!valid())
-        throw cor::Exception("TimeRange::IsInfinite() -- invalid timerange");
-    return mFirst.isInfinite() || mFinal.isInfinite();
-}
-
-
-bool
-TimeRange::goesToPositiveInfinity() const {
-    if (!valid())
-        throw cor::Exception("TimeRange::GoesToPositiveInfinity() const() -- invalid timerange");
-    return mFinal.isPositiveInfinite();
-}
-
-
-bool
-TimeRange::goesToNegativeInfinity() const {
-    if (!valid())
-        throw cor::Exception("TimeRange::GoesToNegativeInfinity() const() -- invalid timerange");
-    return mFirst.isNegativeInfinite();
-}
-
-
-// returns if t is within range
-bool
-TimeRange::in(const Time &t) const {
-    return (t >= mFirst) && (t <= mFinal);
-}
-
-
-bool
-TimeRange::within(const TimeRange &other) const {
-    return (intersection(other) == *this);
-}
-
-
-bool
-TimeRange::intersects(const TimeRange &other) const {
-    return intersection(other);
-}
-
-
-TimeRange
-TimeRange::intersection(const TimeRange &other) const {
-    if (!valid() || !other.valid())
-        return TimeRange(); // invalid
-
-    // use latest mFirst and earliest mFinal
-    Time first = mFirst;
-    if (other.mFirst > first)
-        first = other.mFirst;
-
-    Time final = mFinal;
-    if (other.mFinal < final)
-        final = other.mFinal;
-
-    if (final >= first)
-        return TimeRange(first, final);
-    return TimeRange();
-}
-
-
-TimeRange
-TimeRange::unionOf(const TimeRange &other) const {
-    if (!intersection(other))
-        return TimeRange();
-
-    return superUnion(other);
-}
-
-
-TimeRange
-TimeRange::superUnion(const TimeRange &other) const {
-    // superunion of any range with an invalid range returns the valid one
-    if (!valid() && other.valid())
-        return other;
-    if (!other.valid() && valid())
-        return *this;
-
-    // if neither are valid, return invalid
-    if (!other.valid() && ~valid())
-        return TimeRange();
-
-    // use earliest mFirst and latest mFinal
-    Time first = mFirst;
-    if (other.mFirst < first)
-        first = other.mFirst;
-
-    Time final = mFinal;
-    if (other.mFinal > final)
-        final = other.mFinal;
-
-    return TimeRange(first, final);
-}
-
-
 void
 TimeRange::intersection(const TimeRangeSet &other,
                         TimeRangeSet &intersection) const {
@@ -226,30 +128,6 @@ TimeRange::intersection(const TimeRangeSet &other,
         if (tr.valid())
             intersection.insert(tr);
     }
-}
-
-
-bool
-TimeRange::follows(const TimeRange &other) const {
-    if (!valid() || !other.valid())
-        throw cor::Exception("TimeRange::Follows() -- invalid timerange");
-    return first() == other.final();
-}
-
-
-bool
-TimeRange::precedes(const TimeRange &other) const {
-    if (!valid() || !other.valid())
-        throw cor::Exception("TimeRange::Precedes() -- invalid timerange");
-    return other.follows(*this);
-}
-
-
-bool
-TimeRange::isAdjacent(const TimeRange &other) const {
-    if (!valid() || !other.valid())
-        throw cor::Exception("TimeRange::IsAdjacent() -- invalid timerange");
-    return other.follows(*this) || this->follows(other);
 }
 
 
@@ -297,7 +175,7 @@ TimeRange::unionOf(const TimeRangeSet &in, std::vector<TimeRange> &out) {
         i++;
         for (; i != in.end(); i++) {
             if (i->intersects(out.back())) {
-                out.back().mFinal = i->mFinal;
+                out.back().final() = i->final();
             } else {
                 out.push_back(*i);
             }
@@ -333,43 +211,6 @@ TimeRange::trim(TimeRangeSet &in, const cor::TimeRange &limit) {
     in.clear();
     for (size_t i = 0; i < out.size(); i++)
         in.insert(out[i]);
-}
-
-
-void
-TimeRange::remove(const std::vector<TimeRange> &in, std::vector<TimeRange> &out) const {
-    TimeRangeSet trs;
-
-    // fill set, which sorts in ascending start time and removes duplicates
-    for (size_t i = 0; i < in.size(); i++) {
-        trs.insert(in[i]);
-    }
-
-    // wait until now in case in == out
-    out.clear();
-
-    Time edge = first();
-
-    // walk trs and join
-    if (!trs.empty()) {
-        TimeRangeSet::iterator i = trs.begin();
-        //out.push_back(*i);
-        //i++;
-        for (; i != trs.end(); i++) {
-            TimeRange t = intersection(*i);
-            if (t.valid()) {
-                // XXX exclusive
-                if (t.first() <= edge)
-                    edge = t.final();
-                else {
-                    out.push_back(cor::TimeRange(edge, t.first()));
-                    edge = t.final();
-                }
-            }
-        }
-    }
-    if (edge < final())
-        out.push_back(cor::TimeRange(edge, final()));
 }
 
 
@@ -473,66 +314,6 @@ TimeRangeSet::span(const cor::Time &start, const cor::Time &stop, const cor::Tim
         // XXX inclusive
         insert(cor::TimeRange(t, t + step - cor::Time::oneSecond()));
     }
-}
-
-
-bool
-operator >(const TimeRange &t1, const TimeRange &t2) {
-    if (t1.first() == t2.first()) {
-        if (t1.final() == t2.final()) {
-            return false; // equal
-        }
-
-        return t1.final() > t2.final();
-    }
-
-    return t1.first() > t2.first();
-}
-
-
-bool
-operator >=(const TimeRange &t1, const TimeRange &t2) {
-    if (t1.first() == t2.first()) {
-        return t1.final() >= t2.final();
-    }
-
-    return t1.first() >= t2.first();
-}
-
-
-bool
-operator <(const TimeRange &t1, const TimeRange &t2) {
-    if (t1.first() == t2.first()) {
-        if (t1.final() == t2.final()) {
-            return false; // equal
-        }
-
-        return t1.final() < t2.final();
-    }
-
-    return t1.first() < t2.first();
-}
-
-
-bool
-operator <=(const TimeRange &t1, const TimeRange &t2) {
-    if (t1.first() == t2.first()) {
-        return t1.final() <= t2.final();
-    }
-
-    return t1.first() <= t2.first();
-}
-
-
-bool
-operator ==(const TimeRange &t1, const TimeRange &t2) {
-    return (t1.first() == t2.first()) && (t1.final() == t2.final());
-}
-
-
-bool
-operator !=(const TimeRange &t1, const TimeRange &t2) {
-    return !(t1 == t2);
 }
 
 

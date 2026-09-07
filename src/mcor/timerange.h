@@ -12,6 +12,7 @@
 #include <string>
 #include <vector>
 
+#include <mcor/big_number_range.h>
 #include <mcor/mtime.h>
 
 
@@ -22,23 +23,37 @@ namespace cor
 class TimeRangeSet;
 
 
-/** A range of time
+/** A range of time.
  *
+ *  The unit-agnostic interval algebra (intersection, union, superUnion,
+ *  containment, adjacency, ordering, ...) lives in BigNumberRange.  TimeRange
+ *  adds the calendar/UTC/second-aware behaviour and keeps its endpoints as
+ *  Time rather than plain BigNumber.
  */
-class TimeRange
+class TimeRange : public BigNumberRange
 {
 public:
     TimeRange(); // is 'invalid'
     TimeRange(const Time& first, const Time& final);
 
+    // adopt the endpoints of a range produced by the base-class algebra
+    TimeRange(const BigNumberRange& other);
+
     static TimeRange infinity();
 
     virtual ~TimeRange();
 
-    const Time& first() const;
-    Time& first();
-    const Time& final() const;
-    Time& final();
+    // Time-typed views of the endpoints (covariant overrides of BigNumberRange)
+    const Time& first() const override;
+    Time& first() override;
+    const Time& final() const override;
+    Time& final() override;
+
+    // the scalar interval algebra is inherited from BigNumberRange; the
+    // TimeRangeSet-based overloads below would otherwise hide it
+    using BigNumberRange::intersection;
+    using BigNumberRange::superUnion;
+    using BigNumberRange::unionOf;
 
     // throws if this is invalid object or of infinite length
     Time length() const;
@@ -49,40 +64,9 @@ public:
     // e.g., span of 1.5 seconds starting at UTC .75 = 2, starting at UTC .25 = 1
     size_t utcSecondCount() const;
 
-    // tests if start == end
-    bool isDegenerate() const;
-
-    // test for infinite
-    bool isInfinite() const;
-    bool goesToPositiveInfinity() const;
-    bool goesToNegativeInfinity() const;
-
-    // returns if t is within range
-    bool in(const Time& t) const;
-
-    // returns if this is within other's range
-    bool within(const TimeRange& other) const;
-
-    // returns if overlapping
-    bool intersects(const TimeRange& other) const;
-
-    // returns intersection or an invalid Timerange if there is no overlap
-    TimeRange intersection(const TimeRange& other) const;
-    // returns union or invalid Timerange if there is no overlap
-    TimeRange unionOf(const TimeRange& other) const;
-    // returns total extent of the range of this and other
-    TimeRange superUnion(const TimeRange& other) const;
-
     // returns all members of 'other' trimmed to be within 'this', and
     // performs Union on them
     void intersection(const TimeRangeSet& other, TimeRangeSet& intersection) const;
-
-    // returns true if this follows other
-    bool follows(const TimeRange& other) const;
-    // returns true if this precedes other
-    bool precedes(const TimeRange& other) const;
-    // returns true if this adjoins other without intersection
-    bool isAdjacent(const TimeRange& other) const;
 
     static TimeRange superUnion(const TimeRangeSet& in);
     static TimeRange superUnion(const std::vector<cor::TimeRange>& in);
@@ -96,18 +80,13 @@ public:
     // which are not valid
     static void trim(TimeRangeSet& in, const cor::TimeRange& limit);
 
-    // produce the set of time ranges that remain after removing all intersections with 'in'
-    void remove(const std::vector<TimeRange>& in, std::vector<TimeRange>& out) const;
-
-    bool valid() const;
-
-    operator bool() { return valid(); }
+    bool valid() const override;
 
     TimeRange& operator +=(const Time& t);
-    TimeRange&  operator -=(const Time& t);
+    TimeRange& operator -=(const Time& t);
 
-    virtual std::string print(bool decimal = false) const;
-    virtual std::string printRaw() const;
+    std::string print(bool decimal = false) const;
+    std::string printRaw() const;
     void print(std::ostream&, bool decimal = false) const;
 
     // return the midpoint
@@ -134,16 +113,6 @@ public:
               const Time& step);
 };
 
-// sort is done by comparison in the following precedence:
-//    first time compared to first time
-//    second time compared to second time
-bool operator >(const TimeRange& t1, const TimeRange& t2);
-bool operator >=(const TimeRange& t1, const TimeRange& t2);
-bool operator <(const TimeRange& t1, const TimeRange& t2);
-bool operator <=(const TimeRange& t1, const TimeRange& t2);
-bool operator ==(const TimeRange& t1, const TimeRange& t2);
-bool operator !=(const TimeRange& t1, const TimeRange& t2);
-
 bool operator ==(const TimeRange& tr, const Time& t);
 bool operator ==(const Time& t, const TimeRange& tr);
 
@@ -167,5 +136,5 @@ void projection(const TimeRangeSet& source,
                 bool unify = true);
 
 std::string print(const TimeRangeSet& trs);
-    
+
 }
