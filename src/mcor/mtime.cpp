@@ -307,7 +307,7 @@ Time::timeOfDay() const {
 Time
 Time::fromDouble(double d) {
     Time r;
-    r = d;
+    static_cast<BigNumber &>(r) = BigNumber(d);
     r.mState = eStateOrdinary;
 
     return r;
@@ -345,7 +345,7 @@ Time::operator+=(const cor::Time &other) {
     if (!valid() || !other.valid())
         throw cor::Exception("Time::+=() -- invalid Time object");
     if (!isInfinite()) {
-        *this += other;
+        static_cast<BigNumber &>(*this) += other;
     }
     return *this;
 }
@@ -355,7 +355,7 @@ Time &Time::operator+=(double seconds) {
     if (!valid())
         throw cor::Exception("Time::+=() -- invalid Time object");
     if (!isInfinite()) {
-        *this += Time(seconds);
+        *this += Time::fromDouble(seconds);
     }
     return *this;
 }
@@ -381,7 +381,7 @@ Time::operator-=(const cor::Time &other) {
     if (!valid() || !other.valid())
         throw cor::Exception("Time::-=() -- invalid Time object");
     if (!isInfinite()) {
-        *this -= other;
+        static_cast<BigNumber &>(*this) -= other;
     }
     return *this;
 }
@@ -391,7 +391,7 @@ Time &Time::operator-=(double seconds) {
     if (!valid())
         throw cor::Exception("Time::-=() -- invalid Time object");
     if (!isInfinite()) {
-        Time other(seconds);
+        Time other = Time::fromDouble(seconds);
         *this -= other;
     }
     return *this;
@@ -461,7 +461,7 @@ Time::operator *=(const cor::Time &other) {
 
 Time &
 Time::operator *=(double seconds) {
-    return (*this) *= cor::Time(seconds);
+    return (*this) *= cor::Time::fromDouble(seconds);
 }
 
 
@@ -916,6 +916,12 @@ Time::hexDump() const {
 void
 Time::fromHexDump(const std::string &hex) {
     fromUnifiedHex(hex);
+    if (isMaxPositive())
+        mState = eStatePositiveInf;
+    else if (isMaxNegative())
+        mState = eStateNegativeInf;
+    else
+        mState = eStateOrdinary;
 }
 
 
@@ -924,7 +930,7 @@ Time::round() {
     if (!isOrdinary())
         throw cor::Exception("Time::Round() called on invalid/infinite Time object");
 
-    if (fractionalPart() >= 500000000000000ll) // 5 with 14 zeros
+    if (fractionalPart() >= ATTOSECONDS_PER_SECOND / 2) // >= half a second
         integerPart(integerPart() + 1);
     fractionalPart(0);
 }
@@ -1099,8 +1105,9 @@ Time::scale(double factor) {
             fractionalPart(0);
         }
     } else {
-        integerPart(integerPart() * factor);
-        fractionalPart(fractionalPart() * factor);
+        // route through double so the integer part's scaled fraction is not
+        // dropped (integerPart(int64 * double) would truncate it)
+        static_cast<BigNumber &>(*this) = BigNumber(toDouble() * factor);
     }
 }
 
@@ -1110,11 +1117,12 @@ Time::average(const Time &other) const {
     if (!isOrdinary() || !other.isOrdinary())
         throw cor::Exception("Time::Average() called on invalid/infinite Time object");
 
-    BigNumber r = *this + other;
-    r.integerPart(r.integerPart() / 2);
-    r.fractionalPart(r.fractionalPart() / 2);
-
-    Time t = r;
+    BigNumber sum = *this + other;
+    // halve the whole value, carrying an odd second into the fractional part
+    // (a plain integerPart()/2 would drop the 0.5s)
+    int64_t half = sum.integerPart() / 2;
+    int64_t odd = sum.integerPart() - half * 2; // 0 or +/-1
+    Time t(half, (sum.fractionalPart() + odd * ATTOSECONDS_PER_SECOND) / 2);
     t.mState = eStateOrdinary;
     return t;
 }
@@ -1380,7 +1388,7 @@ operator -(const Time &t, double seconds) {
 
 Time
 operator -(double seconds, const Time &t) {
-    return cor::Time(seconds) - t;
+    return cor::Time::fromDouble(seconds) - t;
 }
 
 

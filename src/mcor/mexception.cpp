@@ -18,15 +18,19 @@ Exception::Exception(const char* format, ... )
     va_list args;
     va_start(args, format);
 
-    // compute the required length
+    // compute the required length (vsnprintf consumes 'args', so keep a copy
+    // to format with -- reusing a spent va_list is undefined behaviour)
+    va_list argsCopy;
+    va_copy(argsCopy, args);
     int len = vsnprintf(0, 0, format, args);
+    va_end(args);
 
     // format the string
     char buffer[len+1];
-    vsnprintf(buffer, sizeof(buffer), format, args);
+    vsnprintf(buffer, len+1, format, argsCopy);
+    va_end(argsCopy);
 
     mWhat = buffer;
-    va_end (args);
 }
 
 Exception::Exception(const Exception& other) throw()
@@ -44,15 +48,19 @@ Exception::setWhat(const char* format, ... )
     va_list args;
     va_start(args, format);
 
-    // compute the required length
+    // compute the required length (vsnprintf consumes 'args', so keep a copy
+    // to format with -- reusing a spent va_list is undefined behaviour)
+    va_list argsCopy;
+    va_copy(argsCopy, args);
     int len = vsnprintf(0, 0, format, args);
+    va_end(args);
 
     // format the string
     char buffer[len+1];
-    vsnprintf(buffer, sizeof(buffer), format, args);
+    vsnprintf(buffer, len+1, format, argsCopy);
+    va_end(argsCopy);
 
     mWhat = buffer;
-    va_end (args);
 }
     
 ErrException::ErrException(const char* format, ... ) : Exception(), mErrno(0)
@@ -60,17 +68,21 @@ ErrException::ErrException(const char* format, ... ) : Exception(), mErrno(0)
     va_list args;
     va_start(args, format);
 
-    // compute the required length
+    // compute the required length (vsnprintf consumes 'args', so keep a copy
+    // to format with -- reusing a spent va_list is undefined behaviour)
+    va_list argsCopy;
+    va_copy(argsCopy, args);
     int len = vsnprintf(0, 0, format, args);
+    va_end(args);
 
     // format the string
     char buffer[len+1];
-    vsnprintf(buffer, sizeof(buffer), format, args);
+    vsnprintf(buffer, len+1, format, argsCopy);
+    va_end(argsCopy);
 
     mWhat = buffer;
     mWhat += " -- ";
     mWhat += strerror(errno);
-    va_end (args);
 }
 
 ErrException::ErrException(int errCode, const char* format, ... ) : Exception(), mErrno(errCode)
@@ -79,17 +91,21 @@ ErrException::ErrException(int errCode, const char* format, ... ) : Exception(),
     va_list args;
     va_start(args, format);
 
-    // compute the required length
+    // compute the required length (vsnprintf consumes 'args', so keep a copy
+    // to format with -- reusing a spent va_list is undefined behaviour)
+    va_list argsCopy;
+    va_copy(argsCopy, args);
     int len = vsnprintf(0, 0, format, args);
+    va_end(args);
 
     // format the string
     char buffer[len+1];
-    vsnprintf(buffer, sizeof(buffer), format, args);
+    vsnprintf(buffer, len+1, format, argsCopy);
+    va_end(argsCopy);
 
     mWhat = buffer;
     mWhat += " -- ";
     mWhat += strerror(mErrno);
-    va_end (args);
 }
 
 ErrException::~ErrException() throw()
