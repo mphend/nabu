@@ -202,7 +202,7 @@ Url::set(const std::string &sIn) {
     // C++98
     //r.mProtocol.pop_back(); // remove ':'
     r.mProtocolLiteral.erase(r.mProtocolLiteral.size() - 1);
-    if (!cor::isAlpha(r.mProtocolLiteral))
+    if (r.mProtocolLiteral.empty() || !cor::isAlpha(r.mProtocolLiteral))
         throw cor::Exception("Bad protocol '%s'\n", v[0].c_str());
     // the protocol is case-insensitive; make it lower case for correct
     // comparisons, etc.
@@ -221,7 +221,10 @@ Url::set(const std::string &sIn) {
             r.mHost = hostV[0];
             std::istringstream iss(hostV[1]);
             iss >> r.mPort;
-            if (iss.fail())
+            // require the whole field to be the number: a clean parse consumes
+            // every character and hits eof; trailing garbage like ':80x' leaves
+            // '>>' stopped before eof
+            if (iss.fail() || !iss.eof())
                 throw cor::Exception("Invalid port number, '%s' in URL '%s'", hostV[1].c_str(), s.c_str());
         } else
             r.mPort = 80;
