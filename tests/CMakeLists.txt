@@ -31,12 +31,14 @@ target_include_directories(unit_tests PRIVATE ${CMAKE_SOURCE_DIR}/src)
 
 # Link every project library so a test can exercise any module.  A static
 # archive only contributes the objects a test actually references, so this
-# stays cheap for small test binaries.
+# stays cheap for small test binaries.  Order matters for static libs:
+# dependents before dependencies, so mcor (which nabulib/nabu_client use)
+# comes last -- matching the nabu executable's link line.
 target_link_libraries(unit_tests PRIVATE
         Catch2::Catch2WithMain
-        mcor
-        nabulib
         nabu_client
+        nabulib
+        mcor
         CURL::libcurl
 )
 if(NOT WIN32)
