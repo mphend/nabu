@@ -59,7 +59,6 @@ public:
     // returns if the given component is found in an Address metakey
     bool find(const std::string& component) const;
 
-    // XXX BigNumber should be 'BigNumber' someday
     BigNumber hash() const;
 
     std::string& at(size_t index);

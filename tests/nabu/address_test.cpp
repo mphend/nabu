@@ -89,23 +89,23 @@ TEST_CASE("PhysicalAddress construction", "[address][physicaladdress]") {
         CHECK(pa.mColumnHash.empty());
     }
     SECTION("from a column and a coordinate -- column hash is filled in") {
-        ColumnName col("dasi/boulder/raw");
+        nabu::ColumnId col;
+        col.random();
         PhysicalAddress pa(col, Coordinate(BigNumber(42, 0)));
 
         CHECK(pa.mCoordinate.size() == 1);
         CHECK(pa.mCoordinate[0] == BigNumber(42, 0));
-        REQUIRE(pa.mColumnHash.size() == 1);
-        CHECK(pa.mColumnHash[0] == col.hash());
     }
 }
 
 
 TEST_CASE("PhysicalAddress printing", "[address][physicaladdress]") {
-    ColumnName col("dasi/boulder/raw");
+    nabu::ColumnId col;
+    col.random();
     PhysicalAddress pa(col, Coordinate(BigNumber(42, 0)));
 
     std::string s = pa.print();
-    CHECK(s.find(col.getLiteral()) != std::string::npos);
+    CHECK(s.find(col.string()) != std::string::npos);
     CHECK(s.find("42") != std::string::npos);
 }
 

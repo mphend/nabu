@@ -18,7 +18,7 @@
 #include <json/json.h>
 #include <mcor/big_number.h>
 
-#include "column_name.h"
+#include "column.h"
 
 namespace nabu
 {
@@ -53,9 +53,9 @@ struct Coordinate : public std::vector<BigNumber>
 struct PhysicalAddress
 {
     PhysicalAddress();
-    PhysicalAddress(const ColumnName& column, const Coordinate& coordinate);
+    PhysicalAddress(const ColumnId& column, const Coordinate& coordinate);
 
-    ColumnName mColumn;
+    ColumnId mColumn;
     Coordinate mCoordinate;
 
     Coordinate mColumnHash;

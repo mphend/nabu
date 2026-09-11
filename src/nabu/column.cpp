@@ -15,6 +15,13 @@
 do { if (DEBUG) fprintf(stderr, fmt, __VA_ARGS__); } while (0)
 
 namespace nabu {
+cor::HashValue ColumnId::hash() const {
+    cor::Hash hasher;
+    hasher.add(mId.string());
+    return hasher.get();
+}
+
+
 Column::Column(const ColumnId &id, BranchImp *branch) : mId(id), mBranchImp(branch) {
 }
 

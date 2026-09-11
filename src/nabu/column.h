@@ -8,6 +8,7 @@
 #include <map>
 #include <memory>
 
+#include <mcor/hash_md5.h>
 #include <mcor/muuid.h>
 
 #include "metakey.h"
@@ -24,7 +25,31 @@ class BranchImp;
  *
  */
 
-typedef muuid::uuid ColumnId;
+/** class ColumnId : a thin wrapper around muuid::uuid identifying a column
+ *
+ */
+class ColumnId {
+public:
+    ColumnId() = default;
+    ColumnId(const muuid::uuid& id) : mId(id) {}
+
+    static ColumnId random() { return ColumnId(muuid::uuid::random()); }
+
+    operator const muuid::uuid&() const { return mId; }
+
+    std::string string() const { return mId.string(); }
+    void set(const std::string& s) { mId.set(s); }
+    bool empty() const { return mId.is_nil(); }
+
+    // hash of the uuid's string representation
+    cor::HashValue hash() const;
+
+    bool operator<(const ColumnId& other) const { return mId.less_than(other.mId); }
+    bool operator==(const ColumnId& other) const { return mId.equal(other.mId); }
+
+private:
+    muuid::uuid mId;
+};
 
 class Column {
 public:
