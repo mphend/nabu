@@ -11,6 +11,7 @@
 
 #include <vector>
 
+#include <mcor/big_number.h>
 #include <mcor/mexception.h>
 
 
@@ -34,6 +35,10 @@ struct HashValue
     void reset();
 
     void operator=(const HashValue& other);
+
+    // top 8 bytes of mValue become the integer portion, the next 8 bytes
+    // become the fractional portion
+    operator BigNumber() const;
 };
 
 bool operator<(const HashValue& v1, const HashValue& v2);
@@ -67,6 +72,9 @@ public:
 
     // return the hash
     HashValue get();
+
+    // hash of a single string
+    static HashValue of(const std::string& s);
 
 protected:
     bool mClosed;

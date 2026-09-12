@@ -6,6 +6,7 @@
 //
 #include <string.h>
 
+#include <mcor/binary.h>
 #include <mcor/strutil.h>
 
 #include "hash_md5.h"
@@ -33,6 +34,14 @@ void HashValue::reset() {
 
 void HashValue::operator=(const HashValue &other) {
     memcpy(mValue, other.mValue, sizeof(mValue));
+}
+
+
+HashValue::operator BigNumber() const {
+    BigNumber r;
+    r.integerPart(cor::unpack64(mValue));
+    r.fractionalPart(cor::unpack64(mValue + 8));
+    return r;
 }
 
 
@@ -154,5 +163,12 @@ HashValue Hash::get() {
         mClosed = true;
     }
     return mValue;
+}
+
+
+HashValue Hash::of(const std::string &s) {
+    Hash hasher;
+    hasher.add(s);
+    return hasher.get();
 }
 }

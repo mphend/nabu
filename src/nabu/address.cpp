@@ -17,6 +17,41 @@
 
 #include "address.h"
 
+namespace {
+
+// shifts the bits selected by 'mask' down so they start at bit 0. Assumes
+// mask's set bits form a single contiguous run, as enforced by
+// AddressResolver::pushRadix().
+uint64_t extractField(int64_t fieldValue, int64_t maskValue) {
+    uint64_t v = (uint64_t) fieldValue;
+    uint64_t m = (uint64_t) maskValue;
+
+    if (m == 0)
+        return 0;
+
+    uint64_t bit = 1;
+    int shift = 0;
+    while (!(m & bit)) {
+        bit <<= 1;
+        shift++;
+    }
+
+    return (v & m) >> shift;
+}
+
+
+// a radix's contiguous run of bits lives entirely in one of the two
+// BigNumber fields, so combining the two extractions with '|' is safe
+nabu::Chunk extractChunk(const BigNumber &value, const BigNumber &mask) {
+    uint64_t fromInteger = extractField(value.integerPart(), mask.integerPart());
+    uint64_t fromFractional = extractField(value.fractionalPart(), mask.fractionalPart());
+
+    return (nabu::Chunk) (fromInteger | fromFractional);
+}
+
+} // end anonymous namespace
+
+
 namespace nabu {
 Coordinate::Coordinate(const BigNumber &n) : std::vector<BigNumber>(1, n) {
 }
@@ -206,13 +241,41 @@ void AddressResolver::pushRadix(const Coordinate &radix) {
 }
 
 
-Coordinate AddressResolver::resolve(size_t layer,
-                         const PhysicalAddress &physicalAddress,
-                         Coordinate &remainder) {
-    Coordinate r;
-
+ChunkPath AddressResolver::resolve(size_t layer,
+                         const PhysicalAddress &physicalAddress) {
     if (layer >= mRadixes.size())
         throw cor::Exception("AddressResolver::Resolve() -- do not have enough radix depth for layer %ld\n", layer);
+
+    const Coordinate &coordinate = physicalAddress.mCoordinate;
+    size_t dimensions = mRadixes.front().size();
+
+    if (coordinate.size() != dimensions)
+        throw cor::Exception("AddressResolver::Resolve() -- coordinate has %ld dimensions, radixes have %ld",
+                             coordinate.size(), dimensions);
+
+    // one row per dimension, one Chunk per resolved layer within each row
+    ChunkPath r(dimensions);
+    r.mRemainder.resize(dimensions);
+
+    for (size_t d = 0; d < dimensions; d++) {
+        r[d].resize(layer + 1);
+
+        int64_t resolvedInteger = 0;
+        int64_t resolvedFractional = 0;
+
+        for (size_t i = 0; i <= layer; i++) {
+            const BigNumber &mask = mRadixes[i][d];
+            r[d][i] = extractChunk(coordinate[d], mask);
+
+            resolvedInteger |= mask.integerPart();
+            resolvedFractional |= mask.fractionalPart();
+        }
+
+        // whatever is left of the coordinate below the layers just resolved
+        int64_t remainderInteger = coordinate[d].integerPart() & ~resolvedInteger;
+        int64_t remainderFractional = coordinate[d].fractionalPart() & ~resolvedFractional;
+        r.mRemainder[d] = (Chunk) (((uint64_t) remainderInteger) | ((uint64_t) remainderFractional));
+    }
 
     return r;
 }

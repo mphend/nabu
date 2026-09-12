@@ -15,9 +15,9 @@
 #include <string>
 #include <vector>
 
-#include <json/json.h>
 #include <mcor/big_number.h>
 
+#include "chunk_path.h"
 #include "column.h"
 
 namespace nabu
@@ -64,6 +64,7 @@ struct PhysicalAddress
 };
 
 
+
 /** class AddressResolver
  *
  */
@@ -74,10 +75,9 @@ public:
 
     void pushRadix(const Coordinate& radix);
 
-    // translate a physical address into a hierarchical address
-    Coordinate resolve(size_t layer,
-                       const PhysicalAddress& physicalAddress,
-                       Coordinate& remainder);
+    // translate a physical address into an address of the data (a ChunkPath)
+    ChunkPath resolve(size_t layer,
+                       const PhysicalAddress& physicalAddress);
 
     std::string print() const;
 

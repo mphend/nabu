@@ -12,6 +12,7 @@
 #include <cinttypes>
 #include <iostream>
 
+#include "binary.h"
 #include "mexception.h"
 
 #include "big_number.h"
@@ -166,6 +167,17 @@ void BigNumber::fromUnifiedHex(const std::string &hex) {
     sscanf(hex.c_str() + 16, "%16" SCNx64, &attoSeconds);
     mIntegerPart = (int64_t) seconds;
     mFractionalPart = (int64_t) attoSeconds;
+}
+
+
+muuid::uuid BigNumber::toUuid() const {
+    unsigned char bytes[16];
+    cor::pack64(bytes, (uint64_t) mIntegerPart);
+    cor::pack64(bytes + 8, (uint64_t) mFractionalPart);
+
+    muuid::uuid u;
+    u.set(bytes);
+    return u;
 }
 
 

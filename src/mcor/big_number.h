@@ -8,6 +8,8 @@
 #include <cstdint>
 #include <string>
 
+#include <mcor/muuid.h>
+
 
 /** High resolution numeric value
  *
@@ -52,6 +54,10 @@ public:
     std::string hexDump() const;
 
     void fromUnifiedHex(const std::string& hex);
+
+    // packs the integer part into the top 8 bytes and the fractional part
+    // into the bottom 8 bytes of the uuid
+    muuid::uuid toUuid() const;
 
 private:
     int64_t mIntegerPart;
