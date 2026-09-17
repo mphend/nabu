@@ -58,19 +58,20 @@ void ChunkPath::fromJson(const Json::Value &v) {
 std::string ChunkPath::getLiteral(char innerDelimiter, char outerDelimiter) const {
     std::string s;
 
-    for (size_t i = 0; i < size(); i++) {
-        const std::vector<Chunk> &inner = (*this)[i];
+    // serialize from the highest index down to zero, in both dimensions
+    for (size_t i = size(); i > 0; i--) {
+        const std::vector<Chunk> &inner = (*this)[i - 1];
 
-        for (size_t j = 0; j < inner.size(); j++) {
+        for (size_t j = inner.size(); j > 0; j--) {
             std::ostringstream oss;
-            oss << inner[j];
+            oss << inner[j - 1];
             s += oss.str();
 
-            if (j != inner.size() - 1)
+            if (j != 1)
                 s += innerDelimiter;
         }
 
-        if (i != size() - 1)
+        if (i != 1)
             s += outerDelimiter;
     }
 
@@ -86,19 +87,24 @@ void ChunkPath::parse(const std::string &s, char innerDelimiter, char outerDelim
     std::vector<std::string> groups;
     cor::split(s, std::string(1, outerDelimiter), groups);
 
+    // groups[] and tokens[] were read in highest-to-lowest order, so they
+    // are assigned back into this vector of vectors in reverse
     resize(groups.size());
     for (size_t i = 0; i < groups.size(); i++) {
         std::vector<std::string> tokens;
         cor::split(groups[i], std::string(1, innerDelimiter), tokens);
 
-        (*this)[i].resize(tokens.size());
+        size_t rowIndex = groups.size() - 1 - i;
+        (*this)[rowIndex].resize(tokens.size());
         for (size_t j = 0; j < tokens.size(); j++) {
             std::istringstream iss(tokens[j]);
             Chunk n;
             iss >> n;
             if (iss.fail())
                 throw cor::Exception("ChunkPath::parse() -- '%s' not parsable into integers", s.c_str());
-            (*this)[i][j] = n;
+
+            size_t chunkIndex = tokens.size() - 1 - j;
+            (*this)[rowIndex][chunkIndex] = n;
         }
     }
 }

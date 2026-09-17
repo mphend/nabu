@@ -259,6 +259,8 @@ add_library(nabulib STATIC
         src/nabu/branch_imp.h
         src/nabu/cache.cpp
         src/nabu/cache.h
+        src/nabu/chunk_path.cpp
+        src/nabu/chunk_path.h
         src/nabu/column_name.cpp
         src/nabu/column_name.h
         src/nabu/config.cpp

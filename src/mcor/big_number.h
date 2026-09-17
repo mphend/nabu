@@ -29,9 +29,13 @@ public:
     BigNumber(int64_t integer, int64_t fractional, bool normalizeNow = true);
     BigNumber(double d);
 
+    // return the integer part
     int64_t integerPart() const { return mIntegerPart; }
+    // set the integer part
     void integerPart(int64_t integerPart) { mIntegerPart = integerPart; }
+    // return the fractional part
     int64_t fractionalPart() const { return mFractionalPart; }
+    // set the fractional part
     void fractionalPart(int64_t fractionalPart) { mFractionalPart = fractionalPart; normalize();}
 
     BigNumber& operator +=(BigNumber other);
@@ -43,6 +47,7 @@ public:
 
     bool isMaxPositive() const;
     bool isMaxNegative() const;
+    bool isZero() const;
 
     void normalize();
 

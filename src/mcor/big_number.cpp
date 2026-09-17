@@ -80,6 +80,11 @@ bool BigNumber::isMaxNegative() const {
 }
 
 
+bool BigNumber::isZero() const {
+    return mIntegerPart == 0 && mFractionalPart == 0;
+}
+
+
 void BigNumber::normalize() {
     while (mFractionalPart >= ATTOS_PER_INTEGER) {
         ++(mIntegerPart);
