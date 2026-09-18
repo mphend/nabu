@@ -45,7 +45,7 @@ public:
     void parse(const std::string& s, char innerDelimiter = '_', char outerDelimiter = '-');
 
     // human-readable stringification. Probably AI can read it too. No offense.
-    std::string print() const { return getLiteral(' ', '\n'); }
+    std::string print() const;
 };
 
 } // end namespace

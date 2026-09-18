@@ -246,7 +246,7 @@ TEST_CASE("Timepath Equivalency", "[address][resolver]") {
     //
     // The equivalent of 'data' in AddressResolver is the first radix, which is ignored in
     // generating the path. To be equal to TimePath chunks[0] above, it is the entire fractional
-    // portion, plus the first 8 bits
+    // portion, plus the first 8 bits; hence 64 + 8
     //
     AddressResolver ar(1);
     ar.pushRadix({64 + 8});
@@ -257,12 +257,14 @@ TEST_CASE("Timepath Equivalency", "[address][resolver]") {
     nabu::ChunkPath chunkPath = ar.resolve(pa);
 
     //printf("now = %ld (0x%lx)\n", now.integerPart(), now.integerPart());
-    //std::cout << "timePath = " << tp.getLiteral() << std::endl;
-    //std::cout << "resolved " << now.integerPart() << " to location: " << chunkPath.print() << std::endl;
+    std::cout << "timePath = " << tp.getLiteral() << std::endl;
+    std::cout << "resolved " << now.integerPart() << " to location: " << chunkPath.print() << std::endl;
 
-    CHECK(tp.size() == chunkPath[0].size());
-    for (size_t i = 0; i < chunkPath.size(); i++) {
-        CHECK(chunkPath[0][i] == tp[i]);
+    // layers 0 and 1 are always the column hash; layer 2 is the first (and
+    // here, only) physical dimension -- the one comparable to TimePath
+    CHECK(tp.size() == chunkPath[2].size());
+    for (size_t i = 0; i < chunkPath[2].size(); i++) {
+        CHECK(chunkPath[2][i] == tp[i]);
     }
 }
 
@@ -300,11 +302,11 @@ TEST_CASE("AddressResolver::resolve", "[address][resolver]") {
 
         nabu::ChunkPath location = ar.resolve(pa);
 
-        REQUIRE(location.size() == 1); // one dimension
-        REQUIRE(location[0].size() == 2); // 1 pushed radix (the first is skipped) + upper bits
+        REQUIRE(location.size() == 3); // column hash (2 layers) + one dimension
+        REQUIRE(location[2].size() == 2); // 1 pushed radix (the first is skipped) + upper bits
 
-        CHECK(location[0][0] == 0xAB);   // bits 8-15
-        CHECK(location[0][1] == 0x1234); // everything above bit 15
+        CHECK(location[2][0] == 0xAB);   // bits 8-15
+        CHECK(location[2][1] == 0x1234); // everything above bit 15
     }
 
     SECTION("a single radix covering the entire number space does not throw") {
@@ -320,7 +322,7 @@ TEST_CASE("AddressResolver::resolve", "[address][resolver]") {
 
         nabu::ChunkPath location = ar.resolve(pa);
 
-        REQUIRE(location.size() == 1);    // one dimension
-        REQUIRE(location[0].size() == 0); // the one pushed radix was skipped
+        REQUIRE(location.size() == 3);    // column hash (2 layers) + one dimension
+        REQUIRE(location[2].size() == 0); // the one pushed radix was skipped
     }
 }

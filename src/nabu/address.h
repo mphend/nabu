@@ -69,7 +69,6 @@ struct PhysicalAddress
 };
 
 
-
 /** class AddressResolver
  *
  */

@@ -141,6 +141,22 @@ std::string printLayerRow(const std::vector<AddressResolver::Radix> &row) {
     return s;
 }
 
+
+// Layer 0 of every resolved ChunkPath holds the low COLUMN_HASH_LOW_BITS
+// bits of the column hash; layer 1 holds the rest. To change the split,
+// change only this width -- nothing below needs to change.
+const unsigned int COLUMN_HASH_LOW_BITS = 74;
+const unsigned int COLUMN_HASH_HIGH_BITS = 128 - COLUMN_HASH_LOW_BITS;
+
+AddressResolver::Radix buildColumnHashRadix(unsigned int start, unsigned int width) {
+    uint64_t upperMask, lowerMask;
+    buildFieldMasks(start, width, upperMask, lowerMask);
+    return AddressResolver::Radix(upperMask, lowerMask);
+}
+
+const AddressResolver::Radix COLUMN_HASH_LOW_RADIX = buildColumnHashRadix(0, COLUMN_HASH_LOW_BITS);
+const AddressResolver::Radix COLUMN_HASH_HIGH_RADIX = buildColumnHashRadix(COLUMN_HASH_LOW_BITS, COLUMN_HASH_HIGH_BITS);
+
 } // end anonymous namespace
 
 
@@ -346,17 +362,23 @@ ChunkPath AddressResolver::resolve(const PhysicalAddress &physicalAddress) {
         throw cor::Exception("AddressResolver::Resolve() -- coordinate has %ld dimensions, radixes have %ld",
                              coordinate.size(), mDimensionality);
 
-    // one row per dimension; each row holds a Chunk for every pushed radix
-    // after the first (the least-significant-bit one, which is skipped),
-    // plus a final Chunk for the upper-bits radix
-    // TODO: mRemainder is not computed yet
-    ChunkPath r(mDimensionality);
+    // layers 0 and 1 hold the column hash, split into a low and high part by
+    // the hard-coded COLUMN_HASH_LOW_RADIX/COLUMN_HASH_HIGH_RADIX masks --
+    // always one-dimensional, regardless of this resolver's own dimensionality
+    ChunkPath r(2 + mDimensionality);
+    r[0] = {extractField(physicalAddress.mColumnHash[0], COLUMN_HASH_LOW_RADIX)};
+    r[1] = {extractField(physicalAddress.mColumnHash[0], COLUMN_HASH_HIGH_RADIX)};
 
+    // starting at layer 2, one row per physical-address dimension; each row
+    // holds a Chunk for every pushed radix after the first (the least-
+    // significant-bit one, which is skipped), plus a final Chunk for the
+    // upper-bits radix
+    // TODO: mRemainder is not computed yet
     for (size_t d = 0; d < mDimensionality; d++) {
-        r[d].resize(mRadixes.size() - 1);
+        r[2 + d].resize(mRadixes.size() - 1);
 
         for (size_t i = 1; i < mRadixes.size(); i++)
-            r[d][i - 1] = extractField(coordinate[d], mRadixes[i][d]);
+            r[2 + d][i - 1] = extractField(coordinate[d], mRadixes[i][d]);
     }
 
     return r;
