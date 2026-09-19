@@ -46,6 +46,10 @@ public:
 
     // human-readable stringification. Probably AI can read it too. No offense.
     std::string print() const;
+
+    // same layout as print(), but each value is printed in hex via
+    // BigNumber's printFractionalHex()
+    std::string printHex() const;
 };
 
 } // end namespace
