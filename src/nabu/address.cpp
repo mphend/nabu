@@ -21,6 +21,16 @@
 
 using nabu::AddressResolver;
 
+// this directly controls the number of tables used to hold column hashes
+// e.g., 4 bits yields 16 tables of columns
+// If a column table is OK up to around 100 columns, this means such a
+// database can hold 1600 columns
+// Don't know "how big is OK" yet and this number can be adjusted on a
+// per-database number. Since columns are hashed, the number space is
+// fully used, and if you allow 128 tables, you will have 128 tables,
+// even if you only have, say, 150 columns.
+const unsigned char numberOfColumnTableBits = 4;
+
 namespace {
 
 // position of the lowest set bit in 'field', or 64 if 'field' is entirely 0
@@ -142,20 +152,20 @@ std::string printLayerRow(const std::vector<AddressResolver::Radix> &row) {
 }
 
 
-// Layer 0 of every resolved ChunkPath holds the low COLUMN_HASH_LOW_BITS
-// bits of the column hash; layer 1 holds the rest. To change the split,
-// change only this width -- nothing below needs to change.
-const unsigned int COLUMN_HASH_LOW_BITS = 74;
-const unsigned int COLUMN_HASH_HIGH_BITS = 128 - COLUMN_HASH_LOW_BITS;
+// the one-dimensional resolver used to resolve a PhysicalAddress's column
+// hash: a fixed 4-bit radix, then a second radix covering the remaining 124
+// bits. Independent of (and not affected by) any AddressResolver a caller
+// constructs for mCoordinate.
+AddressResolver &columnHashResolver() {
+    static AddressResolver resolver = [] {
+        AddressResolver r(1);
+        r.pushRadix({128 - numberOfColumnTableBits});
+        r.pushRadix({numberOfColumnTableBits});
+        return r;
+    }();
 
-AddressResolver::Radix buildColumnHashRadix(unsigned int start, unsigned int width) {
-    uint64_t upperMask, lowerMask;
-    buildFieldMasks(start, width, upperMask, lowerMask);
-    return AddressResolver::Radix(upperMask, lowerMask);
+    return resolver;
 }
-
-const AddressResolver::Radix COLUMN_HASH_LOW_RADIX = buildColumnHashRadix(0, COLUMN_HASH_LOW_BITS);
-const AddressResolver::Radix COLUMN_HASH_HIGH_RADIX = buildColumnHashRadix(COLUMN_HASH_LOW_BITS, COLUMN_HASH_HIGH_BITS);
 
 } // end anonymous namespace
 
@@ -353,35 +363,33 @@ std::vector<AddressResolver::Radix> AddressResolver::computeUpperBits() const {
 }
 
 
-ChunkPath AddressResolver::resolve(const PhysicalAddress &physicalAddress) {
+ChunkPath AddressResolver::resolve(const Coordinate &coordinate) {
     checkDimension();
-
-    const Coordinate &coordinate = physicalAddress.mCoordinate;
 
     if (coordinate.size() != mDimensionality)
         throw cor::Exception("AddressResolver::Resolve() -- coordinate has %ld dimensions, radixes have %ld",
                              coordinate.size(), mDimensionality);
 
-    // layers 0 and 1 hold the column hash, split into a low and high part by
-    // the hard-coded COLUMN_HASH_LOW_RADIX/COLUMN_HASH_HIGH_RADIX masks --
-    // always one-dimensional, regardless of this resolver's own dimensionality
-    ChunkPath r(2 + mDimensionality);
-    r[0] = {extractField(physicalAddress.mColumnHash[0], COLUMN_HASH_LOW_RADIX)};
-    r[1] = {extractField(physicalAddress.mColumnHash[0], COLUMN_HASH_HIGH_RADIX)};
-
-    // starting at layer 2, one row per physical-address dimension; each row
-    // holds a Chunk for every pushed radix after the first (the least-
-    // significant-bit one, which is skipped), plus a final Chunk for the
-    // upper-bits radix
+    // one row per dimension; each row holds a Chunk for every pushed radix
+    // after the first (the least-significant-bit one, which is skipped),
+    // plus a final Chunk for the upper-bits radix
     // TODO: mRemainder is not computed yet
+    ChunkPath r(mDimensionality);
+
     for (size_t d = 0; d < mDimensionality; d++) {
-        r[2 + d].resize(mRadixes.size() - 1);
+        r[d].resize(mRadixes.size() - 1);
 
         for (size_t i = 1; i < mRadixes.size(); i++)
-            r[2 + d][i - 1] = extractField(coordinate[d], mRadixes[i][d]);
+            r[d][i - 1] = extractField(coordinate[d], mRadixes[i][d]);
     }
 
     return r;
+}
+
+
+std::pair<ChunkPath, ChunkPath> AddressResolver::resolve(const PhysicalAddress &physicalAddress) {
+    return std::make_pair(columnHashResolver().resolve(physicalAddress.mColumnHash),
+                          resolve(physicalAddress.mCoordinate));
 }
 
 

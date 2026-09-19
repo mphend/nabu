@@ -254,17 +254,17 @@ TEST_CASE("Timepath Equivalency", "[address][resolver]") {
 
     nabu::ColumnId unused(muuid::uuid().random());
     PhysicalAddress pa(unused, now);
-    nabu::ChunkPath chunkPath = ar.resolve(pa);
+    auto [columnPath, chunkPath] = ar.resolve(pa);
 
     //printf("now = %ld (0x%lx)\n", now.integerPart(), now.integerPart());
     std::cout << "timePath = " << tp.getLiteral() << std::endl;
     std::cout << "resolved " << now.integerPart() << " to location: " << chunkPath.print() << std::endl;
+    printf("column hash: %s\n", pa.mColumnHash.printHex().c_str());
+    std::cout << "column path:" << columnPath.printHex() << std::endl;
 
-    // layers 0 and 1 are always the column hash; layer 2 is the first (and
-    // here, only) physical dimension -- the one comparable to TimePath
-    CHECK(tp.size() == chunkPath[2].size());
-    for (size_t i = 0; i < chunkPath[2].size(); i++) {
-        CHECK(chunkPath[2][i] == tp[i]);
+    CHECK(tp.size() == chunkPath[0].size());
+    for (size_t i = 0; i < chunkPath[0].size(); i++) {
+        CHECK(chunkPath[0][i] == tp[i]);
     }
 }
 
@@ -300,13 +300,37 @@ TEST_CASE("AddressResolver::resolve", "[address][resolver]") {
         col.random();
         PhysicalAddress pa(col, Coordinate(BigNumber(0, 0x1234ABCD, false)));
 
-        nabu::ChunkPath location = ar.resolve(pa);
+        nabu::ChunkPath location = ar.resolve(pa).second;
 
-        REQUIRE(location.size() == 3); // column hash (2 layers) + one dimension
-        REQUIRE(location[2].size() == 2); // 1 pushed radix (the first is skipped) + upper bits
+        REQUIRE(location.size() == 1); // one dimension
+        REQUIRE(location[0].size() == 2); // 1 pushed radix (the first is skipped) + upper bits
 
-        CHECK(location[2][0] == 0xAB);   // bits 8-15
-        CHECK(location[2][1] == 0x1234); // everything above bit 15
+        CHECK(location[0][0] == 0xAB);   // bits 8-15
+        CHECK(location[0][1] == 0x1234); // everything above bit 15
+    }
+
+    SECTION("resolving a Coordinate directly gives the same result as the coordinate half of resolving a PhysicalAddress") {
+        AddressResolver ar(1);
+        ar.pushRadix({8});
+        ar.pushRadix({8});
+
+        Coordinate coordinate(BigNumber(0, 0x1234ABCD, false));
+
+        nabu::ColumnId col;
+        col.random();
+        PhysicalAddress pa(col, coordinate);
+
+        nabu::ChunkPath fromCoordinate = ar.resolve(coordinate);
+        std::pair<nabu::ChunkPath, nabu::ChunkPath> fromPhysicalAddress = ar.resolve(pa);
+
+        CHECK(fromCoordinate.print() == fromPhysicalAddress.second.print());
+    }
+
+    SECTION("resolving a Coordinate of the wrong dimension count throws") {
+        AddressResolver ar(1);
+        ar.pushRadix({8});
+
+        CHECK_THROWS_AS(ar.resolve(Coordinate(BigNumber(1, 0, false), BigNumber(2, 0, false))), cor::Exception);
     }
 
     SECTION("a single radix covering the entire number space does not throw") {
@@ -320,9 +344,9 @@ TEST_CASE("AddressResolver::resolve", "[address][resolver]") {
         col.random();
         PhysicalAddress pa(col, Coordinate(BigNumber(0x1234, 0x5678, false)));
 
-        nabu::ChunkPath location = ar.resolve(pa);
+        nabu::ChunkPath location = ar.resolve(pa).second;
 
-        REQUIRE(location.size() == 3);    // column hash (2 layers) + one dimension
-        REQUIRE(location[2].size() == 0); // the one pushed radix was skipped
+        REQUIRE(location.size() == 1);    // one dimension
+        REQUIRE(location[0].size() == 0); // the one pushed radix was skipped
     }
 }

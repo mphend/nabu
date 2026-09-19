@@ -14,6 +14,7 @@
 
 #include <cstdint>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include <mcor/big_number.h>
@@ -107,16 +108,25 @@ public:
     // dimension is physical dimensionality
     AddressResolver(size_t dimension);
 
-    // claims the next bitWidth[d] bits of dimension d, for each dimension,
-    // as a new radix layer -- contiguous with (and directly above) whatever
-    // has already been pushed in each dimension. bitWidths must have exactly
-    // mDimension entries; every check (zero width, overflow) is made
-    // per-dimension, so dimensions may advance at different rates.
+    // claims the next contiguous (and directly above) bitWidth[d] bits of
+    // dimension d, for each dimension, as a new radix layer
+    //
+    // The first layer pushed is the size of the leaf (data file); remaining
+    // layers describe the hierarchy above it. All unclaimed bits above the
+    // top bit pushed form an automatic top hierarchy layer; there is no way
+    // to limit the number space deliberately.
+    //
+    // bitWidths must have exactly mDimension entries; every check (zero width, overflow)
+    // is made per-dimension, so dimensions may advance at different rates.
     void pushRadix(const std::vector<unsigned char>& bitWidths);
 
-    // translate a physical address into an address of the data (a ChunkPath),
+    // translate a coordinate into an address of the data (a ChunkPath),
     // resolving all pushed radix layers
-    ChunkPath resolve(const PhysicalAddress& physicalAddress);
+    ChunkPath resolve(const Coordinate& coordinate);
+
+    // resolves physicalAddress.mColumnHash and
+    // physicalAddress.mCoordinate, returned as {columnHash, coordinate}
+    std::pair<ChunkPath, ChunkPath> resolve(const PhysicalAddress& physicalAddress);
 
     std::string print() const;
 
