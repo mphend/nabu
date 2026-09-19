@@ -324,6 +324,7 @@ add_library(nabulib STATIC
         src/nabu/column.cpp
         src/nabu/column.h
         src/nabu/interface_types.cpp
+        src/nabu/address_resolver.cpp
 )
 target_compile_features(nabulib PUBLIC cxx_std_17)
 target_include_directories(nabulib PUBLIC src)

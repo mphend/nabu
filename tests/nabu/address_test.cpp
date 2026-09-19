@@ -20,6 +20,7 @@
 #include <catch2/catch_tostring.hpp>
 
 #include <nabu/address.h>
+#include <nabu/address_resolver.h>
 #include <nabu/column_name.h>
 
 #include <mcor/big_number.h>
