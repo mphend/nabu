@@ -177,17 +177,65 @@ AddressResolver::AddressResolver() : mDimensionality(0) {
 }
 
 
-AddressResolver::AddressResolver(size_t dimension) : mDimensionality(dimension), mBitsClaimed(dimension, 0) {
-    // mRadixes always ends with the upper-bits radix -- all bits more
-    // significant than any bit claimed so far. With nothing pushed yet, that
-    // is every bit, in every dimension.
-    mRadixes.push_back(computeUpperBits());
+AddressResolver::AddressResolver(size_t dimension) : mDimensionality(dimension), mBitsClaimed(dimension, 0),
+    mRadixes(dimension) {
+    // each dimension starts with just the automatic top hierarchy layer --
+    // all bits more significant than any bit claimed so far. With nothing
+    // pushed yet, that is every bit.
+    for (size_t d = 0; d < mDimensionality; d++)
+        mRadixes[d].push_back(computeUpperBits(d));
 }
 
 
 void AddressResolver::checkDimension() const {
     if (mDimensionality == 0)
         throw cor::Exception("AddressResolver -- unusable; construct with a dimension count first");
+}
+
+
+void AddressResolver::checkDimensionIndex(size_t dimension) const {
+    if (dimension >= mDimensionality) {
+        throw cor::Exception("AddressResolver::PushRadix() -- dimension %ld is out of range (dimensionality is %ld)",
+                             dimension, mDimensionality);
+    }
+}
+
+
+void AddressResolver::checkWidth(size_t dimension, unsigned char width) const {
+    if (width == 0) {
+        throw cor::Exception("AddressResolver::PushRadix() -- width must be greater than zero (dimension %ld)",
+                             dimension);
+    }
+
+    // guard against overflow: only 128 bits (per dimension) are available
+    if (mBitsClaimed[dimension] + width > 128) {
+        throw cor::Exception(
+            "AddressResolver::PushRadix() -- width %d overflows dimension %ld's number space (%d of 128 bits already claimed)",
+            (int) width, dimension, (int) mBitsClaimed[dimension]);
+    }
+}
+
+
+void AddressResolver::commitRadix(size_t dimension, unsigned char width) {
+    // generate a mask covering the next 'width' bits of 'dimension',
+    // directly above whatever has already been claimed there -- contiguous
+    // and non-overlapping by construction
+    uint64_t upperMask, lowerMask;
+    buildFieldMasks(mBitsClaimed[dimension], width, upperMask, lowerMask);
+
+    mBitsClaimed[dimension] += width;
+
+    // commit: drop the old automatic top layer, record the new radix, then
+    // recompute the top layer and move it back to the end
+    mRadixes[dimension].pop_back();
+    mRadixes[dimension].push_back(Radix(upperMask, lowerMask));
+
+    Radix upperBits = computeUpperBits(dimension);
+
+    // if this dimension's entire number space is now consumed by pushed
+    // radixes, do not add a top layer that is useless.
+    if (!upperBits.isOrigin())
+        mRadixes[dimension].push_back(upperBits);
 }
 
 
@@ -200,72 +248,37 @@ void AddressResolver::pushRadix(const std::vector<unsigned char> &bitWidths) {
     }
 
     // validate every dimension before mutating any state
-    for (size_t d = 0; d < mDimensionality; d++) {
-        if (bitWidths[d] == 0) {
-            throw cor::Exception("AddressResolver::PushRadix() -- width must be greater than zero (dimension %ld)",
-                                 d);
-        }
+    for (size_t d = 0; d < mDimensionality; d++)
+        checkWidth(d, bitWidths[d]);
 
-        // guard against overflow: only 128 bits (per dimension) are available
-        if (mBitsClaimed[d] + bitWidths[d] > 128) {
-            throw cor::Exception(
-                "AddressResolver::PushRadix() -- width %d overflows dimension %ld's number space (%d of 128 bits already claimed)",
-                (int) bitWidths[d], d, (int) mBitsClaimed[d]);
-        }
-    }
-
-    // generate a mask covering the next bitWidth[d] bits of each dimension,
-    // directly above whatever has already been claimed there -- contiguous
-    // and non-overlapping by construction
-    std::vector<Radix> radix(mDimensionality);
-    for (size_t d = 0; d < mDimensionality; d++) {
-        uint64_t upperMask, lowerMask;
-        buildFieldMasks(mBitsClaimed[d], bitWidths[d], upperMask, lowerMask);
-        radix[d] = Radix(upperMask, lowerMask);
-
-        mBitsClaimed[d] += bitWidths[d];
-    }
-
-    // commit: drop the old upper-bits radix, record the new radix, then
-    // recompute the upper bits and move them back to the end of mRadixes
-    mRadixes.pop_back();
-    mRadixes.push_back(radix);
-
-    std::vector<Radix> upperBits = computeUpperBits();
-
-    // if the entire number space (in all dimensions) is consumed by pushed
-    // radixes, do not add an entry that is useless.
-    bool isOrigin = true;
-    for (size_t d = 0; d < mDimensionality; d++) {
-        if (!upperBits[d].isOrigin()) {
-            isOrigin = false;
-            break;
-        }
-    }
-    if (!isOrigin)
-        mRadixes.push_back(upperBits);
+    for (size_t d = 0; d < mDimensionality; d++)
+        commitRadix(d, bitWidths[d]);
 }
 
 
-std::vector<AddressResolver::Radix> AddressResolver::computeUpperBits() const {
-    // mRadixes is empty only when this is being computed for the very first
-    // time (from the dimensioned constructor), before anything has been
-    // pushed -- the "last claimed" masks then correctly stay all-zero, in
-    // every dimension. Otherwise, since a radix must be contiguous with the
-    // union of everything already claimed, the back() of the vector holds
-    // that union's highest-value bits.
-    std::vector<Radix> upperBits(mDimensionality);
+void AddressResolver::pushRadix(size_t dimension, unsigned char width) {
+    checkDimension();
+    checkDimensionIndex(dimension);
+    checkWidth(dimension, width);
 
-    for (size_t d = 0; d < mDimensionality; d++) {
-        uint64_t upper = mRadixes.empty() ? 0 : mRadixes.back()[d].upper();
-        uint64_t lower = mRadixes.empty() ? 0 : mRadixes.back()[d].lower();
+    commitRadix(dimension, width);
+}
 
-        uint64_t aboveUpper, aboveLower;
-        bitsAboveHighest(upper, lower, aboveUpper, aboveLower);
-        upperBits[d] = Radix(aboveUpper, aboveLower);
-    }
 
-    return upperBits;
+AddressResolver::Radix AddressResolver::computeUpperBits(size_t dimension) const {
+    // mRadixes[dimension] is empty only when this is being computed for the
+    // very first time (from the dimensioned constructor), before anything
+    // has been pushed to it -- the "last claimed" mask then correctly stays
+    // all-zero. Otherwise, since a radix must be contiguous with the union
+    // of everything already claimed, the back() of the vector holds that
+    // union's highest-value bits.
+    const std::vector<Radix> &layers = mRadixes[dimension];
+    uint64_t upper = layers.empty() ? 0 : layers.back().upper();
+    uint64_t lower = layers.empty() ? 0 : layers.back().lower();
+
+    uint64_t aboveUpper, aboveLower;
+    bitsAboveHighest(upper, lower, aboveUpper, aboveLower);
+    return Radix(aboveUpper, aboveLower);
 }
 
 
@@ -276,17 +289,21 @@ ChunkPath AddressResolver::resolve(const Coordinate &coordinate) {
         throw cor::Exception("AddressResolver::Resolve() -- coordinate has %ld dimensions, radixes have %ld",
                              coordinate.size(), mDimensionality);
 
-    // one row per dimension; each row holds a Chunk for every pushed radix
-    // after the first (the least-significant-bit one, which is skipped),
-    // plus a final Chunk for the upper-bits radix
+    // one row per dimension; each row holds a Chunk for every radix pushed
+    // to that dimension after the first (the least-significant-bit one,
+    // which is skipped), plus a final Chunk for its top hierarchy layer.
+    // A dimension with nothing explicitly pushed has only that top layer,
+    // which is skipped too, leaving an empty row.
     // TODO: mRemainder is not computed yet
     ChunkPath r(mDimensionality);
 
     for (size_t d = 0; d < mDimensionality; d++) {
-        r[d].resize(mRadixes.size() - 1);
+        const std::vector<Radix> &layers = mRadixes[d];
 
-        for (size_t i = 1; i < mRadixes.size(); i++)
-            r[d][i - 1] = extractField(coordinate[d], mRadixes[i][d]);
+        r[d].resize(layers.size() - 1);
+
+        for (size_t i = 1; i < layers.size(); i++)
+            r[d][i - 1] = extractField(coordinate[d], layers[i]);
     }
 
     return r;
@@ -298,28 +315,20 @@ std::pair<ChunkPath, ChunkPath> AddressResolver::resolve(const PhysicalAddress &
                           resolve(physicalAddress.mCoordinate));
 }
 
-// formats one radix layer's row (one Radix per dimension), matching
-// Coordinate::printHex()'s layout
-std::string AddressResolver::printLayerRow(const std::vector<Radix> &row) const {
-    if (row.empty())
-        return "";
-    if (row.size() == 1)
-        return row.front().printHex();
-
-    std::string s = "< ";
-    for (size_t i = 0; i < row.size() - 1; i++)
-        s += row[i].printHex() + ", ";
-    s += row.back().printHex() + " >";
-    return s;
-}
 
 std::string AddressResolver::print() const {
     std::string s;
-    for (size_t i = 0; i < mRadixes.size(); i++) {
-        s += printLayerRow(mRadixes[i]);
-        if (i != mRadixes.size() - 1)
-            s += "\n";
+    bool first = true;
+
+    for (size_t d = 0; d < mDimensionality; d++) {
+        for (size_t i = 0; i < mRadixes[d].size(); i++) {
+            if (!first)
+                s += "\n";
+            s += mRadixes[d][i].printHex();
+            first = false;
+        }
     }
+
     return s;
 }
 } // end namespace

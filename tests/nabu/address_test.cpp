@@ -224,6 +224,48 @@ TEST_CASE("AddressResolver::pushRadix", "[address][resolver]") {
         CHECK(s.find(dim0.printHex()) != std::string::npos);
         CHECK(s.find(dim1.printHex()) != std::string::npos);
     }
+
+    SECTION("pushRadix(dimension, width) claims only that dimension") {
+        AddressResolver ar(2);
+        ar.pushRadix(0, 8); // dimension 0 claims bits 0-7
+        ar.pushRadix(0, 8); // dimension 0 claims bits 8-15
+        // dimension 1: untouched -- zero explicit radixes
+
+        Coordinate first(BigNumber(0, 0xFF, false));
+        Coordinate second(BigNumber(0, 0xFF00, false));
+
+        std::string s = ar.print();
+        CHECK(s.find(first.printHex()) != std::string::npos);
+        CHECK(s.find(second.printHex()) != std::string::npos);
+    }
+
+    SECTION("pushRadix(dimension, width) rejects an out-of-range dimension") {
+        AddressResolver ar(2);
+        CHECK_THROWS_AS(ar.pushRadix(2, 8), cor::Exception);
+    }
+
+    SECTION("pushRadix(dimension, width) rejects a zero width") {
+        AddressResolver ar(2);
+        CHECK_THROWS_AS(ar.pushRadix(0, 0), cor::Exception);
+    }
+
+    SECTION("pushRadix(dimension, width) rejects an overflowing width") {
+        AddressResolver ar(1);
+        ar.pushRadix(0, 100);
+
+        CHECK_THROWS_AS(ar.pushRadix(0, 29), cor::Exception); // 100 + 29 > 128
+    }
+
+    SECTION("the two pushRadix() forms can be mixed") {
+        AddressResolver ar(2);
+        ar.pushRadix({8, 8});  // both dimensions claim bits 0-7
+        ar.pushRadix(0, 8);    // dimension 0 alone claims bits 8-15
+
+        Coordinate dim0Second(BigNumber(0, 0xFF00, false));
+
+        std::string s = ar.print();
+        CHECK(s.find(dim0Second.printHex()) != std::string::npos);
+    }
 }
 
 
@@ -349,5 +391,22 @@ TEST_CASE("AddressResolver::resolve", "[address][resolver]") {
 
         REQUIRE(location.size() == 1);    // one dimension
         REQUIRE(location[0].size() == 0); // the one pushed radix was skipped
+    }
+
+    SECTION("a dimension with no explicit radixes resolves to an empty row") {
+        AddressResolver ar(2);
+        ar.pushRadix(0, 8);
+        ar.pushRadix(0, 8);
+        // dimension 1: nothing explicitly pushed
+
+        Coordinate coordinate(BigNumber(0, 0x1234ABCD, false), BigNumber(0, 0x1234ABCD, false));
+        nabu::ChunkPath location = ar.resolve(coordinate);
+
+        REQUIRE(location.size() == 2);
+        REQUIRE(location[0].size() == 2); // 1 pushed radix (the first is skipped) + top layer
+        REQUIRE(location[1].size() == 0); // only the automatic top layer, which is skipped too
+
+        CHECK(location[0][0] == 0xAB);
+        CHECK(location[0][1] == 0x1234);
     }
 }

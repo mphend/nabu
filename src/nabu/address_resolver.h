@@ -50,6 +50,13 @@ public:
     // is made per-dimension, so dimensions may advance at different rates.
     void pushRadix(const std::vector<unsigned char>& bitWidths);
 
+    // claims the next contiguous (and directly above) width bits of just
+    // 'dimension', leaving every other dimension untouched. A dimension
+    // that never has pushRadix() called for it has zero explicit radixes --
+    // the automatic top hierarchy layer alone still covers its full number
+    // space.
+    void pushRadix(size_t dimension, unsigned char width);
+
     // translate a coordinate into an address of the data (a ChunkPath),
     // resolving all pushed radix layers
     ChunkPath resolve(const Coordinate& coordinate);
@@ -98,24 +105,36 @@ private:
     // throws if this resolver was default-constructed (mDimension == 0)
     void checkDimension() const;
 
-    // return a mask of all bits above the highest bit of the last pushed radix
-    // i.e., if 0x000000003FFFFFFF was the last pushRadix, then this returns
-    //          0xFFFFFFFF80000000
-    std::vector<Radix> computeUpperBits() const;
+    // throws if dimension is not a valid index (< mDimensionality)
+    void checkDimensionIndex(size_t dimension) const;
 
-    std::string printLayerRow(const std::vector<Radix> &row) const;
+    // validates width for dimension (zero width, overflow); throws without
+    // touching any state
+    void checkWidth(size_t dimension, unsigned char width) const;
+
+    // claims width bits of dimension, directly above whatever has already
+    // been claimed there, and recomputes that dimension's automatic top
+    // hierarchy layer. Assumes width has already been validated.
+    void commitRadix(size_t dimension, unsigned char width);
+
+    // return a mask of all bits above the highest bit of the last radix
+    // pushed to 'dimension' (or covering its entire number space, if
+    // nothing has been pushed to it yet)
+    Radix computeUpperBits(size_t dimension) const;
 
     size_t mDimensionality;
 
     // total bits claimed so far by pushRadix(), per dimension, out of the
-    // 128 bits an Radix can hold; mBitsClaimed[d] is the position the
-    // next pushRadix() will build dimension d's mask from. Sized to
-    // mDimension by the dimensioned constructor.
+    // 128 bits a Radix can hold; mBitsClaimed[d] is the position the next
+    // pushRadix() will build dimension d's mask from. Sized to
+    // mDimensionality by the dimensioned constructor.
     std::vector<unsigned int> mBitsClaimed;
 
-    // this contains all of the pushed radixes, plus an automatically computed
-    // one from computeUpperBits as the final value; one Radix per
-    // dimension, per radix layer
+    // mRadixes[d] holds dimension d's pushed radixes, in the order pushed,
+    // plus an automatically computed one from computeUpperBits() as the
+    // final value (omitted once dimension d's number space is fully
+    // claimed). Dimensions need not have the same number of entries --
+    // a dimension with none explicitly pushed has just the automatic entry.
     std::vector<std::vector<Radix>> mRadixes;
 };
 
