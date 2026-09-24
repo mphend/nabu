@@ -19,16 +19,18 @@ HashValue::HashValue() {
 
 HashValue::HashValue(const HashValue &other) {
     memcpy(mValue, other.mValue, sizeof(mValue));
+    mSize = other.mSize;
 }
 
 
 std::string HashValue::print() const {
-    return cor::toHex(mValue, EVP_MAX_MD_SIZE);
+    return cor::toHex(mValue, mSize);
 }
 
 
 void HashValue::reset() {
     memset(mValue, 0, EVP_MAX_MD_SIZE);
+    mSize = 0;
 }
 
 
@@ -37,17 +39,12 @@ void HashValue::operator=(const HashValue &other) {
 }
 
 
-HashValue::operator BigNumber() const {
-    BigNumber r;
-    r.integerPart(cor::unpack64(mValue));
-    r.fractionalPart(cor::unpack64(mValue + 8));
-    return r;
-}
-
-
 bool operator<(const HashValue &v1, const HashValue &v2) {
     //printf("Operator < %s to %s\n", v1.print().c_str(), v2.print().c_str());
-    for (size_t i = 0; i < EVP_MAX_MD_SIZE; i++) {
+    if (v1.size() != v2.size())
+        throw cor::Exception("Cannot compare Hash values of different lengths");
+
+    for (size_t i = 0; i < v1.size(); i++) {
         if (v1.mValue[i] > v2.mValue[i]) {
             //printf("False\n");
             return false;
@@ -64,7 +61,10 @@ bool operator<(const HashValue &v1, const HashValue &v2) {
 
 bool operator>(const HashValue &v1, const HashValue &v2) {
     //printf("Operator > %s to %s\n", v1.print().c_str(), v2.print().c_str());
-    for (size_t i = 0; i < EVP_MAX_MD_SIZE; i++) {
+    if (v1.size() != v2.size())
+        throw cor::Exception("Cannot compare Hash values of different lengths");
+
+    for (size_t i = 0; i < v1.size(); i++) {
         if (v1.mValue[i] < v2.mValue[i]) {
             //printf("False\n");
             return false;
@@ -81,7 +81,10 @@ bool operator>(const HashValue &v1, const HashValue &v2) {
 
 bool operator==(const HashValue &v1, const HashValue &v2) {
     //printf("Comparing %s to %s\n", v1.print().c_str(), v2.print().c_str());
-    for (size_t i = 0; i < EVP_MAX_MD_SIZE; i++) {
+    if (v1.size() != v2.size())
+        throw cor::Exception("Cannot compare Hash values of different lengths");
+
+    for (size_t i = 0; i < v1.size(); i++) {
         if (v1.mValue[i] != v2.mValue[i]) {
             //printf("octed %ld is not equal\n", i);
             return false;
@@ -160,6 +163,7 @@ HashValue Hash::get() {
     if (!mClosed) {
         unsigned int mdLen;
         EVP_DigestFinal_ex(mContext, mValue.mValue, &mdLen);
+        mValue.mSize = mdLen;
         mClosed = true;
     }
     return mValue;

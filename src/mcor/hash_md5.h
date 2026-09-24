@@ -25,8 +25,9 @@ struct HashValue
     HashValue(const HashValue& other);
 
     unsigned char mValue[EVP_MAX_MD_SIZE];
+    size_t mSize; // number of bytes of mValue actually used to hold hash
 
-    size_t size() const { return EVP_MAX_MD_SIZE; };
+    size_t size() const { return mSize; };
 
     // hexdump
     std::string print() const;
@@ -35,10 +36,6 @@ struct HashValue
     void reset();
 
     void operator=(const HashValue& other);
-
-    // top 8 bytes of mValue become the integer portion, the next 8 bytes
-    // become the fractional portion
-    operator BigNumber() const;
 };
 
 bool operator<(const HashValue& v1, const HashValue& v2);

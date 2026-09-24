@@ -79,10 +79,10 @@ SafeFile::load() {
         EVP_MD_CTX_free(ctx);
 
         size_t i;
-        for (i = 0; i < EVP_MAX_MD_SIZE; i++) {
+        for (i = 0; i < md5Len; i++) {
             if (md[i] != (unsigned char) buffer[fs - EVP_MAX_MD_SIZE + i]) {
-                //printf("    Read CS %s", cor::hexDump(buffer, EVP_MAX_MD_SIZE).c_str());
-                //printf("Computed CS %s", cor::hexDump(md, EVP_MAX_MD_SIZE).c_str());
+                //printf("    Read CS %s", cor::hexDump(buffer, md5Len).c_str());
+                //printf("Computed CS %s", cor::hexDump(md, md5Len).c_str());
                 DEBUG_LOCAL("SafeFile::Load() -- ignoring file %s with bad CRC\n",
                             ri->c_str());
                 versions.erase(versions.end() - 1);
@@ -90,7 +90,7 @@ SafeFile::load() {
                 break;
             }
         }
-        if (i != EVP_MAX_MD_SIZE)
+        if (i != md5Len)
             continue;
 
         ri++;
