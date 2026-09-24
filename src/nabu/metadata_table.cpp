@@ -55,15 +55,25 @@ MetaDataTableImp::MetaDataTableImp() : mLayer(0),
 }
 
 
-MetaDataTableImp::MetaDataTableImp(const UtcTimeScheme &timeScheme, const TableAddress &address,
-                                   size_t layer) : mTimeScheme(timeScheme),
-                                                   mLayer(layer),
-                                                   mIsRoot(mTimeScheme.rootLayer() == mLayer),
+MetaDataTableImp::MetaDataTableImp(const AddressResolver &addressResolver, const TableAddress &address,
+                                   size_t layer) : mAddressResolver(addressResolver),
                                                    mTableAddress(address),
+                                                   mLayer(layer),
+                                                   mIsRoot(layerOf(mAddressResolver, TableAddress()) == mLayer),
                                                    mMetaDataMap(new MetaDataMapImp(
                                                        address.isRoot() ? MetaKey::eAddress : MetaKey::eChunk)) {
     LeakDetector::get().increment("MetaDataTableImp");
     DEBUG_LOCAL("MetaDataTableImp constructor -- %s layer %zu\n", mTableAddress.getLiteral().c_str(), mLayer);
+}
+
+
+size_t MetaDataTableImp::layerOf(const AddressResolver &addressResolver, const TableAddress &tableAddress) {
+    size_t r = addressResolver.layerCount(0) - tableAddress.getTimePath().size();
+    // add one for root layer (above columns)
+    if (tableAddress.getColumn().isUnknown()) {
+        r += 1;
+    }
+    return r;
 }
 
 
@@ -75,7 +85,7 @@ MetaDataTableImp::~MetaDataTableImp() {
 
 Version MetaDataTableImp::lookupVersion(const DatabaseImp &database,
                                 const MetaKey &lookupKey,
-                                const nabu::TimePath &fullPath) {
+                                const nabu::ChunkRow &fullPath) {
     try {
         DEBUG_LOCAL("MetaDataTableImp::LookupVersion -- %s (layer %zu), resolving %s:%s\n",
                     getLiteral().c_str(),
@@ -260,7 +270,7 @@ cor::TimeRange MetaDataTableImp::rootWriteExtents(DatabaseImp &database, const M
 
 void MetaDataTableImp::rootCommit(DatabaseImp &database,
                              const MetaKey &column,
-                             const std::map<TimePath, Garbage::Entry> &writtenLeaves,
+                             const std::map<ChunkRow, Garbage::Entry> &writtenLeaves,
                              const cor::TimeRange &extent) {
     try {
         Context ctx("MetaDataTable::RootCommit %s %s",
@@ -289,7 +299,7 @@ void MetaDataTableImp::rootCommit(DatabaseImp &database,
         size_t added = 0;
         // commit written files
         {
-            std::map<TimePath, Garbage::Entry>::const_iterator i = writtenLeaves.begin();
+            std::map<ChunkRow, Garbage::Entry>::const_iterator i = writtenLeaves.begin();
 
             for (; i != writtenLeaves.end(); i++) {
                 MetaDataTableImp::commit(database, column, i->first, i->second.mTableAddress.getVersion(),
@@ -309,12 +319,12 @@ void MetaDataTableImp::rootCommit(DatabaseImp &database,
             printf("%s = %s\n", wli->first.getLiteral().c_str(), wli->second.print().c_str());
         }*/
 
-        TimePath timePath;
+        ChunkRow timePath;
         if (rootFind(database, timePath, column, eIterateForwards, extent.first())) {
             //printf("initial timePath = %s\n", timePath.getLiteral().c_str());
             while (timePath.valid()) {
                 // check for going past the extents
-                cor::Time tpBegin = database.getTimeScheme().getTime(timePath).first();
+                cor::Time tpBegin = cor::Time(database.getAddressResolver().reconstruct(0, timePath).first());
                 //printf("tpBegin = %s, extent = %s\n", tpBegin.print().c_str(), extent.print().c_str());
                 if (tpBegin > extent.final()) {
                     break;
@@ -328,7 +338,7 @@ void MetaDataTableImp::rootCommit(DatabaseImp &database,
                 //printf("%s not written\n", timePath.getLiteral().c_str());
 
                 // get next timePath now, because it will not exist after Remove
-                TimePath next = timePath;
+                ChunkRow next = timePath;
                 rootNext(database, next, column);
                 //printf("removing %s\n", timePath.getLiteral().c_str());
 
@@ -380,7 +390,7 @@ void MetaDataTableImp::rootCommit(DatabaseImp &database,
                 if (table->mMetaDataMap->empty()) {
                     throw cor::Exception("Persisting a table (%s: %s) with no entries",
                                          table->mTableAddress.getLiteral().c_str(),
-                                         database.getTimeScheme().getTime(table->getPath()).print().c_str());
+                                         database.getAddressResolver().reconstruct(0, table->getPath()).print().c_str());
                 }
 
                 Version newVersion;
@@ -407,9 +417,9 @@ void MetaDataTableImp::rootCommit(DatabaseImp &database,
                 addressOnly.zero(); // zero out version, leaving just MetaKey
 
                 // -3 is for root, column root, and data leaf
-                int downTo = database.getTimeScheme().rootLayer() - layer - 3;
+                int downTo = layerOf(database.getAddressResolver(), TableAddress()) - layer - 3;
 
-                TimePath parentTimePath;
+                ChunkRow parentTimePath;
                 if (downTo < 0) {
                     // global root; altering this table itself
                     MetaData entry;
@@ -420,7 +430,7 @@ void MetaDataTableImp::rootCommit(DatabaseImp &database,
 
                 if (downTo == 0) {
                     // column root
-                    parentTimePath = TimePath();
+                    parentTimePath = ChunkRow();
                 } else {
                     // ordinary non-root table
                     parentTimePath = addressOnly.getTimePath().rootDownTo(downTo);
@@ -475,7 +485,7 @@ void MetaDataTableImp::rootCommit(DatabaseImp &database,
 
 
 bool MetaDataTableImp::rootFind(const DatabaseImp &database,
-                           TimePath &timePath,
+                           ChunkRow &timePath,
                            const MetaKey &column,
                            IterationDirection direction,
                            const cor::Time &mark) const {
@@ -494,7 +504,7 @@ bool MetaDataTableImp::rootFind(const DatabaseImp &database,
 
         timePath.clear();
 
-        TimePath start = mTimeScheme.getPath(mark);
+        ChunkRow start = mAddressResolver.resolveRow(0, mark);
         //printf("Searching for time %s, which is TimePath %s\n", mark.print().c_str(), start.getLiteral().c_str());
 
         MetaDataTable sub = getTable(database, column, i->second);
@@ -512,7 +522,7 @@ bool MetaDataTableImp::rootFind(const DatabaseImp &database,
 
 
 bool MetaDataTableImp::rootAdvance(const DatabaseImp &database,
-                              TimePath &timePath,
+                              ChunkRow &timePath,
                               const MetaKey &column,
                               IterationDirection direction) const {
     DEBUG_LOCAL("MetaDataTableImp::RootAdvance  %s:%s %s\n",
@@ -577,7 +587,6 @@ bool MetaDataTableImp::hasColumn(const MetaKey &column) const {
 
 MetaDataTable MetaDataTableImp::getTable(const Database &database, const MetaKey &column, const MetaData &metaData) const {
     TableAddress ta(column, metaData.mPath, metaData.mVersion);
-    UtcTimeScheme timeScheme(database.getPeriods());
     MetaDataTable sub = Cache::get().find(database, ta);
 
     return sub;
@@ -586,7 +595,7 @@ MetaDataTable MetaDataTableImp::getTable(const Database &database, const MetaKey
 
 void MetaDataTableImp::commit(const DatabaseImp &database,
                          const MetaKey &column,
-                         const TimePath &writtenLeaf,
+                         const ChunkRow &writtenLeaf,
                          const Version &leafVersion,
                          std::map<size_t, TouchedMetaDataMap> &touched) {
     try {
@@ -612,16 +621,16 @@ void MetaDataTableImp::commit(const DatabaseImp &database,
         MetaDataMapImp::iterator i = mMetaDataMap->find(localKey);
 
         if (i == mMetaDataMap->end()) {
-            // if this is the root, don't try to construct a TimePath to new entity;
+            // if this is the root, don't try to construct a ChunkRow to new entity;
             // it uses Address only
-            nabu::TimePath newNodeTimePath;
+            nabu::ChunkRow newNodeTimePath;
             if (!isRoot()) {
                 newNodeTimePath = writtenLeaf.rootDownTo(layerAddressed());
             }
             /*if (!IsLeaf())
             {
                 TableAddress ta(column, newNodeTimePath, Version());
-                MetaDataTable newTable(new MetaDataTableImp(mTimeScheme,
+                MetaDataTable newTable(new MetaDataTableImp(mAddressResolver,
                                                             ta,
                                                             LayerAddressed()));
                 Cache::get().Put(newTable);
@@ -684,7 +693,7 @@ void MetaDataTableImp::commit(const DatabaseImp &database,
 
 size_t MetaDataTableImp::remove(const DatabaseImp &database,
                          const MetaKey &column,
-                         const TimePath &erasedLeaf,
+                         const ChunkRow &erasedLeaf,
                          std::map<size_t, TouchedMetaDataMap> &touched,
                          std::set<Garbage::Entry> &removedFiles) {
     try {
@@ -1035,10 +1044,10 @@ void MetaDataTableImp::hashVersion() {
 
 
 bool MetaDataTableImp::find(const DatabaseImp &database,
-                       TimePath &timePathReversed,
+                       ChunkRow &timePathReversed,
                        size_t index,
                        IterationDirection direction,
-                       const TimePath &startIn) const {
+                       const ChunkRow &startIn) const {
     CacheLocker cl(this);
 
     DEBUG_LOCAL("MetaDataTableImp::find() -- index %zu, timePathReversed %s, start %s\n",
@@ -1046,7 +1055,7 @@ bool MetaDataTableImp::find(const DatabaseImp &database,
                 timePathReversed.getLiteral().c_str(),
                 startIn.getLiteral().c_str());
 
-    TimePath start = startIn;
+    ChunkRow start = startIn;
 
     // DEFENSIVE
     if (mMetaDataMap->empty()) {
@@ -1094,11 +1103,9 @@ bool MetaDataTableImp::find(const DatabaseImp &database,
         }
     } else {
         if (first < chunk) {
-            const std::vector<unsigned int> &periods = database.getTimeScheme().getPeriods();
-
             start[layerAddressed()] = first;
             for (size_t i = 0; i < layerAddressed(); i++)
-                start[i] = periods[i + 1];
+                start[i] = database.getAddressResolver().periodAt(0, i + 1);
         }
     }
 
@@ -1144,7 +1151,7 @@ bool MetaDataTableImp::find(const DatabaseImp &database,
                 timePathReversed = start.zeroOut(remainder);
                 //printf("1 timePathReversed = %s\n", timePathReversed.getLiteral().c_str());
                 //printf("1 start = %s\n", start.getLiteral().c_str());
-                database.getTimeScheme().setToLast(start, remainder);
+                database.getAddressResolver().setToLast(start, 0, remainder);
                 //printf("2 timePathReversed = %s\n", timePathReversed.getLiteral().c_str());
                 start[layerAddressed()] = i->first.getChunk();
                 //printf("2 start = %s\n", start.getLiteral().c_str());
@@ -1173,7 +1180,7 @@ bool MetaDataTableImp::find(const DatabaseImp &database,
 
 
 bool MetaDataTableImp::advance(const DatabaseImp &database,
-                          TimePath &timePath,
+                          ChunkRow &timePath,
                           size_t index,
                           IterationDirection direction) const {
     CacheLocker cl(this);
@@ -1361,7 +1368,7 @@ void MetaDataTableImp::persist(const Database &database) {
 
 
 MetaDataTableImp* MetaDataTableImp::replicate() {
-    MetaDataTableImp *copy = new MetaDataTableImp(mTimeScheme, mTableAddress, mLayer);
+    MetaDataTableImp *copy = new MetaDataTableImp(mAddressResolver, mTableAddress, mLayer);
     // do not just copy the smart pointer, allocate new table and copy contents
     copy->mMetaDataMap.reset(new MetaDataMapImp(mMetaDataMap->getType()));
     *(copy->mMetaDataMap) = *mMetaDataMap;
@@ -1370,7 +1377,7 @@ MetaDataTableImp* MetaDataTableImp::replicate() {
 
 
 size_t MetaDataTableImp::getNumberOfLayers() const {
-    return mTimeScheme.size();
+    return mAddressResolver.layerCount(0);
 }
 
 
@@ -1396,7 +1403,7 @@ bool MetaDataTableImp::load(const Database &database) {
         MetaDataMapImp::iterator ci = mMetaDataMap->begin();
 
         for (; ci != mMetaDataMap->end(); ci++) {
-            TimePath newPath = ci->first + mTableAddress.getTimePath();
+            ChunkRow newPath = ci->first + mTableAddress.getTimePath();
 
             DEBUG_LOCAL("MetaDataTableImp::load() -- creating new sub-table at key '%s', timepath '%s'\n",
                         ci->first.getLiteral().c_str(), newPath.getLiteral().c_str());
@@ -1438,7 +1445,7 @@ void MetaDataTableImp::loadDocument(const std::string &document) {
 void MetaDataTableImp::fromJson(const Json::Value &root) {
     mLayer = cor::readInt("layer", root);
     mTableAddress.fromJson(root["table"]);
-    mTimeScheme.fromJson(root["periods"]);
+    mAddressResolver.fromJson(root["periods"]);
 
     mMetaDataMap.reset(new MetaDataMapImp(mTableAddress.isRoot() ? MetaKey::eAddress : MetaKey::eChunk));
     mMetaDataMap->loadDocument(root["metadata"].asString());
@@ -1448,7 +1455,7 @@ void MetaDataTableImp::fromJson(const Json::Value &root) {
 void MetaDataTableImp::toJson(Json::Value &root) const {
     root["layer"] = (unsigned int) mLayer;
     mTableAddress.toJson(root["table"]);
-    mTimeScheme.toJson(root["periods"]);
+    mAddressResolver.toJson(root["periods"]);
     std::string s;
     mMetaDataMap->persistDocument(s);
     root["metadata"] = s;

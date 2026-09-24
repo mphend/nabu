@@ -56,7 +56,7 @@ public:
 Access::Access(nabu::BranchPtr branch,
                const muuid::uuid &handle,
                nabu::AccessType type,
-               const cor::TimeRange &timeRange) : nabu::Access(branch, handle, type, timeRange),
+               const cor::BigNumberRange &timeRange) : nabu::Access(branch, handle, type, timeRange),
                                                   mBorrowed(false),
                                                   mTickThread(NULL) {
     mTimeRange = timeRange;
@@ -68,7 +68,7 @@ Access::Access(nabu::BranchPtr branch,
 
 Access::Access(nabu::TagPtr tag,
                const muuid::uuid &handle,
-               const cor::TimeRange &timeRange) : nabu::Access(tag, handle, timeRange),
+               const cor::BigNumberRange &timeRange) : nabu::Access(tag, handle, timeRange),
                                                   mBorrowed(false),
                                                   mTickThread(NULL) {
     mTimeRange = timeRange;
@@ -97,7 +97,7 @@ Access::~Access() {
 }
 
 
-nabu::IOOperationPtr Access::createIOOperation(const cor::TimeRange &timeRange, IterationDirection direction) {
+nabu::IOOperationPtr Access::createIOOperation(const cor::BigNumberRange &timeRange, IterationDirection direction) {
     DEBUG_LOCAL("Access(client)::CreateIOOperation %s%s\n",
                 timeRange.print().c_str(),
                 direction == eIterateForwards ? "" : " (backwards)");

@@ -7,8 +7,8 @@
 
 #pragma once
 
+#include "chunk_path.h"
 #include "metakey.h"
-#include "time_path.h"
 #include "version.h"
 
 namespace nabu
@@ -18,7 +18,7 @@ class TableAddress
 {
 public:
     TableAddress();
-    TableAddress(const MetaKey& column, const TimePath& path, const Version& version);
+    TableAddress(const MetaKey& column, const ChunkRow& path, const Version& version);
     TableAddress(const TableAddress& other);
     ~TableAddress();
 
@@ -33,12 +33,12 @@ public:
 
     // component access
     const MetaKey& getColumn() const { return mColumn; }
-    const TimePath& getTimePath() const { return mTimePath; }
+    const ChunkRow& getTimePath() const { return mTimePath; }
     const Version& getVersion() const { return mVersion; }
     uint64_t getHash() const;
 
     void setColumn(const MetaKey& m);
-    void setTimePath(const TimePath& tp);
+    void setTimePath(const ChunkRow& tp);
     void setVersion(const Version& v);
     // create a new unique version
     void newVersion();
@@ -53,7 +53,7 @@ public:
 
 private:
     MetaKey mColumn;
-    TimePath mTimePath;
+    ChunkRow mTimePath;
     Version mVersion;
     mutable uint64_t mHash;
 

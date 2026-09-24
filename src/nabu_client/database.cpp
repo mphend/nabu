@@ -411,7 +411,7 @@ CopyStats Database::trimBranches(const std::set<std::string> &branchSet) {
 
 
 nabu::AccessPtr Database::createAccess(const std::string &branchName,
-                                       const cor::TimeRange &timeRange,
+                                       const cor::BigNumberRange &timeRange,
                                        AccessType type) {
     DEBUG_LOCAL("Database(client)::CreateAccess %s\n", branchName.c_str());
     try {
@@ -444,7 +444,7 @@ nabu::AccessPtr Database::createAccess(const std::string &branchName,
 
 
 nabu::AccessPtr Database::createTagAccess(const std::string &branchName,
-                                          const cor::TimeRange &timeRange) {
+                                          const cor::BigNumberRange &timeRange) {
     DEBUG_LOCAL("Database(client)::CreateTagAccess %s\n", branchName.c_str());
     try {
         http::ParameterMap p;

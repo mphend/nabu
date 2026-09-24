@@ -9,10 +9,10 @@
 
 #include <string>
 
+#include "chunk_path.h"
 #include "metakey.h"
 #include "private_types.h"
 #include "table_address.h"
-#include "time_path.h"
 #include "version.h"
 
 namespace nabu
@@ -32,7 +32,7 @@ public:
     // the particular file type, they are ignored.
     std::string nameOf(const TableAddress& ga, FileType type, int fileVersion = 2) const;
     std::string nameOf(const MetaKey& column,
-                       const TimePath& timePath,
+                       const ChunkRow& timePath,
                        const Version& version,
                        FileType type,
                        int fileVersion = 2) const;

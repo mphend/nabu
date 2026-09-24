@@ -23,7 +23,7 @@ namespace nabu {
 AccessImp::AccessImp(std::shared_ptr<BranchImp> branchImp,
                      const muuid::uuid &handle,
                      AccessType type,
-                     const cor::TimeRange &timeRange) : Access(branchImp, handle, type, timeRange),
+                     const cor::BigNumberRange &timeRange) : Access(branchImp, handle, type, timeRange),
                                                         mBranchImp(branchImp),
                                                         mIsInternal(false),
                                                         mColumnTable(branchImp.get()) {
@@ -39,7 +39,7 @@ AccessImp::AccessImp(std::shared_ptr<BranchImp> branchImp,
 
 
 AccessImp::AccessImp(std::shared_ptr<BranchImp> branchImp, const muuid::uuid &handle) : Access(branchImp, handle,
-        eWrite, cor::TimeRange::infinity()),
+        eWrite, cor::BigNumberRange::infinity()),
     mBranchImp(branchImp),
     mIsInternal(true),
     mColumnTable(branchImp.get()) {
@@ -55,7 +55,7 @@ AccessImp::AccessImp(std::shared_ptr<BranchImp> branchImp, const muuid::uuid &ha
 
 AccessImp::AccessImp(TagImpPtr tagImp,
                      const muuid::uuid &handle,
-                     const cor::TimeRange &timeRange) : Access(tagImp, handle, timeRange),
+                     const cor::BigNumberRange &timeRange) : Access(tagImp, handle, timeRange),
                                                         mTagImp(tagImp),
                                                         mIsInternal(false),
                                                         mColumnTable(NULL) {
@@ -150,7 +150,7 @@ const WrittenColumnsMap& AccessImp::getWrittenColumns(cor::TimeRange &extents) c
 }
 
 
-IOOperationPtr AccessImp::createIOOperation(const cor::TimeRange &timeRange, IterationDirection direction) {
+IOOperationPtr AccessImp::createIOOperation(const cor::BigNumberRange &timeRange, IterationDirection direction) {
     DEBUG_LOCAL("AccessImp::CreateIOOperation %s\n", timeRange.print().c_str());
 
     if (!isOpen())

@@ -112,7 +112,8 @@ void DataFile::readHeaderOnly() {
     EVP_DigestInit_ex(ctx, EVP_md5(), nullptr);
 
     cor::File file(mName, O_RDONLY);
-    readHeaderOnly(file, &ctx);
+    readHeaderOnly(file, ctx);
+    EVP_MD_CTX_free(ctx);
 }
 
 
@@ -194,17 +195,25 @@ void DataFile::readHeaderOnly(cor::File &file, void *ctxPtr) {
     // versions 2 and greater have a checksum for the 'header', which is
     // everything past version and up to here
     if (mFormatVersion >= 2) {
-        n = file.read((char *) buffer, 16);
-        if (n != 16)
+        n = file.read((char *) buffer, EVP_MAX_MD_SIZE);
+        if (n != EVP_MAX_MD_SIZE)
             throw cor::Exception("EOF encountered reading header checksum");
 
         unsigned char md[EVP_MAX_MD_SIZE];
         unsigned int md5Len = 0;
-        EVP_DigestFinal_ex(ctx, md, &md5Len);
-        EVP_MD_CTX_free(ctx);
-        
-        
-        for (size_t i = 0; i < EVP_MAX_MD_SIZE; i++) {
+        // snapshot via a duplicate context, so 'ctx' itself keeps
+        // accumulating for the caller, exactly as the write side does for
+        // its own header checksum
+        EVP_MD_CTX *headerCtx = EVP_MD_CTX_new();
+        EVP_MD_CTX_copy_ex(headerCtx, ctx);
+        EVP_DigestFinal_ex(headerCtx, md, &md5Len);
+        EVP_MD_CTX_free(headerCtx);
+
+        // the checksum field on disk is a fixed EVP_MAX_MD_SIZE-byte width
+        // (so the file format doesn't depend on which digest algorithm was
+        // used), but only the first md5Len bytes are an actual digest; the
+        // rest is unspecified padding on both sides and must not be compared
+        for (size_t i = 0; i < md5Len; i++) {
             if (md[i] != buffer[i])
                 throw cor::Exception("Header checksum error");
         }
@@ -228,7 +237,7 @@ bool DataFile::checkIntegrity(std::string &problem) {
         EVP_DigestInit_ex(ctx, EVP_md5(), nullptr);
 
         cor::File file(mName, O_RDONLY);
-        readHeaderOnly(file, &ctx);
+        readHeaderOnly(file, ctx);
 
         size_t currentOffset = file.where();
         int count = file.size() - EVP_MAX_MD_SIZE - currentOffset;
@@ -251,9 +260,10 @@ bool DataFile::checkIntegrity(std::string &problem) {
 
             unsigned char md[EVP_MAX_MD_SIZE];
             unsigned int md5Len = 0;
-        EVP_DigestFinal_ex(ctx, md, &md5Len);
-        EVP_MD_CTX_free(ctx);
-            for (size_t i = 0; i < EVP_MAX_MD_SIZE; i++) {
+            EVP_DigestFinal_ex(ctx, md, &md5Len);
+            EVP_MD_CTX_free(ctx);
+
+            for (size_t i = 0; i < md5Len; i++) {
                 if (md[i] != (unsigned char) buffer[i]) {
                     //printf("    Read CS %s", cor::hexDump(buffer, EVP_MAX_MD_SIZE).c_str());
                     //printf("Computed CS %s", cor::hexDump(md, EVP_MAX_MD_SIZE).c_str());
@@ -335,11 +345,13 @@ bool DataFile::checkIntegrity(std::string &problem) {
                 EVP_DigestFinal_ex(ctx, md, &md5Len);
                 EVP_MD_CTX_free(ctx);
 
-                for (size_t i = 0; i < EVP_MAX_MD_SIZE; i++) {
+                // only the first md5Len bytes of the fixed-width on-disk
+                // field are an actual digest; the rest is unspecified padding
+                for (size_t i = 0; i < md5Len; i++) {
                     if (md[i] != buffer[i]) {
                         throw cor::Exception("Checksum error: \n  stored %s\ncomputed %s",
-                                             cor::hexDump(buffer, EVP_MAX_MD_SIZE).c_str(),
-                                             cor::hexDump(md, EVP_MAX_MD_SIZE).c_str());
+                                             cor::hexDump(buffer, md5Len).c_str(),
+                                             cor::hexDump(md, md5Len).c_str());
                     }
                 }
 
@@ -377,7 +389,7 @@ void DataFile::read(RecordVector &records, IterationDirection direction) {
     EVP_DigestInit_ex(ctx, EVP_md5(), nullptr);
 
     cor::File file(mName, O_RDONLY);
-    readHeaderOnly(file, &ctx);
+    readHeaderOnly(file, ctx);
 
     // increase the size of records to hold the data in this file
     records.resize(records.size() + mCount);
@@ -573,8 +585,18 @@ void DataFile::readCompressedRecords(cor::File &file,
                             if (mFormatVersion <= 3) {
                                 throw cor::Exception("Obsolete data format encountered");
                             } else {
-                                BigNumber bt1(cor::unpack64(&headerPtr),cor::unpack64(&headerPtr));
-                                BigNumber bt2(cor::unpack64(&headerPtr),cor::unpack64(&headerPtr));
+                                // order of argument evaluation within a single
+                                // call expression is unspecified, so each
+                                // pointer-advancing unpack64() needs its own
+                                // statement -- combining two calls as
+                                // constructor arguments risked reading these
+                                // 4 fields out of the order they were written
+                                uint64_t bt1Int = cor::unpack64(&headerPtr);
+                                uint64_t bt1Frac = cor::unpack64(&headerPtr);
+                                uint64_t bt2Int = cor::unpack64(&headerPtr);
+                                uint64_t bt2Frac = cor::unpack64(&headerPtr);
+                                BigNumber bt1(bt1Int, bt1Frac);
+                                BigNumber bt2(bt2Int, bt2Frac);
 
                                 record.setTimeRange(cor::TimeRange(bt1, bt2));
                             }
@@ -660,14 +682,14 @@ void DataFile::readCompressedRecords(cor::File &file,
                                  nRead,
                                  mCount);
 
-        // the final 16 bytes in the file, the MD5, might be partially or
+        // the final N bytes in the file, the hash, might be partially or
         // completely in the inflate buffer; grab whatever remains there as
-        // MD5, and read any remainder directly from the file
-        //printf("%ld bytes remain, copying them to CRC\n", strm.avail_in);
+        // hash, and read any remainder directly from the file
+
         memcpy(buffer, strm.next_in, strm.avail_in);
-        //printf("%s\n", cor::hexDump(buffer, strm.avail_in).c_str());
+        // EVP_MAX_MD_SIZE bytes are used on-disk to store the hash, despite
+        // the MD5 algorithm not using all of them. The rest are pad.
         size_t n = file.read((char *) buffer + strm.avail_in, EVP_MAX_MD_SIZE - strm.avail_in);
-        //printf("Read %ld CRC bytes\n", n);
 
         if (n + strm.avail_in != EVP_MAX_MD_SIZE) {
             printf("where = %zu\n", file.where());
@@ -681,7 +703,9 @@ void DataFile::readCompressedRecords(cor::File &file,
         unsigned int md5Len = 0;
         EVP_DigestFinal_ex(ctx, md, &md5Len);
         EVP_MD_CTX_free(ctx);
-        for (size_t i = 0; i < EVP_MAX_MD_SIZE; i++) {
+        // only the first md5Len bytes of the fixed-width on-disk field are
+        // an actual digest; the rest is unspecified padding
+        for (size_t i = 0; i < md5Len; i++) {
             if (md[i] != buffer[i]) {
                 throw cor::Exception("Checksum error: \n  stored %s\ncomputed %s",
                                      cor::hexDump(buffer, EVP_MAX_MD_SIZE).c_str(),
@@ -848,15 +872,17 @@ void DataFile::readUncompressedRecords(cor::File &file,
     }
 
     DEBUG_LOCAL("DataFile::readUncompressed() -- Reading checksum%s\n", "");
-    size_t n = file.read((char *) buffer, 16);
-    if (n != 16)
+    size_t n = file.read((char *) buffer, EVP_MAX_MD_SIZE);
+    if (n != EVP_MAX_MD_SIZE)
         throw cor::Exception("EOF encountered reading checksum");
 
     unsigned char md[EVP_MAX_MD_SIZE];
     unsigned int md5Len = 0;
         EVP_DigestFinal_ex(ctx, md, &md5Len);
         EVP_MD_CTX_free(ctx);
-    for (size_t i = 0; i < EVP_MAX_MD_SIZE; i++) {
+    // only the first md5Len bytes of the fixed-width on-disk field are an
+    // actual digest; the rest is unspecified padding
+    for (size_t i = 0; i < md5Len; i++) {
         if (md[i] != buffer[i])
             throw cor::Exception("Checksum error");
     }
@@ -969,12 +995,19 @@ Version DataFile::write(const RecordVector &records,
             throw cor::Exception("EOF writing compression info");
         EVP_DigestUpdate(ctx, buffer, 6);
 
-        // md5 up to this point (the header)
+        // md5 up to this point (the header); snapshotted via a duplicate
+        // context so that 'ctx' itself keeps accumulating through the
+        // records that follow, for the whole-file digest finalized below
         {
+            // write EVP_MAX_MD_SIZE bytes as the hash, despite some being pad
+            // since MD5 is being used.
             unsigned char md[EVP_MAX_MD_SIZE];
+            memset(md, 0, EVP_MAX_MD_SIZE);
             unsigned int md5Len = 0;
-            EVP_DigestFinal_ex(ctx, md, &md5Len);
-            EVP_MD_CTX_free(ctx);
+            EVP_MD_CTX *headerCtx = EVP_MD_CTX_new();
+            EVP_MD_CTX_copy_ex(headerCtx, ctx);
+            EVP_DigestFinal_ex(headerCtx, md, &md5Len);
+            EVP_MD_CTX_free(headerCtx);
             n = file.write((char *) md, EVP_MAX_MD_SIZE);
             //printf("header MD5: %s\n", cor::hexDump(md, EVP_MAX_MD_SIZE).c_str());
             if (n != EVP_MAX_MD_SIZE)
@@ -1043,7 +1076,7 @@ void DataFile::writeCompressedRecords(cor::File &file,
             const Record &r = direction == eIterateForwards ? records[i] : records[records.size() - 1 - i];
 
             // DEFENSIVE -- detect backwards slip in time
-            if (t.valid() && (r.mTimeRange.first() <= t)) {
+            if (t.valid() && (r.mTimeRange.first() <= BigNumber(t))) {
                 throw FatalException(cor::Url(), // no specific database
                                      "non-increasing time %s detected after %s",
                                      r.printTime().c_str(),
@@ -1057,10 +1090,10 @@ void DataFile::writeCompressedRecords(cor::File &file,
 
             unsigned char *bufPtr = buffer;
 
-            cor::pack64(&bufPtr, r.mTimeRange.first().secondPortion());
-            cor::pack64(&bufPtr, r.mTimeRange.first().attoSecondPortion());
-            cor::pack64(&bufPtr, r.mTimeRange.final().secondPortion());
-            cor::pack64(&bufPtr, r.mTimeRange.final().attoSecondPortion());
+            cor::pack64(&bufPtr, r.mTimeRange.first().integerPart());
+            cor::pack64(&bufPtr, r.mTimeRange.first().fractionalPart());
+            cor::pack64(&bufPtr, r.mTimeRange.final().integerPart());
+            cor::pack64(&bufPtr, r.mTimeRange.final().fractionalPart());
             cor::pack32(&bufPtr, 0xdeadbeef); // previously 'demarcation'
 
             std::string js;
@@ -1124,10 +1157,10 @@ void DataFile::writeUncompressedRecords(cor::File &file,
     for (size_t i = 0; i < records.size(); i++) {
         const Record &r = direction == eIterateForwards ? records[i] : records[records.size() - 1 - i];
 
-        cor::pack64(buffer, r.mTimeRange.first().secondPortion());
-        cor::pack64(buffer + 8, r.mTimeRange.first().attoSecondPortion());
-        cor::pack64(buffer + 16, r.mTimeRange.final().secondPortion());
-        cor::pack64(buffer + 24, r.mTimeRange.final().attoSecondPortion());
+        cor::pack64(buffer, r.mTimeRange.first().integerPart());
+        cor::pack64(buffer + 8, r.mTimeRange.first().fractionalPart());
+        cor::pack64(buffer + 16, r.mTimeRange.final().integerPart());
+        cor::pack64(buffer + 24, r.mTimeRange.final().fractionalPart());
         size_t n = file.write((char *) buffer, 32);
         EVP_DigestUpdate(ctx, buffer, 32);
         if (n != 32)

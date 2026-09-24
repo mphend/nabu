@@ -11,6 +11,7 @@
 #include <vector>
 
 #include <json/json.h>
+#include <mcor/big_number_range.h>
 #include <mcor/mfile.h>
 #include <mcor/timerange.h>
 
@@ -27,12 +28,12 @@ namespace nabu
 struct Record
 {
     Record();
-    Record(const cor::Time& time, size_t size);
-    Record(const cor::Time& time, const std::vector<unsigned char>& data);
-    Record(const cor::Time& time, unsigned char* data, size_t size);
-    Record(const cor::TimeRange& timeRange, size_t size);
-    Record(const cor::TimeRange& timeRange, const std::vector<unsigned char>& data);
-    Record(const cor::TimeRange& timeRange, unsigned char* data, size_t size);
+    Record(const BigNumber& time, size_t size);
+    Record(const BigNumber& time, const std::vector<unsigned char>& data);
+    Record(const BigNumber& time, unsigned char* data, size_t size);
+    Record(const cor::BigNumberRange& timeRange, size_t size);
+    Record(const cor::BigNumberRange& timeRange, const std::vector<unsigned char>& data);
+    Record(const cor::BigNumberRange& timeRange, unsigned char* data, size_t size);
 
     ~Record();
 
@@ -42,14 +43,14 @@ struct Record
     // to avoid C++ type proliferation the union-of-all approach to member data
     // is used. Some day, if this causes undesired memory waste, some dynamic
     // cast scheme could be used to slim things down.
-    cor::TimeRange mTimeRange; // first == final for point-in-time records
+    cor::BigNumberRange mTimeRange; // first == final for point-in-time records
     Json::Value mDataObject;   // null object for non-searchable records
     std::shared_ptr<std::vector<unsigned char>> mData;
 
-    void setTime(const cor::Time& t);
-    void setTimeRange(const cor::TimeRange& timeRange);
+    void setTime(const BigNumber& t);
+    void setTimeRange(const cor::BigNumberRange& timeRange);
 
-    const cor::Time& getTime() const { return mTimeRange.first(); }
+    const BigNumber& getTime() const { return mTimeRange.first(); }
 
     std::string printTime(bool decimal = false) const;
 

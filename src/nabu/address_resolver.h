@@ -5,11 +5,6 @@
 // https://www.opensource.org/licenses/MIT
 //
 
-// THIS IS NOT CURRENTLY USED
-//
-// This is part of multi-dimensional support. Ignore this file for now.
-//
-//
 #pragma once
 
 #include <cstdint>
@@ -18,6 +13,7 @@
 #include <vector>
 
 #include <mcor/big_number.h>
+#include <mcor/big_number_range.h>
 
 #include "address.h"
 #include "chunk_path.h"
@@ -29,6 +25,23 @@ namespace nabu
 
 /** class AddressResolver
  *
+ *  Resolves a Coordinate (one BigNumber per physical dimension, e.g. time,
+ *  latitude/longitude, etc.) into a ChunkPath: an address into the
+ *  hierarchical, directory-like storage layout, one row per dimension.
+ *
+ *  Each dimension decomposes independently into two independent chains of
+ *  mixed-radix decimal buckets -- one over the dimension's integer part, one
+ *  over its fractional part -- exactly as UtcTimeScheme decomposed seconds,
+ *  just done twice per dimension and generalized past seconds. A period does
+ *  not straddle the integer/fractional boundary. Resolving a dimension's
+ *  fractional chain never risks corrupting a BigNumber's normalize()
+ *  invariant, since fractionalPart() is always non-negative and division
+ *  (not bit-masking) is used throughout.
+ *
+ *  A column's hash is resolved separately, by resolveColumn(), using a
+ *  fixed, unrelated bit-based split of the column's hash bytes -- a hash
+ *  is not a physical quantity, and (unlike this class's normal resolution)
+ *  is fine to treat as a raw bit pattern.
  */
 class AddressResolver
 {
@@ -38,104 +51,122 @@ public:
     // dimension is physical dimensionality
     AddressResolver(size_t dimension);
 
-    // claims the next contiguous (and directly above) bitWidth[d] bits of
-    // dimension d, for each dimension, as a new radix layer
-    //
-    // The first layer pushed is the size of the leaf (data file); remaining
-    // layers describe the hierarchy above it. All unclaimed bits above the
-    // top bit pushed form an automatic top hierarchy layer; there is no way
-    // to limit the number space deliberately.
-    //
-    // bitWidths must have exactly mDimension entries; every check (zero width, overflow)
-    // is made per-dimension, so dimensions may advance at different rates.
-    void pushRadix(const std::vector<unsigned char>& bitWidths);
+    // a one-dimensional resolver with 'periods' pushed to its integer
+    // chain, in order (finest first) -- a convenience for the common case
+    // of a single physical quantity with no fractional-chain subdivision
+    static AddressResolver singleDimension(const std::vector<unsigned int>& integerPeriods);
 
-    // claims the next contiguous (and directly above) width bits of just
-    // 'dimension', leaving every other dimension untouched. A dimension
-    // that never has pushRadix() called for it has zero explicit radixes --
-    // the automatic top hierarchy layer alone still covers its full number
-    // space.
-    void pushRadix(size_t dimension, unsigned char width);
+    // claims the next decimal period of dimension d's integer part as a new
+    // radix layer, directly above whatever has already been claimed there.
+    // The first layer pushed (per chain, per dimension) is the size of the
+    // leaf (data file); remaining layers describe the hierarchy above it.
+    // There is no automatic top layer -- the periods pushed are the entire
+    // definition of the hierarchy, exactly as with UtcTimeScheme.
+    void pushIntegerRadix(const std::vector<unsigned int>& periods);
+    void pushIntegerRadix(size_t dimension, unsigned int period);
+
+    // same, but over dimension d's fractional part. Independent of the
+    // integer chain -- a period never straddles the integer/fractional
+    // boundary.
+    void pushFractionalRadix(const std::vector<unsigned int>& periods);
+    void pushFractionalRadix(size_t dimension, unsigned int period);
 
     // translate a coordinate into an address of the data (a ChunkPath),
-    // resolving all pushed radix layers
-    ChunkPath resolve(const Coordinate& coordinate);
+    // resolving all pushed radix layers. Each dimension's row holds its
+    // fractional-chain chunks (finest first) followed by its integer-chain
+    // chunks (finest first) -- i.e. finest-to-coarsest overall.
+    ChunkPath resolve(const Coordinate& coordinate) const;
 
-    // resolves physicalAddress.mColumnHash and
-    // physicalAddress.mCoordinate, returned as {columnHash, coordinate}
-    std::pair<ChunkPath, ChunkPath> resolve(const PhysicalAddress& physicalAddress);
+    // resolve() for a single dimension, returned directly as a ChunkRow
+    // rather than wrapped in a one-row ChunkPath -- a convenience for
+    // callers (e.g. MetaDataTable) that only ever work with one dimension
+    ChunkRow resolveRow(size_t dimension, const BigNumber& value) const;
+
+    // total number of layers (fractional-chain + integer-chain periods
+    // pushed) for a dimension -- the length resolveRow()/reconstruct()
+    // expect for that dimension's row
+    size_t layerCount(size_t dimension) const;
+
+    // the period governing layerIndex (0 = finest -- a ChunkRow index, as
+    // produced by resolveRow()/resolve(): the fractional chain's periods,
+    // then the integer chain's)
+    unsigned int periodAt(size_t dimension, size_t layerIndex) const;
+
+    // the periods pushed to dimension's integer chain, in the order pushed
+    // (finest first)
+    const std::vector<unsigned int>& integerPeriods(size_t dimension) const;
+
+    // fill row, starting at layer, with the final chunk for each layer
+    // up to and including layer -- mirrors UtcTimeScheme::setToLast(),
+    // generalized to a dimension's combined (fractional-then-integer) chain
+    void setToLast(ChunkRow& row, size_t dimension, size_t layer) const;
+
+    // resolves physicalAddress.mColumn (via resolveColumn()) and
+    // physicalAddress.mCoordinate (via resolve()), returned as
+    // {columnPath, coordinatePath}
+    std::pair<ChunkPath, ChunkPath> resolve(const PhysicalAddress& physicalAddress) const;
+
+    // the inverse of resolve(): the BigNumberRange spanned by dimension d's
+    // row of a ChunkPath (as produced by resolve()) -- the full range of
+    // values that would resolve to that same row.
+    cor::BigNumberRange reconstruct(size_t dimension, const std::vector<Chunk>& row) const;
+
+    // resolves a column's identity into a ChunkPath describing which column
+    // table it belongs to. Independent of any dimension/period
+    // configuration on this AddressResolver (a hash is not a physical
+    // quantity); uses a fixed bit-based split of the column's hash bytes.
+    static ChunkPath resolveColumn(const ColumnId& columnId);
 
     std::string print() const;
 
+    void toJson(Json::Value& v) const;
+    void fromJson(const Json::Value& v);
+
 private:
 
-    // one radix layer's bitmask, for a single dimension, across the 128-bit
-    // number space: an upper 64 bits, a lower 64 bits, and the bit position
-    // of the mask's lowest set bit, precomputed so extraction never has to
-    // scan for it. This is bit-twiddling machinery, not a numeric value --
-    // BigNumber is deliberately not used here, so it can stay strictly
-    // numerically correct. Used only by AddressResolver.
-    class Radix
-    {
-    public:
-        Radix() : mUpper(0), mLower(0), mShift(0) {}
-        Radix(uint64_t upper, uint64_t lower);
-
-        uint64_t upper() const { return mUpper; }
-        uint64_t lower() const { return mLower; }
-        // right-shift amount that moves this mask's bits down to bit 0,
-        // within whichever of upper()/lower() they live in
-        unsigned int shift() const { return mShift; }
-
-        // true if neither upper() nor lower() have any bits set
-        bool isOrigin() const { return mUpper == 0 && mLower == 0; }
-
-        std::string printHex() const;
-
-    private:
-        uint64_t mUpper;
-        uint64_t mLower;
-        unsigned int mShift;
-    };
-
-    // extracts the bits of 'value' selected by 'layer', shifted down so they
-    // start at bit 0
-    nabu::Chunk extractField(const BigNumber &value, const Radix &layer);
-
-    // throws if this resolver was default-constructed (mDimension == 0)
+    // throws if this resolver was default-constructed (mDimensionality == 0)
     void checkDimension() const;
 
     // throws if dimension is not a valid index (< mDimensionality)
     void checkDimensionIndex(size_t dimension) const;
 
-    // validates width for dimension (zero width, overflow); throws without
-    // touching any state
-    void checkWidth(size_t dimension, unsigned char width) const;
+    // throws if period is zero
+    void checkPeriod(unsigned int period) const;
 
-    // claims width bits of dimension, directly above whatever has already
-    // been claimed there, and recomputes that dimension's automatic top
-    // hierarchy layer. Assumes width has already been validated.
-    void commitRadix(size_t dimension, unsigned char width);
+    // one dimension's independent integer-part and fractional-part period
+    // chains, finest (leaf) first in each
+    struct DimensionPeriods
+    {
+        std::vector<unsigned int> mInteger;
+        std::vector<unsigned int> mFractional;
+    };
 
-    // return a mask of all bits above the highest bit of the last radix
-    // pushed to 'dimension' (or covering its entire number space, if
-    // nothing has been pushed to it yet)
-    Radix computeUpperBits(size_t dimension) const;
+    // resolves a single chain (either mInteger or mFractional of some
+    // dimension) against 'value' (either integerPart() or fractionalPart()
+    // of the dimension's coordinate), skipping the first (leaf) period, as
+    // resolve() has always done
+    static void resolveChain(int64_t value, const std::vector<unsigned int>& periods, std::vector<Chunk>& out);
+
+    // resolves one dimension's value into its row, special-casing +/-
+    // infinity (mirroring UtcTimeScheme's origin()/termination()): dividing
+    // a +/-infinity sentinel's astronomically large integerPart() the same
+    // way as an ordinary value would produce a chunk that overflows Chunk
+    // (uint32_t) and silently aliases with a real, small, valid chunk
+    ChunkRow resolveDimension(size_t dimension, const BigNumber& value) const;
+
+    // the inverse of resolveChain(): the [first, final] span of 'value'
+    // implied by 'chunks' resolved against 'periods', where 'chunks' holds
+    // one entry per period after the first (mirroring resolveChain()'s
+    // skip of the leaf period)
+    static void reconstructChain(const std::vector<Chunk>& chunks, const std::vector<unsigned int>& periods,
+                                 int64_t& first, int64_t& final);
 
     size_t mDimensionality;
 
-    // total bits claimed so far by pushRadix(), per dimension, out of the
-    // 128 bits a Radix can hold; mBitsClaimed[d] is the position the next
-    // pushRadix() will build dimension d's mask from. Sized to
-    // mDimensionality by the dimensioned constructor.
-    std::vector<unsigned int> mBitsClaimed;
-
-    // mRadixes[d] holds dimension d's pushed radixes, in the order pushed,
-    // plus an automatically computed one from computeUpperBits() as the
-    // final value (omitted once dimension d's number space is fully
-    // claimed). Dimensions need not have the same number of entries --
-    // a dimension with none explicitly pushed has just the automatic entry.
-    std::vector<std::vector<Radix>> mRadixes;
+    // mPeriods[d] holds dimension d's pushed integer- and fractional-chain
+    // periods, in the order pushed. Sized to mDimensionality by the
+    // dimensioned constructor.
+    std::vector<DimensionPeriods> mPeriods;
 };
 
 }

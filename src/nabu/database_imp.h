@@ -11,12 +11,11 @@
 
 #include "async_status.h"
 
+#include "address_resolver.h"
 #include "database.h"
 #include "garbage.h"
 #include "io_op_imp.h"
 #include "journal_thread.h"
-#include "time_path.h"
-#include "time_scheme.h"
 
 namespace nabu
 {
@@ -93,11 +92,11 @@ public:
 
     // create a brand-new database
     // throws if one already exists
-    void createNew(const nabu::UtcTimeScheme& timeScheme);
+    void createNew(const nabu::AddressResolver& addressResolver);
     // tries to create a brand-new database
     // if fingerprint is zero, a random fingerprint will be assigned
     // returns false an database already exists
-    bool tryCreateNew(const nabu::UtcTimeScheme& timeScheme, muuid::uuid fingerprint = muuid::uuid());
+    bool tryCreateNew(const nabu::AddressResolver& addressResolver, muuid::uuid fingerprint = muuid::uuid());
 
     // make a brand-new database compatible with remote; transfers no branches
     void clone(const DatabasePtr remote);
@@ -113,7 +112,7 @@ public:
 
     // Create an access of the given type on the branch
     virtual AccessPtr createAccess(const std::string& branchName,
-                                   const cor::TimeRange& timeRange,
+                                   const cor::BigNumberRange& timeRange,
                                    AccessType type);
 
     // creates an access by use of the database internals
@@ -121,7 +120,7 @@ public:
 
     // Create read access of a tag
     virtual AccessPtr createTagAccess(const std::string& tagName,
-                               const cor::TimeRange& timeRange);
+                               const cor::BigNumberRange& timeRange);
 
     // returns whether the given node (data or metadata) is in use by any
     // branch or tag
@@ -161,15 +160,10 @@ public:
     // returns percentage of total asynchrounous activity and updates stats
     double percentDoneAsynchronous(AsyncStatus& stats);
 
-    TimePath getPath(const cor::Time& in);
-    cor::TimeRange getTime(const TimePath& in);
-    // get all paths contained in the time range
-    void getPaths(std::vector<TimePath>& paths, const cor::TimeRange& timeRange) const
-    {
-        return mTimeScheme.getPaths(paths, timeRange);
-    }
+    ChunkRow getPath(const cor::Time& in);
+    cor::TimeRange getTime(const ChunkRow& in);
 
-    const UtcTimeScheme& getTimeScheme() const { return mTimeScheme; }
+    const AddressResolver& getAddressResolver() const { return mAddressResolver; }
 
     // send all data in journals to indexed storage; will block
     // until access is available to perform this action based on
@@ -200,7 +194,7 @@ public:
 
     std::vector<unsigned int> getPeriods() const
     {
-        return getTimeScheme().getPeriods();
+        return getAddressResolver().integerPeriods(0);
     }
     muuid::uuid getFingerprint() const { return mFingerprint; }
 
@@ -222,7 +216,7 @@ public:
 
 protected:
     muuid::uuid mFingerprint;
-    nabu::UtcTimeScheme mTimeScheme;
+    nabu::AddressResolver mAddressResolver;
 
     FileNamer mFileNamer;
 

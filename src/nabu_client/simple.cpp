@@ -28,7 +28,7 @@ namespace client {
 void simpleExtents(const cor::Url &databaseUrl,
                    const std::string &database,
                    const std::string &branch,
-                   std::map<MetaKey, cor::TimeRange> &extents) {
+                   std::map<MetaKey, cor::BigNumberRange> &extents) {
     DEBUG_LOCAL("SimpleExtents %s:%s:%s\n", databaseUrl.getLiteral().c_str(),
                 database.c_str(),
                 branch.c_str());
@@ -58,7 +58,7 @@ void simpleRead(const cor::Url &databaseUrl,
                 const std::string &database,
                 const std::string &branch,
                 MetaKey &column,
-                const cor::TimeRange &timeRange,
+                const cor::BigNumberRange &timeRange,
                 RecordVector &recordVector) {
     DEBUG_LOCAL("SimpleRead %s:%s:%s:%s\n", databaseUrl.getLiteral().c_str(),
                 database.c_str(),
@@ -98,10 +98,10 @@ void simpleRead(const cor::Url &databaseUrl,
                     "Bad response: parse error reading record header at record %ld (remaining size %ld)", n, dSize);
             uint64_t seconds = cor::unpack64(&d);
             uint64_t attoseconds = cor::unpack64(&d);
-            recordVector[i].mTimeRange.first() = cor::Time(seconds, attoseconds);
+            recordVector[i].mTimeRange.first() = BigNumber(seconds, attoseconds);
             seconds = cor::unpack64(&d);
             attoseconds = cor::unpack64(&d);
-            recordVector[i].mTimeRange.final() = cor::Time(seconds, attoseconds);
+            recordVector[i].mTimeRange.final() = BigNumber(seconds, attoseconds);
 
             uint32_t jsonSize = cor::unpack32(&d);
             uint32_t recordSize = cor::unpack32(&d);
@@ -184,10 +184,10 @@ void simpleReadLatest(const cor::Url &databaseUrl,
                     "Bad response: parse error reading record header at record %ld (remaining size %ld)", n, dSize);
             uint64_t seconds = cor::unpack64(&d);
             uint64_t attoseconds = cor::unpack64(&d);
-            recordVector[i].mTimeRange.first() = cor::Time(seconds, attoseconds);
+            recordVector[i].mTimeRange.first() = BigNumber(seconds, attoseconds);
             seconds = cor::unpack64(&d);
             attoseconds = cor::unpack64(&d);
-            recordVector[i].mTimeRange.final() = cor::Time(seconds, attoseconds);
+            recordVector[i].mTimeRange.final() = BigNumber(seconds, attoseconds);
 
             uint32_t jsonSize = cor::unpack32(&d);
             uint32_t recordSize = cor::unpack32(&d);

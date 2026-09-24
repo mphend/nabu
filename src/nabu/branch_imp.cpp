@@ -52,7 +52,7 @@ BranchImp::~BranchImp() {
 
     if (isDeleted()) {
         mDatabase.removeBranchInternal(this);
-        TableAddress ta(MetaKey(), TimePath(), getHead()->getTableAddress().getVersion());
+        TableAddress ta(MetaKey(), ChunkRow(), getHead()->getTableAddress().getVersion());
         mDatabase.getGarbage().insert(Garbage::Entry(ta, FileType::eRoot));
 
         std::string symlinkName(mDatabase.getFileNamer().getRoot() + "/branches/" + getLiteral() + ".head");
@@ -73,8 +73,8 @@ size_t BranchImp::append(const MetaKey &column, const RecordVector &records) {
                 column.getLiteral().c_str(),
                 ft.print().c_str(),
                 lt.print().c_str(),
-                mDatabase.getTimeScheme().getPath(ft).getLiteral().c_str(),
-                mDatabase.getTimeScheme().getPath(lt).getLiteral().c_str()
+                mDatabase.getAddressResolver().resolveRow(0, ft).getLiteral().c_str(),
+                mDatabase.getAddressResolver().resolveRow(0, lt).getLiteral().c_str()
     );
     cor::ObjectLocker ol(mJournalMutex, "DB " + mDatabase.getLiteral() + " Append");
 
@@ -86,7 +86,7 @@ size_t BranchImp::append(const MetaKey &column, const RecordVector &records) {
     size_t i;
     for (i = 0; i < records.size(); i++) {
         Record r = records[i];
-        const cor::Time &lastTime = journal->getLastTime();
+        const BigNumber &lastTime = journal->getLastTime();
         if (lastTime.valid() && (r.getTime() <= lastTime)) {
             printf("Warning: Ignoring non-increasing time value in Append to %s (current = %s, last = %s)\n",
                    column.getLiteral().c_str(),
@@ -110,7 +110,7 @@ size_t BranchImp::append(const MetaKey &column, const RecordVector &records) {
 }
 
 
-cor::TimeRange BranchImp::extents(const MetaKey &columnName, ExtentsType extentsType) {
+cor::BigNumberRange BranchImp::extents(const MetaKey &columnName, ExtentsType extentsType) {
     DEBUG_LOCAL("BranchImp::Extents %s\n", columnName.getLiteral().c_str());
 
     try {
@@ -153,7 +153,7 @@ void BranchImp::moveHead(const Version &newHead) {
     // put contents of old head, if present, into garbage
     // (unless the head didn't move!)
     if (discarded.valid() && (discarded != newHead)) {
-        TableAddress ta(MetaKey(), TimePath(), discarded);
+        TableAddress ta(MetaKey(), ChunkRow(), discarded);
         Garbage::Entry entry(ta, FileType::eRoot);
         mDatabase.getGarbage().insert(entry);
     }
@@ -186,7 +186,7 @@ void BranchImp::persist() {
 
 
 void BranchImp::commit(const ColumnId &columnId,
-                  const std::map<TimePath, Garbage::Entry> &writtenLeaves,
+                  const std::map<ChunkRow, Garbage::Entry> &writtenLeaves,
                   const cor::TimeRange &extent) {
     DEBUG_LOCAL("BranchImp::Commit %s %s\n", columnId.string().c_str(), extent.print().c_str());
     cor::ObjectLocker ol(mHeadMutex, "DB " + mDatabase.getLiteral() + " Commit");
@@ -196,7 +196,7 @@ void BranchImp::commit(const ColumnId &columnId,
                 extent.print().c_str());
 
     // avoid using getHead here due to recursion being prohibited by RWLock
-    TableAddress ta(MetaKey(), TimePath(), mHeadVersion);
+    TableAddress ta(MetaKey(), ChunkRow(), mHeadVersion);
     MetaDataTable head = Cache::get().find(mDatabase, ta);
 
     MetaDataTableImp *newHead = head->replicate();
@@ -453,8 +453,8 @@ void BranchImp::flushJournals() {
             if (!records.empty()) {
                 DEBUG_LOCAL("[BranchImp::FlushJournals] Read [%zu] records, [%" PRId64 "] to [%" PRId64 "] from journal.\n",
                             records.size(),
-                            records.front().getTime().secondPortion(),
-                            records.back().getTime().secondPortion());
+                            records.front().getTime().integerPart(),
+                            records.back().getTime().integerPart());
             }
             // sanity
             if (records.empty()) {
@@ -472,7 +472,7 @@ void BranchImp::flushJournals() {
             DEBUG_LOCAL("[BranchImp::FlushJournals] [%s] wrote [%zu] records ending at [%" PRId64 "], flushing up to [%" PRId64 "].\n",
                         jmi->first.getLiteral().c_str(),
                         records.size(),
-                        records.back().getTime().secondPortion(),
+                        records.back().getTime().integerPart(),
                         tr.final().secondPortion());
 
             journal->clear(tr.final());
@@ -530,7 +530,7 @@ void BranchImp::initialize(const Version &headVersion) {
 MetaDataTable BranchImp::getHead() {
     cor::ObjectLocker ol(mHeadMutex, "DB " + mDatabase.getLiteral() + " getHead");
 
-    TableAddress ta(MetaKey(), TimePath(), mHeadVersion);
+    TableAddress ta(MetaKey(), ChunkRow(), mHeadVersion);
     return Cache::get().find(mDatabase, ta);
 }
 

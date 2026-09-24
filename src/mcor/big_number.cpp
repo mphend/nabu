@@ -20,12 +20,15 @@
 #define ATTOS_PER_INTEGER 1000000000000000000ll
 
 
-BigNumber::BigNumber() : mIntegerPart(0), mFractionalPart(0) {
+// no meaningful "unset" numeric value exists, so a default-constructed
+// BigNumber is invalid until given an explicit value
+BigNumber::BigNumber() : mIntegerPart(0), mFractionalPart(0), mValid(false) {
 }
 
 
 BigNumber::BigNumber(int64_t seconds, int64_t attoSeconds, bool normalizeNow) : mIntegerPart(seconds),
-                                                                            mFractionalPart(attoSeconds) {
+                                                                            mFractionalPart(attoSeconds),
+                                                                            mValid(true) {
     if (normalizeNow)
         normalize();
 }
@@ -34,8 +37,14 @@ BigNumber::BigNumber(int64_t seconds, int64_t attoSeconds, bool normalizeNow) : 
 BigNumber::BigNumber(double d) {
     mIntegerPart = (int64_t) d;
     mFractionalPart = (d - (int64_t) (d)) * ATTOS_PER_INTEGER;
+    mValid = true;
 
     normalize();
+}
+
+
+BigNumber BigNumber::invalid() {
+    return BigNumber();
 }
 
 
@@ -59,14 +68,27 @@ BigNumber::operator double() const {
 
 
 BigNumber BigNumber::maxPositive() {
-    const int64_t v = ~0x8000000000000000;
-    return BigNumber(v, v);
+    // the largest representable value: largest integer part, and (since
+    // mFractionalPart is always a non-negative floor-style remainder,
+    // regardless of sign) the largest legal fractional remainder at that
+    // integer. Using INT64_MAX for both fields (as if unaware of that
+    // convention) would force normalize()'s carry loop to run ~9 times,
+    // overflowing mIntegerPart and silently wrapping this "largest value"
+    // sentinel into a large-magnitude *negative* one -- passing
+    // normalizeNow=false here isn't enough by itself, either, since every
+    // comparison/arithmetic operator re-normalizes its by-value operands
+    // regardless of how they were constructed; what actually matters is
+    // that this bit pattern is already normalized, so that re-normalizing
+    // it is a no-op.
+    return BigNumber(INT64_MAX, ATTOS_PER_INTEGER - 1, false);
 }
 
 
 BigNumber BigNumber::maxNegative() {
-    const int64_t v = 0x8000000000000000;
-    return BigNumber(v, v);
+    // the smallest representable value: most negative integer part, and
+    // (floor-style) zero fractional remainder there -- already normalized,
+    // for the same reason as maxPositive() above.
+    return BigNumber(INT64_MIN, 0, false);
 }
 
 

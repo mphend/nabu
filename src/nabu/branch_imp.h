@@ -49,7 +49,7 @@ public:
     // return the extents of readable data for given column, including
     // that currently in a Journal. If there is no data, TimeRange will
     // be Invalid
-    cor::TimeRange extents(const MetaKey& column, ExtentsType extentsType);
+    cor::BigNumberRange extents(const MetaKey& column, ExtentsType extentsType);
 
     // move the head version
     void moveHead(const Version& newHead);
@@ -68,7 +68,7 @@ public:
 
     // commits pending to current
     void commit(const ColumnId& columnId,
-                const std::map<TimePath, Garbage::Entry>& writtenLeaves,
+                const std::map<ChunkRow, Garbage::Entry>& writtenLeaves,
                 const cor::TimeRange& extent);
 
     // return the columns

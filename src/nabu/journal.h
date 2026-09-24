@@ -10,6 +10,7 @@
 #include <map>
 #include <memory>
 
+#include <mcor/big_number_range.h>
 #include <mcor/mmutex.h>
 #include <mcor/timerange.h>
 
@@ -41,12 +42,12 @@ public:
     // The first record to be returned will be the second after the beginning
     // of timeRange if exclusiveBeginning is true.  Some use-cases assume
     // exclusive beginning of timeRange, because it was already read.
-    void read(const cor::TimeRange& timeRange, RecordVector& records, bool exclusiveBeginning = true);
-    bool read(const cor::Time& time, Record& records);
+    void read(const cor::BigNumberRange& timeRange, RecordVector& records, bool exclusiveBeginning = true);
+    bool read(const BigNumber& time, Record& records);
     void append(RecordVector& records);
 
-    cor::TimeRange extents() const;
-    cor::Time getLastTime() const { return extents().final(); }
+    cor::BigNumberRange extents() const;
+    BigNumber getLastTime() const { return extents().final(); }
 
     // loads journal from disk, dealing with possibly interrupted
     // clear
@@ -54,14 +55,14 @@ public:
 
     // clear all records up to and including final, rendering a new
     // journal file
-    void clear(const cor::Time& final);
+    void clear(const BigNumber& final);
 
 protected:
     BranchImp* mBranch;
     const MetaKey mColumnAddress;
 
     mutable cor::MMutex mMutex;
-    typedef std::map<cor::Time, Record> RecordMap;
+    typedef std::map<BigNumber, Record> RecordMap;
     RecordMap mRecords;
 
     void parseFile(const std::string& filename);

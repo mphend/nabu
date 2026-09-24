@@ -224,10 +224,10 @@ MetaDataTable Cache::FindImp(const Database &database, const TableAddress &ta, b
         DEBUG_LOCAL("Cache miss%s\n", "");
 
         //return MetaDataTable(NULL);
-        UtcTimeScheme ts = database.getPeriods();
-        size_t layer = ts.layerOf(ta);
+        AddressResolver ar = AddressResolver::singleDimension(database.getPeriods());
+        size_t layer = MetaDataTableImp::layerOf(ar, ta);
         MetaDataTable table =
-                MetaDataTable(new MetaDataTableImp(ts, ta, layer));
+                MetaDataTable(new MetaDataTableImp(ar, ta, layer));
         //printf("Cache miss for %s\n", ta.getLiteral().c_str());
         if (!table->load(database) && !enableCreate) {
             return MetaDataTable();

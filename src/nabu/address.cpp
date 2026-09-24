@@ -5,12 +5,6 @@
 // https://www.opensource.org/licenses/MIT
 //
 
-// THIS IS NOT CURRENTLY USED
-//
-// This is part of multi-dimensional support. Ignore this file for now.
-//
-//
-
 #include <cinttypes>
 
 #include <mcor/binary.h>
@@ -81,22 +75,12 @@ PhysicalAddress::PhysicalAddress() {
 
 PhysicalAddress::PhysicalAddress(const ColumnId &column, const Coordinate &coordinate) : mColumn(column),
     mCoordinate(coordinate) {
-    cor::HashValue hash = column.hash();
-
-    // Convert hash of column into a one-dimensional coordinate. There is no
-    // physical interpretation of this, but the desire is to have two layers
-    // of metadata for columns with evenly-distributed density. Thus the hash
-    // of an already unique, but not necessarily uncorrelated (bit-wise), number.
-    mColumnHash = Coordinate(1);
-    mColumnHash[0].integerPart(cor::unpack64(hash.mValue));
-    mColumnHash[0].fractionalPart(cor::unpack64(hash.mValue + 8));
 }
 
 
 std::string PhysicalAddress::print() const {
     std::string s = mColumn.string();
-    s += " (" + mColumnHash.printHex() + ") ";
-    s += mCoordinate.print();
+    s += " " + mCoordinate.print();
     return s;
 }
 

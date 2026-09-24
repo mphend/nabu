@@ -7,6 +7,7 @@
 
 #pragma once
 
+#include <nabu/chunk_path.h>
 #include <nabu/version.h>
 
 class MD5state_st;
@@ -19,11 +20,11 @@ namespace nabu
 //
 struct MetaData
 {
-    MetaData(const TimePath& path, const Version& version);
+    MetaData(const ChunkRow& path, const Version& version);
     MetaData();
     virtual ~MetaData();
 
-    TimePath mPath;
+    ChunkRow mPath;
     Version mVersion;
 
     void MD5Update(EVP_MD_CTX* ctx) const;

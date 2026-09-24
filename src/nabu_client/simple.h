@@ -13,6 +13,7 @@
 #include <nabu/data_file.h>
 #include <nabu/metakey.h>
 
+#include <mcor/big_number_range.h>
 #include <mcor/url.h>
 
 
@@ -22,13 +23,13 @@ namespace client {
 void simpleExtents(const cor::Url& databaseUrl,
              const std::string& database,
              const std::string& branch,
-             std::map<MetaKey, cor::TimeRange>& extents);
+             std::map<MetaKey, cor::BigNumberRange>& extents);
 
 void simpleRead(const cor::Url& databaseUrl,
              const std::string& database,
              const std::string& branch,
              MetaKey& column,
-             const cor::TimeRange& timeRange,
+             const cor::BigNumberRange& timeRange,
              RecordVector& recordVector);
 
 void simpleReadLatest(const cor::Url& databaseUrl,

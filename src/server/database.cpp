@@ -27,7 +27,7 @@ Database::~Database() {
 
 
 AccessPtr Database::createAccess(const std::string &branchName,
-                       const cor::TimeRange &timeRange,
+                       const cor::BigNumberRange &timeRange,
                        AccessType type) {
     // XXX this is mostly a copy of pkg/nabu/database_imp.cpp; not sure if
     // there is a way to factor this out

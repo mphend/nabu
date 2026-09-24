@@ -35,6 +35,7 @@ IOOperationImp::IOOperationImp(DatabaseImp &database,
                                AccessImp *accessImp) : IOOperation(timeRange, direction, handle),
                                                        mDataBase(database),
                                                        mAccessImp(accessImp),
+                                                       mCalendarRange(timeRange),
                                                        mReadImpMutex("ReadImpMap"),
                                                        mWriteImpMutex("WriteImpMap") {
     // enforce that access must be open before operations can
@@ -80,14 +81,14 @@ IOOperationImp::ReadImp::~ReadImp() {
 void IOOperationImp::read(const MetaKey &columnName,
                      RecordVector &records,
                      size_t countIn,
-                     cor::Time until) {
+                     BigNumber until) {
     records.clear();
 
     // default argument is positive inf (read until no more data is left) for forward
     // iteration. Rather than invent a "directionless infinite" type, translate +inf
     // to -inf for backwards iteration
     if ((mDirection == eIterateBackwards) && (until.isInfinite()))
-        until = cor::Time::negativeInf();
+        until = BigNumber::maxNegative();
 
     size_t count = countIn;
 
@@ -108,10 +109,10 @@ void IOOperationImp::read(const MetaKey &columnName,
     // FetchLastRecord is iteration-direction aware, so 'last' is really
     // 'next' for a backwards-iterating IOP
     if (imp->mReadBuffer.empty() &&
-        fetchLastRecord(columnPtr->getId(), mTimeRange.first(), r, eExclusive)) {
+        fetchLastRecord(columnPtr->getId(), mCalendarRange.first(), r, eExclusive)) {
         if (mDirection == eIterateForwards) {
-            if ((r.mTimeRange.first() < mTimeRange.first()) &&
-                (r.mTimeRange.intersects(mTimeRange))) {
+            if ((r.mTimeRange.first() < BigNumber(mCalendarRange.first())) &&
+                (r.mTimeRange.intersects(mCalendarRange))) {
                 records.push_back(r);
 
                 if (count != 0) {
@@ -124,8 +125,8 @@ void IOOperationImp::read(const MetaKey &columnName,
             }
         } else // backwards iteration
         {
-            if ((r.mTimeRange.final() > mTimeRange.final()) &&
-                (r.mTimeRange.intersects(mTimeRange))) {
+            if ((r.mTimeRange.final() > BigNumber(mCalendarRange.final())) &&
+                (r.mTimeRange.intersects(mCalendarRange))) {
                 records.push_back(r);
 
                 if (count != 0) {
@@ -138,7 +139,7 @@ void IOOperationImp::read(const MetaKey &columnName,
             }
         }
     }
-    readImpl(columnPtr->getId(), records, count, until);
+    readImpl(columnPtr->getId(), records, count, cor::Time(until));
 }
 
 
@@ -159,15 +160,15 @@ void IOOperationImp::readImpl(const ColumnId &columnId,
     // first time only
     if (!imp->mReadPathValid) {
         MetaDataTable root = getHead();
-        TimePath begin;
+        ChunkRow begin;
         if (!root->rootFind(mDataBase, begin, columnId.string(), mDirection,
-                            mDirection == eIterateForwards ? mTimeRange.first() : mTimeRange.final())) {
+                            mDirection == eIterateForwards ? mCalendarRange.first() : mCalendarRange.final())) {
             if (mDirection == eIterateForwards) {
                 DEBUG_LOCAL("IOOperationImp::ReadImpl() -- Could find no data at or before %s\n",
-                            mTimeRange.first().print().c_str());
+                            mCalendarRange.first().print().c_str());
             } else {
                 DEBUG_LOCAL("IOOperationImp::ReadImpl() -- Could find no data at or after %s\n",
-                            mTimeRange.final().print().c_str());
+                            mCalendarRange.final().print().c_str());
             }
             // note we leave mReadPathValid == false here deliberately; the path
             // is not valid, because nothing was there
@@ -176,18 +177,18 @@ void IOOperationImp::readImpl(const ColumnId &columnId,
         // if this is past the access range, it is not readable for this IOP
         // XXX exclusive
         if (isForward()) {
-            if (mDataBase.getTimeScheme().getTime(begin).first() > mTimeRange.final()) {
+            if (mDataBase.getTime(begin).first() > mCalendarRange.final()) {
                 DEBUG_LOCAL("IOOperationImp::ReadImpl() -- First data at %s is after IOP, beginning at %s\n",
-                            mDataBase.getTimeScheme().getTime(begin).first().print().c_str(),
-                            mTimeRange.final().print().c_str());
+                            mDataBase.getTime(begin).first().print().c_str(),
+                            mCalendarRange.final().print().c_str());
                 return;
             }
         } else {
-            if (mDataBase.getTimeScheme().getTime(begin).final() <= mTimeRange.first()) {
+            if (mDataBase.getTime(begin).final() <= mCalendarRange.first()) {
                 DEBUG_LOCAL(
                     "IOOperationImp::ReadImpl() -- First data at %s is before backwards-iterating IOP, beginning at %s\n",
-                    mDataBase.getTimeScheme().getTime(begin).first().print().c_str(),
-                    mTimeRange.first().print().c_str());
+                    mDataBase.getTime(begin).first().print().c_str(),
+                    mCalendarRange.first().print().c_str());
                 return;
             }
         }
@@ -209,24 +210,24 @@ void IOOperationImp::readImpl(const ColumnId &columnId,
         // read next record, but only advance index if we intend to keep it
         r = imp->mReadBuffer[imp->mReadIndex];
         if (isForward()) {
-            if ((r.getTime() > until) || (r.getTime() > mTimeRange.final()))
+            if ((r.getTime() > BigNumber(until)) || (r.getTime() > BigNumber(mCalendarRange.final())))
                 break; // past the 'until' marker or end of IO range; the read is done
         } else // backwards
         {
             //printf("ReadImpl -- final time record read is at %s\n", r.getTime().print().c_str());
-            //printf("mTimeRange = %s, until = %s\n", mTimeRange.print().c_str(), until.print().c_str());
-            if ((r.getTime() < until) || (r.getTime() < mTimeRange.first()))
+            //printf("mCalendarRange = %s, until = %s\n", mCalendarRange.print().c_str(), until.print().c_str());
+            if ((r.getTime() < BigNumber(until)) || (r.getTime() < BigNumber(mCalendarRange.first())))
                 break; // past the 'until' marker or end of IO range; the read is done
         }
         imp->mReadIndex++;
 
         // if record is before the time range for the read, skip it
         if (isForward()) {
-            if (mTimeRange.first() > r.getTime())
+            if (BigNumber(mCalendarRange.first()) > r.getTime())
                 continue;
         } else // backwards
         {
-            if (mTimeRange.final() < r.getTime())
+            if (BigNumber(mCalendarRange.final()) < r.getTime())
                 continue;
         }
 
@@ -239,13 +240,14 @@ void IOOperationImp::readImpl(const ColumnId &columnId,
 
 
 bool IOOperationImp::readSeek(const MetaKey &columnName,
-                         const cor::Time &whence) {
+                         const BigNumber &whenceIn) {
+    cor::Time whence(whenceIn);
     DEBUG_LOCAL("IOOperationImp::ReadSeek() -- seeking %s to %s%s\n",
                 columnName.getLiteral().c_str(),
                 whence.print().c_str(),
                 mDirection == eIterateBackwards ? " (backwards)" : "");
 
-    if (!mTimeRange.in(whence)) {
+    if (!mCalendarRange.in(whence)) {
         throw cor::Exception("IOOperationImp : ReadSeek attempted to seek out of range");
     }
 
@@ -262,7 +264,7 @@ bool IOOperationImp::readSeek(const MetaKey &columnName,
 
     imp->mReadBuffer.clear();
     imp->mReadIndex = 0;
-    imp->mReadTimePath = mDataBase.getTimeScheme().getPath(whence);
+    imp->mReadTimePath = mDataBase.getPath(whence);
 
     MetaDataTable root = getHead();
     Version version = root->lookupVersion(mDataBase, columnId, imp->mReadTimePath);
@@ -286,7 +288,7 @@ bool IOOperationImp::readSeek(const MetaKey &columnName,
             size_t i = 0;
             for (; i < imp->mReadBuffer.size(); i++) {
                 const Record &r = imp->mReadBuffer[i];
-                if (r.getTime() < whence) {
+                if (r.getTime() < whenceIn) {
                     imp->mReadIndex++;
                 } else
                     break;
@@ -297,7 +299,7 @@ bool IOOperationImp::readSeek(const MetaKey &columnName,
             size_t i = 0;
             for (; i < imp->mReadBuffer.size(); i++) {
                 const Record &r = imp->mReadBuffer[i];
-                if (r.getTime() > whence) {
+                if (r.getTime() > whenceIn) {
                     imp->mReadIndex++;
                 } else
                     break;
@@ -315,7 +317,7 @@ bool IOOperationImp::readSeek(const MetaKey &columnName,
 
 
 std::string IOOperationImp::print() const {
-    std::string s = mHandle.string() + "  " + mTimeRange.print();
+    std::string s = mHandle.string() + "  " + mCalendarRange.print();
     if (isForward())
         s += "\n";
     else
@@ -357,16 +359,16 @@ bool IOOperationImp::fetchFromFile(const ColumnId &columnId, ReadImp *imp) {
         return false;
     }
 
-    const TimePath fetchTimePath = imp->mReadTimePath;
-    const cor::TimeRange fetchTr = mDataBase.getTimeScheme().getTime(fetchTimePath);
+    const ChunkRow fetchTimePath = imp->mReadTimePath;
+    const cor::TimeRange fetchTr = mDataBase.getTime(fetchTimePath);
     //printf("FetchFromFile: %s fetchTimePath = %s\n", column.getLiteral().c_str(), fetchTr.print().c_str());
 
     // do not read anything at all if this is already out of range; this will be
     // the case when file boundaries fall on top of range boundaries
-    if (isForward() && (fetchTr.first() > mTimeRange.final())) {
+    if (isForward() && (fetchTr.first() > mCalendarRange.final())) {
         return false;
     }
-    if (isBackward() && (fetchTr.final() < mTimeRange.first())) {
+    if (isBackward() && (fetchTr.final() < mCalendarRange.first())) {
         return false;
     }
 
@@ -418,7 +420,7 @@ bool IOOperationImp::fetchFromFile(const ColumnId &columnId, ReadImp *imp) {
 
 
 void IOOperationImp::fetchAllInFile(const ColumnId &columnId,
-                               const TimePath &timePath,
+                               const ChunkRow &timePath,
                                RecordVector &records) {
     DEBUG_LOCAL("IOOperationImp::FetchAllInFile() -- '%s' %s\n",
                 columnId.string().c_str(),
@@ -449,7 +451,7 @@ bool IOOperationImp::fetchLastRecord(const ColumnId &columnId,
                 mark.print().c_str());
     MetaDataTable root = getHead();
 
-    TimePath timePath;
+    ChunkRow timePath;
     if (!root->rootFind(mDataBase, timePath, columnId.string(), OppositeIteration(), mark)) {
         //printf("No TRRs in %s at %s\n", column.getLiteral().c_str(), mark.print().c_str());
         return false; // no TRRs within this time range
@@ -457,7 +459,7 @@ bool IOOperationImp::fetchLastRecord(const ColumnId &columnId,
 
     // if exclusive, then if this is not 'before' then advance (backwards) one
     if (inclusivity == eExclusive) {
-        if (mDataBase.getTimeScheme().getTime(timePath).first() == mark) {
+        if (mDataBase.getTime(timePath).first() == mark) {
             if (!root->rootAdvance(mDataBase, timePath, columnId.string(), OppositeIteration()))
                 return false;
         }
@@ -484,13 +486,13 @@ bool IOOperationImp::fetchLastRecord(const ColumnId &columnId,
         if (inclusivity == eInclusive) {
             //for (; i < records.size(); i++)
             for (; i != records.end(); i++) {
-                if (i->mTimeRange.first() > mark)
+                if (cor::Time(i->mTimeRange.first()) > mark)
                     break;
             }
         } else {
             //for (; i < records.size(); i++)
             for (; i != records.end(); i++) {
-                if (i->mTimeRange.first() >= mark)
+                if (cor::Time(i->mTimeRange.first()) >= mark)
                     break;
             }
         }
@@ -509,13 +511,13 @@ bool IOOperationImp::fetchLastRecord(const ColumnId &columnId,
         if (inclusivity == eInclusive) {
             //for (; i < records.size(); i++)
             for (; i != records.rend(); i++) {
-                if (i->mTimeRange.first() > mark)
+                if (cor::Time(i->mTimeRange.first()) > mark)
                     break;
             }
         } else {
             //for (; i < records.size(); i++)
             for (; i != records.rend(); i++) {
-                if (i->mTimeRange.first() >= mark)
+                if (cor::Time(i->mTimeRange.first()) >= mark)
                     break;
             }
         }
@@ -547,9 +549,9 @@ bool IOOperationImp::fetchFromJournal(const ColumnId &columnId, ReadImp *imp) {
 
     cor::Time readStart = imp->mLastTimeRead;
     if (!readStart.valid())
-        readStart = mTimeRange.first();
+        readStart = mCalendarRange.first();
 
-    if (readStart == mTimeRange.final())
+    if (readStart == mCalendarRange.final())
         return false; // done
 
     if (imp->dataRemaining()) {
@@ -564,13 +566,13 @@ bool IOOperationImp::fetchFromJournal(const ColumnId &columnId, ReadImp *imp) {
 
     DEBUG_LOCAL("Reading from journal %" PRId64 " to %" PRId64 "\n",
                 readStart.secondPortion(),
-                mTimeRange.final().secondPortion());
-    j->read(cor::TimeRange(readStart, mTimeRange.final()), imp->mReadBuffer);
+                mCalendarRange.final().secondPortion());
+    j->read(cor::TimeRange(readStart, mCalendarRange.final()), imp->mReadBuffer);
 
     if (!imp->mReadBuffer.empty()) {
         DEBUG_LOCAL("Fetched %" PRId64 " to %" PRId64 " from journal\n",
-                    imp->mReadBuffer.front().getTime().secondPortion(),
-                    imp->mReadBuffer.back().getTime().secondPortion());
+                    imp->mReadBuffer.front().getTime().integerPart(),
+                    imp->mReadBuffer.back().getTime().integerPart());
         imp->mLastTimeRead = imp->mReadBuffer.back().getTime();
         return true;
     }

@@ -43,6 +43,10 @@ TEST_CASE("BigNumber default construction is zero", "[bignumber]") {
     CHECK(n.fractionalPart() == 0);
     CHECK(static_cast<double>(n) == Approx(0.0));
     CHECK(n == BigNumber(0, 0));
+
+    // no "unset" numeric value is meaningful, so a default-constructed
+    // BigNumber is invalid until given an explicit value
+    CHECK_FALSE(n.valid());
 }
 
 
@@ -172,6 +176,42 @@ TEST_CASE("BigNumber infinity sentinels", "[bignumber]") {
     CHECK(BigNumber::maxPositive() == BigNumber::maxPositive());
     CHECK(BigNumber::maxNegative() == BigNumber::maxNegative());
     CHECK_FALSE(BigNumber::maxPositive() == BigNumber::maxNegative());
+}
+
+
+TEST_CASE("BigNumber validity", "[bignumber]") {
+    SECTION("default construction and invalid() are invalid") {
+        CHECK_FALSE(BigNumber().valid());
+        CHECK_FALSE(BigNumber::invalid().valid());
+        CHECK(BigNumber::invalid() == BigNumber());
+    }
+
+    SECTION("constructors given an explicit value are valid") {
+        CHECK(BigNumber(3, 250).valid());
+        CHECK(BigNumber(0, 0).valid());
+        CHECK(BigNumber(2.5).valid());
+        CHECK(BigNumber::maxPositive().valid());
+        CHECK(BigNumber::maxNegative().valid());
+    }
+
+    SECTION("isInfinite()/isPositiveInfinite()/isNegativeInfinite() mirror isMaxPositive()/isMaxNegative()") {
+        CHECK(BigNumber::maxPositive().isInfinite());
+        CHECK(BigNumber::maxPositive().isPositiveInfinite());
+        CHECK_FALSE(BigNumber::maxPositive().isNegativeInfinite());
+
+        CHECK(BigNumber::maxNegative().isInfinite());
+        CHECK(BigNumber::maxNegative().isNegativeInfinite());
+        CHECK_FALSE(BigNumber::maxNegative().isPositiveInfinite());
+
+        CHECK_FALSE(BigNumber(0, 0).isInfinite());
+    }
+
+    SECTION("isOrdinary() is valid and neither infinity") {
+        CHECK(BigNumber(0, 0).isOrdinary());
+        CHECK_FALSE(BigNumber().isOrdinary());               // invalid
+        CHECK_FALSE(BigNumber::maxPositive().isOrdinary());   // infinite
+        CHECK_FALSE(BigNumber::maxNegative().isOrdinary());   // infinite
+    }
 }
 
 

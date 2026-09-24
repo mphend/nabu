@@ -13,7 +13,7 @@
 
 #include <mcor/muuid.h>
 
-#include "time_scheme.h"
+#include "address_resolver.h"
 
 namespace nabu {
 
@@ -40,15 +40,15 @@ public:
     void parse();
 
     // create an initial configuration file; will throw if one already exits
-    void create(const UtcTimeScheme& timeScheme, const muuid::uuid& fingerprint);
+    void create(const AddressResolver& addressResolver, const muuid::uuid& fingerprint);
 
     // create an initial configuration file if one does not already exist;
     // returns true if a new file is created, false otherwise
-    bool tryCreate(const UtcTimeScheme& timeScheme, const muuid::uuid& fingerprint);
+    bool tryCreate(const AddressResolver& addressResolver, const muuid::uuid& fingerprint);
 
     // ---- configuration access
 
-    UtcTimeScheme getTimeScheme() const;
+    AddressResolver getAddressResolver() const;
 
     muuid::uuid getFingerprint() const;
 

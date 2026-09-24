@@ -85,10 +85,10 @@ public:
 
 
     nabu::AccessPtr createAccess(const std::string& branchName,
-                                   const cor::TimeRange& timeRange,
+                                   const cor::BigNumberRange& timeRange,
                                    AccessType type);
     nabu::AccessPtr createTagAccess(const std::string& branchName,
-                                   const cor::TimeRange& timeRange);
+                                   const cor::BigNumberRange& timeRange);
 
     bool versionInUse(const TableAddress& nodeAddress);
 

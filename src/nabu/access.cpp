@@ -27,7 +27,7 @@ namespace nabu {
 Access::Access(std::shared_ptr<Branch> branch,
                const muuid::uuid& handle,
                AccessType type,
-               const cor::TimeRange& timeRange) :
+               const cor::BigNumberRange& timeRange) :
                mDatabase(branch->getDatabase()),
                mBranch(branch),
                mHandle(handle),
@@ -42,7 +42,7 @@ Access::Access(std::shared_ptr<Branch> branch,
 
 Access::Access(TagPtr tag,
                const muuid::uuid& handle,
-               const cor::TimeRange& timeRange) :
+               const cor::BigNumberRange& timeRange) :
                mDatabase(tag->getDatabase()),
                mTag(tag),
                mType(eRead),
@@ -124,7 +124,7 @@ Access::getTagVersion() const
 }
 
 void
-Access::extents(const MetaKey& column, cor::TimeRange& timeRange)
+Access::extents(const MetaKey& column, cor::BigNumberRange& timeRange)
 {
     std::set<MetaKey> columnSet;
     columnSet.insert(column);
@@ -132,7 +132,7 @@ Access::extents(const MetaKey& column, cor::TimeRange& timeRange)
     WrittenColumnsMap wcm;
     extents(columnSet, wcm);
 
-    timeRange = cor::TimeRange(); // invalid
+    timeRange = cor::BigNumberRange(); // invalid
 
     // wcm should hold, at most, a single timerange in the set, but be
     // safe against it not holding anything
@@ -150,7 +150,7 @@ Access::select(WrittenColumnsMap& writtenColumnsMap, int waitSeconds)
 }
 
 IOOperationPtr
-AccessPtr::createIOOperation(const cor::TimeRange& timeRange,
+AccessPtr::createIOOperation(const cor::BigNumberRange& timeRange,
                              IterationDirection direction)
 {
     IOOperationPtr iop = operator->()->createIOOperation(timeRange, direction);

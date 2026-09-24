@@ -26,7 +26,7 @@ namespace client {
 
 IOOperation::IOOperation(const cor::Url &url,
                          nabu::Access *access,
-                         const cor::TimeRange &timeRange,
+                         const cor::BigNumberRange &timeRange,
                          IterationDirection direction,
                          const muuid::uuid &handle) : nabu::IOOperation(timeRange, direction, handle),
                                                       mUrl(url),
@@ -49,7 +49,7 @@ IOOperation::~IOOperation() {
 void IOOperation::read(const MetaKey &column,
                   RecordVector &records,
                   size_t count,
-                  cor::Time until) {
+                  BigNumber until) {
     DEBUG_LOCAL("IOOperation(client)::Read %s\n", column.getLiteral().c_str());
     try {
         http::ParameterMap p;
@@ -87,10 +87,10 @@ void IOOperation::read(const MetaKey &column,
                     "Bad response: parse error reading record header at record %ld (remaining size %ld)", n, dSize);
             uint64_t seconds = cor::unpack64(&d);
             uint64_t attoseconds = cor::unpack64(&d);
-            records[i].mTimeRange.first() = cor::Time(seconds, attoseconds);
+            records[i].mTimeRange.first() = BigNumber(seconds, attoseconds);
             seconds = cor::unpack64(&d);
             attoseconds = cor::unpack64(&d);
-            records[i].mTimeRange.final() = cor::Time(seconds, attoseconds);
+            records[i].mTimeRange.final() = BigNumber(seconds, attoseconds);
 
             uint32_t jsonSize = cor::unpack32(&d);
             uint32_t recordSize = cor::unpack32(&d);
@@ -159,7 +159,7 @@ void IOOperation::close() {
 }
 
 
-bool IOOperation::readSeek(const MetaKey &column, const cor::Time &whence) {
+bool IOOperation::readSeek(const MetaKey &column, const BigNumber &whence) {
     DEBUG_LOCAL("IOOperation(client)::ReadSeek %s\n", column.getLiteral().c_str());
     if (mHandle.is_nil())
         throw cor::Exception("IOOperationPtr has not been opened");
@@ -222,10 +222,10 @@ void IOOperation::write(const MetaKey &column, const RecordVector &records) {
             s->resize(s->size() + headerSize + jsonString.size() + sz);
 
             unsigned char *c = s->data() + n;
-            cor::pack64(&c, r.mTimeRange.first().secondPortion());
-            cor::pack64(&c, r.mTimeRange.first().attoSecondPortion());
-            cor::pack64(&c, r.mTimeRange.final().secondPortion());
-            cor::pack64(&c, r.mTimeRange.final().attoSecondPortion());
+            cor::pack64(&c, r.mTimeRange.first().integerPart());
+            cor::pack64(&c, r.mTimeRange.first().fractionalPart());
+            cor::pack64(&c, r.mTimeRange.final().integerPart());
+            cor::pack64(&c, r.mTimeRange.final().fractionalPart());
             cor::pack32(&c, jsonString.size());
             cor::pack32(&c, r.mData->size());
             n += headerSize;

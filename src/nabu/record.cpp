@@ -26,20 +26,21 @@ namespace nabu {
 const uint16_t currentVersion = 2;
 
 
-Record::Record() : mTimeRange(cor::Time::eInvalid, cor::Time::eInvalid) {
+Record::Record() {
+    // BigNumberRange's default constructor is already invalid
     LeakDetector::get().increment("Record");
     mData.reset(new std::vector<unsigned char>);
 }
 
 
-Record::Record(const cor::Time &time, size_t size) : mTimeRange(time, time) {
+Record::Record(const BigNumber &time, size_t size) : mTimeRange(time, time) {
     LeakDetector::get().increment("Record");
     mData.reset(new std::vector<unsigned char>);
     mData->resize(size);
 }
 
 
-Record::Record(const cor::Time &time, const std::vector<unsigned char> &data) : mTimeRange(time, time) {
+Record::Record(const BigNumber &time, const std::vector<unsigned char> &data) : mTimeRange(time, time) {
     LeakDetector::get().increment("Record");
     mData.reset(new std::vector<unsigned char>);
     mData->resize(data.size());
@@ -48,7 +49,7 @@ Record::Record(const cor::Time &time, const std::vector<unsigned char> &data) : 
 }
 
 
-Record::Record(const cor::Time &time, unsigned char *data, size_t size) : mTimeRange(time, time) {
+Record::Record(const BigNumber &time, unsigned char *data, size_t size) : mTimeRange(time, time) {
     LeakDetector::get().increment("Record");
     mData.reset(new std::vector<unsigned char>(size));
     for (size_t i = 0; i < size; i++)
@@ -56,14 +57,14 @@ Record::Record(const cor::Time &time, unsigned char *data, size_t size) : mTimeR
 }
 
 
-Record::Record(const cor::TimeRange &timeRange, size_t size) : mTimeRange(timeRange) {
+Record::Record(const cor::BigNumberRange &timeRange, size_t size) : mTimeRange(timeRange) {
     LeakDetector::get().increment("Record");
     mData.reset(new std::vector<unsigned char>);
     mData->resize(size);
 }
 
 
-Record::Record(const cor::TimeRange &timeRange, const std::vector<unsigned char> &data) : mTimeRange(timeRange) {
+Record::Record(const cor::BigNumberRange &timeRange, const std::vector<unsigned char> &data) : mTimeRange(timeRange) {
     LeakDetector::get().increment("Record");
     mData.reset(new std::vector<unsigned char>);
     mData->resize(data.size());
@@ -72,7 +73,7 @@ Record::Record(const cor::TimeRange &timeRange, const std::vector<unsigned char>
 }
 
 
-Record::Record(const cor::TimeRange &timeRange, unsigned char *data, size_t size) : mTimeRange(timeRange) {
+Record::Record(const cor::BigNumberRange &timeRange, unsigned char *data, size_t size) : mTimeRange(timeRange) {
     LeakDetector::get().increment("Record");
     mData.reset(new std::vector<unsigned char>(size));
     for (size_t i = 0; i < size; i++)
@@ -85,22 +86,25 @@ Record::~Record() {
 }
 
 
-void Record::setTime(const cor::Time &t) {
+void Record::setTime(const BigNumber &t) {
     mTimeRange.first() = t;
     mTimeRange.final() = t;
 }
 
 
-void Record::setTimeRange(const cor::TimeRange &timeRange) {
+void Record::setTimeRange(const cor::BigNumberRange &timeRange) {
     mTimeRange = timeRange;
 }
 
 
 std::string Record::printTime(bool decimal) const {
+    // BigNumberRange has no calendar-aware formatting of its own; route
+    // through cor::Time/cor::TimeRange (which BigNumber/BigNumberRange
+    // convert to implicitly) to keep the 'decimal' formatting behavior
     if (mTimeRange.isDegenerate())
-        return mTimeRange.first().print(decimal);
+        return cor::Time(mTimeRange.first()).print(decimal);
     else
-        return mTimeRange.print(decimal);
+        return cor::TimeRange(mTimeRange).print(decimal);
 }
 
 
@@ -241,7 +245,7 @@ size_t RecordVector::totalSize() const {
 
 void RecordVector::testNonOverlap() const {
     size_t last;
-    cor::TimeRange tr; // invalid
+    cor::BigNumberRange tr; // invalid
     for (size_t i = 0; i < size(); i++) {
         const Record &r = (*this)[i];
         if (!tr.valid()) {
@@ -262,15 +266,15 @@ void RecordVector::testNonOverlap() const {
 
 
 void RecordVector::testOutOfOrder(const std::string &where) const {
-    cor::Time guard = cor::Time::eInvalid;
+    BigNumber guard = BigNumber::invalid();
     for (size_t i = 0; i < size(); i++) {
         if (guard.valid()) {
             if ((*this)[i].getTime() <= guard)
                 throw cor::Exception("At %s: record %ld (%s) <= %s",
                                      where.c_str(),
                                      i,
-                                     (*this)[i].getTime().print(true).c_str(),
-                                     guard.print(true).c_str());
+                                     cor::Time((*this)[i].getTime()).print(true).c_str(),
+                                     cor::Time(guard).print(true).c_str());
         }
         guard = (*this)[i].getTime();
     }

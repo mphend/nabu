@@ -14,6 +14,7 @@
 #include <string>
 #include <vector>
 
+#include <mcor/big_number_range.h>
 #include <mcor/mcondition.h>
 #include <mcor/timerange.h>
 
@@ -52,7 +53,7 @@ public:
     bool valid() const { return mType != eInvalid; }
 
     muuid::uuid getHandle() const { return mHandle; }
-    const cor::TimeRange& getTimeRange() const { return mTimeRange; }
+    const cor::BigNumberRange& getTimeRange() const { return mTimeRange; }
 
     void addOperation(IOOperationImp* iop);
     void removeOperation(IOOperationImp* iop);
@@ -65,7 +66,7 @@ public:
     const WrittenColumnsMap& getWrittenColumns(cor::TimeRange& extents) const;
 
     // ---- Access methods
-    std::shared_ptr<IOOperation> createIOOperation(const cor::TimeRange& timeRange,
+    std::shared_ptr<IOOperation> createIOOperation(const cor::BigNumberRange& timeRange,
                                                    IterationDirection direction);
     bool open(int waitSeconds = -1) override;
     void close();
@@ -101,7 +102,7 @@ protected:
     AccessImp(std::shared_ptr<BranchImp> branchImp,
               const muuid::uuid& handle,
               AccessType type,
-              const cor::TimeRange& timeRange);
+              const cor::BigNumberRange& timeRange);
 
     // form for internal database use
     // XXX this is motivated for column deletion, specifically  to avoid taking
@@ -114,7 +115,7 @@ protected:
 
     AccessImp(std::shared_ptr<TagImp> tag,
               const muuid::uuid& handle,
-              const cor::TimeRange& timeRange);
+              const cor::BigNumberRange& timeRange);
 
     std::shared_ptr<BranchImp> mBranchImp;
     // internal access, which:

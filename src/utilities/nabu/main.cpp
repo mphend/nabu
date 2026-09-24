@@ -263,7 +263,6 @@ DatabasePtr getEitherDatabase() {
 
 void init(const std::vector<std::string> &args) {
     DatabaseImpPtr localImp(new DatabaseImp(args[0]));
-    UtcTimeScheme newTimeScheme;
 
     if (args.size() < 2) {
         throw cor::Exception("Bad args\n");
@@ -283,8 +282,8 @@ void init(const std::vector<std::string> &args) {
         }
     }
 
-    newTimeScheme.setPeriods(periods);
-    localImp->tryCreateNew(newTimeScheme);
+    AddressResolver newAddressResolver = AddressResolver::singleDimension(periods);
+    localImp->tryCreateNew(newAddressResolver);
 }
 
 

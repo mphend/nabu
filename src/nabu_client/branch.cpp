@@ -34,7 +34,7 @@ Branch::~Branch() {
 }
 
 
-cor::TimeRange Branch::extents(const MetaKey &column, ExtentsType extentsType) {
+cor::BigNumberRange Branch::extents(const MetaKey &column, ExtentsType extentsType) {
     DEBUG_LOCAL("Branch(client)::Extents%s\n", "");
     try {
         http::ParameterMap p;
@@ -70,8 +70,8 @@ size_t Branch::append(const MetaKey &column, const RecordVector &data) {
 
         cor::pack32(&d, data.size());
         for (size_t i = 0; i < data.size(); i++) {
-            cor::pack64(&d, data[i].getTime().secondPortion());
-            cor::pack64(&d, data[i].getTime().attoSecondPortion());
+            cor::pack64(&d, data[i].getTime().integerPart());
+            cor::pack64(&d, data[i].getTime().fractionalPart());
             cor::pack32(&d, data[i].mData->size());
             std::vector<unsigned char> &v = *(data[i].mData);
             for (size_t j = 0; j < v.size(); j++, d++)

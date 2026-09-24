@@ -58,7 +58,7 @@ public:
     Access(std::shared_ptr<BranchImp> branch,
             const muuid::uuid& handle,
             AccessType type,
-            const cor::TimeRange& timeRange,
+            const cor::BigNumberRange& timeRange,
             int selectTimeoutSec);
 
     ~Access();

@@ -42,6 +42,9 @@ public:
     BigNumberRange(); // is 'invalid'
     BigNumberRange(const BigNumber& first, const BigNumber& final);
 
+    BigNumberRange(const BigNumberRange& other);
+    BigNumberRange& operator=(const BigNumberRange& other);
+
     static BigNumberRange infinity();
 
     virtual ~BigNumberRange();

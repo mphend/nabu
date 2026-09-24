@@ -13,6 +13,7 @@
 #include <string>
 #include <vector>
 
+#include <mcor/big_number_range.h>
 #include <mcor/mmutex.h>
 #include <mcor/timerange.h>
 #include <mcor/muuid.h>
@@ -50,10 +51,10 @@ public:
     Access(std::shared_ptr<Branch> branch,
            const muuid::uuid& handle,
            AccessType type,
-           const cor::TimeRange& timeRange);
+           const cor::BigNumberRange& timeRange);
     Access(std::shared_ptr<Tag> tag,
            const muuid::uuid& handle,
-           const cor::TimeRange& timeRange);
+           const cor::BigNumberRange& timeRange);
     virtual ~Access();
 
     bool isRead() const;
@@ -61,7 +62,7 @@ public:
     bool valid() const;
 
     muuid::uuid getHandle() const;
-    const cor::TimeRange& getTimeRange() const { return mTimeRange; }
+    const cor::BigNumberRange& getTimeRange() const { return mTimeRange; }
 
     // waits up to waitSeconds seconds for access to be ready, and returns
     // true if it is ready or false if it timed out; if waitSeconds is negative,
@@ -101,7 +102,7 @@ public:
     // is empty, return extents of all columns
     virtual void extents(const std::set<MetaKey>& selectColumns,
                          WrittenColumnsMap& writtenColumnsMap) = 0;
-    void extents(const MetaKey& column, cor::TimeRange& timeRange);
+    void extents(const MetaKey& column, cor::BigNumberRange& timeRange);
 
     // keep access open
     virtual void tick() = 0;
@@ -142,13 +143,13 @@ protected:
 
     muuid::uuid mHandle;
     AccessType mType;
-    cor::TimeRange mTimeRange;
+    cor::BigNumberRange mTimeRange;
 
     mutable cor::MMutex mMutex;
     bool mIsOpen;
 
     friend class AccessPtr;
-    virtual std::shared_ptr<IOOperation> createIOOperation(const cor::TimeRange& timeRange,
+    virtual std::shared_ptr<IOOperation> createIOOperation(const cor::BigNumberRange& timeRange,
                                                            IterationDirection direction = eIterateForwards) = 0;
 
 };
@@ -165,7 +166,7 @@ public:
     std::shared_ptr<Access>& operator=(const std::shared_ptr<Access>& other) {
         return std::shared_ptr<Access>::operator=(other);
     }
-    std::shared_ptr<IOOperation> createIOOperation(const cor::TimeRange& timeRange,
+    std::shared_ptr<IOOperation> createIOOperation(const cor::BigNumberRange& timeRange,
                                                    IterationDirection direction = eIterateForwards);
 };
 

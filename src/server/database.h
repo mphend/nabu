@@ -24,7 +24,7 @@ public:
     ~Database();
 
     AccessPtr createAccess(const std::string& branchName,
-                                   const cor::TimeRange& timeRange,
+                                   const cor::BigNumberRange& timeRange,
                                    AccessType type);
 protected:
     int mAccessTimeoutSeconds;

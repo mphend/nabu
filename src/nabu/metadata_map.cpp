@@ -136,13 +136,13 @@ void MetaDataMapImp::persistDocument(std::ostream &os) const {
     unsigned int md5Len = 0;
     EVP_DigestFinal_ex(ctx, md, &md5Len);
     EVP_MD_CTX_free(ctx);
-    char md5buffer[EVP_MAX_MD_SIZE * 2];
-    char *md5ptr = md5buffer;
-    for (size_t i = 0; i < EVP_MAX_MD_SIZE; i++) {
+    char md5AsciiBuffer[EVP_MAX_MD_SIZE * 2]; // x2 to handle ASCII representation of each byte
+    char *md5ptr = md5AsciiBuffer;
+    for (size_t i = 0; i < md5Len; i++) {
         snprintf(md5ptr, 3, "%02x", md[i]);
         md5ptr += 2;
     }
-    os << std::string(md5buffer) << std::endl;
+    os << std::string(md5AsciiBuffer) << std::endl;
 
     if (os.fail() || os.bad())
         throw cor::Exception("Could not write file  line %ld (md5)", line);
@@ -166,6 +166,7 @@ void MetaDataMapImp::hash(unsigned char (*hash)[EVP_MAX_MD_SIZE]) const {
     }
 
     unsigned char md[EVP_MAX_MD_SIZE];
+    memset(md, 0, EVP_MAX_MD_SIZE); // pad with zero
     unsigned int md5Len = 0;
     EVP_DigestFinal_ex(ctx, md, &md5Len);
     EVP_MD_CTX_free(ctx);
@@ -320,7 +321,8 @@ void MetaDataMapImp::loadDocument(std::istream &ifs, bool permissive) {
 
     if (!permissive) {
         const char *md5ptr = md5check.c_str();
-        for (size_t i = 0; i < EVP_MAX_MD_SIZE; i++) {
+        size_t numDigits = md5check.length() / 2; // 2 ASCII per digit
+        for (size_t i = 0; i < numDigits; i++) {
             unsigned int digit;
             sscanf(md5ptr, "%02x", &digit);
             md5ptr += 2;

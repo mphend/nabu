@@ -35,7 +35,7 @@ public:
            const std::string& branchName);
     virtual ~Branch();
 
-    cor::TimeRange extents(const MetaKey& column, ExtentsType extentsType);
+    cor::BigNumberRange extents(const MetaKey& column, ExtentsType extentsType);
 
     // append newData to column, ignoring data that is already present (has
     // identical or later time)

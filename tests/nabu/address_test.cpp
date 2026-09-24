@@ -4,35 +4,24 @@
 // version of the MIT License.
 // https://www.opensource.org/licenses/MIT
 //
-// Tests for nabu/address -- the (not-yet-wired-up) multi-dimensional
-// addressing types: Coordinate, PhysicalAddress, AddressResolver.
-//
-// Scaffolding only for AddressResolver::pushRadix() and
-// AddressResolver::resolve(): those are still under construction, so their
-// TEST_CASEs enumerate what needs covering and SKIP() until the functions
-// are finished.
+// Tests for nabu/address -- the multi-dimensional addressing types:
+// Coordinate, PhysicalAddress, AddressResolver.
 
 #include <iostream>
 #include <string>
-#include <version>
 
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/catch_tostring.hpp>
 
 #include <nabu/address.h>
 #include <nabu/address_resolver.h>
-#include <nabu/column_name.h>
 
 #include <mcor/big_number.h>
-#include <mcor/mtime.h>
 #include <mcor/mexception.h>
-
-#include "nabu/time_scheme.h"
 
 using nabu::AddressResolver;
 using nabu::Coordinate;
 using nabu::PhysicalAddress;
-using nabu::ColumnName;
 
 
 // ---------------------------------------------------------------------------
@@ -93,11 +82,9 @@ TEST_CASE("PhysicalAddress construction", "[address][physicaladdress]") {
         PhysicalAddress pa;
         CHECK(pa.mColumn.empty());
         CHECK(pa.mCoordinate.empty());
-        CHECK(pa.mColumnHash.empty());
     }
-    SECTION("from a column and a coordinate -- column hash is filled in") {
-        nabu::ColumnId col;
-        col.random();
+    SECTION("from a column and a coordinate") {
+        nabu::ColumnId col = nabu::ColumnId::random();
         PhysicalAddress pa(col, Coordinate(BigNumber(42, 0)));
 
         CHECK(pa.mCoordinate.size() == 1);
@@ -107,8 +94,7 @@ TEST_CASE("PhysicalAddress construction", "[address][physicaladdress]") {
 
 
 TEST_CASE("PhysicalAddress printing", "[address][physicaladdress]") {
-    nabu::ColumnId col;
-    col.random();
+    nabu::ColumnId col = nabu::ColumnId::random();
     PhysicalAddress pa(col, Coordinate(BigNumber(42, 0)));
 
     std::string s = pa.print();
@@ -130,237 +116,177 @@ TEST_CASE("AddressResolver starts empty", "[address][resolver]") {
 TEST_CASE("a default-constructed AddressResolver is unusable except for print()", "[address][resolver]") {
     AddressResolver ar;
 
-    CHECK_THROWS_AS(ar.pushRadix({8}), cor::Exception);
+    CHECK_THROWS_AS(ar.pushIntegerRadix({10}), cor::Exception);
+    CHECK_THROWS_AS(ar.pushFractionalRadix({10}), cor::Exception);
 
-    nabu::ColumnId col;
-    col.random();
-    PhysicalAddress pa(col, Coordinate(BigNumber(0, 0, false)));
-    CHECK_THROWS_AS(ar.resolve(pa), cor::Exception);
+    CHECK_THROWS_AS(ar.resolve(Coordinate(BigNumber(0, 0))), cor::Exception);
 
     CHECK_NOTHROW(ar.print());
 }
 
 
-TEST_CASE("AddressResolver::pushRadix", "[address][resolver]") {
-    SECTION("a first radix is accepted and appears in print()") {
+TEST_CASE("AddressResolver::pushIntegerRadix / pushFractionalRadix", "[address][resolver]") {
+    SECTION("a first period is accepted") {
         AddressResolver ar(1);
-        ar.pushRadix({8});
-
-        // claims bits 0-7, i.e. the low byte of the fractional field
-        Coordinate expected(BigNumber(0, 0xFF, false));
-        CHECK(ar.print().find(expected.printHex()) != std::string::npos);
+        CHECK_NOTHROW(ar.pushIntegerRadix({10}));
     }
 
-    SECTION("a width vector of the wrong size is rejected") {
+    SECTION("a periods vector of the wrong size is rejected") {
         AddressResolver ar(2);
-        CHECK_THROWS_AS(ar.pushRadix({8}), cor::Exception);
-        CHECK_THROWS_AS(ar.pushRadix({8, 8, 8}), cor::Exception);
+        CHECK_THROWS_AS(ar.pushIntegerRadix({10}), cor::Exception);
+        CHECK_THROWS_AS(ar.pushIntegerRadix({10, 10, 10}), cor::Exception);
+        CHECK_THROWS_AS(ar.pushFractionalRadix({10}), cor::Exception);
     }
 
-    SECTION("a width of zero is rejected") {
+    SECTION("a period of zero is rejected") {
         AddressResolver ar(1);
-        CHECK_THROWS_AS(ar.pushRadix({0}), cor::Exception);
+        CHECK_THROWS_AS(ar.pushIntegerRadix({0}), cor::Exception);
+        CHECK_THROWS_AS(ar.pushFractionalRadix({0}), cor::Exception);
     }
 
-    SECTION("a width of zero in just one dimension is rejected") {
+    SECTION("a period of zero in just one dimension is rejected") {
         AddressResolver ar(2);
-        CHECK_THROWS_AS(ar.pushRadix({8, 0}), cor::Exception);
+        CHECK_THROWS_AS(ar.pushIntegerRadix({10, 0}), cor::Exception);
     }
 
-    SECTION("a width that would overflow the 128-bit number space is rejected") {
+    SECTION("pushIntegerRadix(dimension, period) claims only that dimension") {
+        AddressResolver ar(2);
+        ar.pushIntegerRadix(0, 10);
+        ar.pushIntegerRadix(0, 3);
+        // dimension 1: untouched
+
+        Coordinate c(BigNumber(35, 0), BigNumber(35, 0));
+        nabu::ChunkPath location = ar.resolve(c);
+
+        REQUIRE(location.size() == 2);
+        REQUIRE(location[0].size() == 2);
+        REQUIRE(location[1].size() == 0); // nothing pushed to dimension 1
+    }
+
+    SECTION("pushIntegerRadix(dimension, period) rejects an out-of-range dimension") {
+        AddressResolver ar(2);
+        CHECK_THROWS_AS(ar.pushIntegerRadix(2, 10), cor::Exception);
+        CHECK_THROWS_AS(ar.pushFractionalRadix(2, 10), cor::Exception);
+    }
+
+    SECTION("pushIntegerRadix(dimension, period) rejects a zero period") {
+        AddressResolver ar(2);
+        CHECK_THROWS_AS(ar.pushIntegerRadix(0, 0), cor::Exception);
+    }
+
+    SECTION("integer and fractional chains are independent") {
         AddressResolver ar(1);
-        ar.pushRadix({100});
+        ar.pushIntegerRadix({10});
+        ar.pushFractionalRadix({10});
+        ar.pushFractionalRadix({10});
 
-        CHECK_THROWS_AS(ar.pushRadix({29}), cor::Exception); // 100 + 29 > 128
-    }
+        // one dimension; fractional chain has 2 layers, integer chain has 1
+        Coordinate c(BigNumber(5, 250000000000000000ll, false));
+        nabu::ChunkPath location = ar.resolve(c);
 
-    SECTION("a width that would overflow in just one dimension is rejected, and claims nothing") {
-        AddressResolver ar(2);
-        ar.pushRadix({100, 8});
-
-        // dimension 0 would overflow (100 + 29 > 128); dimension 1 would not
-        CHECK_THROWS_AS(ar.pushRadix({29, 8}), cor::Exception);
-
-        // the rejected push must not have partially applied to dimension 1
-        ar.pushRadix({20, 8});
-        CHECK_NOTHROW(ar.pushRadix({8, 8}));
-    }
-
-    SECTION("a width that exactly fills the remaining number space is accepted") {
-        AddressResolver ar(1);
-        ar.pushRadix({100});
-
-        CHECK_NOTHROW(ar.pushRadix({28})); // 100 + 28 == 128
-    }
-
-    SECTION("a run of pushes stacks contiguously, directly above one another") {
-        AddressResolver ar(1);
-        ar.pushRadix({8});  // bits 0-7
-        ar.pushRadix({8});  // bits 8-15
-
-        Coordinate first(BigNumber(0, 0xFF, false));
-        Coordinate second(BigNumber(0, 0xFF00, false));
-
-        std::string s = ar.print();
-        CHECK(s.find(first.printHex()) != std::string::npos);
-        CHECK(s.find(second.printHex()) != std::string::npos);
-        CHECK(s.find('\n') != std::string::npos);
-    }
-
-    SECTION("dimensions can advance at different rates") {
-        AddressResolver ar(2);
-        ar.pushRadix({8, 16}); // dimension 0 claims bits 0-7; dimension 1 claims bits 0-15
-        ar.pushRadix({8, 8});  // dimension 0 claims bits 8-15; dimension 1 claims bits 16-23
-
-        // the second layer: dimension 0's next 8 bits (8-15), dimension 1's
-        // next 8 bits (16-23) -- not the same bit range in each dimension.
-        // Checked as two single-dimension fragments (rather than as one
-        // multi-dimension Coordinate::printHex() string) since that method
-        // prints its last dimension in decimal, not hex.
-        Coordinate dim0(BigNumber(0, 0xFF00, false));
-        Coordinate dim1(BigNumber(0, 0xFF0000, false));
-
-        std::string s = ar.print();
-        CHECK(s.find(dim0.printHex()) != std::string::npos);
-        CHECK(s.find(dim1.printHex()) != std::string::npos);
-    }
-
-    SECTION("pushRadix(dimension, width) claims only that dimension") {
-        AddressResolver ar(2);
-        ar.pushRadix(0, 8); // dimension 0 claims bits 0-7
-        ar.pushRadix(0, 8); // dimension 0 claims bits 8-15
-        // dimension 1: untouched -- zero explicit radixes
-
-        Coordinate first(BigNumber(0, 0xFF, false));
-        Coordinate second(BigNumber(0, 0xFF00, false));
-
-        std::string s = ar.print();
-        CHECK(s.find(first.printHex()) != std::string::npos);
-        CHECK(s.find(second.printHex()) != std::string::npos);
-    }
-
-    SECTION("pushRadix(dimension, width) rejects an out-of-range dimension") {
-        AddressResolver ar(2);
-        CHECK_THROWS_AS(ar.pushRadix(2, 8), cor::Exception);
-    }
-
-    SECTION("pushRadix(dimension, width) rejects a zero width") {
-        AddressResolver ar(2);
-        CHECK_THROWS_AS(ar.pushRadix(0, 0), cor::Exception);
-    }
-
-    SECTION("pushRadix(dimension, width) rejects an overflowing width") {
-        AddressResolver ar(1);
-        ar.pushRadix(0, 100);
-
-        CHECK_THROWS_AS(ar.pushRadix(0, 29), cor::Exception); // 100 + 29 > 128
-    }
-
-    SECTION("the two pushRadix() forms can be mixed") {
-        AddressResolver ar(2);
-        ar.pushRadix({8, 8});  // both dimensions claim bits 0-7
-        ar.pushRadix(0, 8);    // dimension 0 alone claims bits 8-15
-
-        Coordinate dim0Second(BigNumber(0, 0xFF00, false));
-
-        std::string s = ar.print();
-        CHECK(s.find(dim0Second.printHex()) != std::string::npos);
+        REQUIRE(location.size() == 1);
+        CHECK(location[0].size() == 3); // 2 fractional + 1 integer
     }
 }
 
 
-TEST_CASE("Timepath Equivalency", "[address][resolver]") {
-    cor::Time now;
-    now.round();
+TEST_CASE("AddressResolver::resolve decomposes a mixed-radix integer chain correctly", "[address][resolver]") {
+    // periods = {10, 3, 2}: leaf bucket is 10 units wide, 3 leaves per
+    // middle bucket, 2 middle buckets per (unbounded) root bucket.
+    // Expected chunks below were hand-computed from that definition.
+    std::vector<unsigned int> periods = {10, 3, 2};
 
-
-    // timepath way of doing things
-    nabu::UtcTimeScheme timeScheme;
-    std::vector<nabu::Chunk> chunks;
-    // note this is 'data', meaning anything lower than the last 8 bits of the integer
-    // portion of time is not part of the path. (TimePath could not handle non-integer
-    // radixes.)
-    chunks.push_back(256);
-    chunks.push_back(256);
-    timeScheme.setPeriods(chunks);
-    nabu::TimePath tp = timeScheme.getPath(now);
-
-    // Address resolver equivalent
-    //
-    // The equivalent of 'data' in AddressResolver is the first radix, which is ignored in
-    // generating the path. To be equal to TimePath chunks[0] above, it is the entire fractional
-    // portion, plus the first 8 bits; hence 64 + 8
-    //
     AddressResolver ar(1);
-    ar.pushRadix({64 + 8});
-    ar.pushRadix({8});
+    for (unsigned int p : periods)
+        ar.pushIntegerRadix(0, p);
 
-    nabu::ColumnId unused(muuid::uuid().random());
-    PhysicalAddress pa(unused, now);
-    auto [columnPath, chunkPath] = ar.resolve(pa);
+    struct Case { int64_t value; nabu::Chunk expected[3]; };
+    const Case cases[] = {
+        {0,     {0, 0, 0}},
+        {1,     {0, 0, 0}},
+        {9,     {0, 0, 0}},
+        {10,    {1, 0, 0}},
+        {29,    {2, 0, 0}},
+        {30,    {0, 1, 0}},
+        {59,    {2, 1, 0}},
+        {60,    {0, 0, 1}},
+        {12345, {1, 1, 205}},
+    };
 
-    //printf("now = %ld (0x%lx)\n", now.integerPart(), now.integerPart());
-    std::cout << "timePath = " << tp.getLiteral() << std::endl;
-    std::cout << "resolved " << now.integerPart() << " to location: " << chunkPath.print() << std::endl;
-    printf("column hash: %s\n", pa.mColumnHash.printHex().c_str());
-    std::cout << "column path:" << columnPath.printHex() << std::endl;
+    for (const Case &c : cases) {
+        nabu::ChunkPath cp = ar.resolve(Coordinate(BigNumber(c.value, 0)));
 
-    CHECK(tp.size() == chunkPath[0].size());
-    for (size_t i = 0; i < chunkPath[0].size(); i++) {
-        CHECK(chunkPath[0][i] == tp[i]);
+        REQUIRE(cp.size() == 1);
+        REQUIRE(cp[0].size() == 3);
+        CHECK(cp[0][0] == c.expected[0]);
+        CHECK(cp[0][1] == c.expected[1]);
+        CHECK(cp[0][2] == c.expected[2]);
+    }
+}
+
+
+TEST_CASE("AddressResolver::reconstruct inverts resolve() to the leaf bucket's range", "[address][resolver]") {
+    std::vector<unsigned int> periods = {10, 3, 2};
+
+    AddressResolver ar(1);
+    for (unsigned int p : periods)
+        ar.pushIntegerRadix(0, p);
+
+    struct Case { int64_t value; int64_t first, final; };
+    const Case cases[] = {
+        {0,      0,    9},
+        {1,      0,    9},
+        {9,      0,    9},
+        {10,    10,   19},
+        {29,    20,   29},
+        {30,    30,   39},
+        {59,    50,   59},
+        {60,    60,   69},
+        {12345, 12340, 12349},
+    };
+
+    // no fractional chain was pushed, so reconstruct() maximizes precision
+    // at the end of the bucket, exactly as UtcTimeScheme::getTime() did
+    const int64_t maxAttoseconds = 999999999999999999ll;
+
+    for (const Case &c : cases) {
+        nabu::ChunkPath cp = ar.resolve(Coordinate(BigNumber(c.value, 0)));
+        cor::BigNumberRange actual = ar.reconstruct(0, cp[0]);
+
+        CHECK(actual.first() == BigNumber(c.first, 0));
+        CHECK(actual.final() == BigNumber(c.final, maxAttoseconds));
     }
 }
 
 
 TEST_CASE("AddressResolver::resolve", "[address][resolver]") {
-    SECTION("no radixes pushed throws") {
-        AddressResolver ar;
-        nabu::ColumnId col;
-        col.random();
-        PhysicalAddress pa(col, Coordinate(BigNumber(0, 0, false)));
+    SECTION("no radixes pushed resolves to an empty row") {
+        AddressResolver ar(1);
+        nabu::ChunkPath location = ar.resolve(Coordinate(BigNumber(5, 0)));
 
-        CHECK_THROWS_AS(ar.resolve(pa), cor::Exception);
+        REQUIRE(location.size() == 1);
+        CHECK(location[0].empty());
+    }
+
+    SECTION("an unusable (default-constructed) resolver throws") {
+        AddressResolver ar;
+        CHECK_THROWS_AS(ar.resolve(Coordinate(BigNumber(0, 0))), cor::Exception);
     }
 
     SECTION("a coordinate of the wrong dimension count throws") {
         AddressResolver ar(1);
-        ar.pushRadix({8});
+        ar.pushIntegerRadix({10});
 
-        nabu::ColumnId col;
-        col.random();
-        PhysicalAddress pa(col, Coordinate(BigNumber(1, 0, false), BigNumber(2, 0, false)));
-
-        CHECK_THROWS_AS(ar.resolve(pa), cor::Exception);
+        CHECK_THROWS_AS(ar.resolve(Coordinate(BigNumber(1, 0), BigNumber(2, 0))), cor::Exception);
     }
 
-    SECTION("resolves one Chunk per pushed radix after the first, plus a final Chunk for the upper bits") {
+    SECTION("resolving a PhysicalAddress resolves its coordinate the same way") {
         AddressResolver ar(1);
-        ar.pushRadix({8}); // claims bits 0-7 -- skipped by resolve()
-        ar.pushRadix({8}); // claims bits 8-15
+        ar.pushIntegerRadix(0, 10);
+        ar.pushIntegerRadix(0, 3);
 
-        // fractional field holds the low 64 bits of the number space
-        nabu::ColumnId col;
-        col.random();
-        PhysicalAddress pa(col, Coordinate(BigNumber(0, 0x1234ABCD, false)));
-
-        nabu::ChunkPath location = ar.resolve(pa).second;
-
-        REQUIRE(location.size() == 1); // one dimension
-        REQUIRE(location[0].size() == 2); // 1 pushed radix (the first is skipped) + upper bits
-
-        CHECK(location[0][0] == 0xAB);   // bits 8-15
-        CHECK(location[0][1] == 0x1234); // everything above bit 15
-    }
-
-    SECTION("resolving a Coordinate directly gives the same result as the coordinate half of resolving a PhysicalAddress") {
-        AddressResolver ar(1);
-        ar.pushRadix({8});
-        ar.pushRadix({8});
-
-        Coordinate coordinate(BigNumber(0, 0x1234ABCD, false));
-
-        nabu::ColumnId col;
-        col.random();
+        Coordinate coordinate(BigNumber(35, 0));
+        nabu::ColumnId col = nabu::ColumnId::random();
         PhysicalAddress pa(col, coordinate);
 
         nabu::ChunkPath fromCoordinate = ar.resolve(coordinate);
@@ -369,44 +295,49 @@ TEST_CASE("AddressResolver::resolve", "[address][resolver]") {
         CHECK(fromCoordinate.print() == fromPhysicalAddress.second.print());
     }
 
-    SECTION("resolving a Coordinate of the wrong dimension count throws") {
-        AddressResolver ar(1);
-        ar.pushRadix({8});
-
-        CHECK_THROWS_AS(ar.resolve(Coordinate(BigNumber(1, 0, false), BigNumber(2, 0, false))), cor::Exception);
-    }
-
-    SECTION("a single radix covering the entire number space does not throw") {
-        // leaves no room for an upper-bits radix, since it would be all zero
-        // and is therefore left un-appended by pushRadix(). Once the first
-        // (only) radix is skipped, there is nothing left to resolve.
-        AddressResolver ar(1);
-        ar.pushRadix({128});
-
-        nabu::ColumnId col;
-        col.random();
-        PhysicalAddress pa(col, Coordinate(BigNumber(0x1234, 0x5678, false)));
-
-        nabu::ChunkPath location = ar.resolve(pa).second;
-
-        REQUIRE(location.size() == 1);    // one dimension
-        REQUIRE(location[0].size() == 0); // the one pushed radix was skipped
-    }
-
     SECTION("a dimension with no explicit radixes resolves to an empty row") {
         AddressResolver ar(2);
-        ar.pushRadix(0, 8);
-        ar.pushRadix(0, 8);
+        ar.pushIntegerRadix(0, 10);
+        ar.pushIntegerRadix(0, 3);
         // dimension 1: nothing explicitly pushed
 
-        Coordinate coordinate(BigNumber(0, 0x1234ABCD, false), BigNumber(0, 0x1234ABCD, false));
+        Coordinate coordinate(BigNumber(35, 0), BigNumber(99, 0));
         nabu::ChunkPath location = ar.resolve(coordinate);
 
         REQUIRE(location.size() == 2);
-        REQUIRE(location[0].size() == 2); // 1 pushed radix (the first is skipped) + top layer
-        REQUIRE(location[1].size() == 0); // only the automatic top layer, which is skipped too
+        CHECK(location[0].size() == 2);
+        CHECK(location[1].size() == 0);
+    }
+}
 
-        CHECK(location[0][0] == 0xAB);
-        CHECK(location[0][1] == 0x1234);
+
+// ---------------------------------------------------------------------------
+// AddressResolver::resolveColumn
+// ---------------------------------------------------------------------------
+
+TEST_CASE("AddressResolver::resolveColumn", "[address][resolver]") {
+    SECTION("resolves to a single Chunk in [0, 15]") {
+        nabu::ColumnId col = nabu::ColumnId::random();
+        nabu::ChunkPath location = AddressResolver::resolveColumn(col);
+
+        REQUIRE(location.size() == 1);
+        REQUIRE(location[0].size() == 1);
+        CHECK(location[0][0] <= 15);
+    }
+
+    SECTION("is deterministic for the same column") {
+        nabu::ColumnId col = nabu::ColumnId::random();
+        CHECK(AddressResolver::resolveColumn(col).print() == AddressResolver::resolveColumn(col).print());
+    }
+
+    SECTION("resolving a PhysicalAddress uses resolveColumn() for the column half") {
+        AddressResolver ar(1);
+        ar.pushIntegerRadix({10});
+
+        nabu::ColumnId col = nabu::ColumnId::random();
+        PhysicalAddress pa(col, Coordinate(BigNumber(5, 0)));
+
+        auto [columnPath, coordinatePath] = ar.resolve(pa);
+        CHECK(columnPath.print() == AddressResolver::resolveColumn(col).print());
     }
 }

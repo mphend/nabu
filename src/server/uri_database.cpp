@@ -416,7 +416,7 @@ void DatabaseWriteFile::process(fcgi::Request &request,
     MetaKey column;
     column.parse(parameters.getString("column"), '_');
 
-    TimePath path;
+    ChunkRow path;
     path.parse(parameters.getString("path"), '_');
 
     Version version;
@@ -447,7 +447,7 @@ void DatabaseReadFile::process(fcgi::Request &request,
     MetaKey column;
     column.parse(parameters.getString("column"), ':');
 
-    TimePath path;
+    ChunkRow path;
     path.parse(parameters.getString("path"), ':');
 
     Version version;

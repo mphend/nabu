@@ -21,7 +21,7 @@
 namespace nabu {
 
 
-MetaData::MetaData(const TimePath &path, const Version &version) : mPath(path),
+MetaData::MetaData(const ChunkRow &path, const Version &version) : mPath(path),
                                                                    mVersion(version) {
 }
 

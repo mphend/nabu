@@ -37,13 +37,13 @@ public:
     Access(std::shared_ptr<Branch> branch,
            const muuid::uuid& handle,
            nabu::AccessType type,
-           const cor::TimeRange& timeRange);
+           const cor::BigNumberRange& timeRange);
     Access(std::shared_ptr<Tag> tag,
            const muuid::uuid& handle,
-           const cor::TimeRange& timeRange);
+           const cor::BigNumberRange& timeRange);
     virtual ~Access();
 
-    std::shared_ptr<nabu::IOOperation> createIOOperation(const cor::TimeRange& timeRange,
+    std::shared_ptr<nabu::IOOperation> createIOOperation(const cor::BigNumberRange& timeRange,
                                                          IterationDirection direction);
 
     bool open(int secWait) override;
@@ -66,7 +66,7 @@ public:
     void getChildKeys(std::set<std::string>& keys) {}
 
     const muuid::uuid& getHandle() const;
-    const cor::TimeRange& getTimeRange() const { return mTimeRange; }
+    const cor::BigNumberRange& getTimeRange() const { return mTimeRange; }
 
     void toJson(Json::Value& v) const;
 

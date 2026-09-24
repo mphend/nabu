@@ -13,8 +13,14 @@
 
 /** High resolution numeric value
  *
+ * This object is invalid until set and will throw if used in that state.
+ *
+ *  Represents an integer count of units and an integer count of atto-units (1E-18). This is not a big
+ *  floating-point number.
+ *
  *  For a notion of scale:
- *  Can represent attosecond accuracy over +/- 29 billion years; an attosecond is 1e-18 seconds.
+ *  Can represent attosecond accuracy over +/- 29 billion years; an attosecond is 1e-18 seconds,
+ *  which is smaller than any observed or theorized physical event, or something like that.
  *
  *  Note: the full 64-bits of fractional is not used, in order to be simple to represent power
  *  of ten unit systems.
@@ -45,9 +51,22 @@ public:
     static BigNumber maxPositive();
     static BigNumber maxNegative();
 
+    // an explicitly-invalid value; note this is same as default constructor, but here for
+    // writing clear code.
+    static BigNumber invalid();
+
     bool isMaxPositive() const;
     bool isMaxNegative() const;
     bool isZero() const;
+
+    bool valid() const { return mValid; }
+
+    bool isInfinite() const { return isMaxPositive() || isMaxNegative(); }
+    bool isPositiveInfinite() const { return isMaxPositive(); }
+    bool isNegativeInfinite() const { return isMaxNegative(); }
+
+    // valid, and neither positive nor negative infinity
+    bool isOrdinary() const { return valid() && !isInfinite(); }
 
     void normalize();
 
@@ -67,6 +86,7 @@ public:
 private:
     int64_t mIntegerPart;
     int64_t mFractionalPart;
+    bool mValid;
 
     friend BigNumber operator+(BigNumber t1, BigNumber t2);
     friend BigNumber operator-(BigNumber t1, BigNumber t2);

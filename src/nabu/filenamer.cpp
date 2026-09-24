@@ -75,7 +75,7 @@ std::string FileNamer::nameOf(const TableAddress &ta, FileType type, int fileVer
 }
 
 
-std::string FileNamer::nameOf(const MetaKey &column, const TimePath &timePath, const Version &version, FileType type,
+std::string FileNamer::nameOf(const MetaKey &column, const ChunkRow &timePath, const Version &version, FileType type,
                   int fileVersion) const {
     TableAddress ta(column, timePath, version);
     return nameOf(ta, type, fileVersion);
@@ -151,7 +151,7 @@ bool FileNamer::parse(const std::string &filePath, TableAddress &ta, FileType &t
     //    root.7.met, 0.7.met, 0_0.7.met, 0_0_0.7.dat
 
     Version version;
-    TimePath timePath;
+    ChunkRow timePath;
     if ((type == eData) || (type == eMetaData)) {
         std::vector<std::string> timeFields;
         DEBUG_LOCAL("   splitting %s with '_'\n", dotFields.front().c_str());
@@ -183,7 +183,7 @@ bool FileNamer::parse(const std::string &filePath, TableAddress &ta, FileType &t
                                    dotFields.front().c_str());
                             return false;
                         }
-                        timePath = TimePath();
+                        timePath = ChunkRow();
                     } else {
                         DEBUG_LOCAL("   parsing timefield '%s' into integer\n", timeFields[i].c_str());
                         //uint32_t chunk = std::stoul(timeFields[i]);

@@ -15,6 +15,7 @@ if(NOT CMAKE_BUILD_TYPE AND NOT CMAKE_CONFIGURATION_TYPES)
 endif()
 
 option(MYAPP_BUILD_TESTS "Build the test suite" ON)
+option(MYAPP_BUILD_EXAMPLES "Build the src/examples programs" ON)
 
 # -----------------------------------------------------------------------
 # Dependencies (all resolved through vcpkg — see vcpkg.json)
@@ -311,10 +312,6 @@ add_library(nabulib STATIC
         src/nabu/tag.h
         src/nabu/tag_imp.cpp
         src/nabu/tag_imp.h
-        src/nabu/time_path.cpp
-        src/nabu/time_path.h
-        src/nabu/time_scheme.cpp
-        src/nabu/time_scheme.h
         src/nabu/trace.cpp
         src/nabu/trace.h
         src/nabu/version.cpp
@@ -383,6 +380,14 @@ foreach(_myapp_target nabu nabu_server)
         target_compile_options(${_myapp_target} PRIVATE -Wall )
     endif()
 endforeach()
+
+# -----------------------------------------------------------------------
+# Examples
+# -----------------------------------------------------------------------
+
+if(MYAPP_BUILD_EXAMPLES)
+    add_subdirectory(src/examples)
+endif()
 
 # -----------------------------------------------------------------------
 # Tests

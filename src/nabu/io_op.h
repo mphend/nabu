@@ -10,6 +10,7 @@
 #include <memory>
 #include <vector>
 
+#include <mcor/big_number_range.h>
 #include <mcor/timerange.h>
 
 #include "access.h"
@@ -30,12 +31,12 @@ namespace nabu
 class IOOperation
 {
 public:
-    IOOperation(const cor::TimeRange& timeRange,
+    IOOperation(const cor::BigNumberRange& timeRange,
                 IterationDirection direction,
                 const muuid::uuid& handle);
     virtual ~IOOperation();
 
-    cor::TimeRange getTimeRange() const;
+    cor::BigNumberRange getTimeRange() const;
     muuid::uuid getHandle() const;
 
     // This smart pointer guarantees that the Access upon which this operation
@@ -57,10 +58,10 @@ public:
     virtual void read(const MetaKey& column,
               RecordVector& records,
               size_t count = 0,
-              cor::Time until = cor::Time::positiveInf()) = 0;
+              BigNumber until = BigNumber::maxPositive()) = 0;
     bool read(const MetaKey& column,
                       Record& record,
-                      cor::Time until = cor::Time::positiveInf());
+                      BigNumber until = BigNumber::maxPositive());
 
     // read all records from column that intersect any time range in 'which'
     //void Read(const MetaKey& column, const SearchResultVector& which, RecordVector& records);
@@ -70,12 +71,12 @@ public:
                      IterationDirection direction,
                      const std::vector<MetaKey>& columns,
                      std::vector<RecordVector>& records,
-                     const cor::TimeRange& tr);
+                     const cor::BigNumberRange& tr);
     // read up to count records in parallel
     static void read(nabu::AccessPtr access,
                      IterationDirection direction,
                      RecordMap& records,
-                     const cor::TimeRange& tr);
+                     const cor::BigNumberRange& tr);
     static void read(nabu::AccessPtr access,
                      IterationDirection direction,
                      const WrittenColumnsMap& wcm,
@@ -85,7 +86,7 @@ public:
     // skip over records, to resume at whence, the next record that will be read
     // returns true if there is data available, false if at end
     virtual bool readSeek(const MetaKey& column,
-                          const cor::Time& whence) = 0;
+                          const BigNumber& whence) = 0;
 
     // ---- write operations
 
@@ -131,7 +132,7 @@ public:
 
 
 protected:
-    const cor::TimeRange mTimeRange;
+    const cor::BigNumberRange mTimeRange;
     IterationDirection mDirection;
     muuid::uuid mHandle;
     AccessPtr mAccessLifetime;

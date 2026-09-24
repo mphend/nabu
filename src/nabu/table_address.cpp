@@ -17,7 +17,7 @@ TableAddress::TableAddress() : mHash(0) {
 }
 
 
-TableAddress::TableAddress(const MetaKey &column, const TimePath &path, const Version &version) : mColumn(column),
+TableAddress::TableAddress(const MetaKey &column, const ChunkRow &path, const Version &version) : mColumn(column),
     mTimePath(path),
     mVersion(version),
     mHash(0) {
@@ -83,7 +83,7 @@ void TableAddress::setColumn(const MetaKey &m) {
 }
 
 
-void TableAddress::setTimePath(const TimePath &tp) {
+void TableAddress::setTimePath(const ChunkRow &tp) {
     mTimePath = tp;
     rehash();
 }

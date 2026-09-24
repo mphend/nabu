@@ -14,14 +14,14 @@
 #include <mcor/mfile.h>
 #include <mcor/timerange.h>
 
+#include "address_resolver.h"
 #include "async_status.h"
 #include "interface_types.h"
+#include "chunk_path.h"
 #include "garbage.h"
 #include "metadata_map.h"
 #include "metakey.h"
 #include "table_address.h"
-#include "time_path.h"
-#include "time_scheme.h"
 #include "version.h"
 
 
@@ -38,7 +38,7 @@ class MetaDataTableImp
 {
 public:
     MetaDataTableImp();
-    MetaDataTableImp(const UtcTimeScheme& timeScheme,
+    MetaDataTableImp(const AddressResolver& addressResolver,
                      const TableAddress& address,
                      size_t layer);
     virtual ~MetaDataTableImp();
@@ -48,7 +48,7 @@ public:
     // returns the version for entry at path
     // 'lookupKey' is for this object
     // 'fullPath' is the full time path of the data requested
-    Version lookupVersion(const DatabaseImp& database, const MetaKey& lookupKey, const nabu::TimePath& fullPath);
+    Version lookupVersion(const DatabaseImp& database, const MetaKey& lookupKey, const nabu::ChunkRow& fullPath);
 
     // return the extents of data for the given version
     enum Side {eEarliest, eLatest, eBoth};
@@ -63,26 +63,26 @@ public:
     // commit the given changes (from an IOOperation) to metadata and persist
     void rootCommit(DatabaseImp& database,
                     const MetaKey& column,
-                    const std::map<TimePath, Garbage::Entry>& writtenLeaves,
+                    const std::map<ChunkRow, Garbage::Entry>& writtenLeaves,
                     const cor::TimeRange& extent);
 
     // sets timePath to point to first data in column either before
     // (eIterateBackwards) or after (eIterateForwards) the time 'mark'
     // returns true if any data exists, false otherwise
     bool rootFind(const DatabaseImp& database,
-                  TimePath& timePath,
+                  ChunkRow& timePath,
                   const MetaKey& column,
                   IterationDirection direction,
                   const cor::Time& mark) const;
-    bool rootNext(const DatabaseImp& database, TimePath& timePath, const MetaKey& column) const
+    bool rootNext(const DatabaseImp& database, ChunkRow& timePath, const MetaKey& column) const
     {
         return rootAdvance(database, timePath, column, eIterateForwards);
     }
-    bool rootPrevious(const DatabaseImp& database, TimePath& timePath, const MetaKey& column) const
+    bool rootPrevious(const DatabaseImp& database, ChunkRow& timePath, const MetaKey& column) const
     {
         return rootAdvance(database, timePath, column, eIterateBackwards);
     }
-    bool rootAdvance(const DatabaseImp& database, TimePath& timePath, const MetaKey& column, IterationDirection direction) const;
+    bool rootAdvance(const DatabaseImp& database, ChunkRow& timePath, const MetaKey& column, IterationDirection direction) const;
 
     // returns the columns, if any, under column, which must be address-type
     // metakey.
@@ -108,26 +108,26 @@ public:
     // metadata first for interruption safety
     void commit(const DatabaseImp& database,
                 const MetaKey& column,
-                const TimePath& writtenLeaf,
+                const ChunkRow& writtenLeaf,
                 const Version& leafVersion,
                 std::map<size_t, TouchedMetaDataMap>& touched);
     // remove metadata for given leafs; returns number of leafs removed
     size_t remove(const DatabaseImp& database,
                   const MetaKey& column,
-                  const TimePath& erasedLeaf,
+                  const ChunkRow& erasedLeaf,
                   std::map<size_t, TouchedMetaDataMap>& touched,
                   std::set<Garbage::Entry>& removedFiles);
 
     // initialize a timePath by finding the given item at start; index into
-    // TimePath start is passed in for efficiency (so to not have to manipulate it)
+    // ChunkRow start is passed in for efficiency (so to not have to manipulate it)
     bool find(const DatabaseImp& database,
-              TimePath& timePathReversed,
+              ChunkRow& timePathReversed,
               size_t index,
               IterationDirection direction,
-              const TimePath& start) const;
+              const ChunkRow& start) const;
 
     // advance timePath to either the next or previous valid value
-    bool advance(const DatabaseImp& database, TimePath& timePath, size_t index, IterationDirection direction) const;
+    bool advance(const DatabaseImp& database, ChunkRow& timePath, size_t index, IterationDirection direction) const;
 
     void printAll(const DatabaseImp& database, std::ostream& os, unsigned indent = 0);
 
@@ -149,7 +149,7 @@ public:
 
     std::string getLiteral() const { return getTableAddress().getLiteral(); }
 
-    const TimePath& getPath() const { return mTableAddress.getTimePath(); }
+    const ChunkRow& getPath() const { return mTableAddress.getTimePath(); }
     const MetaKey& getColumn() const { return mTableAddress.getColumn(); }
     const TableAddress& getTableAddress() const { return mTableAddress; }
 
@@ -185,10 +185,14 @@ public:
     // compute the hash of the table and set the version to it
     void hashVersion();
 
+    // returns the metadata layer addressed by tableAddress (root is highest);
+    // used by Cache to determine the layer of a freshly-loaded table
+    static size_t layerOf(const AddressResolver& addressResolver, const TableAddress& tableAddress);
+
 protected:
     // There is no mutex or other synchronization for the data of this
     // class. See .cpp file for details.
-    UtcTimeScheme mTimeScheme;
+    AddressResolver mAddressResolver;
     TableAddress mTableAddress;
 
     // layer of this object itself

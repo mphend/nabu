@@ -10,6 +10,7 @@
 #include <memory>
 #include <string>
 
+#include <mcor/big_number_range.h>
 #include <mcor/url.h>
 
 #include "access.h"
@@ -131,11 +132,11 @@ public:
 
     // Create an access of the given type on the branch
     virtual AccessPtr createAccess(const std::string& branchName,
-                                   const cor::TimeRange& timeRange,
+                                   const cor::BigNumberRange& timeRange,
                                    AccessType type) = 0;
     // Create read access of a tag
     virtual AccessPtr createTagAccess(const std::string& tagName,
-                               const cor::TimeRange& timeRange) = 0;
+                               const cor::BigNumberRange& timeRange) = 0;
 
     virtual DatabaseImp& getImp()
     {

@@ -9,6 +9,7 @@
 
 #include <string>
 
+#include <mcor/big_number_range.h>
 #include <mcor/timerange.h>
 
 
@@ -39,7 +40,7 @@ public:
     std::string getLiteral() const { return mBranchName; }
 
     enum ExtentsType { eReadable, eWriteable};
-    virtual cor::TimeRange extents(const MetaKey& column, ExtentsType extentsType) = 0;
+    virtual cor::BigNumberRange extents(const MetaKey& column, ExtentsType extentsType) = 0;
 
     // append newData to column, ignoring data that is already present (has
     // identical or later time)

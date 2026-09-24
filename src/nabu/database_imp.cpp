@@ -104,7 +104,7 @@ std::pair<bool, TagPtr> DatabaseImp::createTagAtVersion(const std::string &tagNa
     }
 
     // create new tag
-    TableAddress ta(MetaKey(), TimePath(), version);
+    TableAddress ta(MetaKey(), ChunkRow(), version);
     MetaDataTable tagHead = Cache::get().find(*this, ta);
 
     // corner case; empty database
@@ -205,7 +205,7 @@ std::pair<bool, TagPtr> DatabaseImp::createTagFromTag(const std::string &tagName
     }
 
     // create new tag
-    TableAddress ta(MetaKey(), TimePath(), sourceTag->getVersion());
+    TableAddress ta(MetaKey(), ChunkRow(), sourceTag->getVersion());
     MetaDataTable tagHead = Cache::get().find(*this, ta);
 
     // corner case; empty database
@@ -623,15 +623,15 @@ CopyStats DatabaseImp::trimBranches(const std::set<std::string> &branches) {
 }
 
 
-void DatabaseImp::createNew(const nabu::UtcTimeScheme &timeScheme) {
+void DatabaseImp::createNew(const nabu::AddressResolver &addressResolver) {
     DEBUG_LOCAL("DatabaseImp::CreateNew() -- creating new database at root %s\n", mFileNamer.getRoot().c_str());
 
-    if (!tryCreateNew(timeScheme))
+    if (!tryCreateNew(addressResolver))
         throw cor::Exception("Database appears to already exist");
 }
 
 
-bool DatabaseImp::tryCreateNew(const nabu::UtcTimeScheme &timeScheme, muuid::uuid fingerprint) {
+bool DatabaseImp::tryCreateNew(const nabu::AddressResolver &addressResolver, muuid::uuid fingerprint) {
     DEBUG_LOCAL("DatabaseImp::TryCreateNew() -- trying to create a new database at root %s\n",
                 mFileNamer.getRoot().c_str());
 
@@ -645,7 +645,7 @@ bool DatabaseImp::tryCreateNew(const nabu::UtcTimeScheme &timeScheme, muuid::uui
         else
             mFingerprint = fingerprint;
 
-        cfg.create(timeScheme, mFingerprint);
+        cfg.create(addressResolver, mFingerprint);
 
         initialize();
 
@@ -653,7 +653,7 @@ bool DatabaseImp::tryCreateNew(const nabu::UtcTimeScheme &timeScheme, muuid::uui
         addBranch(main);
 
         // this creates an empty root table file, and the symlink to it
-        getMainBranch()->commit(ColumnId(), std::map<TimePath, Garbage::Entry>(), cor::TimeRange());
+        getMainBranch()->commit(ColumnId(), std::map<ChunkRow, Garbage::Entry>(), cor::TimeRange());
     } catch (cor::Exception &err) {
         err.setWhat("DatabaseImp::CreateNew -- %s", err.what());
         throw err;
@@ -678,9 +678,9 @@ void DatabaseImp::clone(const DatabasePtr remote) {
 
         // get time periods
         std::vector<unsigned int> timePeriods = remote->getPeriods();
-        UtcTimeScheme timeScheme(timePeriods);
+        AddressResolver addressResolver = AddressResolver::singleDimension(timePeriods);
 
-        tryCreateNew(timeScheme, fingerprint);
+        tryCreateNew(addressResolver, fingerprint);
     } catch (cor::Exception &err) {
         err.setWhat("DatabaseImp::Clone -- %s", err.what());
         throw err;
@@ -698,7 +698,7 @@ void DatabaseImp::initialize() {
     Config cfg(getFileNamer().getRoot());
     cfg.parse();
 
-    mTimeScheme = cfg.getTimeScheme();
+    mAddressResolver = cfg.getAddressResolver();
     mFingerprint = cfg.getFingerprint();
 
     cor::ObjectLocker ol(mLabelMutex, "Initialize");
@@ -728,7 +728,7 @@ bool DatabaseImp::exists() {
 
 
 AccessPtr DatabaseImp::createAccess(const std::string &branchName,
-                          const cor::TimeRange &timeRangeIn,
+                          const cor::BigNumberRange &timeRangeIn,
                           AccessType type) {
     DEBUG_LOCAL("DatabaseImp::CreateAccess %s on branch %s\n", timeRangeIn.print().c_str(), branchName.c_str());
 
@@ -738,7 +738,7 @@ AccessPtr DatabaseImp::createAccess(const std::string &branchName,
 
     BranchImpPtr branch = getBranchImp(branchName);
     if (branch) {
-        cor::TimeRange timeRange = timeRangeIn;
+        cor::BigNumberRange timeRange = timeRangeIn;
 
         // this will throw if tag does not exist
         newAccess.reset(new AccessImp(branch,
@@ -774,7 +774,7 @@ AccessPtr DatabaseImp::createInternalAccess(const std::string &branchName) {
 
 
 AccessPtr DatabaseImp::createTagAccess(const std::string &tagName,
-                             const cor::TimeRange &timeRangeIn) {
+                             const cor::BigNumberRange &timeRangeIn) {
     DEBUG_LOCAL("DatabaseImp::CreateTagAccess %s tag '%s'\n", timeRangeIn.print().c_str(), tagName.c_str());
 
     verifyInitialized();
@@ -783,7 +783,7 @@ AccessPtr DatabaseImp::createTagAccess(const std::string &tagName,
 
     TagImpPtr tag = getTagImp(tagName);
     if (tag) {
-        cor::TimeRange timeRange = timeRangeIn;
+        cor::BigNumberRange timeRange = timeRangeIn;
 
         // this will throw if tag does not exist
         try {
@@ -1260,13 +1260,13 @@ void DatabaseImp::updateFiles() {
 }
 
 
-TimePath DatabaseImp::getPath(const cor::Time &in) {
-    return mTimeScheme.getPath(in);
+ChunkRow DatabaseImp::getPath(const cor::Time &in) {
+    return mAddressResolver.resolveRow(0, in);
 }
 
 
-cor::TimeRange DatabaseImp::getTime(const TimePath &in) {
-    return mTimeScheme.getTime(in);
+cor::TimeRange DatabaseImp::getTime(const ChunkRow &in) {
+    return cor::TimeRange(mAddressResolver.reconstruct(0, in));
 }
 
 
@@ -1280,7 +1280,7 @@ void DatabaseImp::flushJournals() {
     cor::ObjectLocker rl(mLabelMutex, "DB " + getLiteral() + " FlushJournals");
 
     BranchTable::const_iterator i = mBranchTable.begin();
-    if (i == mBranchTable.end())
+    for (; i != mBranchTable.end(); i++)
         i->second->flushJournals();
 }
 
@@ -1741,7 +1741,7 @@ void DatabaseImp::initializeTags() {
                 Version version = FileNamer::extractVersion(actualFile);
                 //printf("Found tag '%s' at version '%s'\n", tagName.c_str(), version.getLiteral().c_str());
 
-                TableAddress ta(MetaKey(), TimePath(), version);
+                TableAddress ta(MetaKey(), ChunkRow(), version);
                 MetaDataTable tagRoot = Cache::get().find(*this, ta);
                 if (tagRoot->empty())
                     printf("WARNING: empty tag '%s' found\n", tagName.c_str());
@@ -1773,7 +1773,7 @@ MetaDataTable DatabaseImp::getTagMetaData(const std::string &tagName) {
     if (i == mTagImpTable.end())
         return MetaDataTable();
 
-    TableAddress ta(MetaKey(), TimePath(), i->second->getVersion());
+    TableAddress ta(MetaKey(), ChunkRow(), i->second->getVersion());
     return Cache::get().find(*this, ta);
 }
 

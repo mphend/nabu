@@ -5,11 +5,6 @@
 // https://www.opensource.org/licenses/MIT
 //
 
-// THIS IS NOT CURRENTLY USED
-//
-// This is part of multi-dimensional support. Ignore this file for now.
-//
-//
 #pragma once
 
 #include <cstdint>
@@ -55,8 +50,6 @@ struct PhysicalAddress
 
     ColumnId mColumn;
     Coordinate mCoordinate;
-
-    Coordinate mColumnHash;
 
     std::string print() const;
 };

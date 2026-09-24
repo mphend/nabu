@@ -22,7 +22,7 @@
 namespace nabu {
 
 
-IOOperation::IOOperation(const cor::TimeRange &timeRange,
+IOOperation::IOOperation(const cor::BigNumberRange &timeRange,
                          IterationDirection direction,
                          const muuid::uuid &handle) : mTimeRange(timeRange),
                                                       mDirection(direction),
@@ -40,7 +40,7 @@ IOOperation::~IOOperation() {
 }
 
 
-cor::TimeRange IOOperation::getTimeRange() const {
+cor::BigNumberRange IOOperation::getTimeRange() const {
     return mTimeRange;
 }
 
@@ -120,7 +120,7 @@ void IOOperation::read(nabu::AccessPtr access,
                   IterationDirection direction,
                   const std::vector<MetaKey> &columns,
                   std::vector<RecordVector> &records,
-                  const cor::TimeRange &timeRange) {
+                  const cor::BigNumberRange &timeRange) {
     // DEFENSIVE
     if (columns.size() != records.size())
         throw cor::Exception("IOOperation::read() -- columns (%ld) and records (%ld) must be same size",
@@ -165,7 +165,7 @@ void IOOperation::read(nabu::AccessPtr access,
 void IOOperation::read(nabu::AccessPtr access,
                   IterationDirection direction,
                   nabu::RecordMap &recordMap,
-                  const cor::TimeRange &timeRange) {
+                  const cor::BigNumberRange &timeRange) {
     if (recordMap.empty())
         return; // nothing to do
 
@@ -227,7 +227,7 @@ void IOOperation::read(nabu::AccessPtr access,
 
 bool IOOperation::read(const MetaKey &column,
                   Record &record,
-                  cor::Time until) {
+                  BigNumber until) {
     RecordVector rv;
     read(column, rv, 1, until);
 
@@ -363,7 +363,7 @@ void IOOperation::write(nabu::AccessPtr access,
                 //printf("Skipping empty column %s\n", columns[i].getLiteral().c_str());
                 continue;
             }
-            cor::TimeRange tr(records[i].front().getTime(), records[i].back().getTime());
+            cor::BigNumberRange tr(records[i].front().getTime(), records[i].back().getTime());
             //printf("%s %ld records\n", columns[i].getLiteral().c_str(), tr.IntegerSecondCount());
             iops[i] = access.createIOOperation(tr, direction);
 

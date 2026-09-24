@@ -70,6 +70,29 @@ BigNumberRange::BigNumberRange(const BigNumber &first,
     mValid(true) {
 }
 
+// 'other' may actually be a more-derived object (e.g. a TimeRange) bound
+// through this base reference, so these go through the virtual
+// valid()/first()/final() accessors rather than copying this class's own
+// (in that case unused) mFirst/mFinal/mValid member-wise: a plain
+// compiler-generated copy would silently miss the derived class's own
+// storage and always come back invalid.
+BigNumberRange::BigNumberRange(const BigNumberRange &other) :
+    mFirst(other.valid() ? other.first() : BigNumber()),
+    mFinal(other.valid() ? other.final() : BigNumber()),
+    mValid(other.valid()) {
+}
+
+
+BigNumberRange &BigNumberRange::operator=(const BigNumberRange &other) {
+    if (this == &other)
+        return *this;
+
+    mValid = other.valid();
+    mFirst = mValid ? other.first() : BigNumber();
+    mFinal = mValid ? other.final() : BigNumber();
+    return *this;
+}
+
 
 BigNumberRange BigNumberRange::infinity() {
     return BigNumberRange(BigNumber::maxNegative(), BigNumber::maxPositive());

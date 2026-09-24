@@ -43,12 +43,12 @@ void
 IOOperationImp::WriteImp::updateWriteExtents(const Record& r)
 {
     if (!mWrittenRange.first().valid() ||
-        (mWrittenRange.first() > r.mTimeRange.first()))
+        (BigNumber(mWrittenRange.first()) > r.mTimeRange.first()))
     {
         mWrittenRange.first() = r.mTimeRange.first();
     }
     if (!mWrittenRange.final().valid() ||
-        (mWrittenRange.final() < r.mTimeRange.final()))
+        (BigNumber(mWrittenRange.final()) < r.mTimeRange.final()))
     {
         mWrittenRange.final() = r.mTimeRange.final();
     }
@@ -74,7 +74,7 @@ IOOperationImp::write(const MetaKey& columnName, const RecordVector& records) {
 
 void
 IOOperationImp::write(Column& column, const RecordVector& records)
-{
+  {
     ColumnId columnId = column.getId();
 
     DEBUG_LOCAL("IOOperation::Write %s %zu records\n", columnId.string().c_str(), records.size());
@@ -90,18 +90,18 @@ IOOperationImp::write(Column& column, const RecordVector& records)
         // This is illegal because it would violate coherency by changing
         // the state of data outside the time range of the IO operation
         Record firstExistingTRR;
-        if (fetchLastRecord(columnId, mTimeRange.first(), firstExistingTRR, eInclusive))
+        if (fetchLastRecord(columnId, mCalendarRange.first(), firstExistingTRR, eInclusive))
         {
             // XXX alternative policy is to do nothing with this first TRR
-            if (mTimeRange.intersects(firstExistingTRR.mTimeRange) &&
-                    firstExistingTRR.mTimeRange.first() < mTimeRange.first())
+            if (mCalendarRange.intersects(firstExistingTRR.mTimeRange) &&
+                    firstExistingTRR.mTimeRange.first() < BigNumber(mCalendarRange.first()))
             {
                 throw cor::Exception("IOOperation::Write() -- existing TRR record in %s ending at %s has start time %s "
                                      "which preceeds that of the IO operation (%s), but would be interfered by this write",
                                      columnId.string().c_str(),
                                      firstExistingTRR.mTimeRange.final().print().c_str(),
                                      firstExistingTRR.mTimeRange.first().print().c_str(),
-                                     mTimeRange.print().c_str());
+                                     mCalendarRange.print().c_str());
             }
         }
 
@@ -110,18 +110,18 @@ IOOperationImp::write(Column& column, const RecordVector& records)
         // This is illegal because it would violate coherency by changing
         // the state of data outside the time range of the IO operation
         Record lastExistingTRR;
-        if (fetchLastRecord(columnId, mTimeRange.final(), lastExistingTRR, eInclusive))
+        if (fetchLastRecord(columnId, mCalendarRange.final(), lastExistingTRR, eInclusive))
         {
             // XXX alternative policy is to do nothing with this final TRR
-            if (mTimeRange.intersects(lastExistingTRR.mTimeRange) &&
-                lastExistingTRR.mTimeRange.final() > mTimeRange.final())
+            if (mCalendarRange.intersects(lastExistingTRR.mTimeRange) &&
+                lastExistingTRR.mTimeRange.final() > BigNumber(mCalendarRange.final()))
             {
                 throw cor::Exception("IOOperation::Write() -- existing TRR record in %s at %s has end time %s "
                                      "which exceeds that of the IO operation (%s), but would be cleared by this write",
                                      columnId.string().c_str(),
                                      lastExistingTRR.mTimeRange.first().print().c_str(),
                                      lastExistingTRR.mTimeRange.final().print().c_str(),
-                                     mTimeRange.print().c_str());
+                                     mCalendarRange.print().c_str());
             }
         }
 
@@ -178,7 +178,7 @@ IOOperationImp::writeImpl(const ColumnId& columnId, const RecordVector& recordsI
                                      records->front().getTime().print().c_str());
 
             // cannot write backwards
-            if (imp->mLastTime.valid() && (records->front().getTime() <= imp->mLastTime))
+            if (imp->mLastTime.valid() && (records->front().getTime() <= BigNumber(imp->mLastTime)))
             {
                 throw cor::Exception("IOOperation::Write() -- attempted to write backwards in time in column %s (%s after %s)",
                     columnId.string().c_str(),
@@ -186,17 +186,18 @@ IOOperationImp::writeImpl(const ColumnId& columnId, const RecordVector& recordsI
                     imp->mLastTime.print().c_str());
             }
 
-            cor::Time firstInFile = mDataBase.getTimeScheme().snapFirst(records->front().getTime());
-            finalInFile = mDataBase.getTimeScheme().snapFinal(records->front().getTime());
+            cor::TimeRange firstBucket = mDataBase.getTime(mDataBase.getPath(records->front().getTime()));
+            cor::Time firstInFile = firstBucket.first();
+            finalInFile = firstBucket.final();
 
             // copy leading data, if necessary
-            if (!mTimeRange.in(firstInFile))
+            if (!mCalendarRange.in(firstInFile))
             {
                 for (; begin != records->size(); begin++)
                 {
                     const Record& r = (*records)[begin];
 
-                    if (r.getTime() > finalInFile)
+                    if (r.getTime() > BigNumber(finalInFile))
                         break;
                     imp->mLeadingEdge.push_back(r);
                     imp->updateWriteExtents(r);
@@ -215,16 +216,17 @@ IOOperationImp::writeImpl(const ColumnId& columnId, const RecordVector& recordsI
                 }
             }
 
-            cor::Time finalInFinalFile = mDataBase.getTimeScheme().snapFinal(records->back().getTime());
+            cor::TimeRange finalBucket = mDataBase.getTime(mDataBase.getPath(records->back().getTime()));
+            cor::Time finalInFinalFile = finalBucket.final();
 
             // copy trailing data, if necessary
-            if (!mTimeRange.in(finalInFinalFile))
+            if (!mCalendarRange.in(finalInFinalFile))
             {
                 end = begin;
-                cor::Time firstInFinalFile = mDataBase.getTimeScheme().snapFirst(records->back().getTime());
+                cor::Time firstInFinalFile = finalBucket.first();
                 for (; end != records->size(); end++)
                 {
-                    if ((*records)[end].getTime() >= firstInFinalFile)
+                    if ((*records)[end].getTime() >= BigNumber(firstInFinalFile))
                         break;
                 }
 
@@ -235,13 +237,13 @@ IOOperationImp::writeImpl(const ColumnId& columnId, const RecordVector& recordsI
                     const Record& r = (*records)[i];
 
                     // check for out-of-bounds record
-                    if (!mTimeRange.in(r.getTime()))
+                    if (!mCalendarRange.in(r.getTime()))
                     {
                         throw cor::Exception("%s: %s -- time in record (%s) is outside of write access range (%s)",
                                              mHandle.string().c_str(),
                                              columnId.string().c_str(),
                                              r.getTime().print().c_str(),
-                                             mTimeRange.print().c_str());
+                                             mCalendarRange.print().c_str());
                     }
                     imp->mTrailingEdge.push_back(r);
                     imp->updateWriteExtents(r);
@@ -270,7 +272,7 @@ IOOperationImp::writeImpl(const ColumnId& columnId, const RecordVector& recordsI
             if (!r.getTime().valid() || r.getTime().isInfinite())
                 throw cor::Exception("Invalid time value (%s) in records\n", r.getTime().print().c_str());
 
-            if (imp->mLastTime.valid() && (r.getTime() <= imp->mLastTime))
+            if (imp->mLastTime.valid() && (r.getTime() <= BigNumber(imp->mLastTime)))
             {
                 throw cor::Exception("%s: %s -- Non-increasing time value in write (current = %s, last = %s)",
                                      mHandle.string().c_str(),
@@ -279,28 +281,28 @@ IOOperationImp::writeImpl(const ColumnId& columnId, const RecordVector& recordsI
                                      imp->mLastTime.print().c_str());
             }
             // check for out-of-bounds record
-            if (!mTimeRange.in(r.getTime()))
+            if (!mCalendarRange.in(r.getTime()))
             {
                 throw cor::Exception("%s: %s -- time in record (%s) is outside of write access range (%s)",
                                      mHandle.string().c_str(),
                                      columnId.string().c_str(),
                                      r.getTime().print().c_str(),
-                                     mTimeRange.print().c_str());
+                                     mCalendarRange.print().c_str());
             }
-            if (r.getTime() > finalInFile)
+            if (r.getTime() > BigNumber(finalInFile))
             {
                 if (!imp->mWriteBuffer.empty())
                 {
                     flushToFile(columnId, imp, imp->mWriteBuffer.front().getTime());
                 }
-                finalInFile = mDataBase.getTimeScheme().snapFinal(r.getTime());
+                finalInFile = mDataBase.getTime(mDataBase.getPath(r.getTime())).final();
             }
             imp->updateWriteExtents(r);
             imp->mWriteBuffer.push_back(r);
             imp->mLastTime = r.getTime();
 
             // if we have passed outside the time range for the write, we are done
-            if (!mTimeRange.in(r.getTime()))
+            if (!mCalendarRange.in(r.getTime()))
             {
                 break;
             }
@@ -319,7 +321,7 @@ IOOperationImp::commit()
     DEBUG_LOCAL("IOOperation::Commit() -- %s\n", mHandle.string().c_str());
     Context ctx("IOOperation::Commit %s %s, access %s %s",
                 mHandle.string().c_str(),
-                mTimeRange.print().c_str(),
+                mCalendarRange.print().c_str(),
                 mAccessImp->getHandle().string().c_str(),
                 mAccessImp->getTimeRange().print().c_str());
     if (!mAccessImp->isWrite())
@@ -391,14 +393,14 @@ IOOperationImp::commitColumn(const ColumnId& columnId)
     try
     {
         flushEdges(columnId);
-        getBranchImp()->commit(columnId, imp.mNewFiles, mTimeRange);
+        getBranchImp()->commit(columnId, imp.mNewFiles, mCalendarRange);
     } catch (const cor::Exception& err)
     {
         printf("Exception committing column %s\n", columnId.string().c_str());
         printf("IO handle %s\n", mHandle.string().c_str());
         printf("Access handle %s\n", mAccessImp->getHandle().string().c_str());
         printf("written range %s\n", imp.mWrittenRange.print().c_str());
-        printf("IO range %s\n", mTimeRange.print().c_str());
+        printf("IO range %s\n", mCalendarRange.print().c_str());
 
         throw err;
     }
@@ -432,7 +434,7 @@ IOOperationImp::abort()
         {
             cor::ObjectLocker iol(imp.mMutex);
 
-            std::map<TimePath, Garbage::Entry>::const_iterator j = imp.mNewFiles.begin();
+            std::map<ChunkRow, Garbage::Entry>::const_iterator j = imp.mNewFiles.begin();
             for (; j != imp.mNewFiles.end(); j++)
             {
                 mDataBase.getGarbage().insert(j->second);
@@ -450,10 +452,10 @@ IOOperationImp::abort()
 void
 IOOperationImp::flushEdges(const ColumnId& columnId)
 {
-    TimePath first = mDataBase.getTimeScheme().getPath(mTimeRange.first());
-    TimePath final = mDataBase.getTimeScheme().getPath(mTimeRange.final());
+    ChunkRow first = mDataBase.getPath(mCalendarRange.first());
+    ChunkRow final = mDataBase.getPath(mCalendarRange.final());
     DEBUG_LOCAL("FlushEdges: tr = %s, first = %s, final = %s\n",
-                mTimeRange.print().c_str(),
+                mCalendarRange.print().c_str(),
                 first.getLiteral().c_str(),
                 final.getLiteral().c_str());
 
@@ -474,14 +476,14 @@ IOOperationImp::flushEdges(const ColumnId& columnId)
             //printf("Did not find write to front edge (%s) of %s: flushing it.\n",
             //            first.getLiteral().c_str(), i->first.getLiteral().c_str());
             i->second.mWriteBuffer.clear();
-            flushToFile(i->first, &(i->second), mTimeRange.first());
+            flushToFile(i->first, &(i->second), mCalendarRange.first());
         }
         if (i->second.mNewFiles.find(final) == i->second.mNewFiles.end())
         {
             //printf("Did not find write to back edge (%s) of %s: flushing it.\n",
             //            final.getLiteral().c_str(), i->first.getLiteral().c_str());
             i->second.mWriteBuffer.clear();
-            flushToFile(i->first, &(i->second), mTimeRange.final());
+            flushToFile(i->first, &(i->second), mCalendarRange.final());
         }
     }
 }
@@ -489,7 +491,7 @@ IOOperationImp::flushEdges(const ColumnId& columnId)
 void
 IOOperationImp::writeAllToFile(WriteImp* imp,
                                const ColumnId& columnId,
-                               const TimePath& timePath,
+                               const ChunkRow& timePath,
                                RecordVector& records)
 {
     DEBUG_LOCAL("WriteAllToFile %s length = %zu\n",
@@ -564,7 +566,7 @@ IOOperationImp::flushToFile(const ColumnId& columnId,
     // is violated). So find filename appropriate for first record,
     // and write everything to that file
 
-    TimePath path = mDataBase.getPath(timeOfData);
+    ChunkRow path = mDataBase.getPath(timeOfData);
 
     MetaDataTable root = getHead();
     Version version = root->lookupVersion(mDataBase, columnId.string(), path);
@@ -582,10 +584,10 @@ IOOperationImp::flushToFile(const ColumnId& columnId,
     //const ColumnInfo& columnInfo = mDataBase.getColumnInfo(column);
 
     // fill in leading data, if necessary
-    if (!mTimeRange.in(fileTimeRange.first()))
+    if (!mCalendarRange.in(fileTimeRange.first()))
     {
-        //printf("Reading existing data into write buffer from %s before %s\n", oldFileName.c_str(), mTimeRange.first().print().c_str());
-        fillBefore(oldFileName, imp->mWriteBuffer, mTimeRange.first(), cor::Time(cor::Time::eInvalid));
+        //printf("Reading existing data into write buffer from %s before %s\n", oldFileName.c_str(), mCalendarRange.first().print().c_str());
+        fillBefore(oldFileName, imp->mWriteBuffer, mCalendarRange.first(), cor::Time(cor::Time::eInvalid));
         //printf("got %ld records\n", imp->mWriteBuffer.size());
 
         const size_t n = imp->mWriteBuffer.size();
@@ -599,7 +601,7 @@ IOOperationImp::flushToFile(const ColumnId& columnId,
     }
 
     // fill in trailing data, if necessary
-    if (!mTimeRange.in(fileTimeRange.final()))
+    if (!mCalendarRange.in(fileTimeRange.final()))
     {
         const size_t n = imp->mWriteBuffer.size();
         imp->mWriteBuffer.resize(imp->mWriteBuffer.size() + imp->mTrailingEdge.size());
@@ -608,8 +610,8 @@ IOOperationImp::flushToFile(const ColumnId& columnId,
         for (size_t i = 0; i < imp->mTrailingEdge.size(); i++)
             imp->mWriteBuffer[n + i] = imp->mTrailingEdge[i];
 
-        //printf("Reading existing data into write buffer from %s after %s\n", oldFileName.c_str(), mTimeRange.final().print().c_str());
-        fillAfter(oldFileName, imp->mWriteBuffer, mTimeRange.final(), cor::Time(cor::Time::eInvalid));
+        //printf("Reading existing data into write buffer from %s after %s\n", oldFileName.c_str(), mCalendarRange.final().print().c_str());
+        fillAfter(oldFileName, imp->mWriteBuffer, mCalendarRange.final(), cor::Time(cor::Time::eInvalid));
         //printf("got %ld records\n", imp->mWriteBuffer.size());
     }
 
@@ -657,9 +659,9 @@ IOOperationImp::fillBefore(const::std::string& oldFileName,
         size_t begin = 0;
         for (i = 0; i < existingRecords.size(); i++)
         {
-            if (start.valid() && existingRecords[i].getTime() < start)
+            if (start.valid() && existingRecords[i].getTime() < BigNumber(start))
                 begin = i + 1;
-            if (existingRecords[i].getTime() >= first)
+            if (existingRecords[i].getTime() >= BigNumber(first))
                 break;
         }
 
@@ -692,9 +694,9 @@ IOOperationImp::fillAfter(const::std::string& oldFileName,
         size_t end = existingRecords.size();
         for (i = existingRecords.size() - 1; i >= 0; i--)
         {
-            if (stop.valid() && existingRecords[i].getTime() > stop)
+            if (stop.valid() && existingRecords[i].getTime() > BigNumber(stop))
                 end = i;
-            if (existingRecords[i].getTime() <= final)
+            if (existingRecords[i].getTime() <= BigNumber(final))
                 break;
         }
         i++;

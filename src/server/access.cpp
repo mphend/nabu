@@ -100,7 +100,7 @@ void SelectProxyThread::threadFunction() {
 Access::Access(std::shared_ptr<BranchImp> branch,
                const muuid::uuid &handle,
                AccessType type,
-               const cor::TimeRange &timeRange,
+               const cor::BigNumberRange &timeRange,
                int selectTimeoutSec) : AccessImp(branch, handle, type, timeRange),
                                        mSelectTimeoutSeconds(selectTimeoutSec) {
     DEBUG_LOCAL("Creating server Access on branch %s\n", branch->getLiteral().c_str());

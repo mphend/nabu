@@ -15,7 +15,6 @@
 #include "config.h"
 #include "filenamer.h"
 #include "leak_detector.h"
-#include "time_scheme.h"
 
 namespace nabu {
 Config::Config(const std::string &rootDirectory) : mRootDirectory(rootDirectory) {
@@ -41,7 +40,7 @@ bool Config::exists(const std::string &directory) {
         }
         test.parse();
         test.getFingerprint();
-        test.getTimeScheme();
+        test.getAddressResolver();
 
         return true; // looks good
     } catch (const cor::Exception &e) {
@@ -93,13 +92,13 @@ valueLine(const std::string &key, const std::string &value) {
 }
 
 
-void Config::create(const UtcTimeScheme &timeScheme, const muuid::uuid &fingerprint) {
-    if (!tryCreate(timeScheme, fingerprint))
+void Config::create(const AddressResolver &addressResolver, const muuid::uuid &fingerprint) {
+    if (!tryCreate(addressResolver, fingerprint))
         throw cor::Exception("Refuse to overwrite config file '%s'", getConfigFileName().c_str());
 }
 
 
-bool Config::tryCreate(const UtcTimeScheme &timeScheme, const muuid::uuid &fingerprint) {
+bool Config::tryCreate(const AddressResolver &addressResolver, const muuid::uuid &fingerprint) {
     std::string configPath = getConfigFileName();
 
     if (cor::filesystem::exists(configPath)) {
@@ -112,9 +111,10 @@ bool Config::tryCreate(const UtcTimeScheme &timeScheme, const muuid::uuid &finge
     // don't use JSON writer to render this; just emit (carefully)
     // to the file directly.
 
+    const std::vector<unsigned int> &periods = addressResolver.integerPeriods(0);
     Json::Value ts;
-    for (size_t i = 0; i < timeScheme.size(); i++) {
-        ts.append(timeScheme.getPeriods()[i]);
+    for (size_t i = 0; i < periods.size(); i++) {
+        ts.append(periods[i]);
     }
 
     // make sure if anything exists at root, that it is a directory;
@@ -166,7 +166,7 @@ bool Config::tryCreate(const UtcTimeScheme &timeScheme, const muuid::uuid &finge
 }
 
 
-UtcTimeScheme Config::getTimeScheme() const {
+AddressResolver Config::getAddressResolver() const {
     std::vector<unsigned int> periods;
     const std::string key = "TimeScheme";
     if (mValue[key].isNull())
@@ -188,7 +188,7 @@ UtcTimeScheme Config::getTimeScheme() const {
             throw cor::Exception("Illegal period of %d found in config\n", periods[i]);
     }
 
-    return nabu::UtcTimeScheme(periods);
+    return nabu::AddressResolver::singleDimension(periods);
 }
 
 

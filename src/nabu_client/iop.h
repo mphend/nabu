@@ -30,7 +30,7 @@ class IOOperation : public nabu::IOOperation
 public:
     IOOperation(const cor::Url& url,
                 nabu::Access* access,
-                const cor::TimeRange& timeRange,
+                const cor::BigNumberRange& timeRange,
                 IterationDirection direction,
                 const muuid::uuid& handle);
     virtual ~IOOperation();
@@ -44,10 +44,10 @@ public:
     void read(const MetaKey& column,
               RecordVector& records,
               size_t count,
-              cor::Time until = cor::Time::positiveInf());
+              BigNumber until = BigNumber::maxPositive());
 
     // next record to read will be at or after whence
-    bool readSeek(const MetaKey& column, const cor::Time& whence);
+    bool readSeek(const MetaKey& column, const BigNumber& whence);
 
     //void Search(const MetaKey& column,
     //                  const std::string& predicate,
@@ -60,7 +60,7 @@ public:
     // write records
     void write(const MetaKey& column, const RecordVector& records);
 
-    const cor::TimeRange& getTimeRange() const { return mTimeRange; }
+    const cor::BigNumberRange& getTimeRange() const { return mTimeRange; }
 
     void toJson(Json::Value& v) const;
 

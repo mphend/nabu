@@ -52,7 +52,7 @@ JournalImp::~JournalImp() {
 }
 
 
-void JournalImp::read(const cor::TimeRange &timeRange, RecordVector &records, bool exclusiveBeginning) {
+void JournalImp::read(const cor::BigNumberRange &timeRange, RecordVector &records, bool exclusiveBeginning) {
     cor::ObjectLocker ol(mMutex);
 
     DEBUG_LOCAL("[JournalImp::read] Printing all records...%s\n", "");
@@ -86,7 +86,7 @@ void JournalImp::read(const cor::TimeRange &timeRange, RecordVector &records, bo
 }
 
 
-bool JournalImp::read(const cor::Time &time, Record &records) {
+bool JournalImp::read(const BigNumber &time, Record &records) {
     cor::ObjectLocker ol(mMutex);
 
     RecordMap::const_iterator i = mRecords.find(time);
@@ -105,7 +105,7 @@ void JournalImp::append(RecordVector &records) {
     Version version;
     version.asNumber(normalVersion);
     std::string fileName = mBranch->getDatabaseImp().getFileNamer().nameOf(
-        mColumnAddress, TimePath(), version, FileType::eJournal);
+        mColumnAddress, ChunkRow(), version, FileType::eJournal);
 
     // create the file, if necessary
     if (!cor::filesystem::exists(fileName)) {
@@ -119,7 +119,7 @@ void JournalImp::append(RecordVector &records) {
     {
         cor::File file(fileName, O_WRONLY | O_APPEND);
 
-        cor::Time last = getLastTime();
+        BigNumber last = getLastTime();
         for (size_t i = 0; i < records.size(); i++) {
             // DEFENSIVE -- ignore any records newer than the last one held already
             if (last.valid() && (records[i].getTime() <= last)) {
@@ -141,14 +141,14 @@ void JournalImp::append(RecordVector &records) {
 }
 
 
-cor::TimeRange JournalImp::extents() const {
+cor::BigNumberRange JournalImp::extents() const {
     cor::ObjectLocker ol(mMutex);
     if (mRecords.empty())
-        return cor::TimeRange(); // invalid
+        return cor::BigNumberRange(); // invalid
 
     RecordMap::const_iterator back = mRecords.end();
     back--;
-    return cor::TimeRange(mRecords.begin()->first, back->first);
+    return cor::BigNumberRange(mRecords.begin()->first, back->first);
 }
 
 
@@ -241,7 +241,7 @@ void JournalImp::parseFile(const std::string &filename) {
 
             Record record;
             // XXX need to support TRR type as well here
-            record.setTime(cor::Time(sec, asec));
+            record.setTime(BigNumber(sec, asec));
             record.mData.reset(new std::vector<unsigned char>);
             record.mData->resize(recordSize);
 
@@ -275,7 +275,7 @@ void JournalImp::parseFile(const std::string &filename) {
 
 // clear all records up to and including final, rendering a new
 // journal file
-void JournalImp::clear(const cor::Time &final) {
+void JournalImp::clear(const BigNumber &final) {
     cor::ObjectLocker ol(mMutex);
 
     // remove the records from the collection
@@ -290,7 +290,7 @@ void JournalImp::clear(const cor::Time &final) {
     getProfiler().count("JournalImp::clear");
 
     // render a new journal file of the remaining records
-    TimePath tpIgnored;
+    ChunkRow tpIgnored;
     Version version;
     version.asNumber(copiedVersion);
     std::string fileName =
@@ -352,8 +352,8 @@ void JournalImp::writeRecord(cor::File &file, Record r) {
     EVP_DigestInit_ex(ctx, EVP_md5(), nullptr);
 
     unsigned char buffer[20];
-    cor::pack64(buffer, r.getTime().secondPortion());
-    cor::pack64(buffer + 8, r.getTime().attoSecondPortion());
+    cor::pack64(buffer, r.getTime().integerPart());
+    cor::pack64(buffer + 8, r.getTime().fractionalPart());
     size_t n = file.write((char *) buffer, 8);
     if (n != 8)
         throw cor::Exception("EOF writing timestamp in record");

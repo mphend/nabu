@@ -58,12 +58,12 @@ public:
     void read(const MetaKey& column,
               RecordVector& records,
               size_t count = 0,
-              cor::Time until = cor::Time::positiveInf());
+              BigNumber until = BigNumber::maxPositive());
 
     // skip over records, to resume at whence, the next record that will be read
     // returns true if there is data available, false if at end
     bool readSeek(const MetaKey& column,
-                  const cor::Time& whence);
+                  const BigNumber& whence);
 
     //void Search(const MetaKey& column, const std::string& predicate, SearchResultVector& results);
 
@@ -102,6 +102,12 @@ protected:
 
     AccessImp* mAccessImp;
 
+    // the calendar-time equivalent of the (BigNumber-typed) mTimeRange
+    // inherited from IOOperation; the on-disk file addressing scheme
+    // (TimePath/UtcTimeScheme) is still calendar-time based, so all
+    // internal Time-domain logic uses this instead of mTimeRange directly.
+    const cor::TimeRange mCalendarRange;
+
     // The time-based access table
     AccessTable* mAccessTable;
 
@@ -113,7 +119,7 @@ protected:
 
         mutable cor::MMutex mMutex;
 
-        TimePath mReadTimePath; // for Read iteration
+        ChunkRow mReadTimePath; // for Read iteration
         bool mReadPathValid;
 
         RecordVector mReadBuffer;
@@ -145,9 +151,9 @@ protected:
         cor::Time mLastTime;
 
         // the files that were altered
-        std::map<TimePath, Garbage::Entry> mNewFiles;
+        std::map<ChunkRow, Garbage::Entry> mNewFiles;
         // the files that were affected
-        std::map<TimePath, Garbage::Entry> mOldFiles;
+        std::map<ChunkRow, Garbage::Entry> mOldFiles;
 
         // the timerange of all records written
         cor::TimeRange mWrittenRange;
@@ -192,7 +198,7 @@ protected:
 
     // Reads all records in file described by column and timepath
     void fetchAllInFile(const ColumnId& columnId,
-                   const TimePath& timePath,
+                   const ChunkRow& timePath,
                    RecordVector& records);
 
     // Reads the final previous record before or at a given time in a column,
@@ -224,7 +230,7 @@ protected:
     // newFiles/oldFiles for persistence
     void writeAllToFile(WriteImp* imp,
                         const ColumnId& columnId,
-                        const TimePath& timePath,
+                        const ChunkRow& timePath,
                         RecordVector& records);
 
     // Write everything in mWriteBuffer to disk
