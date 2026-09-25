@@ -113,7 +113,6 @@ public:
 protected:
     BigNumber mFirst;
     BigNumber mFinal;
-    bool mValid;
 };
 
 // sort is done by comparison in the following precedence:

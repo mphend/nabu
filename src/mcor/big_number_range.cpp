@@ -59,27 +59,28 @@ bool bnGreaterEqual(const BigNumber &a, const BigNumber &b) {
 }
 
 
-BigNumberRange::BigNumberRange() : mValid(false) {
+BigNumberRange::BigNumberRange() {
+    // mFirst/mFinal (BigNumber) default to invalid on their own; valid()
+    // is derived from them, so there is nothing else to do here
 }
 
 
 BigNumberRange::BigNumberRange(const BigNumber &first,
     const BigNumber &final) :
     mFirst(first),
-    mFinal(final),
-    mValid(true) {
+    mFinal(final) {
 }
 
 // 'other' may actually be a more-derived object (e.g. a TimeRange) bound
 // through this base reference, so these go through the virtual
-// valid()/first()/final() accessors rather than copying this class's own
-// (in that case unused) mFirst/mFinal/mValid member-wise: a plain
-// compiler-generated copy would silently miss the derived class's own
-// storage and always come back invalid.
+// first()/final() accessors rather than copying this class's own (in that
+// case unused) mFirst/mFinal member-wise: a plain compiler-generated copy
+// would silently miss the derived class's own storage. No separate
+// validity to propagate -- valid() is derived from mFirst/mFinal, and
+// BigNumber's own copy preserves each endpoint's validity on its own.
 BigNumberRange::BigNumberRange(const BigNumberRange &other) :
-    mFirst(other.valid() ? other.first() : BigNumber()),
-    mFinal(other.valid() ? other.final() : BigNumber()),
-    mValid(other.valid()) {
+    mFirst(other.first()),
+    mFinal(other.final()) {
 }
 
 
@@ -87,9 +88,8 @@ BigNumberRange &BigNumberRange::operator=(const BigNumberRange &other) {
     if (this == &other)
         return *this;
 
-    mValid = other.valid();
-    mFirst = mValid ? other.first() : BigNumber();
-    mFinal = mValid ? other.final() : BigNumber();
+    mFirst = other.first();
+    mFinal = other.final();
     return *this;
 }
 
@@ -308,7 +308,12 @@ void BigNumberRange::remove(const std::vector<BigNumberRange> &in, std::vector<B
 
 
 bool BigNumberRange::valid() const {
-    return mValid && bnGreaterEqual(final(), first());
+    // derived, not stored: this way, an algorithm that mutates first()/
+    // final() in place (through the non-const references) several times
+    // over never needs a separate flag kept in sync by hand -- validity
+    // always reflects whatever the endpoints actually hold. Mirrors
+    // TimeRange::valid(), which works the same way over its own endpoints.
+    return first().valid() && final().valid() && bnGreaterEqual(final(), first());
 }
 
 
