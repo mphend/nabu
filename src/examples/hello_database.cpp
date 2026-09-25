@@ -40,6 +40,7 @@ int main(int argc, char *argv[]) {
     try {
         DatabaseImpPtr db(new DatabaseImp(root));
 
+        // construct a new database, if necessary, and initialize it
         if (!db->exists()) {
             // leaf bucket of 60 units, 60 of those per next layer, 24 of
             // those per (unbounded) root layer -- arbitrary for this example
@@ -51,17 +52,26 @@ int main(int argc, char *argv[]) {
         }
         db->initialize();
 
-        auto [isNew, branch] = db->getBranch(MetaKey::mainBranch());
-        if (!branch)
-            throw cor::Exception("could not open main branch");
+        // it is good practice to clean orphans before starting, in case the database was
+        // interrupted while garbage had not yet been collected
+        db->cleanOrphans(std::cout);
 
+        // ---- Write some readable data, enough to span a few leafs
         MetaKey column("hello_column");
 
         // write some sequential letters into some records
-        RecordVector written(5);
-        for (int i = 0; i < 5; i++) {
-            std::vector<unsigned char> data{(unsigned char) ('a' + i)};
-            written[i] = Record(BigNumber(i, 0), data);
+        RecordVector written(52);
+        for (int i = 0; i < written.size(); i++) {
+            // payload is integer count, and so is it's 'time'
+            std::ostringstream oss;
+            oss << i;
+
+            Record r;
+            for (size_t j = 0; j < oss.str().size(); j++) {
+                r.mData->push_back(oss.str()[j]);
+            }
+            r.setTime(i);
+            written[i] = r;
         }
 
         AccessPtr access = db->createAccess(MetaKey::mainBranch(), cor::BigNumberRange::infinity(), eWrite);
@@ -71,13 +81,23 @@ int main(int argc, char *argv[]) {
         iop->write(column, written);
         iop->commit();
 
+        // collect garbage. Normally this is done continually, but done in a discrete step after
+        // writes are done to test and demonstrate
+        db->getGarbage().emptyAllInteractive();
+
+        printf("Reading back data...\n");
         RecordVector readBack;
         iop->read(column, readBack);
 
-        std::cout << "read back " << readBack.size() << " records:" << std::endl;
+        std::cout << "read " << readBack.size() << " records:" << std::endl;
         for (const Record &r : readBack) {
+            std::string s(r.mData->size(), '-');
+            for (size_t j = 0; j < r.mData->size(); j++) {
+                s[j] = (*r.mData)[j];
+            }
+
             std::cout << "  t=" << r.getTime().print()
-                      << " data[0]=" << (char) (*r.mData)[0] << std::endl;
+                      << " data = " << s << std::endl;
         }
     } catch (const cor::Exception &err) {
         std::cerr << "Error: " << err.what() << std::endl;
