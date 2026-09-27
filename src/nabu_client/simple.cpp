@@ -28,7 +28,7 @@ namespace client {
 void simpleExtents(const cor::Url &databaseUrl,
                    const std::string &database,
                    const std::string &branch,
-                   std::map<MetaKey, cor::BigNumberRange> &extents) {
+                   std::map<ColumnName, cor::BigNumberRange> &extents) {
     DEBUG_LOCAL("SimpleExtents %s:%s:%s\n", databaseUrl.getLiteral().c_str(),
                 database.c_str(),
                 branch.c_str());
@@ -45,7 +45,7 @@ void simpleExtents(const cor::Url &databaseUrl,
 
         http::JsonPtr jp = response->getJsonPtr();
         for (auto ii = jp->begin(); ii != jp->end(); ++ii) {
-            MetaKey column = ii.key().asString();
+            ColumnName column = ii.key().asString();
             extents[column] = Json::timeRangeFromJson(*ii);
         }
     } catch (const std::exception &err) {
@@ -57,7 +57,7 @@ void simpleExtents(const cor::Url &databaseUrl,
 void simpleRead(const cor::Url &databaseUrl,
                 const std::string &database,
                 const std::string &branch,
-                MetaKey &column,
+                ColumnName &column,
                 const cor::BigNumberRange &timeRange,
                 RecordVector &recordVector) {
     DEBUG_LOCAL("SimpleRead %s:%s:%s:%s\n", databaseUrl.getLiteral().c_str(),
@@ -145,7 +145,7 @@ void simpleRead(const cor::Url &databaseUrl,
 void simpleReadLatest(const cor::Url &databaseUrl,
                       const std::string &database,
                       const std::string &branch,
-                      MetaKey &column,
+                      ColumnName &column,
                       RecordVector &recordVector) {
     DEBUG_LOCAL("SimpleReadLatest %s:%s:%s:%s\n", databaseUrl.getLiteral().c_str(),
                 database.c_str(),

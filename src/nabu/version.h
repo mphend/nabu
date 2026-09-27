@@ -7,10 +7,10 @@
 
 #pragma once
 
+#include <openssl/evp.h>
+
 #include <json/json.h>
 #include <mcor/muuid.h>
-
-#include "metakey.h"
 
 // use for debugging to get incrementing version numbers
 //#define USE_INCREMENTING_NUMBERS

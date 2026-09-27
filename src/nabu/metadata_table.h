@@ -16,11 +16,12 @@
 
 #include "address_resolver.h"
 #include "async_status.h"
+#include "column.h"
+#include "column_hash_map.h"
 #include "interface_types.h"
 #include "chunk_path.h"
 #include "garbage.h"
 #include "metadata_map.h"
-#include "metakey.h"
 #include "table_address.h"
 #include "version.h"
 
@@ -29,10 +30,28 @@ namespace nabu
 {
 
 class Database;
+class MetaDataTableImp;
+typedef std::shared_ptr<MetaDataTableImp> MetaDataTable;
 
-/** class MetaDataTableImp : a MetaKey (time path or column name) keyed table of versions
- *  of either other MetaDataTables or data files themselves.
+/** class MetaDataTableImp : a Chunk-keyed table of versions of either other
+ *  MetaDataTables, ".clm" hash tables, or data files themselves.
  *
+ *  Every node is one of two chains, distinguished by
+ *  getTableAddress().getColumn():
+ *
+ *   - the column-hash chain (column is empty): root, and columnChainDepth()
+ *     Chunk-keyed layers below it, selecting a bucket from a ColumnId's
+ *     hash. Root is the single, fixed entry point for every lookup. The
+ *     deepest layer (isColumnHashLeaf()) is not Chunk-keyed -- it is a
+ *     ".clm" file (mColumnHashMap) keyed by the full hash, so that distinct
+ *     columns colliding on the same Chunk path are still told apart; its
+ *     entries hold the Version of that column's own topmost time-tree
+ *     table.
+ *   - an ordinary time-tree table (column is a resolved ColumnId):
+ *     Chunk-keyed exactly as before, down to isLeaf() (whose entries
+ *     address DataFiles rather than further tables). The table at the top
+ *     of this chain (mLayer == getNumberOfLayers()) is reached via the
+ *     Version held in a ".clm" leaf entry -- it is not otherwise special.
  */
 class MetaDataTableImp
 {
@@ -43,12 +62,11 @@ public:
                      size_t layer);
     virtual ~MetaDataTableImp();
 
-    bool valid() const { return (bool)mMetaDataMap; }
+    bool valid() const;
 
-    // returns the version for entry at path
-    // 'lookupKey' is for this object
-    // 'fullPath' is the full time path of the data requested
-    Version lookupVersion(const DatabaseImp& database, const MetaKey& lookupKey, const nabu::ChunkRow& fullPath);
+    // returns the version at 'fullPath' from wherever this table sits in
+    // its chain (column-hash chain or a resolved column's time-tree)
+    Version lookupVersion(const DatabaseImp& database, Chunk lookupKey, const nabu::ChunkRow& fullPath);
 
     // return the extents of data for the given version
     enum Side {eEarliest, eLatest, eBoth};
@@ -56,13 +74,27 @@ public:
 
     // ---- methods for root instances only
 
+    // entry point mirroring the above, but starting at root: resolves
+    // 'column' (if not empty) via the column-hash chain first. Used by
+    // garbage-collection/sync code that only has a bare TableAddress to
+    // check for reachability.
+    Version lookupVersion(const DatabaseImp& database, const ColumnId& column, const nabu::ChunkRow& fullPath);
+
+    // resolves columnId through the column-hash chain down to the ".clm"
+    // leaf, returning the Version of that column's own topmost time-tree
+    // table, or an invalid Version if the column has never been written.
+    // Takes the general Database interface (rather than DatabaseImp) since
+    // this is also used to resolve a column on a possibly-remote source
+    // during sync.
+    Version lookupColumn(const Database& database, const ColumnId& columnId);
+
     // return the extents of writable data for given column. If there
     // is no data, TimeRange will be Invalid
-    cor::TimeRange rootWriteExtents(DatabaseImp& database, const MetaKey& column);
+    cor::TimeRange rootWriteExtents(DatabaseImp& database, const ColumnId& column);
 
     // commit the given changes (from an IOOperation) to metadata and persist
     void rootCommit(DatabaseImp& database,
-                    const MetaKey& column,
+                    const ColumnId& column,
                     const std::map<ChunkRow, Garbage::Entry>& writtenLeaves,
                     const cor::TimeRange& extent);
 
@@ -71,31 +103,27 @@ public:
     // returns true if any data exists, false otherwise
     bool rootFind(const DatabaseImp& database,
                   ChunkRow& timePath,
-                  const MetaKey& column,
+                  const ColumnId& column,
                   IterationDirection direction,
-                  const cor::Time& mark) const;
-    bool rootNext(const DatabaseImp& database, ChunkRow& timePath, const MetaKey& column) const
+                  const cor::Time& mark);
+    bool rootNext(const DatabaseImp& database, ChunkRow& timePath, const ColumnId& column)
     {
         return rootAdvance(database, timePath, column, eIterateForwards);
     }
-    bool rootPrevious(const DatabaseImp& database, ChunkRow& timePath, const MetaKey& column) const
+    bool rootPrevious(const DatabaseImp& database, ChunkRow& timePath, const ColumnId& column)
     {
         return rootAdvance(database, timePath, column, eIterateBackwards);
     }
-    bool rootAdvance(const DatabaseImp& database, ChunkRow& timePath, const MetaKey& column, IterationDirection direction) const;
+    bool rootAdvance(const DatabaseImp& database, ChunkRow& timePath, const ColumnId& column, IterationDirection direction);
 
-    // returns the columns, if any, under column, which must be address-type
-    // metakey.
-    void rootgetColumns(const MetaKey& column, std::vector<MetaKey>& columns);
-
-    // returns whether the column exists
-    bool hasColumn(const MetaKey& column) const;
+    // returns whether the column has ever had data committed
+    bool hasColumn(const DatabaseImp& database, const ColumnId& column);
 
     // return the table at the given column and metadata table, loading it from
     // disk if possible. If there is no such table, a new one is returned.
-    std::shared_ptr<MetaDataTableImp> getTable(const Database& database,
-                                               const MetaKey& column,
-                                               const MetaData& metaData) const;
+    MetaDataTable getTable(const Database& database,
+                           const ColumnId& column,
+                           const MetaData& metaData) const;
 
     struct VersionPair
     {
@@ -107,13 +135,11 @@ public:
     // 'touched' map is keyed by layer number to visit the deepest
     // metadata first for interruption safety
     void commit(const DatabaseImp& database,
-                const MetaKey& column,
                 const ChunkRow& writtenLeaf,
                 const Version& leafVersion,
                 std::map<size_t, TouchedMetaDataMap>& touched);
     // remove metadata for given leafs; returns number of leafs removed
     size_t remove(const DatabaseImp& database,
-                  const MetaKey& column,
                   const ChunkRow& erasedLeaf,
                   std::map<size_t, TouchedMetaDataMap>& touched,
                   std::set<Garbage::Entry>& removedFiles);
@@ -131,10 +157,18 @@ public:
 
     void printAll(const DatabaseImp& database, std::ostream& os, unsigned indent = 0);
 
-    size_t size() const { return mMetaDataMap->size(); }
-    // descends tree to compute total size from this node down
+    size_t size() const;
+    // descends tree to compute total size from this node down. For root,
+    // this only covers the column-hash chain itself (root, its Chunk
+    // layer(s), the .clm leaf) -- a .clm leaf's entries are hash -> Version
+    // only, so there is no column identity to descend further with here;
+    // use rootTotalSize() to also cover every known column's own tree.
     size_t totalSize(const DatabaseImp& database);
-    size_t empty() const { return mMetaDataMap->empty(); }
+    // like totalSize(), but also walks each column in columnTable (resolved
+    // via lookupColumn()) into its own time-tree -- the only way to reach
+    // per-column data from root, since the .clm leaf alone cannot
+    size_t rootTotalSize(const DatabaseImp& database, const ColumnTable& columnTable);
+    size_t empty() const;
 
     // save this object to a file
     void persist(const Database& database);
@@ -150,33 +184,44 @@ public:
     std::string getLiteral() const { return getTableAddress().getLiteral(); }
 
     const ChunkRow& getPath() const { return mTableAddress.getTimePath(); }
-    const MetaKey& getColumn() const { return mTableAddress.getColumn(); }
+    const ColumnId& getColumn() const { return mTableAddress.getColumn(); }
     const TableAddress& getTableAddress() const { return mTableAddress; }
 
     MetaDataTableImp* replicate();
 
-    // return whether this is a root or not
-    virtual bool isRoot() const { return mIsRoot; }
-    virtual bool isLeaf() const { return mLayer == 1; }
+    // true only for the single, fixed entry point of the column-hash chain
+    virtual bool isRoot() const { return mTableAddress.isRoot(); }
+    // true for a time-tree table one level above the actual data files
+    virtual bool isLeaf() const { return !isColumnChain() && (mLayer == 1); }
+    // true anywhere in the column-hash chain, including root
+    bool isColumnChain() const { return mTableAddress.getColumn().empty(); }
+    // true for the full-hash-keyed ".clm" leaf of the column-hash chain
+    bool isColumnHashLeaf() const { return isColumnChain() && (mLayer == 0); }
 
     // iterate contents and delete any node not otherwise in use in the database;
     // returns number of nodes removed
     size_t deleteUnused(DatabaseImp& database);
 
+    // columnTable resolves (via lookupColumn()) each known column's own
+    // time-tree so it is synced too -- the column-hash chain's own sync
+    // (below) cannot reach per-column data on its own (see totalSize())
     CopyStats rootPullUniqueNodes(const Database& source,
-                                  DatabaseImp& destination);
+                                  DatabaseImp& destination,
+                                  const ColumnTable& columnTable);
     CopyStats pullUniqueNodes(const Database& source,
                               DatabaseImp& destination);
 
     CopyStats rootPushUniqueNodes(const DatabaseImp& source,
-                              Database& destination);
+                              Database& destination,
+                              const ColumnTable& columnTable);
     CopyStats pushUniqueNodes(const DatabaseImp& source,
                               Database& destination);
 
     // count the number of missing files referenced by this table and its
     // children; the number could be higher, since once metadata is corrupted,
-    // all bets are off.
-    void rootCountMissing(const DatabaseImp& database, AsyncStatus& stats);
+    // all bets are off. columnTable resolves each known column's own
+    // time-tree so it is checked too (see totalSize())
+    void rootCountMissing(const DatabaseImp& database, AsyncStatus& stats, const ColumnTable& columnTable);
     void countMissing(const DatabaseImp& database, AsyncStatus& stats);
 
     // compute the hash of the table
@@ -185,8 +230,11 @@ public:
     // compute the hash of the table and set the version to it
     void hashVersion();
 
-    // returns the metadata layer addressed by tableAddress (root is highest);
-    // used by Cache to determine the layer of a freshly-loaded table
+    // returns the layer addressed by tableAddress within its own chain
+    // (root is highest); used by Cache to determine the layer of a
+    // freshly-loaded table. The column-hash chain and a resolved column's
+    // time chain are two disjoint numbering spaces, distinguished by
+    // tableAddress.getColumn().
     static size_t layerOf(const AddressResolver& addressResolver, const TableAddress& tableAddress);
 
 protected:
@@ -195,19 +243,21 @@ protected:
     AddressResolver mAddressResolver;
     TableAddress mTableAddress;
 
-    // layer of this object itself
+    // layer of this object itself; see layerOf(). Meaningful within
+    // whichever chain this table belongs to (see isColumnChain())
     size_t mLayer;
-    bool mIsRoot; // is a root
     size_t getNumberOfLayers() const;
+    // number of layers in whichever chain this table belongs to
+    size_t chainDepth() const;
 
     // some semantics on layers to avoid confusion
     size_t layerOfThis() const { return mLayer; }
     size_t layerAddressed() const { return mLayer - 1; }
 
-    // metadata contents
+    // metadata contents: mMetaDataMap for every node except the ".clm"
+    // leaf, which uses mColumnHashMap instead
     MetaDataMap mMetaDataMap;
+    ColumnHashMap mColumnHashMap;
 };
-
-typedef std::shared_ptr<MetaDataTableImp> MetaDataTable;
 
 } // end namespace

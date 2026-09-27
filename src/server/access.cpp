@@ -16,7 +16,7 @@ namespace server {
 
 
 SelectProxyThread::SelectProxyThread(nabu::AccessImp *access,
-                                     const std::set<MetaKey> &selectColumns,
+                                     const std::set<ColumnName> &selectColumns,
                                      WrittenColumnsMap &writtenColumnsMap,
                                      int waitSeconds) : cor::Thread("SelectProxyThread"),
                                                         mAccess(access),
@@ -112,7 +112,7 @@ Access::~Access() {
 }
 
 
-SelectResult Access::select(const std::set<MetaKey> &selectColumns,
+SelectResult Access::select(const std::set<ColumnName> &selectColumns,
                WrittenColumnsMap &writtenColumnsMap,
                int waitSeconds) {
     DEBUG_LOCAL("Access(server)::Select -- %d seconds\n", waitSeconds);

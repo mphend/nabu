@@ -301,7 +301,7 @@ RecordMap::RecordMap() {
 }
 
 
-RecordMap::RecordMap(const RecordMap &other) : std::map<MetaKey, RecordVector>(other) {
+RecordMap::RecordMap(const RecordMap &other) : std::map<ColumnName, RecordVector>(other) {
     LeakDetector::get().increment("RecordMap");
 }
 

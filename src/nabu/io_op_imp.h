@@ -17,7 +17,7 @@
 #include "branch_imp.h"
 #include "data_file.h"
 #include "io_op.h"
-#include "metakey.h"
+#include "column_name.h"
 #include "metadata_table.h"
 
 #include <mcor/muuid.h>
@@ -48,29 +48,29 @@ public:
     // ---- Read operations
 
     // returns whether the given column exists on the Branch
-    bool hasColumn(const MetaKey& column);
+    bool hasColumn(const ColumnName& column);
 
     // Read up to count records into records up to and including 'until'
     // If count is zero, then all valid records up to and including 'until'
     // will be returned.
     // For Region columns, count and until are ignored, and all regions in
     // the IO time range are returned.
-    void read(const MetaKey& column,
+    void read(const ColumnName& column,
               RecordVector& records,
               size_t count = 0,
               BigNumber until = BigNumber::maxPositive());
 
     // skip over records, to resume at whence, the next record that will be read
     // returns true if there is data available, false if at end
-    bool readSeek(const MetaKey& column,
+    bool readSeek(const ColumnName& column,
                   const BigNumber& whence);
 
-    //void Search(const MetaKey& column, const std::string& predicate, SearchResultVector& results);
+    //void Search(const ColumnName& column, const std::string& predicate, SearchResultVector& results);
 
     // ---- Write operations
 
     // data write
-    void write(const MetaKey& column, const RecordVector& records);
+    void write(const ColumnName& column, const RecordVector& records);
 
     // imp use only
     void write(Column& column, const RecordVector& records);

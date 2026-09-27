@@ -77,7 +77,7 @@ private:
     TagType mType;
     ColumnTable mColumnTable;
     // return column of given name, or empty pointer if no such column
-    ColumnPtr getColumn(const MetaKey& columnName);
+    ColumnPtr getColumn(const ColumnName& columnName);
 
     mutable cor::MMutex mMutex;
     bool mDeleted;

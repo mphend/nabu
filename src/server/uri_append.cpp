@@ -51,10 +51,10 @@ void AppendHandler::process(fcgi::Request &request,
     }
 
 
-    MetaKey column(columnString, ':');
+    ColumnName column(columnString, ':');
     size_t r = 0;
     {
-        auto [isNew, master] = getDatabase(keyedFields)->getBranch(nabu::MetaKey::mainBranch());
+        auto [isNew, master] = getDatabase(keyedFields)->getBranch(nabu::mainBranch());
         r = master->append(column, records);
     }
 

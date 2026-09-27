@@ -101,21 +101,25 @@ public:
     // generalized to a dimension's combined (fractional-then-integer) chain
     void setToLast(ChunkRow& row, size_t dimension, size_t layer) const;
 
-    // resolves physicalAddress.mColumn (via resolveColumn()) and
-    // physicalAddress.mCoordinate (via resolve()), returned as
-    // {columnPath, coordinatePath}
-    std::pair<ChunkPath, ChunkPath> resolve(const PhysicalAddress& physicalAddress) const;
-
     // the inverse of resolve(): the BigNumberRange spanned by dimension d's
     // row of a ChunkPath (as produced by resolve()) -- the full range of
     // values that would resolve to that same row.
     cor::BigNumberRange reconstruct(size_t dimension, const std::vector<Chunk>& row) const;
 
-    // resolves a column's identity into a ChunkPath describing which column
-    // table it belongs to. Independent of any dimension/period
+    // number of Chunk-keyed layers in the column-hash resolution chain
+    // (root, and however many layers sit below it before the .clm leaf)
+    static size_t columnChainDepth();
+
+    // resolves a column's identity into the row of Chunks that select its
+    // column-hash chain bucket, one entry per layer (finest/nearest-the-
+    // .clm-leaf first, root's chunk last) -- mirroring resolveRow()'s
+    // finest-first convention. Independent of any dimension/period
     // configuration on this AddressResolver (a hash is not a physical
     // quantity); uses a fixed bit-based split of the column's hash bytes.
-    static ChunkPath resolveColumn(const ColumnId& columnId);
+    // Collisions -- distinct columns resolving to the same row -- are
+    // expected and are disambiguated by the .clm leaf, which is keyed by
+    // the full hash.
+    static ChunkRow resolveColumnRow(const ColumnId& columnId);
 
     std::string print() const;
 

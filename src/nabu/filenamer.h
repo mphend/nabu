@@ -10,7 +10,7 @@
 #include <string>
 
 #include "chunk_path.h"
-#include "metakey.h"
+#include "column.h"
 #include "private_types.h"
 #include "table_address.h"
 #include "version.h"
@@ -21,6 +21,9 @@ namespace nabu
 
 /** class FileNamer : codifies the names of files
  *
+ *  A resolved column's directory component on disk is its ColumnId's UUID
+ *  string, not its (branch-local, renamable) ColumnName -- so a column's
+ *  data never has to move when it is renamed.
  */
 class FileNamer
 {
@@ -31,7 +34,7 @@ public:
     // produce name of given node; if path or version are not applicable for
     // the particular file type, they are ignored.
     std::string nameOf(const TableAddress& ga, FileType type, int fileVersion = 2) const;
-    std::string nameOf(const MetaKey& column,
+    std::string nameOf(const ColumnId& column,
                        const ChunkRow& timePath,
                        const Version& version,
                        FileType type,
@@ -40,7 +43,7 @@ public:
     // return the name of a random datafile in the given column; returns empty
     // string if no such file exists
     // (this is used to deduce column information if the column file is missing)
-    std::string findADataFile(const MetaKey& column) const;
+    std::string findADataFile(const ColumnId& column) const;
 
     // inverse of nameOf; parse filename into column, path, version, and type
     bool parse(const std::string& fileName, TableAddress& ga, FileType& type) const;
@@ -49,11 +52,11 @@ public:
     std::string branchDescriptor(const Version& version) const;
 
     // produce the glob of the journal file for the given branch and column
-    std::string journalGlob(const MetaKey& branchPath, const MetaKey& column) const;
+    std::string journalGlob(const std::string& branchPath, const ColumnId& column) const;
 
     // produce the glob for all root files on the given branch
     // should return "/opt/mag_nabu/root.BRANCH_A.*.met", etc.
-    std::string getBranchGlob(const MetaKey& branchPath) const;
+    std::string getBranchGlob(const std::string& branchPath) const;
 
     // produce the glob for all the label description files
     // should return "/opt/mag_nabu/.nabu/labels.*.json", etc.

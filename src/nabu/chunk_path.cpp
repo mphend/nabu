@@ -205,13 +205,9 @@ bool operator !=(const ChunkRow &t1, const ChunkRow &t2) {
 }
 
 
-ChunkRow operator+(const MetaKey &key, const ChunkRow &path) {
-    // prepend chunks, ignore addresses
-    if (!key.isChunk())
-        return path;
-
+ChunkRow operator+(Chunk key, const ChunkRow &path) {
     ChunkRow r(path.size() + 1);
-    r[0] = key.getChunk();
+    r[0] = key;
     for (size_t i = 0; i < path.size(); i++)
         r[i + 1] = path[i];
     return r;

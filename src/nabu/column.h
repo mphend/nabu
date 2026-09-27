@@ -11,7 +11,7 @@
 #include <mcor/hash_md5.h>
 #include <mcor/muuid.h>
 
-#include "metakey.h"
+#include "column_name.h"
 
 namespace nabu {
 
@@ -68,7 +68,7 @@ protected:
 
 typedef std::shared_ptr<Column> ColumnPtr;
 
-class ColumnTable : public std::map<MetaKey, ColumnPtr>
+class ColumnTable : public std::map<ColumnName, ColumnPtr>
 {
 public:
     ColumnTable(BranchImp* branch);

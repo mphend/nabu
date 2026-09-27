@@ -23,7 +23,7 @@ class SelectProxyThread : public cor::Thread
 {
 public:
     SelectProxyThread(nabu::AccessImp* access,
-                      const std::set<MetaKey>& selectColumns,
+                      const std::set<ColumnName>& selectColumns,
                       WrittenColumnsMap& writtenColumnsMap,
                       int waitSeconds = -1);
     virtual ~SelectProxyThread();
@@ -33,7 +33,7 @@ public:
 protected:
     nabu::AccessImp* mAccess;
 
-    const std::set<MetaKey>& mSelectColumns;
+    const std::set<ColumnName>& mSelectColumns;
     const cor::Time mTimeout;
 
     mutable cor::MMutex mMutex;
@@ -67,7 +67,7 @@ protected:
 
     int mSelectTimeoutSeconds;
 
-    SelectResult select(const std::set<MetaKey>& selectColumns, WrittenColumnsMap& writtenColumnsMap, int msecWait = -1);
+    SelectResult select(const std::set<ColumnName>& selectColumns, WrittenColumnsMap& writtenColumnsMap, int msecWait = -1);
 
     // this object must be accessed while holding AccessImp mMutex
     std::shared_ptr<SelectProxyThread> mSelectProxyThread;

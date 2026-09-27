@@ -29,7 +29,7 @@ class AccessStateImp
 public:
     enum State { ePending, eActive, eInvalid };
 
-    std::set<MetaKey> mSelectColumns;
+    std::set<ColumnName> mSelectColumns;
     WrittenColumnsMap mWrittenColumnMap;
     const muuid::uuid mHandle;
     const AccessType mType;
@@ -310,7 +310,7 @@ AccessTable::ready(AccessImp* accessImp, unsigned int waitSeconds)
 
 SelectResult
 AccessTable::select(AccessImp* accessImp,
-                    const std::set<MetaKey>& selectColumns,
+                    const std::set<ColumnName>& selectColumns,
                     WrittenColumnsMap& writtenColumnsMap,
                     unsigned int waitSeconds)
 {

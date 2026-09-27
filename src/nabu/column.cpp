@@ -70,7 +70,7 @@ void ColumnTable::load(const std::string &fileGlob) {
         ColumnId value;
         value.set(it->asString());
         ColumnPtr newColumn = std::make_shared<Column>(value, mBranchImp);
-        MetaKey key = it.key().asString();
+        ColumnName key = it.key().asString();
         insert(std::make_pair(key, newColumn));
     }
 }
@@ -96,7 +96,7 @@ void ColumnTable::fromJson(const Json::Value &root) {
     clear();
     Json::Value::const_iterator it = root.begin();
     for (; it != root.end(); ++it) {
-        MetaKey key = it.key().asString();
+        ColumnName key = it.key().asString();
         ColumnId id;
         id.set(it->asString());
         ColumnPtr column(new Column(id, mBranchImp));

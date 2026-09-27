@@ -16,7 +16,7 @@
 #include "access.h"
 #include "branch.h"
 #include "interface_types.h"
-#include "metakey.h"
+#include "column_name.h"
 #include "record.h"
 
 
@@ -55,21 +55,21 @@ public:
     // will be returned.
     // For Region columns, count and until are ignored, and all regions in
     // the IO time range are returned.
-    virtual void read(const MetaKey& column,
+    virtual void read(const ColumnName& column,
               RecordVector& records,
               size_t count = 0,
               BigNumber until = BigNumber::maxPositive()) = 0;
-    bool read(const MetaKey& column,
+    bool read(const ColumnName& column,
                       Record& record,
                       BigNumber until = BigNumber::maxPositive());
 
     // read all records from column that intersect any time range in 'which'
-    //void Read(const MetaKey& column, const SearchResultVector& which, RecordVector& records);
+    //void Read(const ColumnName& column, const SearchResultVector& which, RecordVector& records);
 
     // parallel reads
     static void read(nabu::AccessPtr access,
                      IterationDirection direction,
-                     const std::vector<MetaKey>& columns,
+                     const std::vector<ColumnName>& columns,
                      std::vector<RecordVector>& records,
                      const cor::BigNumberRange& tr);
     // read up to count records in parallel
@@ -85,27 +85,27 @@ public:
 
     // skip over records, to resume at whence, the next record that will be read
     // returns true if there is data available, false if at end
-    virtual bool readSeek(const MetaKey& column,
+    virtual bool readSeek(const ColumnName& column,
                           const BigNumber& whence) = 0;
 
     // ---- write operations
 
     // data write
-    virtual void write(const MetaKey& column, const RecordVector& records) = 0;
-    void write(const MetaKey& column, const Record& record);
+    virtual void write(const ColumnName& column, const RecordVector& records) = 0;
+    void write(const ColumnName& column, const Record& record);
 
     virtual void commit() = 0;
     virtual void abort() = 0;
 
     // parallel operations
     // write records
-    void write(const std::vector<MetaKey>& columns, const std::vector<RecordVector>& records);
+    void write(const std::vector<ColumnName>& columns, const std::vector<RecordVector>& records);
     // creates an IOOperationPtr per record extent, so to not erase any data in any column
     static void write(nabu::AccessPtr access,
                       IterationDirection direction,
-                      const std::vector<MetaKey>& columns,
+                      const std::vector<ColumnName>& columns,
                       const std::vector<RecordVector>& records);
-    void write(const std::map<MetaKey, RecordVector>& recordMap);
+    void write(const std::map<ColumnName, RecordVector>& recordMap);
     // parallel write and commit of records, but with timerange of each entry
     // in records described in rangeMap
     static void write(nabu::AccessPtr access,
@@ -114,7 +114,7 @@ public:
                       const RangeMap& rangeMap);
 
     // creates an IO Operation per record, as needed for Region columns
-    void writeRegions(const std::map<MetaKey, RecordVector>& recordMap);
+    void writeRegions(const std::map<ColumnName, RecordVector>& recordMap);
 
     // this needs to be defined for template in proc/nabu_server/resource_cache.h
     void getChildKeys([[maybe_unused]] std::set<std::string>& keys) {}

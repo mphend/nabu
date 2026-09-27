@@ -15,7 +15,7 @@
 #include <mcor/mfile.h>
 #include <mcor/timerange.h>
 
-#include "metakey.h"
+#include "column_name.h"
 
 
 namespace nabu
@@ -114,10 +114,10 @@ public:
 };
 
 
-/** class RecordMap : a map of RecordVectors keyed on MetaKey
+/** class RecordMap : a map of RecordVectors keyed on ColumnName
  *
  */
-class RecordMap : public std::map<MetaKey, RecordVector>
+class RecordMap : public std::map<ColumnName, RecordVector>
 {
 public:
     RecordMap();
@@ -138,6 +138,6 @@ public:
 
 };
 
-typedef std::map<nabu::MetaKey, cor::TimeRange> RangeMap;
+typedef std::map<nabu::ColumnName, cor::TimeRange> RangeMap;
 
 }

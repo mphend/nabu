@@ -280,21 +280,6 @@ TEST_CASE("AddressResolver::resolve", "[address][resolver]") {
         CHECK_THROWS_AS(ar.resolve(Coordinate(BigNumber(1, 0), BigNumber(2, 0))), cor::Exception);
     }
 
-    SECTION("resolving a PhysicalAddress resolves its coordinate the same way") {
-        AddressResolver ar(1);
-        ar.pushIntegerRadix(0, 10);
-        ar.pushIntegerRadix(0, 3);
-
-        Coordinate coordinate(BigNumber(35, 0));
-        nabu::ColumnId col = nabu::ColumnId::random();
-        PhysicalAddress pa(col, coordinate);
-
-        nabu::ChunkPath fromCoordinate = ar.resolve(coordinate);
-        std::pair<nabu::ChunkPath, nabu::ChunkPath> fromPhysicalAddress = ar.resolve(pa);
-
-        CHECK(fromCoordinate.print() == fromPhysicalAddress.second.print());
-    }
-
     SECTION("a dimension with no explicit radixes resolves to an empty row") {
         AddressResolver ar(2);
         ar.pushIntegerRadix(0, 10);
@@ -312,32 +297,20 @@ TEST_CASE("AddressResolver::resolve", "[address][resolver]") {
 
 
 // ---------------------------------------------------------------------------
-// AddressResolver::resolveColumn
+// AddressResolver::resolveColumnRow / columnChainDepth
 // ---------------------------------------------------------------------------
 
-TEST_CASE("AddressResolver::resolveColumn", "[address][resolver]") {
-    SECTION("resolves to a single Chunk in [0, 15]") {
+TEST_CASE("AddressResolver::resolveColumnRow", "[address][resolver]") {
+    SECTION("resolves to a row of columnChainDepth() Chunks") {
         nabu::ColumnId col = nabu::ColumnId::random();
-        nabu::ChunkPath location = AddressResolver::resolveColumn(col);
+        nabu::ChunkRow row = AddressResolver::resolveColumnRow(col);
 
-        REQUIRE(location.size() == 1);
-        REQUIRE(location[0].size() == 1);
-        CHECK(location[0][0] <= 15);
+        REQUIRE(row.size() == AddressResolver::columnChainDepth());
     }
 
     SECTION("is deterministic for the same column") {
         nabu::ColumnId col = nabu::ColumnId::random();
-        CHECK(AddressResolver::resolveColumn(col).print() == AddressResolver::resolveColumn(col).print());
-    }
-
-    SECTION("resolving a PhysicalAddress uses resolveColumn() for the column half") {
-        AddressResolver ar(1);
-        ar.pushIntegerRadix({10});
-
-        nabu::ColumnId col = nabu::ColumnId::random();
-        PhysicalAddress pa(col, Coordinate(BigNumber(5, 0)));
-
-        auto [columnPath, coordinatePath] = ar.resolve(pa);
-        CHECK(columnPath.print() == AddressResolver::resolveColumn(col).print());
+        CHECK(AddressResolver::resolveColumnRow(col).getLiteral() ==
+              AddressResolver::resolveColumnRow(col).getLiteral());
     }
 }

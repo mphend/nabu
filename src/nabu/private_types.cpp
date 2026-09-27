@@ -28,6 +28,8 @@ std::string fileTypeToString(nabu::FileType type) {
         return "journal";
     else if (type == eRoot)
         return "root";
+    else if (type == eColumnMap)
+        return "columnmap";
 
     throw cor::Exception("FileTypeToString -- type %d unknown", (int) type);
 }
@@ -45,6 +47,8 @@ FileType stringToFileType(const std::string &s) {
         return eJournal;
     else if (sc == "root")
         return eRoot;
+    else if (sc == "columnmap")
+        return eColumnMap;
 
     throw cor::Exception("StringToFileType -- string '%s' unknown", s.c_str());
 }

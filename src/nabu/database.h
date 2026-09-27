@@ -14,9 +14,9 @@
 #include <mcor/url.h>
 
 #include "access.h"
+#include "column_hash_map.h"
 #include "exception.h"
 #include "metadata_map.h"
-#include "metakey.h"
 #include "private_types.h"
 #include "table_address.h"
 
@@ -26,6 +26,9 @@ namespace nabu
 class Tag;
 class Branch;
 class DatabaseImp;
+
+// name of the branch every database starts with
+std::string mainBranch();
 
 /** class Database
  *
@@ -87,7 +90,7 @@ public:
     virtual void getBranches(std::set<std::string>& branches) = 0;
     // create a new branch; if a branch already exists by this name, it is returned
     virtual std::shared_ptr<Branch> createBranch(const std::string& newBranchName,
-        const std::string& originBranch = MetaKey::mainBranch()) = 0;
+        const std::string& originBranch = mainBranch()) = 0;
     // create a new branch from a tag; if a branch already exists by this name, it is returned
     virtual std::shared_ptr<Branch> createBranchFromTag(const std::string& newBranchName,
         const std::string& tagName) = 0;
@@ -123,6 +126,10 @@ public:
     // loads metaDataMap
     virtual bool getMetadata(MetaDataMap metaDataMap, const TableAddress& ta) const = 0;
     virtual void persistMetadata(MetaDataMap metaDataMap, const TableAddress& ta) const = 0;
+
+    // loads/persists the ".clm" leaf of the column-hash chain
+    virtual bool getColumnMap(ColumnHashMap columnHashMap, const TableAddress& ta) const = 0;
+    virtual void persistColumnMap(ColumnHashMap columnHashMap, const TableAddress& ta) const = 0;
 
     virtual std::vector<unsigned int> getPeriods() const = 0;
     virtual muuid::uuid getFingerprint() const = 0;

@@ -55,9 +55,13 @@ int main(int argc, char *argv[]) {
         // it is good practice to clean orphans before starting, in case the database was
         // interrupted while garbage had not yet been collected
         db->cleanOrphans(std::cout);
+        // this is not necessary, and will only find anything if something besides nabu has
+        // altered the data storage or if there is a bug in nabu. Put here for the latter
+        // case.
+        db->countMissing(std::cout);
 
         // ---- Write some readable data, enough to span a few leafs
-        MetaKey column("hello_column");
+        ColumnName column("hello_column");
 
         // write some sequential letters into some records
         RecordVector written(52);
@@ -74,7 +78,7 @@ int main(int argc, char *argv[]) {
             written[i] = r;
         }
 
-        AccessPtr access = db->createAccess(MetaKey::mainBranch(), cor::BigNumberRange::infinity(), eWrite);
+        AccessPtr access = db->createAccess(mainBranch(), cor::BigNumberRange::infinity(), eWrite);
         access->open("Waiting for database access..."); // open is required, but blocking is impossible here
 
         IOOperationPtr iop = access.createIOOperation(cor::BigNumberRange::infinity());

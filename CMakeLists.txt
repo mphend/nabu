@@ -262,6 +262,8 @@ add_library(nabulib STATIC
         src/nabu/cache.h
         src/nabu/chunk_path.cpp
         src/nabu/chunk_path.h
+        src/nabu/column_hash_map.cpp
+        src/nabu/column_hash_map.h
         src/nabu/column_name.cpp
         src/nabu/column_name.h
         src/nabu/config.cpp
@@ -298,8 +300,6 @@ add_library(nabulib STATIC
         src/nabu/metadata_map.h
         src/nabu/metadata_table.cpp
         src/nabu/metadata_table.h
-        src/nabu/metakey.cpp
-        src/nabu/metakey.h
         src/nabu/private_types.cpp
         src/nabu/private_types.h
         src/nabu/profiler.cpp

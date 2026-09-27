@@ -44,7 +44,7 @@ void BranchExtents::process(fcgi::Request &request,
     else
         throw fcgi::Exception(400, "invalid value for parameter 'type', '%s'", type.c_str());
 
-    MetaKey column(columnString, ':');
+    ColumnName column(columnString, ':');
     auto [isNew, branch] = getDatabase(keyedFields)->getBranch(branchName);
     cor::TimeRange tr = branch->extents(column, write ? Branch::eWriteable : Branch::eReadable);
 
@@ -99,7 +99,7 @@ void BranchAppend::process(fcgi::Request &request,
         records[i] = r;
     }
 
-    MetaKey column(columnString, ':');
+    ColumnName column(columnString, ':');
     size_t r = 0;
     branch->append(column, records);
 
@@ -168,7 +168,7 @@ void BranchgetColumns::process(fcgi::Request &request,
     if (!branch)
         throw fcgi::Exception(404, "no such branch '%s'", branchName.c_str());
 
-    std::set<nabu::MetaKey> columns;
+    std::set<nabu::ColumnName> columns;
     branch->getColumns(columns);
 
     Json::Value v;
@@ -202,7 +202,7 @@ void BranchDeleteColumn::process(fcgi::Request &request,
     if (!branch)
         throw fcgi::Exception(404, "no such branch '%s'", branchName.c_str());
 
-    nabu::MetaKey column(columnString, ':');
+    nabu::ColumnName column(columnString, ':');
     branch->deleteColumn(column);
 
     fcgi::Header responseHeader;

@@ -70,7 +70,7 @@ public:
     BranchPtr getMain();
     void getBranches(std::set<std::string>& branches);
     BranchPtr createBranch(const std::string& newBranchName,
-        const std::string& originBranch = MetaKey::mainBranch());
+        const std::string& originBranch = mainBranch());
     BranchPtr createBranchAtVersion(const std::string& newBranchName,
         const Version& version);
     BranchPtr createBranchFromTag(const std::string& newBranchName,
@@ -137,6 +137,9 @@ public:
 
     virtual bool getMetadata(MetaDataMap metaDataMap, const TableAddress& ta) const;
     virtual void persistMetadata(MetaDataMap metaDataMap, const TableAddress& ta) const;
+
+    virtual bool getColumnMap(ColumnHashMap columnHashMap, const TableAddress& ta) const;
+    virtual void persistColumnMap(ColumnHashMap columnHashMap, const TableAddress& ta) const;
 
     void waitForGarbageEmpty();
 

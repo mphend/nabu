@@ -9,15 +9,16 @@
 
 #pragma once
 
+#include <cstdint>
 #include <string>
 #include <vector>
 
 #include <json/json.h>
 
-#include "metakey.h"
-
 namespace nabu
 {
+
+typedef uint32_t Chunk;
 
 
 /** class ChunkRow : a single dimension's path of Chunks -- one row of a
@@ -77,7 +78,7 @@ bool operator ==(const ChunkRow& t1, const ChunkRow& t2);
 bool operator !=(const ChunkRow& t1, const ChunkRow& t2);
 
 
-ChunkRow operator+(const MetaKey& key, const ChunkRow& path);
+ChunkRow operator+(Chunk key, const ChunkRow& path);
 
 std::ostream& operator <<(std::ostream& os, const ChunkRow& p);
 

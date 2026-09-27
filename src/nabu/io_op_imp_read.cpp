@@ -78,7 +78,7 @@ IOOperationImp::ReadImp::~ReadImp() {
 }
 
 
-void IOOperationImp::read(const MetaKey &columnName,
+void IOOperationImp::read(const ColumnName &columnName,
                      RecordVector &records,
                      size_t countIn,
                      BigNumber until) {
@@ -96,7 +96,7 @@ void IOOperationImp::read(const MetaKey &columnName,
     ColumnPtr columnPtr = mAccessImp->getColumn(columnName);
     if (!columnPtr)
         return;
-    std::string columnId = columnPtr->getId().string();
+    ColumnId columnId = columnPtr->getId();
 
     cor::ObjectLocker ol(mReadImpMutex, "Read");
     ReadImp *imp = &mReadImpMap[columnPtr->getId()];
@@ -161,7 +161,7 @@ void IOOperationImp::readImpl(const ColumnId &columnId,
     if (!imp->mReadPathValid) {
         MetaDataTable root = getHead();
         ChunkRow begin;
-        if (!root->rootFind(mDataBase, begin, columnId.string(), mDirection,
+        if (!root->rootFind(mDataBase, begin, columnId, mDirection,
                             mDirection == eIterateForwards ? mCalendarRange.first() : mCalendarRange.final())) {
             if (mDirection == eIterateForwards) {
                 DEBUG_LOCAL("IOOperationImp::ReadImpl() -- Could find no data at or before %s\n",
@@ -239,7 +239,7 @@ void IOOperationImp::readImpl(const ColumnId &columnId,
 }
 
 
-bool IOOperationImp::readSeek(const MetaKey &columnName,
+bool IOOperationImp::readSeek(const ColumnName &columnName,
                          const BigNumber &whenceIn) {
     cor::Time whence(whenceIn);
     DEBUG_LOCAL("IOOperationImp::ReadSeek() -- seeking %s to %s%s\n",
@@ -255,7 +255,7 @@ bool IOOperationImp::readSeek(const MetaKey &columnName,
     ColumnPtr columnPtr = mAccessImp->getColumn(columnName);
     if (!columnPtr)
         return false;
-    std::string columnId = columnPtr->getId().string();
+    ColumnId columnId = columnPtr->getId();
 
     cor::ObjectLocker ol(mReadImpMutex, "ReadSeek");
     ReadImp *imp = &mReadImpMap[columnPtr->getId()];
@@ -376,7 +376,7 @@ bool IOOperationImp::fetchFromFile(const ColumnId &columnId, ReadImp *imp) {
 
     MetaDataTable root = getHead();
 
-    Version version = root->lookupVersion(mDataBase, columnId.string(), fetchTimePath);
+    Version version = root->lookupVersion(mDataBase, columnId, fetchTimePath);
 
     // DEFENSIVE
     if (version.invalid()) {
@@ -387,7 +387,7 @@ bool IOOperationImp::fetchFromFile(const ColumnId &columnId, ReadImp *imp) {
                              fetchTimePath.getLiteral().c_str());
     }
 
-    std::string fileName = mDataBase.getFileNamer().nameOf(columnId.string(), fetchTimePath, version, FileType::eData);
+    std::string fileName = mDataBase.getFileNamer().nameOf(columnId, fetchTimePath, version, FileType::eData);
 
     DEBUG_LOCAL("IOOperationImp::FetchFromFile() -- reading from file '%s'\n", fileName.c_str());
 
@@ -411,7 +411,7 @@ bool IOOperationImp::fetchFromFile(const ColumnId &columnId, ReadImp *imp) {
     }
 
     //printf("\n\nCalling Next...\n");
-    root->rootAdvance(mDataBase, imp->mReadTimePath, columnId.string(), mDirection);
+    root->rootAdvance(mDataBase, imp->mReadTimePath, columnId, mDirection);
 
     //printf("Timepath after advancing: %s\n", imp->mReadTimePath.getLiteral().c_str());
 
@@ -429,13 +429,13 @@ void IOOperationImp::fetchAllInFile(const ColumnId &columnId,
     records.clear();
 
     MetaDataTable root = getHead();
-    Version version = root->lookupVersion(mDataBase, columnId.string(), timePath);
+    Version version = root->lookupVersion(mDataBase, columnId, timePath);
     if (!version.valid()) {
         //printf("No data file for %s:%s\n", column.getLiteral().c_str(), timePath.getLiteral().c_str());
         return; // no data file
     }
 
-    std::string fileName = mDataBase.getFileNamer().nameOf(columnId.string(), timePath, version, FileType::eData);
+    std::string fileName = mDataBase.getFileNamer().nameOf(columnId, timePath, version, FileType::eData);
     //printf("Reading all data from file %s\n", fileName.c_str());
     DataFile dataFile(fileName);
     dataFile.read(records, mDirection);
@@ -452,7 +452,7 @@ bool IOOperationImp::fetchLastRecord(const ColumnId &columnId,
     MetaDataTable root = getHead();
 
     ChunkRow timePath;
-    if (!root->rootFind(mDataBase, timePath, columnId.string(), OppositeIteration(), mark)) {
+    if (!root->rootFind(mDataBase, timePath, columnId, OppositeIteration(), mark)) {
         //printf("No TRRs in %s at %s\n", column.getLiteral().c_str(), mark.print().c_str());
         return false; // no TRRs within this time range
     }
@@ -460,7 +460,7 @@ bool IOOperationImp::fetchLastRecord(const ColumnId &columnId,
     // if exclusive, then if this is not 'before' then advance (backwards) one
     if (inclusivity == eExclusive) {
         if (mDataBase.getTime(timePath).first() == mark) {
-            if (!root->rootAdvance(mDataBase, timePath, columnId.string(), OppositeIteration()))
+            if (!root->rootAdvance(mDataBase, timePath, columnId, OppositeIteration()))
                 return false;
         }
     }
@@ -543,7 +543,7 @@ bool IOOperationImp::fetchFromJournal(const ColumnId &columnId, ReadImp *imp) {
     if (!getBranchImp())
         return false;
 
-    Journal j = getBranchImp()->getJournal(columnId.string());
+    Journal j = getBranchImp()->getJournal(columnId);
     if (!j)
         return false;
 

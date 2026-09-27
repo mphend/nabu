@@ -63,7 +63,7 @@ public:
     // Select must be called until eComplete, or the
     // Access abandoned.
     SelectResult select(AccessImp* access,
-                const std::set<MetaKey>& selectColumns,
+                const std::set<ColumnName>& selectColumns,
                 WrittenColumnsMap& writtenColumnsMap,
                 unsigned int waitSeconds);
     // aborts any Select; returns true if a Select was aborted, false otherwise

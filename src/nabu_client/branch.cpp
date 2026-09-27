@@ -34,7 +34,7 @@ Branch::~Branch() {
 }
 
 
-cor::BigNumberRange Branch::extents(const MetaKey &column, ExtentsType extentsType) {
+cor::BigNumberRange Branch::extents(const ColumnName &column, ExtentsType extentsType) {
     DEBUG_LOCAL("Branch(client)::Extents%s\n", "");
     try {
         http::ParameterMap p;
@@ -55,7 +55,7 @@ cor::BigNumberRange Branch::extents(const MetaKey &column, ExtentsType extentsTy
 }
 
 
-size_t Branch::append(const MetaKey &column, const RecordVector &data) {
+size_t Branch::append(const ColumnName &column, const RecordVector &data) {
     DEBUG_LOCAL("Branch(client)::Append %s\n", column.getLiteral().c_str());
     try {
         http::Request rq;
@@ -149,7 +149,7 @@ void Branch::persist() {
 }
 
 
-void Branch::getColumns(std::set<MetaKey> &columns) const {
+void Branch::getColumns(std::set<ColumnName> &columns) const {
     DEBUG_LOCAL("Branch(client)::getColumns%s\n", "");
     try {
         http::Request rq;
@@ -172,7 +172,7 @@ void Branch::getColumns(std::set<MetaKey> &columns) const {
 }
 
 
-void Branch::deleteColumn(const MetaKey &column) {
+void Branch::deleteColumn(const ColumnName &column) {
     DEBUG_LOCAL("Branch(client)::DeleteColumn %s\n", column.getLiteral().c_str());
     try {
         http::Request rq;

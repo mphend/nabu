@@ -56,7 +56,7 @@ muuid::uuid IOOperation::getHandle() const {
 class ReadIOPThread : public cor::Thread {
 public:
     ReadIOPThread(nabu::IOOperationPtr readIOP,
-                  const MetaKey &column,
+                  const ColumnName &column,
                   RecordVector &recordVector);
 
     virtual ~ReadIOPThread();
@@ -68,7 +68,7 @@ public:
 
 private:
     nabu::IOOperationPtr mReadIOP;
-    const nabu::MetaKey mColumn;
+    const nabu::ColumnName mColumn;
     RecordVector &mRecordVector;
     std::set<cor::TimeRange> mTimeRangeSet;
 
@@ -79,7 +79,7 @@ private:
 
 
 ReadIOPThread::ReadIOPThread(nabu::IOOperationPtr readIOP,
-                             const MetaKey &column,
+                             const ColumnName &column,
                              RecordVector &recordVector) : cor::Thread("ReadIOPThread"),
                                                            mReadIOP(readIOP),
                                                            mColumn(column),
@@ -118,7 +118,7 @@ ReadIOPThread::threadFunction() {
 
 void IOOperation::read(nabu::AccessPtr access,
                   IterationDirection direction,
-                  const std::vector<MetaKey> &columns,
+                  const std::vector<ColumnName> &columns,
                   std::vector<RecordVector> &records,
                   const cor::BigNumberRange &timeRange) {
     // DEFENSIVE
@@ -225,7 +225,7 @@ void IOOperation::read(nabu::AccessPtr access,
 }
 
 
-bool IOOperation::read(const MetaKey &column,
+bool IOOperation::read(const ColumnName &column,
                   Record &record,
                   BigNumber until) {
     RecordVector rv;
@@ -244,7 +244,7 @@ bool IOOperation::read(const MetaKey &column,
 class WriteIOPThread : public cor::Thread {
 public:
     WriteIOPThread(nabu::IOOperation &writeIOP,
-                   const MetaKey &column,
+                   const ColumnName &column,
                    const RecordVector &recordVector);
 
     virtual ~WriteIOPThread();
@@ -257,7 +257,7 @@ public:
 
 private:
     nabu::IOOperation &mWriteIOP;
-    const nabu::MetaKey mColumn;
+    const nabu::ColumnName mColumn;
     const std::string mType;
     const RecordVector &mRecordVector;
 
@@ -268,7 +268,7 @@ private:
 
 
 WriteIOPThread::WriteIOPThread(nabu::IOOperation &writeIOP,
-                               const MetaKey &column,
+                               const ColumnName &column,
                                const RecordVector &recordVector) : cor::Thread("WriteIOPThread"),
                                                                    mWriteIOP(writeIOP),
                                                                    mColumn(column),
@@ -295,7 +295,7 @@ void WriteIOPThread::threadFunction() {
 }
 
 
-void IOOperation::write(const MetaKey &column, const Record &record) {
+void IOOperation::write(const ColumnName &column, const Record &record) {
     RecordVector rv;
     rv.push_back(record);
 
@@ -303,7 +303,7 @@ void IOOperation::write(const MetaKey &column, const Record &record) {
 }
 
 
-void IOOperation::write(const std::vector<MetaKey> &columns, const std::vector<RecordVector> &records) {
+void IOOperation::write(const std::vector<ColumnName> &columns, const std::vector<RecordVector> &records) {
     // DEFENSIVE
     if (columns.size() != records.size())
         throw cor::Exception("IOOperation::write() -- columns and records must be same size");
@@ -343,7 +343,7 @@ void IOOperation::write(const std::vector<MetaKey> &columns, const std::vector<R
 
 void IOOperation::write(nabu::AccessPtr access,
                    IterationDirection direction,
-                   const std::vector<MetaKey> &columns,
+                   const std::vector<ColumnName> &columns,
                    const std::vector<RecordVector> &records) {
     // DEFENSIVE
     if (columns.size() != records.size())
@@ -410,7 +410,7 @@ void IOOperation::write(nabu::AccessPtr access,
 }
 
 
-void IOOperation::write(const std::map<MetaKey, RecordVector> &recordMap) {
+void IOOperation::write(const std::map<ColumnName, RecordVector> &recordMap) {
     if (recordMap.empty())
         return;
 
@@ -485,7 +485,7 @@ void IOOperation::write(nabu::AccessPtr access,
 }
 
 
-void IOOperation::writeRegions(const std::map<MetaKey, RecordVector> &recordMap) {
+void IOOperation::writeRegions(const std::map<ColumnName, RecordVector> &recordMap) {
 }
 
 

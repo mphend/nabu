@@ -45,7 +45,7 @@ void IopRead::process(fcgi::Request &request,
 
     nabu::RecordVector records;
 
-    MetaKey column(columnString, ':');
+    ColumnName column(columnString, ':');
 
     op->read(column, records, count, until);
 
@@ -109,7 +109,7 @@ void IopSeek::process(fcgi::Request &request,
     } catch (const cor::Exception &) {
         throw fcgi::Exception(404, "missing operation ID or column name");
     }
-    MetaKey column(columnString, ':');
+    ColumnName column(columnString, ':');
 
     cor::Time whence = parameters.getTime("whence");
 
@@ -211,7 +211,7 @@ void IopWrite::process(fcgi::Request &request,
     }
 
 
-    MetaKey column(columnString, ':');
+    ColumnName column(columnString, ':');
     op->write(column, records);
 
     fcgi::Header responseHeader;

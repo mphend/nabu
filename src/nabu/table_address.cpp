@@ -17,7 +17,7 @@ TableAddress::TableAddress() : mHash(0) {
 }
 
 
-TableAddress::TableAddress(const MetaKey &column, const ChunkRow &path, const Version &version) : mColumn(column),
+TableAddress::TableAddress(const ColumnId &column, const ChunkRow &path, const Version &version) : mColumn(column),
     mTimePath(path),
     mVersion(version),
     mHash(0) {
@@ -36,30 +36,24 @@ TableAddress::~TableAddress() {
 
 
 std::string TableAddress::getLiteral() const {
-    return mColumn.getLiteral() + ":" + mTimePath.getLiteral() + ", ver " + mVersion.getLiteral();
+    return mColumn.string() + ":" + mTimePath.getLiteral() + ", ver " + mVersion.getLiteral();
 }
 
 
 bool TableAddress::isRoot() const {
-    if (mTimePath.valid())
-        return false;
-
-    if (mColumn.isUnknown() || (mColumn.isAddress() && mColumn.empty()))
-        return true;
-
-    return false;
+    return mColumn.empty() && !mTimePath.valid();
 }
 
 
 void TableAddress::toJson(Json::Value &v) const {
-    v["column"] = mColumn.getLiteral();
+    v["column"] = mColumn.string();
     mTimePath.toJson(v["timepath"]);
     mVersion.toJson(v["version"]);
 }
 
 
 void TableAddress::fromJson(const Json::Value &v) {
-    mColumn.parse(v["column"].asString(), '/');
+    mColumn.set(v["column"].asString());
     mTimePath.fromJson(v["timepath"]);
     mVersion.fromJson(v["version"]);
     rehash();
@@ -70,14 +64,14 @@ uint64_t TableAddress::getHash() const {
     if (mHash != 0)
         return mHash;
 
-    std::string s = mColumn.getLiteral() + mTimePath.getLiteral() + mVersion.getLiteral();
+    std::string s = mColumn.string() + mTimePath.getLiteral() + mVersion.getLiteral();
     XXH64_hash_t h = XXH64(s.data(), s.length(), 0);
     mHash = h;
     return mHash;
 }
 
 
-void TableAddress::setColumn(const MetaKey &m) {
+void TableAddress::setColumn(const ColumnId &m) {
     mColumn = m;
     rehash();
 }

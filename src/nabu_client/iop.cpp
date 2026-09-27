@@ -46,7 +46,7 @@ IOOperation::~IOOperation() {
 }
 
 
-void IOOperation::read(const MetaKey &column,
+void IOOperation::read(const ColumnName &column,
                   RecordVector &records,
                   size_t count,
                   BigNumber until) {
@@ -159,7 +159,7 @@ void IOOperation::close() {
 }
 
 
-bool IOOperation::readSeek(const MetaKey &column, const BigNumber &whence) {
+bool IOOperation::readSeek(const ColumnName &column, const BigNumber &whence) {
     DEBUG_LOCAL("IOOperation(client)::ReadSeek %s\n", column.getLiteral().c_str());
     if (mHandle.is_nil())
         throw cor::Exception("IOOperationPtr has not been opened");
@@ -193,7 +193,7 @@ void IOOperation::abort() {
 }
 
 
-void IOOperation::write(const MetaKey &column, const RecordVector &records) {
+void IOOperation::write(const ColumnName &column, const RecordVector &records) {
     DEBUG_LOCAL("IOOperation(client)::Write %s\n", column.getLiteral().c_str());
     try {
         http::Request rq;

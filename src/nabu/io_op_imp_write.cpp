@@ -64,7 +64,7 @@ IOOperationImp::getWrittenColumns(WrittenColumnsMap& writtenColumnsMap, cor::Tim
 
 
 void
-IOOperationImp::write(const MetaKey& columnName, const RecordVector& records) {
+IOOperationImp::write(const ColumnName& columnName, const RecordVector& records) {
     DEBUG_LOCAL("IOOperation::Write %s %zu records\n", columnName.getLiteral().c_str(), records.size());
 
     // see if there is any such column
@@ -513,11 +513,11 @@ IOOperationImp::writeAllToFile(WriteImp* imp,
                 tr.print().c_str());
 
     MetaDataTable root = getHead();
-    Version version = root->lookupVersion(mDataBase, columnId.string(), timePath);
+    Version version = root->lookupVersion(mDataBase, columnId, timePath);
 
     // taNew is a temporary name at this point, to be changed to the hash of the data file just below
-    TableAddress taNew(columnId.string(), timePath, version.newVersion());
-    TableAddress taOld(columnId.string(), timePath, version);
+    TableAddress taNew(columnId, timePath, version.newVersion());
+    TableAddress taOld(columnId, timePath, version);
     std::string newFileName = mDataBase.getFileNamer().nameOf(taNew, FileType::eData);
     std::string oldFileName = mDataBase.getFileNamer().nameOf(taOld, FileType::eData);
 
@@ -536,7 +536,7 @@ IOOperationImp::writeAllToFile(WriteImp* imp,
         DataFile dataFile(newFileName);
         v = dataFile.write(records, mDirection);
 
-        taNew = TableAddress(columnId.string(), timePath, v);
+        taNew = TableAddress(columnId, timePath, v);
         dataFile.rename( mDataBase.getFileNamer().nameOf(taNew, FileType::eData));
 
         imp->mNewFiles[taNew.getTimePath()] = Garbage::Entry(taNew, FileType::eData);
@@ -569,11 +569,11 @@ IOOperationImp::flushToFile(const ColumnId& columnId,
     ChunkRow path = mDataBase.getPath(timeOfData);
 
     MetaDataTable root = getHead();
-    Version version = root->lookupVersion(mDataBase, columnId.string(), path);
+    Version version = root->lookupVersion(mDataBase, columnId, path);
 
     // taNew is a temporary name at this point, to be changed to the hash of the data file just below
-    TableAddress taNew(columnId.string(), path, version.newVersion());
-    TableAddress taOld(columnId.string(), path, version);
+    TableAddress taNew(columnId, path, version.newVersion());
+    TableAddress taOld(columnId, path, version);
     std::string newFileName = mDataBase.getFileNamer().nameOf(taNew, FileType::eData);
     std::string oldFileName = mDataBase.getFileNamer().nameOf(taOld, FileType::eData);
 
@@ -632,7 +632,7 @@ IOOperationImp::flushToFile(const ColumnId& columnId,
     DataFile dataFile(newFileName);
     Version v = dataFile.write(imp->mWriteBuffer,eIterateForwards);
 
-    taNew = TableAddress(columnId.string(), path, v);
+    taNew = TableAddress(columnId, path, v);
     dataFile.rename(mDataBase.getFileNamer().nameOf(taNew, FileType::eData));
 
     imp->mNewFiles[taNew.getTimePath()] = Garbage::Entry(taNew, FileType::eData);

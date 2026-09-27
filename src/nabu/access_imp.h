@@ -70,13 +70,13 @@ public:
                                                    IterationDirection direction);
     bool open(int waitSeconds = -1) override;
     void close();
-    SelectResult select(const std::set<MetaKey>& selectColumns,
+    SelectResult select(const std::set<ColumnName>& selectColumns,
                         WrittenColumnsMap& writtenColumnsMap,
                         int waitSeconds = -1);
     bool abortSelect();
-    void getColumns(const MetaKey& column, std::vector<MetaKey>& columns);
-    bool hasColumn(const MetaKey& column);
-    void extents(const std::set<MetaKey>& selectColumns, WrittenColumnsMap& writtenColumnsMap) override;
+    void getColumns(const ColumnName& column, std::vector<ColumnName>& columns);
+    bool hasColumn(const ColumnName& column);
+    void extents(const std::set<ColumnName>& selectColumns, WrittenColumnsMap& writtenColumnsMap) override;
     void tick();
 
     void disableGarbageCollection();
@@ -84,13 +84,13 @@ public:
 
     MetaDataTable getHead() const;
 
-    bool hasColumn(const MetaKey& column) const;
+    bool hasColumn(const ColumnName& column) const;
     DatabaseImp& getDatabase() const;
 
     virtual AccessImp& getImp() { return *this;}
     virtual const AccessImp& getImp() const {return *this;}
-    ColumnPtr getColumn(const MetaKey& columnName);
-    ColumnPtr openColumn(const MetaKey& columnName);
+    ColumnPtr getColumn(const ColumnName& columnName);
+    ColumnPtr openColumn(const ColumnName& columnName);
 
     // this needs to be defined for template in proc/nabu_server/resource_cache.h
     void getChildKeys(std::set<std::string>& keys);

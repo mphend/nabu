@@ -22,9 +22,9 @@ Branch::~Branch() {
 }
 
 
-bool Branch::hasColumn(const MetaKey &column) const {
-    std::set<MetaKey> columns;
+bool Branch::hasColumn(const ColumnName &column) const {
+    std::set<ColumnName> columns;
     getColumns(columns);
-    return columns.find(mBranchName) != columns.end();
+    return columns.find(column) != columns.end();
 }
 }

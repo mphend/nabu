@@ -54,40 +54,45 @@ std::string FileNamer::nameOf(const TableAddress &ta, FileType type, int fileVer
         throw cor::Exception("FileNamer used before initialization");
 
     if (type == eJournal) {
-        if (ta.getColumn().isUnknown())
+        if (ta.getColumn().empty())
             throw cor::Exception("FileNamer::nameOf() -- 'Invalid' column");
 
         // XXX journal names will need to include more to support per-branch and
         // per-column appending
-        return mRoot + "/" + ta.getColumn().getLiteral('/') + "/" +
+        return mRoot + "/" + ta.getColumn().string() + "/" +
                "journal." +
                ta.getVersion().getLiteral() + "." + extension(eJournal);
     }
 
-    // for the one root node, avoid an empty name, so 'root.1.met' instead of '.1.met'
-    if (ta.getColumn().isUnknown())
-        return mRoot + "/root." + ta.getVersion().getLiteral() + "." + extension(type);
+    // for the column-hash chain (no column resolved yet), name by the
+    // column-chunk path (if any) so its two Chunk layers and .clm leaf
+    // don't collide; the true root gets 'root.<ver>.met' rather than an
+    // empty-looking name. getLiteral() already returns "root" for an
+    // empty row, and "<coarsest>_..._<finest>" otherwise
+    if (ta.getColumn().empty()) {
+        return mRoot + "/" + ta.getTimePath().getLiteral('_') + "." + ta.getVersion().getLiteral() + "." + extension(type);
+    }
 
     std::string pathName = ta.getTimePath().getLiteral('_');
 
-    return mRoot + "/" + ta.getColumn().getLiteral('/') + "/" + pathName + "." +
+    return mRoot + "/" + ta.getColumn().string() + "/" + pathName + "." +
            ta.getVersion().getLiteral() + "." + extension(type);
 }
 
 
-std::string FileNamer::nameOf(const MetaKey &column, const ChunkRow &timePath, const Version &version, FileType type,
+std::string FileNamer::nameOf(const ColumnId &column, const ChunkRow &timePath, const Version &version, FileType type,
                   int fileVersion) const {
     TableAddress ta(column, timePath, version);
     return nameOf(ta, type, fileVersion);
 }
 
 
-std::string FileNamer::findADataFile(const MetaKey &column) const {
-    if (column.isUnknown())
+std::string FileNamer::findADataFile(const ColumnId &column) const {
+    if (column.empty())
         return "";
 
     std::vector<std::string> files;
-    std::string pattern = mRoot + "/" + column.getLiteral() + "/*." + extension(eData);
+    std::string pattern = mRoot + "/" + column.string() + "/*." + extension(eData);
     cor::filesystem::findFilenames(pattern, files);
 
     return files.empty() ? "" : files.front();
@@ -121,19 +126,19 @@ bool FileNamer::parse(const std::string &filePath, TableAddress &ta, FileType &t
 
     DEBUG_LOCAL("   %zu path fields\n", pathFields.size());
 
-    MetaKey column;
-    // use the rest minus the final clump (filename) to produce the Address
-    for (size_t i = 0; i < pathFields.size() - 1; i++) {
-        column += pathFields[i];
+    // DEFENSIVE
+    if (pathFields.size() > 2) {
+        printf("Unexpected path depth in '%s' -- a column directory holds exactly one ColumnId segment\n",
+               filePath.c_str());
+        return false;
     }
-
-    DEBUG_LOCAL("   column = %s\n", column.getLiteral().c_str());
 
     std::vector<std::string> dotFields;
     DEBUG_LOCAL("   splitting %s with '.'\n", pathFields.back().c_str());
     cor::split(pathFields.back(), ".", dotFields);
 
-    // DEFENSIVE
+    // DEFENSIVE -- also rejects unrelated files (e.g. 'branches/main.head')
+    // before any attempt is made to interpret pathFields[0] as a ColumnId
     if (dotFields.size() != 3) {
         printf("Could not find data/metadata filename components in '%s'", pathFields.back().c_str());
         return false;
@@ -147,12 +152,23 @@ bool FileNamer::parse(const std::string &filePath, TableAddress &ta, FileType &t
 
     DEBUG_LOCAL("   type = %s\n", extension(type).c_str());
 
+    ColumnId column;
+    if (pathFields.size() == 2) {
+        // pathFields[0] is the resolved column's ColumnId (a UUID); files
+        // with no column directory (pathFields.size() == 1) belong to the
+        // column-hash chain (root, an intermediate Chunk layer, or the
+        // .clm leaf), which have no resolved column
+        column.set(pathFields[0]);
+    }
+
+    DEBUG_LOCAL("   column = %s\n", column.string().c_str());
+
     // parse
     //    root.7.met, 0.7.met, 0_0.7.met, 0_0_0.7.dat
 
     Version version;
     ChunkRow timePath;
-    if ((type == eData) || (type == eMetaData)) {
+    if ((type == eData) || (type == eMetaData) || (type == eColumnMap)) {
         std::vector<std::string> timeFields;
         DEBUG_LOCAL("   splitting %s with '_'\n", dotFields.front().c_str());
         cor::split(dotFields.front(), "_", timeFields);
@@ -177,13 +193,13 @@ bool FileNamer::parse(const std::string &filePath, TableAddress &ta, FileType &t
                     //version.mBranch = "main";
                     if (colonFields[0] == "root") {
                         DEBUG_LOCAL("   this is a root%s\n", "");
-                        // DEFENSIVE
-                        if (timeFields.size() != 1) {
-                            printf("Unexpected filename component 'root' appearing in '%s'\n",
-                                   dotFields.front().c_str());
-                            return false;
-                        }
-                        timePath = ChunkRow();
+                        // a bare 'root' means an empty path (the true
+                        // root); 'root_<chunks>' means a column-hash-chain
+                        // node with a path -- its chunks were already
+                        // pushed by the i>0 iterations above, in the
+                        // correct finest-first order
+                        if (timeFields.size() == 1)
+                            timePath = ChunkRow();
                     } else {
                         DEBUG_LOCAL("   parsing timefield '%s' into integer\n", timeFields[i].c_str());
                         //uint32_t chunk = std::stoul(timeFields[i]);
@@ -273,31 +289,31 @@ std::string FileNamer::branchDescriptor(const Version &version) const {
 }
 
 
-std::string FileNamer::journalGlob(const MetaKey &branchPath, const MetaKey &column) const {
+std::string FileNamer::journalGlob(const std::string &branchPath, const ColumnId &column) const {
     // DEFENSIVE
     if (mRoot.empty())
         throw cor::Exception("FileNamer used before initialization");
 
-    if (column.isUnknown())
+    if (column.empty())
         throw cor::Exception("FileNamer::nameOf() -- 'Invalid' column");
 
-    if (branchPath.isUnknown())
-        return mRoot + "/" + column.getLiteral('/') + "/journal." + branchPath.getLiteral('.') + "*.jou";
+    if (branchPath.empty())
+        return mRoot + "/" + column.string() + "/journal." + branchPath + "*.jou";
 
     // main
-    return mRoot + "/" + column.getLiteral('/') + "/journal.*.jou";
+    return mRoot + "/" + column.string() + "/journal.*.jou";
 }
 
 
 // produce the glob for all root files on the given branch
 // should return "/opt/mag_nabu/root.BRANCH_A.*.met", etc.
-std::string FileNamer::getBranchGlob(const MetaKey &branchPath) const {
+std::string FileNamer::getBranchGlob(const std::string &branchPath) const {
     // DEFENSIVE
     if (mRoot.empty())
         throw cor::Exception("FileNamer used before initialization");
 
-    if (!branchPath.isUnknown())
-        return mRoot + "/branches/" + branchPath.getLiteral('.') + ".head";
+    if (!branchPath.empty())
+        return mRoot + "/branches/" + branchPath + ".head";
 
     // main
     return mRoot + "/branches/null.head";
@@ -383,6 +399,8 @@ std::string FileNamer::extension(FileType t) {
         return "gar";
     else if (t == eJournal)
         return "jou";
+    else if (t == eColumnMap)
+        return "clm";
     else // eMetaData or eRoot
         return "met";
 }
@@ -395,6 +413,8 @@ FileType FileNamer::typeOf(const std::string &extension) {
         return eGarbage;
     else if (cor::iEquals(extension, "jou"))
         return eJournal;
+    else if (cor::iEquals(extension, "clm"))
+        return eColumnMap;
     else if (cor::iEquals(extension, "met"))
         return eMetaData;
 

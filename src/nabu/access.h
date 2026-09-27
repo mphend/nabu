@@ -20,7 +20,7 @@
 
 #include "exception.h"
 #include "interface_types.h"
-#include "metakey.h"
+#include "column_name.h"
 #include "version.h"
 #include "wcm.h"
 
@@ -87,7 +87,7 @@ public:
     // not succeed. In this state, the Access must continue to call Open/Select
     // until it is successful, or be abandoned.
     SelectResult select(WrittenColumnsMap& writtenColumnsMap, int waitSeconds = -1);
-    virtual SelectResult select(const std::set<MetaKey>& selectColumns,
+    virtual SelectResult select(const std::set<ColumnName>& selectColumns,
                         WrittenColumnsMap& writtenColumnsMap,
                         int waitSeconds = -1) = 0;
     // abort any Select that the access might be doing; returns true if a
@@ -95,14 +95,14 @@ public:
     virtual bool abortSelect() = 0;
 
     // return the columns under 'column'
-    virtual void getColumns(const MetaKey& column, std::vector<MetaKey>& columns) = 0;
-    virtual bool hasColumn(const MetaKey& column) = 0;
+    virtual void getColumns(const ColumnName& column, std::vector<ColumnName>& columns) = 0;
+    virtual bool hasColumn(const ColumnName& column) = 0;
 
     // returns the extents of data available in the columns indicated; if selectColumns
     // is empty, return extents of all columns
-    virtual void extents(const std::set<MetaKey>& selectColumns,
+    virtual void extents(const std::set<ColumnName>& selectColumns,
                          WrittenColumnsMap& writtenColumnsMap) = 0;
-    void extents(const MetaKey& column, cor::BigNumberRange& timeRange);
+    void extents(const ColumnName& column, cor::BigNumberRange& timeRange);
 
     // keep access open
     virtual void tick() = 0;

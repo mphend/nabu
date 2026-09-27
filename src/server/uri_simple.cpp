@@ -31,7 +31,7 @@ void SimpleAPIExtents::process(Request &request,
     }
 
     auto [isNew, branch] = getDatabase(keyedFields)->getBranch(branchName);
-    std::set<MetaKey> columns;
+    std::set<ColumnName> columns;
     branch->getColumns(columns);
     Json::Value reply;
     for (auto ii = columns.begin(); ii != columns.end(); ++ii) {
@@ -58,7 +58,7 @@ void SimpleAPIRead::process(Request &request,
     } catch (const cor::Exception &) {
         throw Exception(404, "missing parameters");
     }
-    MetaKey column(columnString, ':');
+    ColumnName column(columnString, ':');
 
     cor::TimeRange whence = parameters.getTimeRange("whence");
 
@@ -137,7 +137,7 @@ void SimpleAPIReadLatest::process(Request &request,
                              const KeyedFieldMap &keyedFields,
                              const ParameterMap &parameters) {
     std::string branchName;
-    MetaKey column;
+    ColumnName column;
     try {
         branchName = keyedFields.at("branch_name");
         column.parse(keyedFields.at("column"), ':');

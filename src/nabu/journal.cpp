@@ -32,7 +32,7 @@ namespace nabu {
 const unsigned char magic[] = {0x4d, 0x49, 0x4e, 0x41};
 
 
-JournalImp::JournalImp(BranchImp *branch, const MetaKey &column) : mColumnAddress(column),
+JournalImp::JournalImp(BranchImp *branch, const ColumnId &column) : mColumnAddress(column),
                                                                    mBranch(branch),
                                                                    mMutex("JournalImp") {
     LeakDetector::get().increment("JournalImp");
@@ -99,7 +99,7 @@ bool JournalImp::read(const BigNumber &time, Record &records) {
 
 void JournalImp::append(RecordVector &records) {
     DEBUG_LOCAL("JournalImp::append() -- appending %zu records to %s\n", records.size(),
-                mColumnAddress.getLiteral().c_str());
+                mColumnAddress.string().c_str());
     cor::ObjectLocker ol(mMutex);
 
     Version version;
@@ -136,7 +136,7 @@ void JournalImp::append(RecordVector &records) {
 
     if (skipped != 0) {
         printf("JournalImp::append() -- Warning, skipped %zu stale records writing to %s\n",
-               skipped, mColumnAddress.getLiteral().c_str());
+               skipped, mColumnAddress.string().c_str());
     }
 }
 
@@ -179,7 +179,7 @@ void JournalImp::load() {
     cor::filesystem::findFilenames(glob, fileNames);
 
     if (fileNames.empty()) {
-        DEBUG_LOCAL("No files found for journal '%s'", mColumnAddress.getLiteral().c_str());
+        DEBUG_LOCAL("No files found for journal '%s'", mColumnAddress.string().c_str());
         return;
     }
 
@@ -188,7 +188,7 @@ void JournalImp::load() {
     }
 
     DEBUG_LOCAL("JournalImp::load() -- read %zu records for %s from %zu files\n",
-                mRecords.size(), mColumnAddress.getLiteral().c_str(), fileNames.size());
+                mRecords.size(), mColumnAddress.string().c_str(), fileNames.size());
 }
 
 
@@ -282,7 +282,7 @@ void JournalImp::clear(const BigNumber &final) {
     {
         RecordMap::iterator fi = mRecords.upper_bound(final);
         if (fi == mRecords.end()) {
-            DEBUG_LOCAL("JournalImp::clear() -- no records to clear from %s", mColumnAddress.getLiteral().c_str());
+            DEBUG_LOCAL("JournalImp::clear() -- no records to clear from %s", mColumnAddress.string().c_str());
         }
         mRecords.erase(mRecords.begin(), fi);
     }

@@ -124,9 +124,9 @@ Access::getTagVersion() const
 }
 
 void
-Access::extents(const MetaKey& column, cor::BigNumberRange& timeRange)
+Access::extents(const ColumnName& column, cor::BigNumberRange& timeRange)
 {
-    std::set<MetaKey> columnSet;
+    std::set<ColumnName> columnSet;
     columnSet.insert(column);
 
     WrittenColumnsMap wcm;
@@ -146,7 +146,7 @@ Access::extents(const MetaKey& column, cor::BigNumberRange& timeRange)
 SelectResult
 Access::select(WrittenColumnsMap& writtenColumnsMap, int waitSeconds)
 {
-    return select(std::set<MetaKey>(), writtenColumnsMap, waitSeconds);
+    return select(std::set<ColumnName>(), writtenColumnsMap, waitSeconds);
 }
 
 IOOperationPtr

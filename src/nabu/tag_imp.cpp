@@ -40,7 +40,7 @@ TagImp::~TagImp() {
 
     if (isDeleted()) {
         mDatabaseImp->removeTagInternal(this);
-        TableAddress ta(MetaKey(), ChunkRow(), getVersion());
+        TableAddress ta(ColumnId(), ChunkRow(), getVersion());
         mDatabaseImp->getGarbage().insert(Garbage::Entry(ta, FileType::eRoot));
 
         std::string symlinkName(mDatabaseImp->getFileNamer().getRoot() + "/snapshots/" + getLiteral() + ".head");

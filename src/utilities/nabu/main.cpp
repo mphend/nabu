@@ -48,7 +48,7 @@ bool useRemote = false;
 std::string remoteUrl;
 void useRemoteCB() { useRemote = true; }
 // branch for operation
-std::string branchName = MetaKey::mainBranch();
+std::string branchName = mainBranch();
 // column matching glob
 std::string columnGlob;
 // all
@@ -501,7 +501,7 @@ void syncPush() {
 void dataExtents() {
     DatabasePtr database = getEitherDatabase();
 
-    std::set<nabu::MetaKey> allColumns;
+    std::set<nabu::ColumnName> allColumns;
     auto [isNew, branch] = database->getBranch(branchName);
 
     if (!branch) {
@@ -520,7 +520,7 @@ void dataExtents() {
 void deleteColumns() {
     DatabasePtr database = getEitherDatabase();
 
-    std::set<nabu::MetaKey> allColumns;
+    std::set<nabu::ColumnName> allColumns;
     auto [isNew, branch] = database->getBranch(branchName);
 
     if (!branch) {

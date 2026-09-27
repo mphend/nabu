@@ -12,7 +12,7 @@
 #include <nabu/access.h>
 #include <nabu/data_file.h>
 #include <nabu/interface_types.h>
-#include <nabu/metakey.h>
+#include <nabu/column_name.h>
 
 #include <mcor/profiler.h>
 #include <mcor/mthread.h>
@@ -49,13 +49,13 @@ public:
     bool open(int secWait) override;
 
     // negative timeout value means wait forever
-    SelectResult select(const std::set<nabu::MetaKey>& columns,
+    SelectResult select(const std::set<nabu::ColumnName>& columns,
                         nabu::WrittenColumnsMap& wcm,
                         int waitSeconds = -1);
     bool abortSelect();
-    void getColumns(const MetaKey& column, std::vector<MetaKey>& columns);
-    bool hasColumn(const MetaKey& column);
-    void extents(const std::set<MetaKey>& selectColumns, WrittenColumnsMap& wcm) override;
+    void getColumns(const ColumnName& column, std::vector<ColumnName>& columns);
+    bool hasColumn(const ColumnName& column);
+    void extents(const std::set<ColumnName>& selectColumns, WrittenColumnsMap& wcm) override;
 
     void tick();
 

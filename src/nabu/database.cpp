@@ -18,6 +18,12 @@
             do { if (DEBUG) fprintf(stderr, fmt, __VA_ARGS__); } while (0)
 
 namespace nabu {
+
+std::string mainBranch() {
+    return "main";
+}
+
+
 Database::Database(const cor::Url &url) : mUrl(url) {
     LeakDetector::get().increment("Database");
 }

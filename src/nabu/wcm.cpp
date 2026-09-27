@@ -74,7 +74,7 @@ void WrittenColumnsMap::merge(const WrittenColumnsMap &other) {
 
 void WrittenColumnsMap::merge(const WrittenColumnsMap &other,
                          const cor::TimeRange &limit,
-                         const std::set<MetaKey> &columnSet) {
+                         const std::set<ColumnName> &columnSet) {
     const_iterator i = other.begin();
     for (; i != other.end(); i++) {
         if (!columnSet.empty() &&
@@ -95,7 +95,7 @@ void WrittenColumnsMap::merge(const WrittenColumnsMap &other,
 }
 
 
-void WrittenColumnsMap::intersect(const std::set<MetaKey> &columnSet) {
+void WrittenColumnsMap::intersect(const std::set<ColumnName> &columnSet) {
     iterator i = begin();
     for (; i != end(); i++) {
         if (columnSet.find(i->first) == columnSet.end()) {
@@ -107,9 +107,9 @@ void WrittenColumnsMap::intersect(const std::set<MetaKey> &columnSet) {
 }
 
 
-void WrittenColumnsMap::set(const std::set<MetaKey> &columnSet, const cor::TimeRange &tr) {
+void WrittenColumnsMap::set(const std::set<ColumnName> &columnSet, const cor::TimeRange &tr) {
     clear();
-    std::set<MetaKey>::const_iterator i = columnSet.begin();
+    std::set<ColumnName>::const_iterator i = columnSet.begin();
     for (; i != columnSet.end(); i++) {
         (*this)[*i].insert(tr);
     }
@@ -130,7 +130,7 @@ cor::TimeRange WrittenColumnsMap::extents() const {
 }
 
 
-void WrittenColumnsMap::getKeys(std::vector<nabu::MetaKey> &v) const {
+void WrittenColumnsMap::getKeys(std::vector<nabu::ColumnName> &v) const {
     v.clear();
     v.resize(size());
     const_iterator i = begin();
@@ -155,7 +155,7 @@ void WrittenColumnsMap::fromJson(const Json::Value &v) {
             throw cor::Exception("WrittenColumnsMap::parse() -- value for '%s' in JSON is not an array",
                                  i.key().asString().c_str());
 
-        MetaKey key = i.key().asString();
+        ColumnName key = i.key().asString();
         Json::ValueConstIterator j = (*i).begin();
         for (; j != (*i).end(); j++) {
             cor::TimeRange tr = Json::timeRangeFromJson(*j);

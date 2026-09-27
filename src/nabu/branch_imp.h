@@ -44,12 +44,12 @@ public:
 
     // ---- Branch implementation
 
-    size_t append(const MetaKey& column, const RecordVector& newData);
+    size_t append(const ColumnName& column, const RecordVector& newData);
 
     // return the extents of readable data for given column, including
     // that currently in a Journal. If there is no data, TimeRange will
     // be Invalid
-    cor::BigNumberRange extents(const MetaKey& column, ExtentsType extentsType);
+    cor::BigNumberRange extents(const ColumnName& column, ExtentsType extentsType);
 
     // move the head version
     void moveHead(const Version& newHead);
@@ -72,21 +72,21 @@ public:
                 const cor::TimeRange& extent);
 
     // return the columns
-    void getColumns(std::set<MetaKey>& columns) const override;
+    void getColumns(std::set<ColumnName>& columns) const override;
     // remove the given column from the database
-    void deleteColumn(const MetaKey& columnName);
+    void deleteColumn(const ColumnName& columnName);
 
     // XXX internal use
     void deleteColumnImp(Column& column);
     void getColumnTable(ColumnTable& columnTable);
-    ColumnPtr openColumn(const MetaKey& columnName);
+    ColumnPtr openColumn(const ColumnName& columnName);
     // return a glob finding column alias files for this branch
     std::string columnAliasGlob() const;
 
     // returns the journals
     void getJournals(JournalMap& journals);
     // return a specific journal; will be NULL if not found
-    Journal getJournal(const MetaKey& column);
+    Journal getJournal(const ColumnId& column);
 
     AccessTable&  getAccessTable();
 
@@ -155,7 +155,7 @@ private:
     bool mDeleted;
     ColumnTable mColumnTable;
     // return column of given name, or empty pointer if no such column
-    ColumnPtr getColumn(const MetaKey& columnName);
+    ColumnPtr getColumn(const ColumnName& columnName);
 
     AccessTable mAccessTable;
 

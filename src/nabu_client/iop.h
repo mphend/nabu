@@ -11,7 +11,7 @@
 
 #include <nabu/access.h>
 #include <nabu/io_op.h>
-#include <nabu/metakey.h>
+#include <nabu/column_name.h>
 
 #include <mcor/url.h>
 
@@ -41,15 +41,15 @@ public:
     // ==== Read operations
 
     // read up to count records
-    void read(const MetaKey& column,
+    void read(const ColumnName& column,
               RecordVector& records,
               size_t count,
               BigNumber until = BigNumber::maxPositive());
 
     // next record to read will be at or after whence
-    bool readSeek(const MetaKey& column, const BigNumber& whence);
+    bool readSeek(const ColumnName& column, const BigNumber& whence);
 
-    //void Search(const MetaKey& column,
+    //void Search(const ColumnName& column,
     //                  const std::string& predicate,
     //                  nabu::SearchResultVector& results);
 
@@ -58,7 +58,7 @@ public:
     void abort();
 
     // write records
-    void write(const MetaKey& column, const RecordVector& records);
+    void write(const ColumnName& column, const RecordVector& records);
 
     const cor::BigNumberRange& getTimeRange() const { return mTimeRange; }
 

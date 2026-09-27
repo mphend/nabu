@@ -76,7 +76,7 @@ public:
     std::shared_ptr<nabu::Branch> getMain();
     void getBranches(std::set<std::string>& branches);
     std::shared_ptr<nabu::Branch> createBranch(const std::string& newBranchName,
-        const std::string& originBranch = MetaKey::mainBranch());
+        const std::string& originBranch = mainBranch());
     std::shared_ptr<nabu::Branch> createBranchFromTag(const std::string& newBranchName,
         const std::string& tagName);
     bool deleteBranch(const std::string& branchName);
@@ -108,6 +108,9 @@ public:
 
     bool getMetadata(MetaDataMap metaDataMap, const TableAddress& ta) const;
     void persistMetadata(MetaDataMap metaDataMap, const TableAddress& ta) const;
+
+    bool getColumnMap(ColumnHashMap columnHashMap, const TableAddress& ta) const;
+    void persistColumnMap(ColumnHashMap columnHashMap, const TableAddress& ta) const;
 
     std::vector<unsigned int> getPeriods() const;
     muuid::uuid getFingerprint() const;

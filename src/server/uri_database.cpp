@@ -252,7 +252,7 @@ void DatabaseGetBranch::process(fcgi::Request &request,
 void DatabaseGetMain::process(fcgi::Request &request,
                          const fcgi::KeyedFieldMap &keyedFields,
                          const fcgi::ParameterMap &parameters) {
-    auto [isNew, branch] = getDatabase(keyedFields)->getBranch(MetaKey::mainBranch(), eExists);
+    auto [isNew, branch] = getDatabase(keyedFields)->getBranch(mainBranch(), eExists);
 
     // force to boolean
     Json::Value v = (!!branch);
@@ -290,7 +290,7 @@ void DatabaseCreateBranch::process(fcgi::Request &request,
         throw fcgi::Exception(400, "missing branch name");
     }
 
-    std::string originBranchName = parameters.getString("origin", MetaKey::mainBranch());
+    std::string originBranchName = parameters.getString("origin", mainBranch());
 
     std::string problem;
     if (!FileNamer::validateLabelName(branchName, problem)) {
@@ -413,8 +413,8 @@ void DatabaseGetUnusedVersions::process(fcgi::Request &request,
 void DatabaseWriteFile::process(fcgi::Request &request,
                            const fcgi::KeyedFieldMap &keyedFields,
                            const fcgi::ParameterMap &parameters) {
-    MetaKey column;
-    column.parse(parameters.getString("column"), '_');
+    ColumnId column;
+    column.set(parameters.getString("column"));
 
     ChunkRow path;
     path.parse(parameters.getString("path"), '_');
@@ -444,8 +444,8 @@ void DatabaseWriteFile::process(fcgi::Request &request,
 void DatabaseReadFile::process(fcgi::Request &request,
                           const fcgi::KeyedFieldMap &keyedFields,
                           const fcgi::ParameterMap &parameters) {
-    MetaKey column;
-    column.parse(parameters.getString("column"), ':');
+    ColumnId column;
+    column.set(parameters.getString("column"));
 
     ChunkRow path;
     path.parse(parameters.getString("path"), ':');

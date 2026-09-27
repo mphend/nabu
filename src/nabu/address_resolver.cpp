@@ -275,11 +275,6 @@ void AddressResolver::setToLast(ChunkRow &row, size_t dimension, size_t layer) c
 }
 
 
-std::pair<ChunkPath, ChunkPath> AddressResolver::resolve(const PhysicalAddress &physicalAddress) const {
-    return std::make_pair(resolveColumn(physicalAddress.mColumn), resolve(physicalAddress.mCoordinate));
-}
-
-
 cor::BigNumberRange AddressResolver::reconstruct(size_t dimension, const std::vector<Chunk> &row) const {
     checkDimension();
     checkDimensionIndex(dimension);
@@ -312,20 +307,28 @@ cor::BigNumberRange AddressResolver::reconstruct(size_t dimension, const std::ve
 }
 
 
-ChunkPath AddressResolver::resolveColumn(const ColumnId &columnId) {
+size_t AddressResolver::columnChainDepth() {
+    return 2;
+}
+
+
+ChunkRow AddressResolver::resolveColumnRow(const ColumnId &columnId) {
     cor::HashValue hash = columnId.hash();
 
-    // top numberOfColumnTableBits bits of the 128-bit hash select the
-    // column table. A hash is not a physical quantity -- there is no sign,
-    // no decimal scaling, and no normalize() to worry about corrupting, so
-    // a direct bit shift of the raw bytes is fine here (unlike anywhere
-    // else in this class).
+    // top bits of the 128-bit hash select the column-hash chain's buckets,
+    // 'numberOfColumnTableBits' bits per layer. A hash is not a physical
+    // quantity -- there is no sign, no decimal scaling, and no normalize()
+    // to worry about corrupting, so a direct bit shift of the raw bytes is
+    // fine here (unlike anywhere else in this class).
     uint64_t upper = cor::unpack64(hash.mValue);
-    Chunk table = (Chunk) (upper >> (64 - numberOfColumnTableBits));
 
-    ChunkPath r(1);
-    r[0].resize(1);
-    r[0][0] = table;
+    size_t depth = columnChainDepth();
+    ChunkRow r(depth);
+    Chunk mask = (Chunk(1) << numberOfColumnTableBits) - 1;
+    for (size_t i = 0; i < depth; i++) {
+        unsigned int shift = 64 - numberOfColumnTableBits * (unsigned int) (i + 1);
+        r[depth - 1 - i] = (Chunk) ((upper >> shift) & mask);
+    }
     return r;
 }
 

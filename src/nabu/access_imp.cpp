@@ -64,6 +64,7 @@ AccessImp::AccessImp(TagImpPtr tagImp,
     if (!mTagImp)
         throw cor::Exception("AccessImp::AccessImp() -- TagImp is null");
 
+    mTagImp->getColumns(mColumnTable);
     LeakDetector::get().increment("Access");
 }
 
@@ -207,7 +208,7 @@ void AccessImp::close() {
 }
 
 
-SelectResult AccessImp::select(const std::set<MetaKey> &selectColumns,
+SelectResult AccessImp::select(const std::set<ColumnName> &selectColumns,
                   WrittenColumnsMap &writtenColumnsMap,
                   int waitSeconds) {
     DEBUG_LOCAL("AccessImp::Select()%s\n", "");
@@ -237,7 +238,7 @@ bool AccessImp::abortSelect() {
 }
 
 
-void AccessImp::getColumns(const MetaKey &column, std::vector<MetaKey> &columns) {
+void AccessImp::getColumns(const ColumnName &column, std::vector<ColumnName> &columns) {
     try {
         DEBUG_LOCAL("AccessImp::getColumns %s\n", column.getLiteral().c_str());
 
@@ -255,7 +256,7 @@ void AccessImp::getColumns(const MetaKey &column, std::vector<MetaKey> &columns)
 }
 
 
-bool AccessImp::hasColumn(const nabu::MetaKey &column) {
+bool AccessImp::hasColumn(const nabu::ColumnName &column) {
     try {
         DEBUG_LOCAL("AccessImp::HasColumn %s\n", column.getLiteral().c_str());
 
@@ -268,7 +269,7 @@ bool AccessImp::hasColumn(const nabu::MetaKey &column) {
 }
 
 
-void AccessImp::extents(const std::set<MetaKey> &selectColumns, WrittenColumnsMap &wcm) {
+void AccessImp::extents(const std::set<ColumnName> &selectColumns, WrittenColumnsMap &wcm) {
     DEBUG_LOCAL("AccessImp::Extents()%s\n", "");
     cor::ObjectLocker ol(mMutex);
     wcm.clear();
@@ -281,28 +282,28 @@ void AccessImp::extents(const std::set<MetaKey> &selectColumns, WrittenColumnsMa
 
     // if selectColumns is empty, then get all columns
     if (selectColumns.empty()) {
-        std::vector<nabu::MetaKey> allColumns;
-        getColumns(nabu::MetaKey(), allColumns);
+        std::vector<nabu::ColumnName> allColumns;
+        getColumns(nabu::ColumnName(), allColumns);
 
-        std::map<nabu::MetaKey, cor::TimeRange> extentsMap;
         for (size_t i = 0; i < allColumns.size(); i++) {
             cor::TimeRange tr;
             if (mBranchImp)
                 tr = mBranchImp->extents(allColumns[i], nabu::Branch::eReadable);
             else
-                tr = mTagImp->getHead()->rootWriteExtents(mDatabase.getImp(), allColumns[i]);
+                tr = mTagImp->getHead()->rootWriteExtents(mDatabase.getImp(), getColumn(allColumns[i])->getId());
             wcm[allColumns[i].getLiteral()].insert(tr);
         }
 
         return;
     }
 
-    std::set<MetaKey>::const_iterator i = selectColumns.begin();
+    std::set<ColumnName>::const_iterator i = selectColumns.begin();
     for (; i != selectColumns.end(); i++) {
         if (mBranchImp)
             wcm[*i].insert(mBranchImp->extents(*i, Branch::eReadable).intersection(mTimeRange));
         else
-            wcm[*i].insert(mTagImp->getHead()->rootWriteExtents(mDatabase.getImp(), *i).intersection(mTimeRange));
+            wcm[*i].insert(mTagImp->getHead()->rootWriteExtents(mDatabase.getImp(),
+                                                                 getColumn(*i)->getId()).intersection(mTimeRange));
     }
 }
 
@@ -336,14 +337,14 @@ MetaDataTable AccessImp::getHead() const {
 }
 
 
-ColumnPtr AccessImp::getColumn(const MetaKey &columnName) {
+ColumnPtr AccessImp::getColumn(const ColumnName &columnName) {
     cor::ObjectLocker ol(mMutex, "getColumn");
     auto i = mColumnTable.find(columnName);
     return i == mColumnTable.end() ? ColumnPtr() : i->second;
 }
 
 
-ColumnPtr AccessImp::openColumn(const MetaKey &columnName) {
+ColumnPtr AccessImp::openColumn(const ColumnName &columnName) {
     DEBUG_LOCAL("AccessImp::openColumn %s\n", columnName.getLiteral().c_str());
     cor::ObjectLocker ol(mMutex, "openColumn");
     // if columnName does not exist here, it is new; add it to branch

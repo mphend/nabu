@@ -15,7 +15,7 @@
 
 #include "database.h"
 #include "exception.h"
-#include "metakey.h"
+#include "column_name.h"
 #include "record.h"
 #include "tag.h"
 #include "version.h"
@@ -40,22 +40,22 @@ public:
     std::string getLiteral() const { return mBranchName; }
 
     enum ExtentsType { eReadable, eWriteable};
-    virtual cor::BigNumberRange extents(const MetaKey& column, ExtentsType extentsType) = 0;
+    virtual cor::BigNumberRange extents(const ColumnName& column, ExtentsType extentsType) = 0;
 
     // append newData to column, ignoring data that is already present (has
     // identical or later time)
     // Returns number of items appended.
-    virtual size_t append(const MetaKey& column, const RecordVector& newData) = 0;
+    virtual size_t append(const ColumnName& column, const RecordVector& newData) = 0;
 
     virtual void moveHead(const Version& newHeadVersion) = 0;
     virtual void setColumns(const ColumnTable& columns) = 0;
     virtual void persist() = 0;
 
     // return the columns
-    virtual void getColumns(std::set<MetaKey>& columns) const = 0;
-    virtual bool hasColumn(const MetaKey& column) const;
+    virtual void getColumns(std::set<ColumnName>& columns) const = 0;
+    virtual bool hasColumn(const ColumnName& column) const;
     // remove the given column from the branch
-    virtual void deleteColumn(const MetaKey& column) = 0;
+    virtual void deleteColumn(const ColumnName& column) = 0;
 
     // iterates head, tags, and child branches to return the total node
     // count

@@ -97,12 +97,12 @@ void AccessSelect::process(fcgi::Request &request,
     }
 
     nabu::WrittenColumnsMap wcm;
-    std::set<MetaKey> columns;
+    std::set<ColumnName> columns;
 
     Json::Value root = parameters.getJson("columns");
 
     // parse JSON into selected column set
-    std::set<MetaKey> selectColumns;
+    std::set<ColumnName> selectColumns;
     if (!root.isArray())
         throw fcgi::Exception(400, "bad JSON document: should be an Array");
     Json::ValueIterator i = root.begin();
@@ -178,8 +178,8 @@ void AccessgetColumns::process(fcgi::Request &request,
         throw fcgi::Exception(404, "unknown or expired access ID");
     }
 
-    std::vector<nabu::MetaKey> columns;
-    ac->getColumns(nabu::MetaKey(), columns);
+    std::vector<nabu::ColumnName> columns;
+    ac->getColumns(nabu::ColumnName(), columns);
 
     Json::Value v;
     v[(int) 0]; // force to empty array type
@@ -245,12 +245,12 @@ void AccessExtents::process(fcgi::Request &request,
     }
 
     nabu::WrittenColumnsMap wcm;
-    std::set<MetaKey> columns;
+    std::set<ColumnName> columns;
 
     Json::Value root = parameters.getJson("columns");
 
     // parse JSON into selected column set
-    std::set<MetaKey> selectColumns;
+    std::set<ColumnName> selectColumns;
     if (!root.isArray())
         throw fcgi::Exception(400, "bad JSON document: should be an Array");
     Json::ValueIterator i = root.begin();

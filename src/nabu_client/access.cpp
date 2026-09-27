@@ -187,7 +187,7 @@ bool Access::open(int secWait) {
 }
 
 
-SelectResult Access::select(const std::set<nabu::MetaKey> &columns,
+SelectResult Access::select(const std::set<nabu::ColumnName> &columns,
                nabu::WrittenColumnsMap &wcm,
                int timeoutSecIn) {
     DEBUG_LOCAL("Access(client)::Select() -- timeout = %d\n", timeoutSecIn);
@@ -201,7 +201,7 @@ SelectResult Access::select(const std::set<nabu::MetaKey> &columns,
 
             // encode column set into JSON
             Json::Value v;
-            std::set<nabu::MetaKey>::const_iterator j = columns.begin();
+            std::set<nabu::ColumnName>::const_iterator j = columns.begin();
             for (int i = 0; i < columns.size(); i++, j++) {
                 v[i] = j->getLiteral();
             }
@@ -265,7 +265,7 @@ bool Access::abortSelect() {
 }
 
 
-void Access::getColumns(const MetaKey &column, std::vector<MetaKey> &columns) {
+void Access::getColumns(const ColumnName &column, std::vector<ColumnName> &columns) {
     DEBUG_LOCAL("Access(client)::getColumns%s\n", "");
     try {
         http::Request rq;
@@ -285,7 +285,7 @@ void Access::getColumns(const MetaKey &column, std::vector<MetaKey> &columns) {
         Json::ValueIterator i = v->begin();
         for (; i != v->end(); i++) {
             std::string s = (*i).asString();
-            columns.push_back(nabu::MetaKey(s)); // constructor parses slash-delimited string
+            columns.push_back(nabu::ColumnName(s)); // constructor parses slash-delimited string
         }
     } catch (const std::exception &err) {
         throw cor::Exception("Access::getColumns() -- %s", err.what());
@@ -293,7 +293,7 @@ void Access::getColumns(const MetaKey &column, std::vector<MetaKey> &columns) {
 }
 
 
-bool Access::hasColumn(const nabu::MetaKey &column) {
+bool Access::hasColumn(const nabu::ColumnName &column) {
     DEBUG_LOCAL("Access(client)::HasColumn %s\n", column.getLiteral().c_str());
     try {
         http::Request rq;
@@ -312,7 +312,7 @@ bool Access::hasColumn(const nabu::MetaKey &column) {
 }
 
 
-void Access::extents(const std::set<MetaKey> &columns, WrittenColumnsMap &wcm) {
+void Access::extents(const std::set<ColumnName> &columns, WrittenColumnsMap &wcm) {
     DEBUG_LOCAL("Access(client)::Extents%s\n", "");
     if (!isOpen())
         throw cor::Exception("Cannot call Extents() when Access is not yet Open");
@@ -323,7 +323,7 @@ void Access::extents(const std::set<MetaKey> &columns, WrittenColumnsMap &wcm) {
 
         // encode column set into JSON
         Json::Value v;
-        std::set<nabu::MetaKey>::const_iterator j = columns.begin();
+        std::set<nabu::ColumnName>::const_iterator j = columns.begin();
         for (int i = 0; i < columns.size(); i++, j++) {
             v[i] = j->getLiteral();
         }

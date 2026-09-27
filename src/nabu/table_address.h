@@ -8,7 +8,7 @@
 #pragma once
 
 #include "chunk_path.h"
-#include "metakey.h"
+#include "column.h"
 #include "version.h"
 
 namespace nabu
@@ -18,11 +18,13 @@ class TableAddress
 {
 public:
     TableAddress();
-    TableAddress(const MetaKey& column, const ChunkRow& path, const Version& version);
+    TableAddress(const ColumnId& column, const ChunkRow& path, const Version& version);
     TableAddress(const TableAddress& other);
     ~TableAddress();
 
     std::string getLiteral() const;
+    // true for the single root table: no column resolved yet, and no path
+    // into the column-hash chain either
     bool isRoot() const;
 
     void toJson(Json::Value& v) const;
@@ -32,12 +34,12 @@ public:
     //bool IsBrandNewRoot() const;
 
     // component access
-    const MetaKey& getColumn() const { return mColumn; }
+    const ColumnId& getColumn() const { return mColumn; }
     const ChunkRow& getTimePath() const { return mTimePath; }
     const Version& getVersion() const { return mVersion; }
     uint64_t getHash() const;
 
-    void setColumn(const MetaKey& m);
+    void setColumn(const ColumnId& m);
     void setTimePath(const ChunkRow& tp);
     void setVersion(const Version& v);
     // create a new unique version
@@ -52,7 +54,7 @@ public:
     friend bool operator !=(const TableAddress& t1, const TableAddress& t2);
 
 private:
-    MetaKey mColumn;
+    ColumnId mColumn;
     ChunkRow mTimePath;
     Version mVersion;
     mutable uint64_t mHash;

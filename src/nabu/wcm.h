@@ -14,7 +14,7 @@
 
 #include <mcor/timerange.h>
 
-#include <nabu/metakey.h>
+#include <nabu/column_name.h>
 
 
 namespace nabu
@@ -26,7 +26,7 @@ class IOOperation;
 /** class WrittenColumnsMap : publishes the time ranges that have been
  *  written to each column
  */
-class WrittenColumnsMap : public std::map<MetaKey, cor::TimeRangeSet>
+class WrittenColumnsMap : public std::map<ColumnName, cor::TimeRangeSet>
 {
 public:
     WrittenColumnsMap();
@@ -41,13 +41,13 @@ public:
     // If columnSet is empty, no filtering based on column name is done.
     void merge(const WrittenColumnsMap& other,
                const cor::TimeRange& limit,
-               const std::set<MetaKey>& columnSet);
+               const std::set<ColumnName>& columnSet);
 
     // Remove columns in this that are not in columnSet
-    void intersect(const std::set<MetaKey>& columnSet);
+    void intersect(const std::set<ColumnName>& columnSet);
 
     // set the map to the set of columns all with the given time range
-    void set(const std::set<MetaKey>& columnSet, const cor::TimeRange& tr);
+    void set(const std::set<ColumnName>& columnSet, const cor::TimeRange& tr);
 
     std::string print() const;
 
@@ -55,7 +55,7 @@ public:
     cor::TimeRange extents() const;
 
     // return the keys of the map
-    void getKeys(std::vector<nabu::MetaKey>&) const;
+    void getKeys(std::vector<nabu::ColumnName>&) const;
 
     // construct from JSON
     void fromJson(const Json::Value& v);
