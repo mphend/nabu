@@ -4,6 +4,7 @@
 //
 //
 
+#include "address_resolver.h"
 #include "branch_imp.h"
 #include "column.h"
 
@@ -22,7 +23,10 @@ cor::HashValue ColumnId::hash() const {
 }
 
 
-Column::Column(const ColumnId &id, BranchImp *branch) : mId(id), mBranchImp(branch) {
+Column::Column(const ColumnId &id, const AddressResolver &addressResolver, BranchImp *branch) :
+    mId(id),
+    mAddressResolver(std::make_shared<AddressResolver>(addressResolver)),
+    mBranchImp(branch) {
 }
 
 
@@ -68,8 +72,10 @@ void ColumnTable::load(const std::string &fileGlob) {
 
     for (auto it = file.mRoot.begin(); it != file.mRoot.end(); ++it) {
         ColumnId value;
-        value.set(it->asString());
-        ColumnPtr newColumn = std::make_shared<Column>(value, mBranchImp);
+        value.set((*it)["id"].asString());
+        AddressResolver addressResolver;
+        addressResolver.fromJson((*it)["periods"]);
+        ColumnPtr newColumn = std::make_shared<Column>(value, addressResolver, mBranchImp);
         ColumnName key = it.key().asString();
         insert(std::make_pair(key, newColumn));
     }
@@ -84,7 +90,10 @@ void ColumnTable::persist(const std::string &fileGlob) {
 
     Json::SafeJsonFile file(fileGlob);
     for (auto it = begin(); it != end(); ++it) {
-        file.mRoot[it->first.getLiteral()] = it->second->getId().string();
+        Json::Value entry;
+        entry["id"] = it->second->getId().string();
+        it->second->getAddressResolver().toJson(entry["periods"]);
+        file.mRoot[it->first.getLiteral()] = entry;
     }
     file.save();
 }
@@ -98,8 +107,10 @@ void ColumnTable::fromJson(const Json::Value &root) {
     for (; it != root.end(); ++it) {
         ColumnName key = it.key().asString();
         ColumnId id;
-        id.set(it->asString());
-        ColumnPtr column(new Column(id, mBranchImp));
+        id.set((*it)["id"].asString());
+        AddressResolver addressResolver;
+        addressResolver.fromJson((*it)["periods"]);
+        ColumnPtr column(new Column(id, addressResolver, mBranchImp));
         insert(std::make_pair(key, column));
     }
 }
@@ -110,7 +121,10 @@ void ColumnTable::toJson(Json::Value &root) const {
 
     Json::Value r;
     for (auto it = begin(); it != end(); ++it) {
-        r[it->first.getLiteral()] = it->second->getId().string();
+        Json::Value entry;
+        entry["id"] = it->second->getId().string();
+        it->second->getAddressResolver().toJson(entry["periods"]);
+        r[it->first.getLiteral()] = entry;
     }
     root = r;
 }

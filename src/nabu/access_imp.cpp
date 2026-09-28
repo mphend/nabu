@@ -289,8 +289,11 @@ void AccessImp::extents(const std::set<ColumnName> &selectColumns, WrittenColumn
             cor::TimeRange tr;
             if (mBranchImp)
                 tr = mBranchImp->extents(allColumns[i], nabu::Branch::eReadable);
-            else
-                tr = mTagImp->getHead()->rootWriteExtents(mDatabase.getImp(), getColumn(allColumns[i])->getId());
+            else {
+                ColumnPtr columnPtr = getColumn(allColumns[i]);
+                tr = mTagImp->getHead()->rootWriteExtents(mDatabase.getImp(), columnPtr->getId(),
+                                                          columnPtr->getAddressResolver());
+            }
             wcm[allColumns[i].getLiteral()].insert(tr);
         }
 
@@ -301,9 +304,12 @@ void AccessImp::extents(const std::set<ColumnName> &selectColumns, WrittenColumn
     for (; i != selectColumns.end(); i++) {
         if (mBranchImp)
             wcm[*i].insert(mBranchImp->extents(*i, Branch::eReadable).intersection(mTimeRange));
-        else
+        else {
+            ColumnPtr columnPtr = getColumn(*i);
             wcm[*i].insert(mTagImp->getHead()->rootWriteExtents(mDatabase.getImp(),
-                                                                 getColumn(*i)->getId()).intersection(mTimeRange));
+                                                                 columnPtr->getId(),
+                                                                 columnPtr->getAddressResolver()).intersection(mTimeRange));
+        }
     }
 }
 
@@ -344,7 +350,7 @@ ColumnPtr AccessImp::getColumn(const ColumnName &columnName) {
 }
 
 
-ColumnPtr AccessImp::openColumn(const ColumnName &columnName) {
+ColumnPtr AccessImp::openColumn(const ColumnName &columnName, const AddressResolver *templateResolver) {
     DEBUG_LOCAL("AccessImp::openColumn %s\n", columnName.getLiteral().c_str());
     cor::ObjectLocker ol(mMutex, "openColumn");
     // if columnName does not exist here, it is new; add it to branch
@@ -352,7 +358,7 @@ ColumnPtr AccessImp::openColumn(const ColumnName &columnName) {
         // DEFENSIVE
         if (!mBranchImp)
             throw FatalException(cor::Url(), "AccessImp::openColumn -- No branch");
-        mColumnTable[columnName] = mBranchImp->openColumn(columnName);
+        mColumnTable[columnName] = mBranchImp->openColumn(columnName, templateResolver);
     }
     return mColumnTable[columnName];
 }

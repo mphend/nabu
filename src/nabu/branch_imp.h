@@ -67,7 +67,7 @@ public:
     void getUnusedVersions(const TableAddress& ta, MetaDataMap diffs);
 
     // commits pending to current
-    void commit(const ColumnId& columnId,
+    void commit(const Column& column,
                 const std::map<ChunkRow, Garbage::Entry>& writtenLeaves,
                 const cor::TimeRange& extent);
 
@@ -79,7 +79,10 @@ public:
     // XXX internal use
     void deleteColumnImp(Column& column);
     void getColumnTable(ColumnTable& columnTable);
-    ColumnPtr openColumn(const ColumnName& columnName);
+    // if columnName does not already exist, the new Column's own
+    // AddressResolver is a copy of templateResolver, or (if null) of this
+    // database's default
+    ColumnPtr openColumn(const ColumnName& columnName, const AddressResolver* templateResolver = nullptr);
     // return a glob finding column alias files for this branch
     std::string columnAliasGlob() const;
 

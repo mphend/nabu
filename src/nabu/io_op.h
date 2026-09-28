@@ -23,6 +23,7 @@
 namespace nabu
 {
 
+class AddressResolver;
 
 /** class IOOperation : an IO operation on the data
  *
@@ -90,8 +91,11 @@ public:
 
     // ---- write operations
 
-    // data write
-    virtual void write(const ColumnName& column, const RecordVector& records) = 0;
+    // data write. If 'column' does not already exist, templateResolver (if
+    // given) becomes its own AddressResolver, rather than the database's
+    // default
+    virtual void write(const ColumnName& column, const RecordVector& records,
+                       const AddressResolver* templateResolver = nullptr) = 0;
     void write(const ColumnName& column, const Record& record);
 
     virtual void commit() = 0;

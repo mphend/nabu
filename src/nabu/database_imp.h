@@ -168,6 +168,14 @@ public:
 
     const AddressResolver& getAddressResolver() const { return mAddressResolver; }
 
+    // finds columnId's own AddressResolver by scanning every branch's and
+    // tag's ColumnTable (columns are identified by a globally-unique
+    // ColumnId, not scoped to one branch/tag). Returns this database's
+    // default if columnId is empty, or if it is not found in any live
+    // ColumnTable (e.g. a deleted column whose data is only now being
+    // garbage-collected -- its resolver can no longer matter).
+    AddressResolver findColumnAddressResolver(const ColumnId& columnId) const;
+
     // send all data in journals to indexed storage; will block
     // until access is available to perform this action based on
     // data contents of all journals. This is not threadsafe, and

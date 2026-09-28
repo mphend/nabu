@@ -124,7 +124,7 @@ cor::BigNumberRange BranchImp::extents(const ColumnName &columnName, ExtentsType
 
         ColumnId columnId = columnPtr->getId();
 
-        cor::TimeRange tr = getHead()->rootWriteExtents(mDatabase, columnId);
+        cor::TimeRange tr = getHead()->rootWriteExtents(mDatabase, columnId, columnPtr->getAddressResolver());
 
         // if looking for readable extents, include any records in the journal
         if (extentsType == eReadable) {
@@ -187,9 +187,10 @@ void BranchImp::persist() {
 }
 
 
-void BranchImp::commit(const ColumnId &columnId,
+void BranchImp::commit(const Column &column,
                   const std::map<ChunkRow, Garbage::Entry> &writtenLeaves,
                   const cor::TimeRange &extent) {
+    ColumnId columnId = column.getId();
     DEBUG_LOCAL("BranchImp::Commit %s %s\n", columnId.string().c_str(), extent.print().c_str());
     cor::ObjectLocker ol(mHeadMutex, "DB " + mDatabase.getLiteral() + " Commit");
 
@@ -199,13 +200,13 @@ void BranchImp::commit(const ColumnId &columnId,
 
     // avoid using getHead here due to recursion being prohibited by RWLock
     TableAddress ta(ColumnId(), ChunkRow(), mHeadVersion);
-    MetaDataTable head = Cache::get().find(mDatabase, ta);
+    MetaDataTable head = Cache::get().find(mDatabase, ta, mDatabase.getAddressResolver());
 
     MetaDataTableImp *newHead = head->replicate();
 
     Cache::get().remove(head);
 
-    newHead->rootCommit(mDatabase, columnId, writtenLeaves, extent);
+    newHead->rootCommit(mDatabase, columnId, writtenLeaves, extent, column.getAddressResolver());
     newHead->hashVersion();
     newHead->persist(mDatabase);
 
@@ -290,13 +291,14 @@ void BranchImp::getColumnTable(ColumnTable &columnTable) {
 }
 
 
-ColumnPtr BranchImp::openColumn(const ColumnName &columnName) {
+ColumnPtr BranchImp::openColumn(const ColumnName &columnName, const AddressResolver *templateResolver) {
     DEBUG_LOCAL("BranchImp::openColumn %s\n", columnName.getLiteral().c_str());
     cor::ObjectLocker ol(mHeadMutex, "openColumn");
 
     if (mColumnTable.find(columnName) == mColumnTable.end()) {
         ColumnId newColumn = ColumnId::random();
-        mColumnTable[columnName] = std::make_shared<Column>(newColumn, this);
+        const AddressResolver &resolver = templateResolver ? *templateResolver : mDatabase.getAddressResolver();
+        mColumnTable[columnName] = std::make_shared<Column>(newColumn, resolver, this);
         mColumnTable.persist(columnAliasGlob());
     }
     return mColumnTable[columnName];
@@ -468,8 +470,21 @@ void BranchImp::flushJournals() {
             if (!op)
                 return; // branch no longer exists!
 
-            Column column(jmi->first, this);
-            op->getImp().write(column, records);
+            // find this column's own Column object (for its AddressResolver);
+            // mJournals is keyed by ColumnId, mColumnTable by ColumnName
+            ColumnPtr columnPtr;
+            for (auto ci = mColumnTable.begin(); ci != mColumnTable.end(); ++ci) {
+                if (ci->second->getId() == jmi->first) {
+                    columnPtr = ci->second;
+                    break;
+                }
+            }
+            // DEFENSIVE
+            if (!columnPtr)
+                throw cor::Exception("BranchImp::flushJournals() -- column '%s' no longer exists",
+                                     jmi->first.string().c_str());
+
+            op->getImp().write(*columnPtr, records);
             op->commit();
 
             DEBUG_LOCAL("[BranchImp::FlushJournals] [%s] wrote [%zu] records ending at [%" PRId64 "], flushing up to [%" PRId64 "].\n",
@@ -532,7 +547,7 @@ MetaDataTable BranchImp::getHead() {
     cor::ObjectLocker ol(mHeadMutex, "DB " + mDatabase.getLiteral() + " getHead");
 
     TableAddress ta(ColumnId(), ChunkRow(), mHeadVersion);
-    return Cache::get().find(mDatabase, ta);
+    return Cache::get().find(mDatabase, ta, mDatabase.getAddressResolver());
 }
 
 

@@ -105,7 +105,7 @@ std::pair<bool, TagPtr> DatabaseImp::createTagAtVersion(const std::string &tagNa
 
     // create new tag
     TableAddress ta(ColumnId(), ChunkRow(), version);
-    MetaDataTable tagHead = Cache::get().find(*this, ta);
+    MetaDataTable tagHead = Cache::get().find(*this, ta, getAddressResolver());
 
     // corner case; empty database
     if (tagHead->empty()) {
@@ -206,7 +206,7 @@ std::pair<bool, TagPtr> DatabaseImp::createTagFromTag(const std::string &tagName
 
     // create new tag
     TableAddress ta(ColumnId(), ChunkRow(), sourceTag->getVersion());
-    MetaDataTable tagHead = Cache::get().find(*this, ta);
+    MetaDataTable tagHead = Cache::get().find(*this, ta, getAddressResolver());
 
     // corner case; empty database
     if (tagHead->empty()) {
@@ -652,8 +652,12 @@ bool DatabaseImp::tryCreateNew(const nabu::AddressResolver &addressResolver, muu
         BranchImpPtr main = BranchImpPtr(new BranchImp(*this, mainBranch(), ePublic));
         addBranch(main);
 
-        // this creates an empty root table file, and the symlink to it
-        getMainBranch()->commit(ColumnId(), std::map<ChunkRow, Garbage::Entry>(), cor::TimeRange());
+        // this creates an empty root table file, and the symlink to it.
+        // The bootstrap Column's own resolver is never consulted (rootCommit()
+        // returns immediately for an empty column), so the database default
+        // is just a placeholder here.
+        Column bootstrapColumn(ColumnId(), getAddressResolver(), nullptr);
+        getMainBranch()->commit(bootstrapColumn, std::map<ChunkRow, Garbage::Entry>(), cor::TimeRange());
     } catch (cor::Exception &err) {
         err.setWhat("DatabaseImp::CreateNew -- %s", err.what());
         throw err;
@@ -1322,7 +1326,7 @@ size_t DatabaseImp::deleteRoot(const TableAddress &rootAddress) {
     if (versionInUse(rootAddress))
         return 0;
 
-    MetaDataTable root = Cache::get().at(*this, rootAddress);
+    MetaDataTable root = Cache::get().at(*this, rootAddress, getAddressResolver());
 
     size_t r = 0;
     if (root) {
@@ -1770,7 +1774,7 @@ void DatabaseImp::initializeTags() {
                 //printf("Found tag '%s' at version '%s'\n", tagName.c_str(), version.getLiteral().c_str());
 
                 TableAddress ta(ColumnId(), ChunkRow(), version);
-                MetaDataTable tagRoot = Cache::get().find(*this, ta);
+                MetaDataTable tagRoot = Cache::get().find(*this, ta, getAddressResolver());
                 if (tagRoot->empty())
                     printf("WARNING: empty tag '%s' found\n", tagName.c_str());
 
@@ -1802,7 +1806,7 @@ MetaDataTable DatabaseImp::getTagMetaData(const std::string &tagName) {
         return MetaDataTable();
 
     TableAddress ta(ColumnId(), ChunkRow(), i->second->getVersion());
-    return Cache::get().find(*this, ta);
+    return Cache::get().find(*this, ta, getAddressResolver());
 }
 
 
@@ -1898,6 +1902,55 @@ std::pair<bool, BranchPtr> DatabaseImp::getBranch(const std::string &branchName,
 }
 
 
+AddressResolver DatabaseImp::findColumnAddressResolver(const ColumnId &columnId) const {
+    if (columnId.empty())
+        return getAddressResolver();
+
+    // check branches (both the internal set of currently-open BranchImps
+    // and the canonical name-keyed table -- a column could be known to
+    // either without necessarily being in both at any given moment)
+    {
+        BranchImpSet::const_iterator i = mBranchImpInternalTable.begin();
+        for (; i != mBranchImpInternalTable.end(); i++) {
+            ColumnTable columnTable(nullptr);
+            (*i)->getColumnTable(columnTable);
+            for (auto ci = columnTable.begin(); ci != columnTable.end(); ++ci) {
+                if (ci->second->getId() == columnId)
+                    return ci->second->getAddressResolver();
+            }
+        }
+    }
+    {
+        BranchTable::const_iterator i = mBranchTable.begin();
+        for (; i != mBranchTable.end(); i++) {
+            ColumnTable columnTable(nullptr);
+            i->second->getColumnTable(columnTable);
+            for (auto ci = columnTable.begin(); ci != columnTable.end(); ++ci) {
+                if (ci->second->getId() == columnId)
+                    return ci->second->getAddressResolver();
+            }
+        }
+    }
+
+    // check tags
+    {
+        TagImpSet::const_iterator i = mTagImpInternalTable.begin();
+        for (; i != mTagImpInternalTable.end(); i++) {
+            ColumnTable columnTable(nullptr);
+            (*i)->getColumns(columnTable);
+            for (auto ci = columnTable.begin(); ci != columnTable.end(); ++ci) {
+                if (ci->second->getId() == columnId)
+                    return ci->second->getAddressResolver();
+            }
+        }
+    }
+
+    // not found in any live ColumnTable (e.g. a deleted column); nothing
+    // else can determine its resolver, so fall back to the default
+    return getAddressResolver();
+}
+
+
 bool DatabaseImp::versionInUse(const TableAddress &nodeAddress) {
     //printf("DatabaseImp::VersionInUse -- %s\n", nodeAddress.getLiteral().c_str());
     Trace::printf("%s DatabaseImp::VersionInUse -- %s\n", getLiteral().c_str(), nodeAddress.getLiteral().c_str());
@@ -1911,12 +1964,14 @@ bool DatabaseImp::versionInUse(const TableAddress &nodeAddress) {
 
     cor::ObjectLocker rl(mLabelMutex, "DB " + getLiteral() + " VersionInUse");
 
+    AddressResolver columnAddressResolver = findColumnAddressResolver(nodeAddress.getColumn());
+
     // check branches
     {
         BranchImpSet::const_iterator i = mBranchImpInternalTable.begin();
         for (; i != mBranchImpInternalTable.end(); i++) {
             MetaDataTable head = (*i)->getHead();
-            Version v = head->lookupVersion(*this, nodeAddress.getColumn(), nodeAddress.getTimePath());
+            Version v = head->lookupVersion(*this, nodeAddress.getColumn(), nodeAddress.getTimePath(), columnAddressResolver);
             if (v == nodeAddress.getVersion()) {
                 Trace::printf("VersionInUse -- address '%s' is used by branch %s\n",
                               nodeAddress.getLiteral().c_str(),
@@ -1931,7 +1986,7 @@ bool DatabaseImp::versionInUse(const TableAddress &nodeAddress) {
         TagImpSet::const_iterator i = mTagImpInternalTable.begin();
         for (; i != mTagImpInternalTable.end(); i++) {
             MetaDataTable tag = (*i)->getHead();
-            Version v = tag->lookupVersion(*this, nodeAddress.getColumn(), nodeAddress.getTimePath());
+            Version v = tag->lookupVersion(*this, nodeAddress.getColumn(), nodeAddress.getTimePath(), columnAddressResolver);
             Trace::printf("VersionInUse -- tag %s = %s\n", (*i)->getLiteral().c_str(), v.getLiteral().c_str());
             Trace::printf("   %d %d\n", nodeAddress.getColumn().empty(), nodeAddress.getTimePath().valid());
             if (v == nodeAddress.getVersion()) {
@@ -1945,7 +2000,7 @@ bool DatabaseImp::versionInUse(const TableAddress &nodeAddress) {
     {
         BranchTable::const_iterator i = mBranchTable.begin();
         for (; i != mBranchTable.end(); i++) {
-            Version v = i->second->getHead()->lookupVersion(*this, nodeAddress.getColumn(), nodeAddress.getTimePath());
+            Version v = i->second->getHead()->lookupVersion(*this, nodeAddress.getColumn(), nodeAddress.getTimePath(), columnAddressResolver);
             if (v == nodeAddress.getVersion()) {
                 Trace::printf("   in use in branch\n", i->first.c_str());
                 return true;
@@ -1967,6 +2022,8 @@ void DatabaseImp::getUnusedVersions(const TableAddress &ta, MetaDataMap diffs) {
 
     cor::ObjectLocker rl(mLabelMutex, "DB " + getLiteral() + " getUnusedVersions");
 
+    AddressResolver columnAddressResolver = findColumnAddressResolver(ta.getColumn());
+
     MetaDataMapImp::iterator j = diffs->begin();
 
     while (j != diffs->end()) {
@@ -1976,7 +2033,7 @@ void DatabaseImp::getUnusedVersions(const TableAddress &ta, MetaDataMap diffs) {
         BranchImpSet::const_iterator i = mBranchImpInternalTable.begin();
         for (; i != mBranchImpInternalTable.end(); i++) {
             MetaDataTable head = (*i)->getHead();
-            Version v = head->lookupVersion(*this, nodeAddress.getColumn(), nodeAddress.getTimePath());
+            Version v = head->lookupVersion(*this, nodeAddress.getColumn(), nodeAddress.getTimePath(), columnAddressResolver);
             if (v == nodeAddress.getVersion()) {
                 Trace::printf("GetUnusedVersions -- address '%s' is used by Head\n", nodeAddress.getLiteral().c_str());
                 // stay compatible with pre C++11
@@ -1995,7 +2052,7 @@ void DatabaseImp::getUnusedVersions(const TableAddress &ta, MetaDataMap diffs) {
             for (; i != mTagImpInternalTable.end(); i++) {
                 MetaDataTable tag = (*i)->getHead();
 
-                Version v = tag->lookupVersion(*this, nodeAddress.getColumn(), nodeAddress.getTimePath());
+                Version v = tag->lookupVersion(*this, nodeAddress.getColumn(), nodeAddress.getTimePath(), columnAddressResolver);
                 Trace::printf("GetUnusedVersions -- tag %s\n", v.getLiteral().c_str());
                 Trace::printf("   %d %d\n", nodeAddress.getColumn().empty(), nodeAddress.getTimePath().valid());
                 if (v == nodeAddress.getVersion()) {

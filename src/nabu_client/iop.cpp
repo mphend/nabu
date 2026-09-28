@@ -193,7 +193,9 @@ void IOOperation::abort() {
 }
 
 
-void IOOperation::write(const ColumnName &column, const RecordVector &records) {
+void IOOperation::write(const ColumnName &column, const RecordVector &records,
+                        const AddressResolver *templateResolver) {
+    // templateResolver: not yet supported over the wire; ignored
     DEBUG_LOCAL("IOOperation(client)::Write %s\n", column.getLiteral().c_str());
     try {
         http::Request rq;

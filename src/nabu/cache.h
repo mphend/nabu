@@ -43,12 +43,21 @@ public:
     void setLimit(size_t limit);
     size_t getLimit() const;
 
+    // 'addressResolver' is used only on a cache miss, to construct a fresh
+    // MetaDataTableImp -- callers navigating a resolved column's own tree
+    // should pass that column's own AddressResolver (e.g. via
+    // MetaDataTableImp::getTable(), which already does this); any resolver
+    // is fine for a column-hash-chain node (root, Chunk layer(s), .clm
+    // leaf), since those only use AddressResolver's static methods
+
     // find the MetaDataTable at the given address; if it does not exist, the
     // shared pointer will be NULL
-    std::shared_ptr<MetaDataTableImp> at(const DatabaseImp& database, const TableAddress& ga);
+    std::shared_ptr<MetaDataTableImp> at(const DatabaseImp& database, const TableAddress& ga,
+                                        const AddressResolver& addressResolver);
     // find the MetaDataTable at the given address; if it does not exist, a
     // new empty table will be returned
-    std::shared_ptr<MetaDataTableImp> find(const Database& database, const TableAddress& ga);
+    std::shared_ptr<MetaDataTableImp> find(const Database& database, const TableAddress& ga,
+                                           const AddressResolver& addressResolver);
 
     // update the given table to be most recently used
     void put(std::shared_ptr<MetaDataTableImp> table);
@@ -81,7 +90,8 @@ private:
 
     void cullOldest();
 
-    std::shared_ptr<MetaDataTableImp> FindImp(const Database& database, const TableAddress& ga, bool enableCreate);
+    std::shared_ptr<MetaDataTableImp> FindImp(const Database& database, const TableAddress& ga,
+                                              const AddressResolver& addressResolver, bool enableCreate);
     
     size_t mLimit;
 

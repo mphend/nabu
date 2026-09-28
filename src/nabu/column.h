@@ -17,6 +17,12 @@ namespace nabu {
 
 class BranchImp;
 
+// forward-declared (rather than #include "address_resolver.h") to avoid a
+// header cycle: address_resolver.h -> address.h -> column.h. Column stores
+// its resolver behind a shared_ptr for the same reason -- the full type is
+// only needed in column.cpp.
+class AddressResolver;
+
 
 /** class Column
  *
@@ -53,14 +59,19 @@ private:
 
 class Column {
 public:
-    Column(const ColumnId& id, BranchImp* branch);
+    // 'addressResolver' becomes this column's own, independent copy (used
+    // to resolve this column's data into ChunkRows/DataFiles), letting
+    // different columns use different radix schemes
+    Column(const ColumnId& id, const AddressResolver& addressResolver, BranchImp* branch);
     virtual ~Column();
 
     void deleteOnDestruction();
     ColumnId getId() const { return mId; }
+    const AddressResolver& getAddressResolver() const { return *mAddressResolver; }
 
 protected:
     ColumnId mId;
+    std::shared_ptr<AddressResolver> mAddressResolver;
     bool mDelete = false;
     BranchImp* mBranchImp = nullptr;
 };

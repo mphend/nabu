@@ -144,7 +144,8 @@ Version MetaDataTableImp::lookupVersion(const DatabaseImp &database,
 
 Version MetaDataTableImp::lookupVersion(const DatabaseImp &database,
                                 const ColumnId &column,
-                                const nabu::ChunkRow &fullPath) {
+                                const nabu::ChunkRow &fullPath,
+                                const AddressResolver &columnAddressResolver) {
     try {
         CacheLocker cl(this);
 
@@ -181,7 +182,7 @@ Version MetaDataTableImp::lookupVersion(const DatabaseImp &database,
         // querying an intermediate metadata table for garbage collection),
         // so the key to consult at columnTop is always fullPath's last
         // entry, not a fixed layer-derived index
-        MetaDataTable columnTop = getTable(database, column, MetaData(ChunkRow(), topVersion));
+        MetaDataTable columnTop = getTable(database, column, MetaData(ChunkRow(), topVersion), columnAddressResolver);
         Chunk key = fullPath.back();
         return columnTop->lookupVersion(database, key, fullPath);
     } catch (cor::Exception &err) {
@@ -329,7 +330,8 @@ cor::TimeRange MetaDataTableImp::extents(const DatabaseImp &database, const Vers
 }
 
 
-cor::TimeRange MetaDataTableImp::rootWriteExtents(DatabaseImp &database, const ColumnId &column) {
+cor::TimeRange MetaDataTableImp::rootWriteExtents(DatabaseImp &database, const ColumnId &column,
+                                                 const AddressResolver &columnAddressResolver) {
     try {
         DEBUG_LOCAL("MetaDataTableImp::RootWriteExtents %s\n",
                     column.string().c_str());
@@ -340,7 +342,7 @@ cor::TimeRange MetaDataTableImp::rootWriteExtents(DatabaseImp &database, const C
         if (!v.valid())
             return cor::TimeRange(); // no data
 
-        MetaDataTable sub = getTable(database, column, MetaData(ChunkRow(), v));
+        MetaDataTable sub = getTable(database, column, MetaData(ChunkRow(), v), columnAddressResolver);
         cor::TimeRange tr = sub->extents(database, v, eBoth);
 
         return tr;
@@ -395,7 +397,8 @@ bool MetaDataTableImp::rootFind(const DatabaseImp &database,
                            ChunkRow &timePath,
                            const ColumnId &column,
                            IterationDirection direction,
-                           const cor::Time &mark) {
+                           const cor::Time &mark,
+                           const AddressResolver &columnAddressResolver) {
     try {
         DEBUG_LOCAL("MetaDataTableImp::RootFind %s %s %s\n",
                     column.string().c_str(),
@@ -408,9 +411,9 @@ bool MetaDataTableImp::rootFind(const DatabaseImp &database,
         if (!v.valid())
             return false;
 
-        MetaDataTable columnTop = getTable(database, column, MetaData(ChunkRow(), v));
+        MetaDataTable columnTop = getTable(database, column, MetaData(ChunkRow(), v), columnAddressResolver);
 
-        return rootFindImp(database, mAddressResolver, timePath, columnTop, direction, mark);
+        return rootFindImp(database, columnAddressResolver, timePath, columnTop, direction, mark);
     } catch (cor::Exception &err) {
         err.setWhat("MetaDataTableImp::RootFind() -- %s", err.what());
         throw err;
@@ -421,7 +424,8 @@ bool MetaDataTableImp::rootFind(const DatabaseImp &database,
 bool MetaDataTableImp::rootAdvance(const DatabaseImp &database,
                               ChunkRow &timePath,
                               const ColumnId &column,
-                              IterationDirection direction) {
+                              IterationDirection direction,
+                              const AddressResolver &columnAddressResolver) {
     DEBUG_LOCAL("MetaDataTableImp::RootAdvance  %s:%s %s\n",
                 column.string().c_str(),
                 timePath.getLiteral().c_str(),
@@ -434,7 +438,7 @@ bool MetaDataTableImp::rootAdvance(const DatabaseImp &database,
         if (!v.valid())
             return false;
 
-        MetaDataTable columnTop = getTable(database, column, MetaData(ChunkRow(), v));
+        MetaDataTable columnTop = getTable(database, column, MetaData(ChunkRow(), v), columnAddressResolver);
 
         return rootAdvanceImp(database, timePath, columnTop, direction);
     } catch (cor::Exception &err) {
@@ -445,8 +449,14 @@ bool MetaDataTableImp::rootAdvance(const DatabaseImp &database,
 
 
 MetaDataTable MetaDataTableImp::getTable(const Database &database, const ColumnId &column, const MetaData &metaData) const {
+    return getTable(database, column, metaData, mAddressResolver);
+}
+
+
+MetaDataTable MetaDataTableImp::getTable(const Database &database, const ColumnId &column, const MetaData &metaData,
+                                         const AddressResolver &addressResolver) const {
     TableAddress ta(column, metaData.mPath, metaData.mVersion);
-    MetaDataTable sub = Cache::get().find(database, ta);
+    MetaDataTable sub = Cache::get().find(database, ta, addressResolver);
 
     return sub;
 }
@@ -651,7 +661,8 @@ size_t MetaDataTableImp::remove(const DatabaseImp &database,
 void MetaDataTableImp::rootCommit(DatabaseImp &database,
                              const ColumnId &column,
                              const std::map<ChunkRow, Garbage::Entry> &writtenLeaves,
-                             const cor::TimeRange &extent) {
+                             const cor::TimeRange &extent,
+                             const AddressResolver &columnAddressResolver) {
     try {
         Context ctx("MetaDataTable::RootCommit %s %s",
                     column.string().c_str(),
@@ -695,10 +706,10 @@ void MetaDataTableImp::rootCommit(DatabaseImp &database,
         if (newColumn) {
             TableAddress ta(column, ChunkRow(), Version());
             ta.newVersion();
-            columnTop = MetaDataTable(new MetaDataTableImp(mAddressResolver, ta, mAddressResolver.layerCount(0)));
+            columnTop = MetaDataTable(new MetaDataTableImp(columnAddressResolver, ta, columnAddressResolver.layerCount(0)));
             Cache::get().put(columnTop);
         } else {
-            MetaDataTable existing = getTable(database, column, MetaData(ChunkRow(), oldColumnTopVersion));
+            MetaDataTable existing = getTable(database, column, MetaData(ChunkRow(), oldColumnTopVersion), columnAddressResolver);
             TableAddress newTa = existing->getTableAddress();
             newTa.newVersion();
 
@@ -718,7 +729,7 @@ void MetaDataTableImp::rootCommit(DatabaseImp &database,
             VersionPair entry;
             entry.mOld = oldColumnTopVersion; // invalid Version() for a brand new column
             entry.mNew = columnTop->getTableAddress().getVersion();
-            touchedMetaData[mAddressResolver.layerCount(0)][addressOnly] = entry;
+            touchedMetaData[columnAddressResolver.layerCount(0)][addressOnly] = entry;
         }
 
         // commit written files
@@ -734,10 +745,10 @@ void MetaDataTableImp::rootCommit(DatabaseImp &database,
 
         // commit removed files
         ChunkRow timePath;
-        if (rootFindImp(database, mAddressResolver, timePath, columnTop, eIterateForwards, extent.first())) {
+        if (rootFindImp(database, columnAddressResolver, timePath, columnTop, eIterateForwards, extent.first())) {
             while (timePath.valid()) {
                 // check for going past the extents
-                cor::Time tpBegin = cor::Time(database.getAddressResolver().reconstruct(0, timePath).first());
+                cor::Time tpBegin = cor::Time(columnAddressResolver.reconstruct(0, timePath).first());
                 if (tpBegin > extent.final()) {
                     break;
                 }
@@ -773,7 +784,7 @@ void MetaDataTableImp::rootCommit(DatabaseImp &database,
                 {
                     TableAddress ta = j->first;
                     ta.setVersion(j->second.mNew);
-                    table = Cache::get().find(database, ta);
+                    table = Cache::get().find(database, ta, columnAddressResolver);
                 }
 
                 // DEFENSIVE
@@ -816,7 +827,7 @@ void MetaDataTableImp::rootCommit(DatabaseImp &database,
                     }
                 }
 
-                int downTo = (int) mAddressResolver.layerCount(0) - (int) layer - 2;
+                int downTo = (int) columnAddressResolver.layerCount(0) - (int) layer - 2;
 
                 ChunkRow parentTimePath;
                 if (downTo == 0) {
@@ -860,7 +871,7 @@ void MetaDataTableImp::rootCommit(DatabaseImp &database,
                     adjustedTa.setVersion(it->second.mNew);
 
                     // adjustedTable is the parent table which needs the entry updated to the hash
-                    MetaDataTable adjustedTable = Cache::get().find(database, adjustedTa);
+                    MetaDataTable adjustedTable = Cache::get().find(database, adjustedTa, columnAddressResolver);
 
                     // entryKey is the chunk in the parent table that refers to the child whose
                     // version is being changed from UUID to data hash
@@ -977,7 +988,7 @@ size_t MetaDataTableImp::deleteUnused(DatabaseImp &database) {
             TableAddress ta(mTableAddress.getColumn(), i->second.mPath, i->second.mVersion);
             // Directly access cache, rather than using getTable, so that if the
             // table is already deleted, a new empty one will not be created
-            MetaDataTable sub = Cache::get().at(database, ta);
+            MetaDataTable sub = Cache::get().at(database, ta, mAddressResolver);
             if (!sub)
                 continue; // table already deleted
 
@@ -1035,7 +1046,7 @@ CopyStats MetaDataTableImp::rootPullUniqueNodes(const Database &source,
 
         TableAddress columnTopTa(columnId, ChunkRow(), v);
         if (!destination.versionInUse(columnTopTa)) {
-            MetaDataTable columnTop = Cache::get().find(source, columnTopTa);
+            MetaDataTable columnTop = Cache::get().find(source, columnTopTa, ci->second->getAddressResolver());
             copied += columnTop->pullUniqueNodes(source, destination);
 
             destination.copyFileFrom(source, columnTopTa, FileType::eMetaData);
@@ -1119,7 +1130,7 @@ CopyStats MetaDataTableImp::rootPushUniqueNodes(const DatabaseImp &source,
 
         TableAddress columnTopTa(columnId, ChunkRow(), v);
         if (!destination.versionInUse(columnTopTa)) {
-            MetaDataTable columnTop = Cache::get().find(source, columnTopTa);
+            MetaDataTable columnTop = Cache::get().find(source, columnTopTa, ci->second->getAddressResolver());
             copied += columnTop->pushUniqueNodes(source, destination);
 
             source.copyFileTo(destination, columnTopTa, FileType::eMetaData);
@@ -1200,7 +1211,7 @@ void MetaDataTableImp::rootCountMissing(const DatabaseImp &database, AsyncStatus
         std::string cs = database.getFileNamer().nameOf(columnTopTa, FileType::eMetaData);
         stats.processedInc(1); // ++
         if (cor::filesystem::exists(cs)) {
-            MetaDataTable columnTop = getTable(database, columnId, MetaData(ChunkRow(), v));
+            MetaDataTable columnTop = getTable(database, columnId, MetaData(ChunkRow(), v), ci->second->getAddressResolver());
             columnTop->countMissing(database, stats);
         } else {
             stats.countInc(1); // ++
@@ -1327,7 +1338,7 @@ bool MetaDataTableImp::find(const DatabaseImp &database,
         if (first < chunk) {
             start[layerAddressed()] = first;
             for (size_t i = 0; i < layerAddressed(); i++)
-                start[i] = database.getAddressResolver().periodAt(0, i + 1);
+                start[i] = mAddressResolver.periodAt(0, i + 1);
         }
     }
 
@@ -1362,7 +1373,7 @@ bool MetaDataTableImp::find(const DatabaseImp &database,
                 // zero out remainder
                 size_t remainder = layerAddressed() + 1;
                 timePathReversed = start.zeroOut(remainder);
-                database.getAddressResolver().setToLast(start, 0, remainder);
+                mAddressResolver.setToLast(start, 0, remainder);
                 start[layerAddressed()] = i->first;
                 timePathReversed.push_back(i->first); // replace path
                 sub = getTable(database, mTableAddress.getColumn(), i->second);
@@ -1580,7 +1591,7 @@ size_t MetaDataTableImp::rootTotalSize(const DatabaseImp &database, const Column
         if (!v.valid())
             continue; // column exists but has no data yet
 
-        MetaDataTable columnTop = getTable(database, columnId, MetaData(ChunkRow(), v));
+        MetaDataTable columnTop = getTable(database, columnId, MetaData(ChunkRow(), v), ci->second->getAddressResolver());
         count += columnTop->totalSize(database);
     }
     return count;

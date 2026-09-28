@@ -90,7 +90,7 @@ public:
     virtual AccessImp& getImp() { return *this;}
     virtual const AccessImp& getImp() const {return *this;}
     ColumnPtr getColumn(const ColumnName& columnName);
-    ColumnPtr openColumn(const ColumnName& columnName);
+    ColumnPtr openColumn(const ColumnName& columnName, const AddressResolver* templateResolver = nullptr);
 
     // this needs to be defined for template in proc/nabu_server/resource_cache.h
     void getChildKeys(std::set<std::string>& keys);

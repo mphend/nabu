@@ -77,8 +77,10 @@ public:
     // entry point mirroring the above, but starting at root: resolves
     // 'column' (if not empty) via the column-hash chain first. Used by
     // garbage-collection/sync code that only has a bare TableAddress to
-    // check for reachability.
-    Version lookupVersion(const DatabaseImp& database, const ColumnId& column, const nabu::ChunkRow& fullPath);
+    // check for reachability. 'columnAddressResolver' is that column's own
+    // AddressResolver (unused when 'column' is empty).
+    Version lookupVersion(const DatabaseImp& database, const ColumnId& column, const nabu::ChunkRow& fullPath,
+                         const AddressResolver& columnAddressResolver);
 
     // resolves columnId through the column-hash chain down to the ".clm"
     // leaf, returning the Version of that column's own topmost time-tree
@@ -90,13 +92,19 @@ public:
 
     // return the extents of writable data for given column. If there
     // is no data, TimeRange will be Invalid
-    cor::TimeRange rootWriteExtents(DatabaseImp& database, const ColumnId& column);
+    cor::TimeRange rootWriteExtents(DatabaseImp& database, const ColumnId& column,
+                                    const AddressResolver& columnAddressResolver);
 
-    // commit the given changes (from an IOOperation) to metadata and persist
+    // commit the given changes (from an IOOperation) to metadata and persist.
+    // columnAddressResolver becomes this column's own resolver if it does
+    // not already exist (ignored for an existing column, whose own
+    // previously-established resolver -- loaded via columnTop -- is used
+    // instead)
     void rootCommit(DatabaseImp& database,
                     const ColumnId& column,
                     const std::map<ChunkRow, Garbage::Entry>& writtenLeaves,
-                    const cor::TimeRange& extent);
+                    const cor::TimeRange& extent,
+                    const AddressResolver& columnAddressResolver);
 
     // sets timePath to point to first data in column either before
     // (eIterateBackwards) or after (eIterateForwards) the time 'mark'
@@ -105,25 +113,36 @@ public:
                   ChunkRow& timePath,
                   const ColumnId& column,
                   IterationDirection direction,
-                  const cor::Time& mark);
-    bool rootNext(const DatabaseImp& database, ChunkRow& timePath, const ColumnId& column)
+                  const cor::Time& mark,
+                  const AddressResolver& columnAddressResolver);
+    bool rootNext(const DatabaseImp& database, ChunkRow& timePath, const ColumnId& column,
+                 const AddressResolver& columnAddressResolver)
     {
-        return rootAdvance(database, timePath, column, eIterateForwards);
+        return rootAdvance(database, timePath, column, eIterateForwards, columnAddressResolver);
     }
-    bool rootPrevious(const DatabaseImp& database, ChunkRow& timePath, const ColumnId& column)
+    bool rootPrevious(const DatabaseImp& database, ChunkRow& timePath, const ColumnId& column,
+                      const AddressResolver& columnAddressResolver)
     {
-        return rootAdvance(database, timePath, column, eIterateBackwards);
+        return rootAdvance(database, timePath, column, eIterateBackwards, columnAddressResolver);
     }
-    bool rootAdvance(const DatabaseImp& database, ChunkRow& timePath, const ColumnId& column, IterationDirection direction);
+    bool rootAdvance(const DatabaseImp& database, ChunkRow& timePath, const ColumnId& column, IterationDirection direction,
+                     const AddressResolver& columnAddressResolver);
 
     // returns whether the column has ever had data committed
     bool hasColumn(const DatabaseImp& database, const ColumnId& column);
 
     // return the table at the given column and metadata table, loading it from
     // disk if possible. If there is no such table, a new one is returned.
+    // Uses this table's own AddressResolver -- correct for ordinary descent
+    // within an already-entered chain; the overload below takes an explicit
+    // resolver, needed when first entering a column's own tree from root.
     MetaDataTable getTable(const Database& database,
                            const ColumnId& column,
                            const MetaData& metaData) const;
+    MetaDataTable getTable(const Database& database,
+                           const ColumnId& column,
+                           const MetaData& metaData,
+                           const AddressResolver& addressResolver) const;
 
     struct VersionPair
     {

@@ -58,7 +58,11 @@ public:
     void abort();
 
     // write records
-    void write(const ColumnName& column, const RecordVector& records);
+    // NOTE: templateResolver is not yet wired through the wire protocol;
+    // a brand new column created via this client always gets the remote
+    // database's default AddressResolver
+    void write(const ColumnName& column, const RecordVector& records,
+              const AddressResolver* templateResolver = nullptr);
 
     const cor::BigNumberRange& getTimeRange() const { return mTimeRange; }
 

@@ -83,13 +83,13 @@ bool Cache::enabled() const {
 }
 
 
-MetaDataTable Cache::find(const Database &database, const TableAddress &ta) {
-    return FindImp(database, ta, true);
+MetaDataTable Cache::find(const Database &database, const TableAddress &ta, const AddressResolver &addressResolver) {
+    return FindImp(database, ta, addressResolver, true);
 }
 
 
-MetaDataTable Cache::at(const DatabaseImp &database, const TableAddress &ta) {
-    return FindImp(database, ta, false);
+MetaDataTable Cache::at(const DatabaseImp &database, const TableAddress &ta, const AddressResolver &addressResolver) {
+    return FindImp(database, ta, addressResolver, false);
 }
 
 
@@ -215,7 +215,8 @@ void Cache::cullOldest() {
 }
 
 
-MetaDataTable Cache::FindImp(const Database &database, const TableAddress &ta, bool enableCreate) {
+MetaDataTable Cache::FindImp(const Database &database, const TableAddress &ta,
+                            const AddressResolver &addressResolver, bool enableCreate) {
     DEBUG_LOCAL("Cache::Find (%s)\n", ta.getLiteral().c_str());
     cor::ObjectLocker ol(mMutex, "Cache::FindImp");
 
@@ -224,10 +225,9 @@ MetaDataTable Cache::FindImp(const Database &database, const TableAddress &ta, b
         DEBUG_LOCAL("Cache miss%s\n", "");
 
         //return MetaDataTable(NULL);
-        AddressResolver ar = AddressResolver::singleDimension(database.getPeriods());
-        size_t layer = MetaDataTableImp::layerOf(ar, ta);
+        size_t layer = MetaDataTableImp::layerOf(addressResolver, ta);
         MetaDataTable table =
-                MetaDataTable(new MetaDataTableImp(ar, ta, layer));
+                MetaDataTable(new MetaDataTableImp(addressResolver, ta, layer));
         //printf("Cache miss for %s\n", ta.getLiteral().c_str());
         if (!table->load(database) && !enableCreate) {
             return MetaDataTable();

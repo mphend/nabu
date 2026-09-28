@@ -69,8 +69,11 @@ public:
 
     // ---- Write operations
 
-    // data write
-    void write(const ColumnName& column, const RecordVector& records);
+    // data write. If 'column' does not already exist, templateResolver (if
+    // given) becomes its own AddressResolver, rather than the database's
+    // default
+    void write(const ColumnName& column, const RecordVector& records,
+              const AddressResolver* templateResolver = nullptr);
 
     // imp use only
     void write(Column& column, const RecordVector& records);
@@ -119,6 +122,12 @@ protected:
 
         mutable cor::MMutex mMutex;
 
+        // this column's own AddressResolver, refreshed from the Column
+        // passed to readImpl() -- kept here (rather than re-looked-up)
+        // since later calls (e.g. from commit()/abort()) only have a bare
+        // ColumnId to work from
+        AddressResolver mAddressResolver;
+
         ChunkRow mReadTimePath; // for Read iteration
         bool mReadPathValid;
 
@@ -147,6 +156,9 @@ protected:
         ~WriteImp();
 
         mutable cor::MMutex mMutex;
+
+        // see ReadImp::mAddressResolver
+        AddressResolver mAddressResolver;
 
         cor::Time mLastTime;
 
@@ -187,17 +199,17 @@ protected:
 
     // ---- Read implementation functions
 
-    void readImpl(const ColumnId& columnId,
+    void readImpl(const Column& column,
               RecordVector& records,
               size_t count,
               cor::Time until);
 
     // Reads next file from disk into mReadBuffer
     // returns true if successful, false if end of data was reached
-    bool fetchFromFile(const ColumnId& columnId, ReadImp* imp);
+    bool fetchFromFile(const Column& column, ReadImp* imp);
 
     // Reads all records in file described by column and timepath
-    void fetchAllInFile(const ColumnId& columnId,
+    void fetchAllInFile(const Column& column,
                    const ChunkRow& timePath,
                    RecordVector& records);
 
@@ -205,36 +217,36 @@ protected:
     // respective of the direction of iteration for the IOOperation;
     // returns true if any such record exists, false otherwise
     enum Inclusivity { eInclusive, eExclusive };
-    bool fetchLastRecord(const ColumnId& columnId,
+    bool fetchLastRecord(const Column& column,
                         const cor::Time& mark,
                         nabu::Record& record,
                         Inclusivity inclusivity);
 
     // Read from journal into mReadBuffer
     // returns true if successful, false if no records were found
-    bool fetchFromJournal(const ColumnId& columnId, ReadImp* imp);
+    bool fetchFromJournal(const Column& column, ReadImp* imp);
 
     // ---- Write implementation functions
 
-    void writeImpl(const ColumnId& columnId, const RecordVector& records);
+    void writeImpl(const Column& column, const RecordVector& records);
 
-    void commitColumn(const ColumnId& columnId);
+    void commitColumn(const Column& column);
 
     // if necessary, write the edges of the column if they have not been
     // already written with new data.
     // This handles the case where part of the edge file should be deleted,
     // but not the part which is outside the IO time range.
-    void flushEdges(const ColumnId& columnId);
+    void flushEdges(const Column& column);
 
     // Writes all records described by column and timepath, and updates
     // newFiles/oldFiles for persistence
     void writeAllToFile(WriteImp* imp,
-                        const ColumnId& columnId,
+                        const Column& column,
                         const ChunkRow& timePath,
                         RecordVector& records);
 
     // Write everything in mWriteBuffer to disk
-    void flushToFile(const ColumnId& columnId, WriteImp* imp, const cor::Time& timeOfData);
+    void flushToFile(const Column& column, WriteImp* imp, const cor::Time& timeOfData);
 
     // put all records up to but excluding 'first' that exist in file into 'records'
     // if 'start' is Valid, records earlier than it from the file are ignored
