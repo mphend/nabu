@@ -165,9 +165,8 @@ void IOOperationImp::readImpl(const Column &column,
     if (!imp->mReadPathValid) {
         MetaDataTable root = getHead();
         ChunkRow begin;
-        if (!root->rootFind(mDataBase, begin, columnId, mDirection,
-                            mDirection == eIterateForwards ? mCalendarRange.first() : mCalendarRange.final(),
-                            ar)) {
+        if (!root->rootFind(mDataBase, begin, column, mDirection,
+                            mDirection == eIterateForwards ? mCalendarRange.first() : mCalendarRange.final())) {
             if (mDirection == eIterateForwards) {
                 DEBUG_LOCAL("IOOperationImp::ReadImpl() -- Could find no data at or before %s\n",
                             mCalendarRange.first().print().c_str());
@@ -274,11 +273,11 @@ bool IOOperationImp::readSeek(const ColumnName &columnName,
     imp->mReadTimePath = ar.resolveRow(0, whence);
 
     MetaDataTable root = getHead();
-    Version version = root->lookupVersion(mDataBase, columnId, imp->mReadTimePath, ar);
+    Version version = root->lookupVersion(mDataBase, *columnPtr, imp->mReadTimePath);
     bool b = false;
     if (version.invalid()) {
         // no data at whence; look for next data
-        if (root->rootAdvance(mDataBase, imp->mReadTimePath, columnId, mDirection, ar)) {
+        if (root->rootAdvance(mDataBase, imp->mReadTimePath, *columnPtr, mDirection)) {
             b = fetchFromFile(*columnPtr, imp);
         } else {
             // out of data, will return false below, and should clear the
@@ -386,7 +385,7 @@ bool IOOperationImp::fetchFromFile(const Column &column, ReadImp *imp) {
 
     MetaDataTable root = getHead();
 
-    Version version = root->lookupVersion(mDataBase, columnId, fetchTimePath, ar);
+    Version version = root->lookupVersion(mDataBase, column, fetchTimePath);
 
     // DEFENSIVE
     if (version.invalid()) {
@@ -421,7 +420,7 @@ bool IOOperationImp::fetchFromFile(const Column &column, ReadImp *imp) {
     }
 
     //printf("\n\nCalling Next...\n");
-    root->rootAdvance(mDataBase, imp->mReadTimePath, columnId, mDirection, ar);
+    root->rootAdvance(mDataBase, imp->mReadTimePath, column, mDirection);
 
     //printf("Timepath after advancing: %s\n", imp->mReadTimePath.getLiteral().c_str());
 
@@ -442,7 +441,7 @@ void IOOperationImp::fetchAllInFile(const Column &column,
     records.clear();
 
     MetaDataTable root = getHead();
-    Version version = root->lookupVersion(mDataBase, columnId, timePath, ar);
+    Version version = root->lookupVersion(mDataBase, column, timePath);
     if (!version.valid()) {
         //printf("No data file for %s:%s\n", column.getLiteral().c_str(), timePath.getLiteral().c_str());
         return; // no data file
@@ -468,7 +467,7 @@ bool IOOperationImp::fetchLastRecord(const Column &column,
     MetaDataTable root = getHead();
 
     ChunkRow timePath;
-    if (!root->rootFind(mDataBase, timePath, columnId, OppositeIteration(), mark, ar)) {
+    if (!root->rootFind(mDataBase, timePath, column, OppositeIteration(), mark)) {
         //printf("No TRRs in %s at %s\n", column.getLiteral().c_str(), mark.print().c_str());
         return false; // no TRRs within this time range
     }
@@ -476,7 +475,7 @@ bool IOOperationImp::fetchLastRecord(const Column &column,
     // if exclusive, then if this is not 'before' then advance (backwards) one
     if (inclusivity == eExclusive) {
         if (cor::TimeRange(ar.reconstruct(0, timePath)).first() == mark) {
-            if (!root->rootAdvance(mDataBase, timePath, columnId, OppositeIteration(), ar))
+            if (!root->rootAdvance(mDataBase, timePath, column, OppositeIteration()))
                 return false;
         }
     }

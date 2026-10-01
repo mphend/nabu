@@ -7,13 +7,8 @@
 // but there is no such expectation in general.
 //
 // Since both columns store the same data, but with different radix schemes, it
-// is easy to compute that ColumnB should have roughly 12 times (60 / 5) more data
+// is easy to estimate that ColumnB should have roughly 12 times (60 / 5) more data
 // files than ColumnA.
-//
-// The reason one would use different radix schemes is to handle data at different
-// physical rates, or data with different storage sizes per record. The object is
-// to have "reasonably sized" leaf nodes. See documentation for a better description
-// of this game.
 //
 // Copyright notice:
 // Free use is permitted under the guidelines and in accordance with the most current
@@ -85,7 +80,7 @@ int main(int argc, char *argv[]) {
             // write some sequential letters into some records
             RecordVector written(5000);
             for (int i = 0; i < written.size(); i++) {
-                // payload is integer count, and so is it's 'time'
+                // payload is integer count, also its 'time'
                 std::ostringstream oss;
                 oss << i;
 
@@ -108,7 +103,7 @@ int main(int argc, char *argv[]) {
             // write some sequential letters into some records
             RecordVector written(5000);
             for (int i = 0; i < written.size(); i++) {
-                // payload is integer count, and so is it's 'time'
+                // payload is integer count, also its 'time'
                 std::ostringstream oss;
                 oss << i;
 
@@ -154,7 +149,7 @@ int main(int argc, char *argv[]) {
                 i++;
             }
         }
-        printf("Data in ColumnA validated\n");
+        printf("Data in ColumnA verified\n");
 
         {
             printf("Reading back data from ColumnB...\n");
@@ -180,7 +175,7 @@ int main(int argc, char *argv[]) {
                 i++;
             }
         }
-        printf("Data in ColumnB validated\n");
+        printf("Data in ColumnB verified\n");
 
     } catch (const cor::Exception &err) {
         std::cerr << "Error: " << err.what() << std::endl;

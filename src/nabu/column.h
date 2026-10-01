@@ -17,10 +17,6 @@ namespace nabu {
 
 class BranchImp;
 
-// forward-declared (rather than #include "address_resolver.h") to avoid a
-// header cycle: address_resolver.h -> address.h -> column.h. Column stores
-// its resolver behind a shared_ptr for the same reason -- the full type is
-// only needed in column.cpp.
 class AddressResolver;
 
 
@@ -31,7 +27,8 @@ class AddressResolver;
  *
  */
 
-/** class ColumnId : a thin wrapper around muuid::uuid identifying a column
+/** class ColumnId : the formal name of a column as used to store
+ *  data, implemented as a thin wrapper around a UUID
  *
  */
 class ColumnId {
@@ -65,8 +62,12 @@ public:
     Column(const ColumnId& id, const AddressResolver& addressResolver, BranchImp* branch);
     virtual ~Column();
 
+    // delete the column in the database when this object is destroyed
     void deleteOnDestruction();
+
     ColumnId getId() const { return mId; }
+
+    // return the AddressResolver for this column
     const AddressResolver& getAddressResolver() const { return *mAddressResolver; }
 
 protected:
@@ -79,6 +80,11 @@ protected:
 
 typedef std::shared_ptr<Column> ColumnPtr;
 
+/* class ColumnTable : association of human-readable column name to
+ * the actual Column entity. Because different branches might have
+ * collision of column names, the human name is associated with a
+ * UUID which is how the column is known when used as an address.
+ */
 class ColumnTable : public std::map<ColumnName, ColumnPtr>
 {
 public:

@@ -39,6 +39,21 @@ public:
     const Version& getVersion() const { return mVersion; }
     uint64_t getHash() const;
 
+    // 'layer' is a hint carried alongside this address for the benefit of
+    // whoever constructs a MetaDataTableImp at it (see Cache::find()/at()) --
+    // it is entirely derivable from the rest of this address plus whichever
+    // AddressResolver applies (see the now-removed MetaDataTableImp::layerOf()),
+    // so it is deliberately NOT part of this address's identity: it plays no
+    // part in getHash(), the comparison operators below, or toJson()/fromJson().
+    // Unset (kInvalidLayer) until a caller who already knows the correct
+    // value (e.g. one layer below a table it already holds, or a column's
+    // own layerCount(0) when entering that column's tree fresh) calls
+    // setLayer(); Cache::find()/at() throw if asked to construct a fresh
+    // table from an address whose layer was never set.
+    static constexpr size_t kInvalidLayer = (size_t) -1;
+    size_t getLayer() const { return mLayer; }
+    void setLayer(size_t layer) { mLayer = layer; }
+
     void setColumn(const ColumnId& m);
     void setTimePath(const ChunkRow& tp);
     void setVersion(const Version& v);
@@ -57,6 +72,7 @@ private:
     ColumnId mColumn;
     ChunkRow mTimePath;
     Version mVersion;
+    size_t mLayer;
     mutable uint64_t mHash;
 
     void rehash() const;

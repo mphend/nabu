@@ -46,27 +46,32 @@ typedef std::shared_ptr<MetaDataTableImp> MetaDataTable;
  *     ".clm" file (mColumnHashMap) keyed by the full hash, so that distinct
  *     columns colliding on the same Chunk path are still told apart; its
  *     entries hold the Version of that column's own topmost time-tree
- *     table.
- *   - an ordinary time-tree table (column is a resolved ColumnId):
+ *     table. The ".clm" file is analogous to data files, but holding versions
+ *     and used internally by nabu.
+ *   - an ordinary tree table (column is a resolved ColumnId):
  *     Chunk-keyed exactly as before, down to isLeaf() (whose entries
  *     address DataFiles rather than further tables). The table at the top
- *     of this chain (mLayer == getNumberOfLayers()) is reached via the
- *     Version held in a ".clm" leaf entry -- it is not otherwise special.
+ *     of this chain (getTableAddress().getLayer() == that column's own
+ *     AddressResolver::layerCount(0)) is reached via the Version held in a
+ *     ".clm" leaf entry -- it is not otherwise special.
  */
 class MetaDataTableImp
 {
 public:
     MetaDataTableImp();
-    MetaDataTableImp(const AddressResolver& addressResolver,
-                     const TableAddress& address,
-                     size_t layer);
+    // 'address' must already carry its own layer (see TableAddress::setLayer())
+    MetaDataTableImp(const TableAddress& address);
     virtual ~MetaDataTableImp();
 
     bool valid() const;
 
     // returns the version at 'fullPath' from wherever this table sits in
-    // its chain (column-hash chain or a resolved column's time-tree)
-    Version lookupVersion(const DatabaseImp& database, Chunk lookupKey, const nabu::ChunkRow& fullPath);
+    // its chain (column-hash chain or a resolved column's time-tree).
+    // 'resolver' must be the same one the whole chain was entered with --
+    // this column's own resolver for a resolved column's tree, or any
+    // resolver at all for the column-hash chain (see chainDepth())
+    Version lookupVersion(const DatabaseImp& database, const AddressResolver& resolver, Chunk lookupKey,
+                         const nabu::ChunkRow& fullPath);
 
     // return the extents of data for the given version
     enum Side {eEarliest, eLatest, eBoth};
@@ -77,10 +82,9 @@ public:
     // entry point mirroring the above, but starting at root: resolves
     // 'column' (if not empty) via the column-hash chain first. Used by
     // garbage-collection/sync code that only has a bare TableAddress to
-    // check for reachability. 'columnAddressResolver' is that column's own
-    // AddressResolver (unused when 'column' is empty).
-    Version lookupVersion(const DatabaseImp& database, const ColumnId& column, const nabu::ChunkRow& fullPath,
-                         const AddressResolver& columnAddressResolver);
+    // check for reachability. column's own AddressResolver is unused when
+    // column.getId() is empty.
+    Version lookupVersion(const DatabaseImp& database, const Column& column, const nabu::ChunkRow& fullPath);
 
     // resolves columnId through the column-hash chain down to the ".clm"
     // leaf, returning the Version of that column's own topmost time-tree
@@ -92,57 +96,55 @@ public:
 
     // return the extents of writable data for given column. If there
     // is no data, TimeRange will be Invalid
-    cor::TimeRange rootWriteExtents(DatabaseImp& database, const ColumnId& column,
-                                    const AddressResolver& columnAddressResolver);
+    cor::TimeRange rootWriteExtents(DatabaseImp& database, const Column& column);
 
     // commit the given changes (from an IOOperation) to metadata and persist.
-    // columnAddressResolver becomes this column's own resolver if it does
-    // not already exist (ignored for an existing column, whose own
+    // column's own resolver becomes this column's resolver if it does not
+    // already exist (ignored for an existing column, whose own
     // previously-established resolver -- loaded via columnTop -- is used
     // instead)
     void rootCommit(DatabaseImp& database,
-                    const ColumnId& column,
+                    const Column& column,
                     const std::map<ChunkRow, Garbage::Entry>& writtenLeaves,
-                    const cor::TimeRange& extent,
-                    const AddressResolver& columnAddressResolver);
+                    const cor::TimeRange& extent);
 
     // sets timePath to point to first data in column either before
     // (eIterateBackwards) or after (eIterateForwards) the time 'mark'
     // returns true if any data exists, false otherwise
     bool rootFind(const DatabaseImp& database,
                   ChunkRow& timePath,
-                  const ColumnId& column,
+                  const Column& column,
                   IterationDirection direction,
-                  const cor::Time& mark,
-                  const AddressResolver& columnAddressResolver);
-    bool rootNext(const DatabaseImp& database, ChunkRow& timePath, const ColumnId& column,
-                 const AddressResolver& columnAddressResolver)
+                  const cor::Time& mark);
+    // advance timePath in the positive direction in the given column
+    bool rootNext(const DatabaseImp& database, ChunkRow& timePath, const Column& column)
     {
-        return rootAdvance(database, timePath, column, eIterateForwards, columnAddressResolver);
+        return rootAdvance(database, timePath, column, eIterateForwards);
     }
-    bool rootPrevious(const DatabaseImp& database, ChunkRow& timePath, const ColumnId& column,
-                      const AddressResolver& columnAddressResolver)
+    // advance timePath in the negative direction in the given column
+    bool rootPrevious(const DatabaseImp& database, ChunkRow& timePath, const Column& column)
     {
-        return rootAdvance(database, timePath, column, eIterateBackwards, columnAddressResolver);
+        return rootAdvance(database, timePath, column, eIterateBackwards);
     }
-    bool rootAdvance(const DatabaseImp& database, ChunkRow& timePath, const ColumnId& column, IterationDirection direction,
-                     const AddressResolver& columnAddressResolver);
+    // advance timePath in the direction of iteration in the given column
+    bool rootAdvance(const DatabaseImp& database, ChunkRow& timePath, const Column& column, IterationDirection direction);
 
     // returns whether the column has ever had data committed
     bool hasColumn(const DatabaseImp& database, const ColumnId& column);
 
     // return the table at the given column and metadata table, loading it from
     // disk if possible. If there is no such table, a new one is returned.
-    // Uses this table's own AddressResolver -- correct for ordinary descent
-    // within an already-entered chain; the overload below takes an explicit
-    // resolver, needed when first entering a column's own tree from root.
+    // This overload is for ordinary descent within an already-entered chain:
+    // the child is always exactly one layer below this table, so no
+    // AddressResolver is needed to determine it. The overload below takes a
+    // Column instead, needed when first entering a column's own tree from
+    // root, where the depth is that column's own layerCount(0).
     MetaDataTable getTable(const Database& database,
                            const ColumnId& column,
                            const MetaData& metaData) const;
     MetaDataTable getTable(const Database& database,
-                           const ColumnId& column,
-                           const MetaData& metaData,
-                           const AddressResolver& addressResolver) const;
+                           const Column& column,
+                           const MetaData& metaData) const;
 
     struct VersionPair
     {
@@ -164,8 +166,12 @@ public:
                   std::set<Garbage::Entry>& removedFiles);
 
     // initialize a timePath by finding the given item at start; index into
-    // ChunkRow start is passed in for efficiency (so to not have to manipulate it)
+    // ChunkRow start is passed in for efficiency (so to not have to manipulate it).
+    // 'resolver' must be this column's own resolver -- unlike the other
+    // instance methods here, this one still needs it directly (periodAt(),
+    // setToLast()), not just to feed getTable().
     bool find(const DatabaseImp& database,
+              const AddressResolver& resolver,
               ChunkRow& timePathReversed,
               size_t index,
               IterationDirection direction,
@@ -211,11 +217,11 @@ public:
     // true only for the single, fixed entry point of the column-hash chain
     virtual bool isRoot() const { return mTableAddress.isRoot(); }
     // true for a time-tree table one level above the actual data files
-    virtual bool isLeaf() const { return !isColumnChain() && (mLayer == 1); }
+    virtual bool isLeaf() const { return !isColumnChain() && (mTableAddress.getLayer() == 1); }
     // true anywhere in the column-hash chain, including root
     bool isColumnChain() const { return mTableAddress.getColumn().empty(); }
     // true for the full-hash-keyed ".clm" leaf of the column-hash chain
-    bool isColumnHashLeaf() const { return isColumnChain() && (mLayer == 0); }
+    bool isColumnHashLeaf() const { return isColumnChain() && (mTableAddress.getLayer() == 0); }
 
     // iterate contents and delete any node not otherwise in use in the database;
     // returns number of nodes removed
@@ -249,29 +255,22 @@ public:
     // compute the hash of the table and set the version to it
     void hashVersion();
 
-    // returns the layer addressed by tableAddress within its own chain
-    // (root is highest); used by Cache to determine the layer of a
-    // freshly-loaded table. The column-hash chain and a resolved column's
-    // time chain are two disjoint numbering spaces, distinguished by
-    // tableAddress.getColumn().
-    static size_t layerOf(const AddressResolver& addressResolver, const TableAddress& tableAddress);
-
 protected:
     // There is no mutex or other synchronization for the data of this
     // class. See .cpp file for details.
-    AddressResolver mAddressResolver;
+    //
+
+    // the address of this table
     TableAddress mTableAddress;
 
-    // layer of this object itself; see layerOf(). Meaningful within
-    // whichever chain this table belongs to (see isColumnChain())
-    size_t mLayer;
-    size_t getNumberOfLayers() const;
-    // number of layers in whichever chain this table belongs to
-    size_t chainDepth() const;
+    // number of layers in whichever chain this table belongs to; 'resolver'
+    // must be this column's own resolver (ignored for the column-hash chain,
+    // whose depth is fixed -- see AddressResolver::columnChainDepth())
+    size_t chainDepth(const AddressResolver& resolver) const;
 
     // some semantics on layers to avoid confusion
-    size_t layerOfThis() const { return mLayer; }
-    size_t layerAddressed() const { return mLayer - 1; }
+    size_t layerOfThis() const { return mTableAddress.getLayer(); }
+    size_t layerAddressed() const { return mTableAddress.getLayer() - 1; }
 
     // metadata contents: mMetaDataMap for every node except the ".clm"
     // leaf, which uses mColumnHashMap instead

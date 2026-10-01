@@ -77,19 +77,19 @@ void Cache::enable() {
 }
 
 
-bool Cache::enabled() const {
+bool Cache::isEnabled() const {
     cor::ObjectLocker ol(mMutex, "Cache::Enabled");
     return mDisable == 0;
 }
 
 
-MetaDataTable Cache::find(const Database &database, const TableAddress &ta, const AddressResolver &addressResolver) {
-    return FindImp(database, ta, addressResolver, true);
+MetaDataTable Cache::find(const Database &database, const TableAddress &ta) {
+    return FindImp(database, ta, true);
 }
 
 
-MetaDataTable Cache::at(const DatabaseImp &database, const TableAddress &ta, const AddressResolver &addressResolver) {
-    return FindImp(database, ta, addressResolver, false);
+MetaDataTable Cache::at(const DatabaseImp &database, const TableAddress &ta) {
+    return FindImp(database, ta, false);
 }
 
 
@@ -175,7 +175,7 @@ void Cache::remove(std::shared_ptr<MetaDataTableImp> table) {
 
 
 void Cache::cullOldest() {
-    while (enabled() && mMap.size() >= mLimit) {
+    while (isEnabled() && mMap.size() >= mLimit) {
         // find oldest from List
         List::iterator oI = mList.begin();
         TableAddress ta = (*oI)->getTableAddress();
@@ -215,8 +215,7 @@ void Cache::cullOldest() {
 }
 
 
-MetaDataTable Cache::FindImp(const Database &database, const TableAddress &ta,
-                            const AddressResolver &addressResolver, bool enableCreate) {
+MetaDataTable Cache::FindImp(const Database &database, const TableAddress &ta, bool enableCreate) {
     DEBUG_LOCAL("Cache::Find (%s)\n", ta.getLiteral().c_str());
     cor::ObjectLocker ol(mMutex, "Cache::FindImp");
 
@@ -225,9 +224,10 @@ MetaDataTable Cache::FindImp(const Database &database, const TableAddress &ta,
         DEBUG_LOCAL("Cache miss%s\n", "");
 
         //return MetaDataTable(NULL);
-        size_t layer = MetaDataTableImp::layerOf(addressResolver, ta);
-        MetaDataTable table =
-                MetaDataTable(new MetaDataTableImp(addressResolver, ta, layer));
+        // DEFENSIVE
+        if (ta.getLayer() == TableAddress::kInvalidLayer)
+            throw cor::Exception("Cache::FindImp() -- table address '%s' has no layer set", ta.getLiteral().c_str());
+        MetaDataTable table = MetaDataTable(new MetaDataTableImp(ta));
         //printf("Cache miss for %s\n", ta.getLiteral().c_str());
         if (!table->load(database) && !enableCreate) {
             return MetaDataTable();

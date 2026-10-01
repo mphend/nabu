@@ -291,8 +291,7 @@ void AccessImp::extents(const std::set<ColumnName> &selectColumns, WrittenColumn
                 tr = mBranchImp->extents(allColumns[i], nabu::Branch::eReadable);
             else {
                 ColumnPtr columnPtr = getColumn(allColumns[i]);
-                tr = mTagImp->getHead()->rootWriteExtents(mDatabase.getImp(), columnPtr->getId(),
-                                                          columnPtr->getAddressResolver());
+                tr = mTagImp->getHead()->rootWriteExtents(mDatabase.getImp(), *columnPtr);
             }
             wcm[allColumns[i].getLiteral()].insert(tr);
         }
@@ -306,9 +305,7 @@ void AccessImp::extents(const std::set<ColumnName> &selectColumns, WrittenColumn
             wcm[*i].insert(mBranchImp->extents(*i, Branch::eReadable).intersection(mTimeRange));
         else {
             ColumnPtr columnPtr = getColumn(*i);
-            wcm[*i].insert(mTagImp->getHead()->rootWriteExtents(mDatabase.getImp(),
-                                                                 columnPtr->getId(),
-                                                                 columnPtr->getAddressResolver()).intersection(mTimeRange));
+            wcm[*i].insert(mTagImp->getHead()->rootWriteExtents(mDatabase.getImp(), *columnPtr).intersection(mTimeRange));
         }
     }
 }

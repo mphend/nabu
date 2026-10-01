@@ -13,13 +13,14 @@
 namespace nabu {
 
 
-TableAddress::TableAddress() : mHash(0) {
+TableAddress::TableAddress() : mLayer(kInvalidLayer), mHash(0) {
 }
 
 
 TableAddress::TableAddress(const ColumnId &column, const ChunkRow &path, const Version &version) : mColumn(column),
     mTimePath(path),
     mVersion(version),
+    mLayer(kInvalidLayer),
     mHash(0) {
 }
 
@@ -27,6 +28,7 @@ TableAddress::TableAddress(const ColumnId &column, const ChunkRow &path, const V
 TableAddress::TableAddress(const TableAddress &other) : mColumn(other.mColumn),
                                                         mTimePath(other.mTimePath),
                                                         mVersion(other.mVersion),
+                                                        mLayer(other.mLayer),
                                                         mHash(other.mHash) {
 }
 

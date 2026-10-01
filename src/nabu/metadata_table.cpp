@@ -50,39 +50,31 @@ void print(const MetaDataTableImp::TouchedMetaDataMap &map) {
 //   N.Compare(N+1)
 // You can see the order reversal.
 
-MetaDataTableImp::MetaDataTableImp() : mLayer(0) {
+MetaDataTableImp::MetaDataTableImp() {
 }
 
 
-MetaDataTableImp::MetaDataTableImp(const AddressResolver &addressResolver, const TableAddress &address,
-                                   size_t layer) : mAddressResolver(addressResolver),
-                                                   mTableAddress(address),
-                                                   mLayer(layer) {
+MetaDataTableImp::MetaDataTableImp(const TableAddress &address) : mTableAddress(address) {
     LeakDetector::get().increment("MetaDataTableImp");
+
+    // DEFENSIVE
+    if (mTableAddress.getLayer() == TableAddress::kInvalidLayer)
+        throw cor::Exception("MetaDataTableImp() -- table address '%s' has no layer set",
+                             mTableAddress.getLiteral().c_str());
 
     if (isColumnHashLeaf())
         mColumnHashMap.reset(new ColumnHashMapImp());
     else
         mMetaDataMap.reset(new MetaDataMapImp());
 
-    DEBUG_LOCAL("MetaDataTableImp constructor -- %s layer %zu\n", mTableAddress.getLiteral().c_str(), mLayer);
-}
-
-
-size_t MetaDataTableImp::layerOf(const AddressResolver &addressResolver, const TableAddress &tableAddress) {
-    if (tableAddress.getColumn().empty()) {
-        // column-hash chain, including root: counts down to the .clm leaf,
-        // which sits at layer 0
-        return addressResolver.columnChainDepth() - tableAddress.getTimePath().size();
-    }
-    // time chain: counts down to the data leaf (isLeaf() sits at layer 1)
-    return addressResolver.layerCount(0) - tableAddress.getTimePath().size();
+    DEBUG_LOCAL("MetaDataTableImp constructor -- %s layer %zu\n", mTableAddress.getLiteral().c_str(),
+                mTableAddress.getLayer());
 }
 
 
 MetaDataTableImp::~MetaDataTableImp() {
     LeakDetector::get().decrement("MetaDataTableImp");
-    DEBUG_LOCAL("MetaDataTableImp destructor -- %s layer %zu\n", mTableAddress.getLiteral().c_str(), mLayer);
+    DEBUG_LOCAL("MetaDataTableImp destructor -- %s layer %zu\n", mTableAddress.getLiteral().c_str(), mTableAddress.getLayer());
 }
 
 
@@ -93,18 +85,19 @@ bool MetaDataTableImp::valid() const {
 }
 
 
-size_t MetaDataTableImp::chainDepth() const {
-    return isColumnChain() ? mAddressResolver.columnChainDepth() : getNumberOfLayers();
+size_t MetaDataTableImp::chainDepth(const AddressResolver &resolver) const {
+    return isColumnChain() ? AddressResolver::columnChainDepth() : resolver.layerCount(0);
 }
 
 
 Version MetaDataTableImp::lookupVersion(const DatabaseImp &database,
+                                const AddressResolver &resolver,
                                 Chunk lookupKey,
                                 const nabu::ChunkRow &fullPath) {
     try {
         DEBUG_LOCAL("MetaDataTableImp::LookupVersion -- %s (layer %zu), resolving %u:%s\n",
                     getLiteral().c_str(),
-                    mLayer,
+                    mTableAddress.getLayer(),
                     lookupKey,
                     fullPath.getLiteral().c_str());
 
@@ -119,7 +112,7 @@ Version MetaDataTableImp::lookupVersion(const DatabaseImp &database,
 
         // unless this is the requested version layer, invoke this call hierarchically
         // to the next layer down, with the correct key and version for that layer
-        if ((chainDepth() - fullPath.size() + 1) == layerOfThis()) {
+        if ((chainDepth(resolver) - fullPath.size() + 1) == layerOfThis()) {
             return i->second.mVersion;
         } else {
             MetaDataTable sub = getTable(database, mTableAddress.getColumn(), i->second);
@@ -131,9 +124,9 @@ Version MetaDataTableImp::lookupVersion(const DatabaseImp &database,
             }
 
             size_t pathIndex = layerAddressed() - 1; // next layer down's chunk
-            pathIndex -= chainDepth() - fullPath.size(); // if partial address for non-leaf is requested
+            pathIndex -= chainDepth(resolver) - fullPath.size(); // if partial address for non-leaf is requested
             Chunk subordinateKey = fullPath.at(pathIndex);
-            return sub->lookupVersion(database, subordinateKey, fullPath);
+            return sub->lookupVersion(database, resolver, subordinateKey, fullPath);
         }
     } catch (cor::Exception &err) {
         err.setWhat("MetaDataTableImp::LookupVersion() -- %s", err.what());
@@ -143,9 +136,8 @@ Version MetaDataTableImp::lookupVersion(const DatabaseImp &database,
 
 
 Version MetaDataTableImp::lookupVersion(const DatabaseImp &database,
-                                const ColumnId &column,
-                                const nabu::ChunkRow &fullPath,
-                                const AddressResolver &columnAddressResolver) {
+                                const Column &column,
+                                const nabu::ChunkRow &fullPath) {
     try {
         CacheLocker cl(this);
 
@@ -155,11 +147,13 @@ Version MetaDataTableImp::lookupVersion(const DatabaseImp &database,
                 "MetaDataTableImp::LookupVersion -- arguments request root, but this is a non-root (%s) table\n",
                 getLiteral().c_str());
 
-        TableAddress ta(column, fullPath, Version());
+        ColumnId columnId = column.getId();
+
+        TableAddress ta(columnId, fullPath, Version());
         if (ta.isRoot())
             return mTableAddress.getVersion();
 
-        if (column.empty()) {
+        if (columnId.empty()) {
             // querying a node within the column-hash chain itself (root, an
             // intermediate Chunk layer, or the .clm leaf) -- used only by
             // garbage-collection/sync code walking a bare TableAddress.
@@ -168,10 +162,11 @@ Version MetaDataTableImp::lookupVersion(const DatabaseImp &database,
             // consult at this node is always its last (coarsest-remaining)
             // entry -- see the analogous case just below.
             Chunk key = fullPath.back();
-            return lookupVersion(database, key, fullPath);
+            // any resolver is fine here -- see chainDepth()
+            return lookupVersion(database, column.getAddressResolver(), key, fullPath);
         }
 
-        Version topVersion = lookupColumn(database, column);
+        Version topVersion = lookupColumn(database, columnId);
         if (!topVersion.valid())
             return Version(); // column has never been written
 
@@ -182,9 +177,9 @@ Version MetaDataTableImp::lookupVersion(const DatabaseImp &database,
         // querying an intermediate metadata table for garbage collection),
         // so the key to consult at columnTop is always fullPath's last
         // entry, not a fixed layer-derived index
-        MetaDataTable columnTop = getTable(database, column, MetaData(ChunkRow(), topVersion), columnAddressResolver);
+        MetaDataTable columnTop = getTable(database, column, MetaData(ChunkRow(), topVersion));
         Chunk key = fullPath.back();
-        return columnTop->lookupVersion(database, key, fullPath);
+        return columnTop->lookupVersion(database, column.getAddressResolver(), key, fullPath);
     } catch (cor::Exception &err) {
         err.setWhat("MetaDataTableImp::LookupVersion() -- %s", err.what());
         throw err;
@@ -201,11 +196,11 @@ Version MetaDataTableImp::lookupColumn(const Database &database, const ColumnId 
             throw cor::Exception(
                 "MetaDataTableImp::lookupColumn() -- called on non-root table '%s'", getLiteral().c_str());
 
-        ChunkRow columnRow = mAddressResolver.resolveColumnRow(columnId);
+        ChunkRow columnRow = AddressResolver::resolveColumnRow(columnId);
 
         MetaDataTableImp *node = this;
         MetaDataTable holder; // keeps 'node' alive once we leave 'this'
-        for (size_t depth = 0; depth < mAddressResolver.columnChainDepth(); depth++) {
+        for (size_t depth = 0; depth < AddressResolver::columnChainDepth(); depth++) {
             Chunk key = columnRow.at(node->layerAddressed());
             MetaDataMapImp::const_iterator i = node->mMetaDataMap->find(key);
             if (i == node->mMetaDataMap->end())
@@ -232,7 +227,7 @@ Version MetaDataTableImp::lookupColumn(const Database &database, const ColumnId 
 cor::TimeRange MetaDataTableImp::extents(const DatabaseImp &database, const Version &version, Side side) {
     try {
         DEBUG_LOCAL("MetaDataTableImp::Extents layer %zu, table %s, request version %s, %s side\n",
-                    mLayer,
+                    mTableAddress.getLayer(),
                     getLiteral().c_str(),
                     version.getLiteral().c_str(),
                     side == eEarliest ? "earliest" : side == eLatest ? "latest" : "both");
@@ -330,24 +325,23 @@ cor::TimeRange MetaDataTableImp::extents(const DatabaseImp &database, const Vers
 }
 
 
-cor::TimeRange MetaDataTableImp::rootWriteExtents(DatabaseImp &database, const ColumnId &column,
-                                                 const AddressResolver &columnAddressResolver) {
+cor::TimeRange MetaDataTableImp::rootWriteExtents(DatabaseImp &database, const Column &column) {
     try {
         DEBUG_LOCAL("MetaDataTableImp::RootWriteExtents %s\n",
-                    column.string().c_str());
+                    column.getId().string().c_str());
 
         CacheLocker cl(this);
 
-        Version v = lookupColumn(database, column);
+        Version v = lookupColumn(database, column.getId());
         if (!v.valid())
             return cor::TimeRange(); // no data
 
-        MetaDataTable sub = getTable(database, column, MetaData(ChunkRow(), v), columnAddressResolver);
+        MetaDataTable sub = getTable(database, column, MetaData(ChunkRow(), v));
         cor::TimeRange tr = sub->extents(database, v, eBoth);
 
         return tr;
     } catch (cor::Exception &err) {
-        err.setWhat("MetaDataTableImp::RootWriteExtents() %s -- %s", column.string().c_str(), err.what());
+        err.setWhat("MetaDataTableImp::RootWriteExtents() %s -- %s", column.getId().string().c_str(), err.what());
         printAll(database, std::cout);
         throw err;
     }
@@ -371,7 +365,7 @@ bool rootFindImp(const DatabaseImp &database, const AddressResolver &addressReso
 
     ChunkRow start = addressResolver.resolveRow(0, mark);
 
-    bool r = columnTop->find(database, timePath, 0, direction, start);
+    bool r = columnTop->find(database, addressResolver, timePath, 0, direction, start);
 
     timePath.reverse();
     return r;
@@ -395,25 +389,24 @@ bool rootAdvanceImp(const DatabaseImp &database, ChunkRow &timePath,
 
 bool MetaDataTableImp::rootFind(const DatabaseImp &database,
                            ChunkRow &timePath,
-                           const ColumnId &column,
+                           const Column &column,
                            IterationDirection direction,
-                           const cor::Time &mark,
-                           const AddressResolver &columnAddressResolver) {
+                           const cor::Time &mark) {
     try {
         DEBUG_LOCAL("MetaDataTableImp::RootFind %s %s %s\n",
-                    column.string().c_str(),
+                    column.getId().string().c_str(),
                     direction == eIterateForwards? "after" : "before",
                     mark.print().c_str());
 
         CacheLocker cl(this);
 
-        Version v = lookupColumn(database, column);
+        Version v = lookupColumn(database, column.getId());
         if (!v.valid())
             return false;
 
-        MetaDataTable columnTop = getTable(database, column, MetaData(ChunkRow(), v), columnAddressResolver);
+        MetaDataTable columnTop = getTable(database, column, MetaData(ChunkRow(), v));
 
-        return rootFindImp(database, columnAddressResolver, timePath, columnTop, direction, mark);
+        return rootFindImp(database, column.getAddressResolver(), timePath, columnTop, direction, mark);
     } catch (cor::Exception &err) {
         err.setWhat("MetaDataTableImp::RootFind() -- %s", err.what());
         throw err;
@@ -423,22 +416,21 @@ bool MetaDataTableImp::rootFind(const DatabaseImp &database,
 
 bool MetaDataTableImp::rootAdvance(const DatabaseImp &database,
                               ChunkRow &timePath,
-                              const ColumnId &column,
-                              IterationDirection direction,
-                              const AddressResolver &columnAddressResolver) {
+                              const Column &column,
+                              IterationDirection direction) {
     DEBUG_LOCAL("MetaDataTableImp::RootAdvance  %s:%s %s\n",
-                column.string().c_str(),
+                column.getId().string().c_str(),
                 timePath.getLiteral().c_str(),
                 direction == eIterateForwards ? "forwards" : "backwards");
 
     try {
         CacheLocker cl(this);
 
-        Version v = lookupColumn(database, column);
+        Version v = lookupColumn(database, column.getId());
         if (!v.valid())
             return false;
 
-        MetaDataTable columnTop = getTable(database, column, MetaData(ChunkRow(), v), columnAddressResolver);
+        MetaDataTable columnTop = getTable(database, column, MetaData(ChunkRow(), v));
 
         return rootAdvanceImp(database, timePath, columnTop, direction);
     } catch (cor::Exception &err) {
@@ -448,15 +440,22 @@ bool MetaDataTableImp::rootAdvance(const DatabaseImp &database,
 }
 
 
-MetaDataTable MetaDataTableImp::getTable(const Database &database, const ColumnId &column, const MetaData &metaData) const {
-    return getTable(database, column, metaData, mAddressResolver);
+MetaDataTable MetaDataTableImp::getTable(const Database &database, const ColumnId &column,
+                                         const MetaData &metaData) const {
+    TableAddress ta(column, metaData.mPath, metaData.mVersion);
+    // the child is always exactly one layer below this table
+    ta.setLayer(layerAddressed());
+    MetaDataTable sub = Cache::get().find(database, ta);
+
+    return sub;
 }
 
 
-MetaDataTable MetaDataTableImp::getTable(const Database &database, const ColumnId &column, const MetaData &metaData,
-                                         const AddressResolver &addressResolver) const {
-    TableAddress ta(column, metaData.mPath, metaData.mVersion);
-    MetaDataTable sub = Cache::get().find(database, ta, addressResolver);
+MetaDataTable MetaDataTableImp::getTable(const Database &database, const Column &column, const MetaData &metaData) const {
+    TableAddress ta(column.getId(), metaData.mPath, metaData.mVersion);
+    // entering this column's own tree fresh, at its topmost table
+    ta.setLayer(column.getAddressResolver().layerCount(0));
+    MetaDataTable sub = Cache::get().find(database, ta);
 
     return sub;
 }
@@ -471,7 +470,7 @@ void MetaDataTableImp::commit(const DatabaseImp &database,
                     writtenLeaf.getLiteral().c_str());
         CacheLocker cl(this);
 
-        DEBUG_LOCAL("MetaDataTableImp::Commit layer %zu\n", mLayer);
+        DEBUG_LOCAL("MetaDataTableImp::Commit layer %zu\n", mTableAddress.getLayer());
         DEBUG_LOCAL("    committing leaf %s:%s\n", mTableAddress.getColumn().string().c_str(),
                     writtenLeaf.getLiteral().c_str());
 
@@ -552,7 +551,7 @@ size_t MetaDataTableImp::remove(const DatabaseImp &database,
                     erasedLeaf.getLiteral().c_str());
         CacheLocker cl(this);
 
-        DEBUG_LOCAL("Remove layer %zu\n", mLayer);
+        DEBUG_LOCAL("Remove layer %zu\n", mTableAddress.getLayer());
 
         size_t r = 0;
 
@@ -659,16 +658,18 @@ size_t MetaDataTableImp::remove(const DatabaseImp &database,
 
 
 void MetaDataTableImp::rootCommit(DatabaseImp &database,
-                             const ColumnId &column,
+                             const Column &column,
                              const std::map<ChunkRow, Garbage::Entry> &writtenLeaves,
-                             const cor::TimeRange &extent,
-                             const AddressResolver &columnAddressResolver) {
+                             const cor::TimeRange &extent) {
     try {
+        const ColumnId &columnId = column.getId();
+        const AddressResolver &columnAddressResolver = column.getAddressResolver();
+
         Context ctx("MetaDataTable::RootCommit %s %s",
-                    column.string().c_str(),
+                    columnId.string().c_str(),
                     extent.print().c_str());
         DEBUG_LOCAL("MetaDataTableImp::RootCommit %s committing %zu leaves\n",
-                    column.string().c_str(),
+                    columnId.string().c_str(),
                     writtenLeaves.size());
 
         // DEFENSIVE
@@ -692,24 +693,25 @@ void MetaDataTableImp::rootCommit(DatabaseImp &database,
         // an empty column is the bootstrap sentinel used to create the
         // (still-empty) root's very first persisted version -- there is no
         // column to resolve or commit
-        if (column.empty())
+        if (columnId.empty())
             return;
 
         std::map<size_t, TouchedMetaDataMap> touchedMetaData;
 
         CacheDisabler cacheDisabled;
 
-        Version oldColumnTopVersion = lookupColumn(database, column);
+        Version oldColumnTopVersion = lookupColumn(database, columnId);
         bool newColumn = !oldColumnTopVersion.valid();
 
         MetaDataTable columnTop;
         if (newColumn) {
-            TableAddress ta(column, ChunkRow(), Version());
+            TableAddress ta(columnId, ChunkRow(), Version());
             ta.newVersion();
-            columnTop = MetaDataTable(new MetaDataTableImp(columnAddressResolver, ta, columnAddressResolver.layerCount(0)));
+            ta.setLayer(columnAddressResolver.layerCount(0));
+            columnTop = MetaDataTable(new MetaDataTableImp(ta));
             Cache::get().put(columnTop);
         } else {
-            MetaDataTable existing = getTable(database, column, MetaData(ChunkRow(), oldColumnTopVersion), columnAddressResolver);
+            MetaDataTable existing = getTable(database, column, MetaData(ChunkRow(), oldColumnTopVersion));
             TableAddress newTa = existing->getTableAddress();
             newTa.newVersion();
 
@@ -784,7 +786,10 @@ void MetaDataTableImp::rootCommit(DatabaseImp &database,
                 {
                     TableAddress ta = j->first;
                     ta.setVersion(j->second.mNew);
-                    table = Cache::get().find(database, ta, columnAddressResolver);
+                    // the touched map is keyed by layer -- i->first is
+                    // exactly this address's own layer
+                    ta.setLayer(i->first);
+                    table = Cache::get().find(database, ta);
                 }
 
                 // DEFENSIVE
@@ -869,9 +874,11 @@ void MetaDataTableImp::rootCommit(DatabaseImp &database,
                     // adjustedTa is the new table address; the UUID, not the data hash
                     TableAddress adjustedTa(it->first);
                     adjustedTa.setVersion(it->second.mNew);
+                    // inext->first is the parent's own layer
+                    adjustedTa.setLayer(inext->first);
 
                     // adjustedTable is the parent table which needs the entry updated to the hash
-                    MetaDataTable adjustedTable = Cache::get().find(database, adjustedTa, columnAddressResolver);
+                    MetaDataTable adjustedTable = Cache::get().find(database, adjustedTa);
 
                     // entryKey is the chunk in the parent table that refers to the child whose
                     // version is being changed from UUID to data hash
@@ -894,8 +901,8 @@ void MetaDataTableImp::rootCommit(DatabaseImp &database,
         // ---- Chunk layer(s) -> .clm leaf, updating each with the new
         // ---- columnTop version
         {
-            ChunkRow columnRow = mAddressResolver.resolveColumnRow(column);
-            size_t depth = mAddressResolver.columnChainDepth();
+            ChunkRow columnRow = AddressResolver::resolveColumnRow(columnId);
+            size_t depth = AddressResolver::columnChainDepth();
 
             MetaDataTableImp *node = this;
             std::vector<MetaDataTable> holders;
@@ -912,7 +919,8 @@ void MetaDataTableImp::rootCommit(DatabaseImp &database,
 
                     TableAddress ta(ColumnId(), childPath, Version());
                     ta.newVersion();
-                    childOld = MetaDataTable(new MetaDataTableImp(mAddressResolver, ta, depth - d - 1));
+                    ta.setLayer(depth - d - 1);
+                    childOld = MetaDataTable(new MetaDataTableImp(ta));
                 } else {
                     childOld = node->getTable(database, ColumnId(), ci->second);
                     oldVersion = childOld->getTableAddress().getVersion();
@@ -932,7 +940,7 @@ void MetaDataTableImp::rootCommit(DatabaseImp &database,
             }
 
             // 'node' is now the (replicated) .clm leaf
-            cor::HashValue hash = column.hash();
+            cor::HashValue hash = columnId.hash();
             (*node->mColumnHashMap)[hash] = newColumnTopVersion;
 
             // hash/persist/rename the chain from the .clm leaf back up to
@@ -975,7 +983,7 @@ void MetaDataTableImp::rootCommit(DatabaseImp &database,
 
 
 size_t MetaDataTableImp::deleteUnused(DatabaseImp &database) {
-    DEBUG_LOCAL("MetaDataTableImp::DeleteUnused() layer %zu\n", mLayer);
+    DEBUG_LOCAL("MetaDataTableImp::DeleteUnused() layer %zu\n", mTableAddress.getLayer());
 
     size_t removed = 0;
 
@@ -986,9 +994,10 @@ size_t MetaDataTableImp::deleteUnused(DatabaseImp &database) {
     for (; i != mMetaDataMap->end(); i++) {
         if (!isLeaf()) {
             TableAddress ta(mTableAddress.getColumn(), i->second.mPath, i->second.mVersion);
+            ta.setLayer(layerAddressed());
             // Directly access cache, rather than using getTable, so that if the
             // table is already deleted, a new empty one will not be created
-            MetaDataTable sub = Cache::get().at(database, ta, mAddressResolver);
+            MetaDataTable sub = Cache::get().at(database, ta);
             if (!sub)
                 continue; // table already deleted
 
@@ -1045,8 +1054,9 @@ CopyStats MetaDataTableImp::rootPullUniqueNodes(const Database &source,
             continue; // column exists but has no data yet on the source
 
         TableAddress columnTopTa(columnId, ChunkRow(), v);
+        columnTopTa.setLayer(ci->second->getAddressResolver().layerCount(0));
         if (!destination.versionInUse(columnTopTa)) {
-            MetaDataTable columnTop = Cache::get().find(source, columnTopTa, ci->second->getAddressResolver());
+            MetaDataTable columnTop = Cache::get().find(source, columnTopTa);
             copied += columnTop->pullUniqueNodes(source, destination);
 
             destination.copyFileFrom(source, columnTopTa, FileType::eMetaData);
@@ -1062,7 +1072,7 @@ CopyStats MetaDataTableImp::rootPullUniqueNodes(const Database &source,
 
 CopyStats MetaDataTableImp::pullUniqueNodes(const Database &source,
                                   DatabaseImp &destination) {
-    DEBUG_LOCAL("MetaDataTableImp::PullUniqueNodes() layer %zu\n", mLayer);
+    DEBUG_LOCAL("MetaDataTableImp::PullUniqueNodes() layer %zu\n", mTableAddress.getLayer());
 
     CopyStats copied;
 
@@ -1129,8 +1139,9 @@ CopyStats MetaDataTableImp::rootPushUniqueNodes(const DatabaseImp &source,
             continue; // column exists but has no data yet on the source
 
         TableAddress columnTopTa(columnId, ChunkRow(), v);
+        columnTopTa.setLayer(ci->second->getAddressResolver().layerCount(0));
         if (!destination.versionInUse(columnTopTa)) {
-            MetaDataTable columnTop = Cache::get().find(source, columnTopTa, ci->second->getAddressResolver());
+            MetaDataTable columnTop = Cache::get().find(source, columnTopTa);
             copied += columnTop->pushUniqueNodes(source, destination);
 
             source.copyFileTo(destination, columnTopTa, FileType::eMetaData);
@@ -1146,7 +1157,7 @@ CopyStats MetaDataTableImp::rootPushUniqueNodes(const DatabaseImp &source,
 
 CopyStats MetaDataTableImp::pushUniqueNodes(const DatabaseImp &source,
                                   Database &destination) {
-    DEBUG_LOCAL("MetaDataTableImp::PushUniqueNodes() layer %zu, table %s\n", mLayer, getLiteral().c_str());
+    DEBUG_LOCAL("MetaDataTableImp::PushUniqueNodes() layer %zu, table %s\n", mTableAddress.getLayer(), getLiteral().c_str());
 
     CopyStats copied;
 
@@ -1211,7 +1222,7 @@ void MetaDataTableImp::rootCountMissing(const DatabaseImp &database, AsyncStatus
         std::string cs = database.getFileNamer().nameOf(columnTopTa, FileType::eMetaData);
         stats.processedInc(1); // ++
         if (cor::filesystem::exists(cs)) {
-            MetaDataTable columnTop = getTable(database, columnId, MetaData(ChunkRow(), v), ci->second->getAddressResolver());
+            MetaDataTable columnTop = getTable(database, *ci->second, MetaData(ChunkRow(), v));
             columnTop->countMissing(database, stats);
         } else {
             stats.countInc(1); // ++
@@ -1222,7 +1233,7 @@ void MetaDataTableImp::rootCountMissing(const DatabaseImp &database, AsyncStatus
 
 
 void MetaDataTableImp::countMissing(const DatabaseImp &database, AsyncStatus &stats) {
-    DEBUG_LOCAL("MetaDataTableImp::countMissing() layer %zu\n", mLayer);
+    DEBUG_LOCAL("MetaDataTableImp::countMissing() layer %zu\n", mTableAddress.getLayer());
 
     if (isColumnHashLeaf())
         return;
@@ -1232,7 +1243,7 @@ void MetaDataTableImp::countMissing(const DatabaseImp &database, AsyncStatus &st
         if (!isLeaf()) {
             TableAddress ta(mTableAddress.getColumn(), i->second.mPath, i->second.mVersion);
             bool childIsColumnHashLeaf = ta.getColumn().empty() &&
-                                         (ta.getTimePath().size() == mAddressResolver.columnChainDepth());
+                                         (ta.getTimePath().size() == AddressResolver::columnChainDepth());
             std::string s = database.getFileNamer().nameOf(ta, childIsColumnHashLeaf ? FileType::eColumnMap : FileType::eMetaData);
             stats.processedInc(1); // ++
             if (cor::filesystem::exists(s)) {
@@ -1280,6 +1291,7 @@ void MetaDataTableImp::hashVersion() {
 
 
 bool MetaDataTableImp::find(const DatabaseImp &database,
+                       const AddressResolver &resolver,
                        ChunkRow &timePathReversed,
                        size_t index,
                        IterationDirection direction,
@@ -1338,7 +1350,7 @@ bool MetaDataTableImp::find(const DatabaseImp &database,
         if (first < chunk) {
             start[layerAddressed()] = first;
             for (size_t i = 0; i < layerAddressed(); i++)
-                start[i] = mAddressResolver.periodAt(0, i + 1);
+                start[i] = resolver.periodAt(0, i + 1);
         }
     }
 
@@ -1352,7 +1364,7 @@ bool MetaDataTableImp::find(const DatabaseImp &database,
             throw cor::Exception("MetaDataTable::find() -- tried to create new table at '%s'",
                                  mTableAddress.getColumn().string().c_str());
 #endif
-        bool r = sub->find(database, timePathReversed, index + 1, direction, start);
+        bool r = sub->find(database, resolver, timePathReversed, index + 1, direction, start);
 
         // if 'start' was not found, then return the next node in the appropriate
         // direction, if any
@@ -1365,7 +1377,7 @@ bool MetaDataTableImp::find(const DatabaseImp &database,
                 start[layerAddressed()] = i->first;
                 timePathReversed.push_back(i->first); // replace path
                 sub = getTable(database, mTableAddress.getColumn(), i->second);
-                r = sub->find(database, timePathReversed, index + 1, direction, start);
+                r = sub->find(database, resolver, timePathReversed, index + 1, direction, start);
             }
         } else {
             if (!r && i != mMetaDataMap->begin()) {
@@ -1373,11 +1385,11 @@ bool MetaDataTableImp::find(const DatabaseImp &database,
                 // zero out remainder
                 size_t remainder = layerAddressed() + 1;
                 timePathReversed = start.zeroOut(remainder);
-                mAddressResolver.setToLast(start, 0, remainder);
+                resolver.setToLast(start, 0, remainder);
                 start[layerAddressed()] = i->first;
                 timePathReversed.push_back(i->first); // replace path
                 sub = getTable(database, mTableAddress.getColumn(), i->second);
-                r = sub->find(database, timePathReversed, index + 1, direction, start);
+                r = sub->find(database, resolver, timePathReversed, index + 1, direction, start);
             }
         }
         return r;
@@ -1545,7 +1557,7 @@ void MetaDataTableImp::printAll(const DatabaseImp &database, std::ostream &os, u
 
 
 size_t MetaDataTableImp::totalSize(const DatabaseImp &database) {
-    DEBUG_LOCAL("MetaDataTableImp::totalSize() layer %zu\n", mLayer);
+    DEBUG_LOCAL("MetaDataTableImp::totalSize() layer %zu\n", mTableAddress.getLayer());
     CacheLocker cl(this);
 
     size_t count = 1; // one for this table itself
@@ -1591,7 +1603,7 @@ size_t MetaDataTableImp::rootTotalSize(const DatabaseImp &database, const Column
         if (!v.valid())
             continue; // column exists but has no data yet
 
-        MetaDataTable columnTop = getTable(database, columnId, MetaData(ChunkRow(), v), ci->second->getAddressResolver());
+        MetaDataTable columnTop = getTable(database, *ci->second, MetaData(ChunkRow(), v));
         count += columnTop->totalSize(database);
     }
     return count;
@@ -1610,7 +1622,7 @@ void MetaDataTableImp::persist(const Database &database) {
 
 
 MetaDataTableImp* MetaDataTableImp::replicate() {
-    MetaDataTableImp *copy = new MetaDataTableImp(mAddressResolver, mTableAddress, mLayer);
+    MetaDataTableImp *copy = new MetaDataTableImp(mTableAddress);
     // do not just copy the smart pointer, allocate new contents and copy them
     if (isColumnHashLeaf()) {
         copy->mColumnHashMap.reset(new ColumnHashMapImp());
@@ -1620,11 +1632,6 @@ MetaDataTableImp* MetaDataTableImp::replicate() {
         *(copy->mMetaDataMap) = *mMetaDataMap;
     }
     return copy;
-}
-
-
-size_t MetaDataTableImp::getNumberOfLayers() const {
-    return mAddressResolver.layerCount(0);
 }
 
 
@@ -1712,9 +1719,15 @@ void MetaDataTableImp::loadDocument(const std::string &document) {
 
 
 void MetaDataTableImp::fromJson(const Json::Value &root) {
-    mLayer = cor::readInt("layer", root);
     mTableAddress.fromJson(root["table"]);
-    mAddressResolver.fromJson(root["periods"]);
+    // TableAddress::fromJson() does not restore layer (see TableAddress::
+    // getLayer()) since it is not part of the address's identity, so it is
+    // set here from its own persisted "layer" field instead.
+    mTableAddress.setLayer(cor::readInt("layer", root));
+    // no longer persisted: this table's resolver is always its owning
+    // Column's (or, for the column-hash chain, any resolver at all -- see
+    // chainDepth()), so there is nothing to load here. A "periods" key in
+    // an old file, if present, is simply ignored.
 
     if (isColumnHashLeaf()) {
         mColumnHashMap.reset(new ColumnHashMapImp());
@@ -1727,9 +1740,8 @@ void MetaDataTableImp::fromJson(const Json::Value &root) {
 
 
 void MetaDataTableImp::toJson(Json::Value &root) const {
-    root["layer"] = (unsigned int) mLayer;
+    root["layer"] = (unsigned int) mTableAddress.getLayer();
     mTableAddress.toJson(root["table"]);
-    mAddressResolver.toJson(root["periods"]);
     std::string s;
     if (isColumnHashLeaf())
         mColumnHashMap->persistDocument(s);

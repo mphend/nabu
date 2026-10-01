@@ -38,26 +38,18 @@ public:
     static Cache& get(); // get the one-and-only instance
 
     // sets the size of the cache -- the number of metadata tables allowed
-    // to exist at one time (normally).
+    // to exist at one time.
     // Not threadsafe, set before using this object.
     void setLimit(size_t limit);
     size_t getLimit() const;
 
-    // 'addressResolver' is used only on a cache miss, to construct a fresh
-    // MetaDataTableImp -- callers navigating a resolved column's own tree
-    // should pass that column's own AddressResolver (e.g. via
-    // MetaDataTableImp::getTable(), which already does this); any resolver
-    // is fine for a column-hash-chain node (root, Chunk layer(s), .clm
-    // leaf), since those only use AddressResolver's static methods
-
     // find the MetaDataTable at the given address; if it does not exist, the
     // shared pointer will be NULL
-    std::shared_ptr<MetaDataTableImp> at(const DatabaseImp& database, const TableAddress& ga,
-                                        const AddressResolver& addressResolver);
+    std::shared_ptr<MetaDataTableImp> at(const DatabaseImp& database, const TableAddress& ga);
+
     // find the MetaDataTable at the given address; if it does not exist, a
     // new empty table will be returned
-    std::shared_ptr<MetaDataTableImp> find(const Database& database, const TableAddress& ga,
-                                           const AddressResolver& addressResolver);
+    std::shared_ptr<MetaDataTableImp> find(const Database& database, const TableAddress& ga);
 
     // update the given table to be most recently used
     void put(std::shared_ptr<MetaDataTableImp> table);
@@ -73,7 +65,7 @@ public:
     // disable the culling of the oldest entries from the cache
     void disable();
     void enable();
-    bool enabled() const;
+    bool isEnabled() const;
 
     // print the cache contents
     void print() const;
@@ -90,8 +82,7 @@ private:
 
     void cullOldest();
 
-    std::shared_ptr<MetaDataTableImp> FindImp(const Database& database, const TableAddress& ga,
-                                              const AddressResolver& addressResolver, bool enableCreate);
+    std::shared_ptr<MetaDataTableImp> FindImp(const Database& database, const TableAddress& ga, bool enableCreate);
     
     size_t mLimit;
 

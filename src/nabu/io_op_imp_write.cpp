@@ -527,7 +527,7 @@ IOOperationImp::writeAllToFile(WriteImp* imp,
                 tr.print().c_str());
 
     MetaDataTable root = getHead();
-    Version version = root->lookupVersion(mDataBase, columnId, timePath, column.getAddressResolver());
+    Version version = root->lookupVersion(mDataBase, column, timePath);
 
     // taNew is a temporary name at this point, to be changed to the hash of the data file just below
     TableAddress taNew(columnId, timePath, version.newVersion());
@@ -586,7 +586,7 @@ IOOperationImp::flushToFile(const Column& column,
     ChunkRow path = ar.resolveRow(0, timeOfData);
 
     MetaDataTable root = getHead();
-    Version version = root->lookupVersion(mDataBase, columnId, path, ar);
+    Version version = root->lookupVersion(mDataBase, column, path);
 
     // taNew is a temporary name at this point, to be changed to the hash of the data file just below
     TableAddress taNew(columnId, path, version.newVersion());

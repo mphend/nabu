@@ -124,7 +124,7 @@ cor::BigNumberRange BranchImp::extents(const ColumnName &columnName, ExtentsType
 
         ColumnId columnId = columnPtr->getId();
 
-        cor::TimeRange tr = getHead()->rootWriteExtents(mDatabase, columnId, columnPtr->getAddressResolver());
+        cor::TimeRange tr = getHead()->rootWriteExtents(mDatabase, *columnPtr);
 
         // if looking for readable extents, include any records in the journal
         if (extentsType == eReadable) {
@@ -200,13 +200,14 @@ void BranchImp::commit(const Column &column,
 
     // avoid using getHead here due to recursion being prohibited by RWLock
     TableAddress ta(ColumnId(), ChunkRow(), mHeadVersion);
-    MetaDataTable head = Cache::get().find(mDatabase, ta, mDatabase.getAddressResolver());
+    ta.setLayer(AddressResolver::columnChainDepth());
+    MetaDataTable head = Cache::get().find(mDatabase, ta);
 
     MetaDataTableImp *newHead = head->replicate();
 
     Cache::get().remove(head);
 
-    newHead->rootCommit(mDatabase, columnId, writtenLeaves, extent, column.getAddressResolver());
+    newHead->rootCommit(mDatabase, column, writtenLeaves, extent);
     newHead->hashVersion();
     newHead->persist(mDatabase);
 
@@ -547,7 +548,8 @@ MetaDataTable BranchImp::getHead() {
     cor::ObjectLocker ol(mHeadMutex, "DB " + mDatabase.getLiteral() + " getHead");
 
     TableAddress ta(ColumnId(), ChunkRow(), mHeadVersion);
-    return Cache::get().find(mDatabase, ta, mDatabase.getAddressResolver());
+    ta.setLayer(AddressResolver::columnChainDepth());
+    return Cache::get().find(mDatabase, ta);
 }
 
 
