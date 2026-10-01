@@ -1,0 +1,353 @@
+//
+// stress_common.h : shared data policy for nabu stress tests.
+//
+// Copyright notice:
+// Free use is permitted under the guidelines and in accordance with the most current
+// version of the MIT License.
+// https://www.opensource.org/licenses/MIT
+//
+// ===========================================================================
+// RATIONALE
+// ===========================================================================
+//
+// Every stress test that pits concurrent readers against concurrent writers
+// on a live nabu database needs an answer to the same question: given a
+// batch of records read back, how do we tell correct behavior from a bug,
+// without the reader and writer threads coordinating directly with each
+// other? This module is that answer, factored out so new stress tests can
+// build on it rather than re-deriving it. Three ideas make it work:
+//
+// 1) Generation numbers, and the "painter's algorithm"
+//
+//    Each iteration, a writer thread picks BOTH a random column and a
+//    random, contiguous strip of the simulation range, and writes one
+//    batch of batchSize records there. Columns are *not* assigned one per
+//    thread: any writer may land on any column, which is deliberate --
+//    it lets two concurrently-running writers touch data that may fall in
+//    the same underlying data file (one rendering the beginning of the
+//    file, another the end, without their regions overlapping), which
+//    Access-level locking does not prevent (that locking is scoped to time
+//    ranges, not columns -- see writerThread()'s own comment) and which is
+//    exactly the scenario most likely to expose a file read-modify-write
+//    bug.
+//
+//    Each batch is stamped with a "generation": a single counter SHARED
+//    by every writer thread for the whole run (not one counter per
+//    thread -- since any thread can touch any column, two different
+//    threads' independently-numbered "generation 0" would not be
+//    comparable, and the check below would be meaningless). Think of each
+//    generation as one coat of paint applied to a canvas (one column's
+//    time range): a later (higher) generation may paint over an earlier
+//    one at any time, including only partially -- that is an ordinary,
+//    expected overwrite (old version -> garbage, new version replaces it).
+//    The shared counter only needs to hand out a distinct number per
+//    batch; it does not need to match real-time commit order (two writes
+//    to disjoint regions are not ordered by Access locking at all, and
+//    don't need to be for this check -- see verifyBatch()'s own comment).
+//
+//    What should NEVER happen is older paint reappearing in the MIDDLE of a
+//    newer coat -- that is exactly a "partial file" or "reversion" bug:
+//    some mechanism (a race, a half-applied commit, a stale cache entry)
+//    let stale data leak back into territory a newer write already claimed.
+//    verifyBatch() checks for precisely this: scanning a read's records in
+//    time order, an older generation may only legitimately follow a newer
+//    one once the newer one's own run has reached ITS OWN declared last
+//    position -- proof that its strip ended naturally rather than being
+//    interrupted. See verifyBatch()'s own comment for the exact rule,
+//    including why the very first run observed in a read is exempted (a
+//    random read window can start mid-strip, which looks like an
+//    "incomplete" run for reasons that have nothing to do with a bug).
+//
+// 2) Self-describing records
+//
+//    Each record's payload spells out its own provenance in a short,
+//    human-readable string: "generation 4, record 7 of 61, time -123".
+//    Deliberately, the batch size (61 above) is embedded in the record
+//    itself rather than assumed from the CURRENT run's --batch-size flag.
+//    That is what lets data written by one run (with one batch size) be
+//    correctly verified by a later run using a different one -- the
+//    verification logic never needs to agree with the writer on anything
+//    it wasn't told directly by the data.
+//
+// 3) Cross-run state, stashed in its own column
+//
+//    A generation counter that reset to 0 at the start of every run would
+//    make verifyBatch() see every run after the first as "older data
+//    reverting" -- a false positive, not a real bug, since run 2's fresh
+//    generation 0 would look older than run 1's already-written, much
+//    higher generation numbers at every position they overlap. So a
+//    dedicated "test_state" column holds one record (its JSON payload, not
+//    the painter's-algorithm string format above) recording the single
+//    last generation number used, database-wide, by any writer in any
+//    prior run. A fresh run seeds the shared counter from there (one past
+//    the last value), making generations monotonic across the whole
+//    lifetime of the database, not just within one process's run.
+//
+//    The same record also folds this run's counts into all-time cumulative
+//    totals (records written, read, corrupted, reverted, and a run count),
+//    so repeated invocations against the same database accumulate like one
+//    long-running test rather than being judged solely on their own short
+//    slice. State is only persisted after a run is judged successful --
+//    see persistCrossRunState().
+//
+// ===========================================================================
+// WHAT THIS MODULE DOES NOT COVER
+// ===========================================================================
+//
+// Orchestration that's specific to one stress test's own design -- how many
+// threads to run, for how long, a deadlock watchdog, which post-run checks
+// (e.g. cleanOrphans()/countMissing()) decide pass/fail, CLI parsing -- is
+// deliberately left to each test's own main(). This module only owns the
+// *data policy*: how records are generated, how a read is verified, how
+// writer/reader threads use the database per iteration, and how state
+// survives between runs. Reuse it unless a new stress test has a specific,
+// stated reason to use a different data policy.
+//
+
+#pragma once
+
+#include <atomic>
+#include <chrono>
+#include <cstdint>
+#include <mutex>
+#include <string>
+#include <vector>
+
+#include <mcor/big_number_range.h>
+
+#include <nabu/access.h>
+#include <nabu/database_imp.h>
+#include <nabu/io_op.h>
+#include <nabu/record.h>
+
+namespace stress {
+
+using Clock = std::chrono::steady_clock;
+
+// ---------------------------------------------------------------------
+// error reporting
+// ---------------------------------------------------------------------
+
+// thread-safe collection of error strings reported by worker threads
+// during one stress run. Each stress test owns its own instance (rather
+// than this module keeping global state), so independent stress programs
+// -- or independent runs within one process, if that's ever useful --
+// don't share state by accident.
+class ErrorLog {
+public:
+    // records 'what' (prefixed with 'who') and also prints it to stderr
+    // immediately, so a human watching a long run sees problems as they
+    // happen rather than only in a final summary
+    void report(const std::string &who, const std::string &what);
+
+    size_t size() const;
+    std::vector<std::string> all() const;
+
+private:
+    mutable std::mutex mMutex;
+    std::vector<std::string> mErrors;
+};
+
+// ---------------------------------------------------------------------
+// counters a stress test reports in its own final pass/fail summary
+// ---------------------------------------------------------------------
+
+struct StressStats {
+    std::atomic<size_t> recordsWritten{0};
+    std::atomic<size_t> recordsRead{0};
+    std::atomic<size_t> corruptionCount{0};
+    std::atomic<size_t> reversionCount{0};
+    std::atomic<size_t> openTimeouts{0};
+
+    // how many CORRUPTION/REVERSION reports verifyBatch() has already
+    // printed via the ErrorLog, each capped independently at
+    // kMaxReportsPrinted so a systemic bug doesn't flood the terminal
+    std::atomic<size_t> corruptionReportsPrinted{0};
+    std::atomic<size_t> reversionReportsPrinted{0};
+};
+
+extern const size_t kMaxReportsPrinted;
+
+// ---------------------------------------------------------------------
+// record generation / parsing -- see RATIONALE #2 above
+// ---------------------------------------------------------------------
+
+struct RecordMeta {
+    bool valid = false;
+    int64_t generation = 0;
+    int64_t position = 0;
+    int64_t batchSize = 0;
+    int64_t time = 0;
+};
+
+std::string formatRecordPayload(int64_t generation, int64_t position, int64_t batchSize, int64_t time);
+RecordMeta parseRecord(const nabu::Record &r);
+nabu::Record makeRecord(int64_t time, int64_t generation, int64_t position, int64_t batchSize);
+
+// Scans one read's worth of records (already in ascending time order, as
+// returned by a forward read()) for self-consistency and generation-
+// ordering ("painter's algorithm") violations -- see RATIONALE #1 above
+// for the policy and this function's definition for the exact rule.
+// Reports and counts violations via 'errors'/'stats'; does not throw.
+void verifyBatch(const nabu::RecordVector &records,
+                 const std::string &who,
+                 const nabu::ColumnName &column,
+                 StressStats &stats,
+                 ErrorLog &errors);
+
+// ---------------------------------------------------------------------
+// writer / reader thread bodies
+// ---------------------------------------------------------------------
+//
+// Both pick a random column from a shared pool, and a random, narrow
+// sub-region of [regionMin, regionMax), each iteration, and scope their
+// Access *and* IOOperation to exactly that region (never
+// BigNumberRange::infinity(), which would intersect, and therefore
+// serialize against, every other thread's access for as long as it stays
+// open -- see AccessTable's eReadWrite policy). Column choice is
+// independent of region choice, and Access locking is scoped to time
+// ranges rather than columns, so two writers CAN end up concurrently
+// touching the same column (even the same underlying data file) at
+// disjoint regions -- deliberately, see RATIONALE #1. Each iteration opens
+// a fresh, narrowly-scoped Access and lets it close before looping, rather
+// than holding one open for the thread's whole lifetime, for the same
+// locking reason. Both exit when 'deadline' passes; errors are caught and
+// reported via 'errors' rather than propagating (so one thread's problem
+// doesn't tear down the others mid-run).
+
+// 'sharedGeneration' is one counter shared by every writer thread in the
+// run (see RATIONALE #1 for why it must be shared rather than per-thread):
+// each iteration grabs the next value via fetch_add(1) atomically, so
+// every batch in the whole run gets a distinct generation number
+// regardless of which thread or column it goes to. The caller seeds it
+// (see RATIONALE #3) and, after join()ing every writer thread, should read
+// it back (its value at that point is one past the last generation
+// actually used) to persist the new high-water mark.
+void writerThread(nabu::DatabaseImpPtr db,
+                  std::vector<nabu::ColumnName> columns,
+                  int batchSize,
+                  int64_t regionMin,
+                  int64_t regionMax,
+                  std::atomic<int64_t> &sharedGeneration,
+                  int openTimeoutSeconds,
+                  unsigned int seed,
+                  Clock::time_point deadline,
+                  const std::string &who,
+                  StressStats &stats,
+                  ErrorLog &errors);
+
+// picks a random column from 'columns' and a random sub-region each
+// iteration, reads it, and verifies it via verifyBatch()
+void readerThread(nabu::DatabaseImpPtr db,
+                  std::vector<nabu::ColumnName> columns,
+                  int readSpan,
+                  int readBatchSize,
+                  int64_t regionMin,
+                  int64_t regionMax,
+                  int openTimeoutSeconds,
+                  unsigned int seed,
+                  Clock::time_point deadline,
+                  const std::string &who,
+                  StressStats &stats,
+                  ErrorLog &errors);
+
+// ---------------------------------------------------------------------
+// column setup and cross-run state -- see RATIONALE #3 above
+// ---------------------------------------------------------------------
+
+// Pre-creates each column in 'columns' with a single sentinel record
+// placed just below 'regionMin' (outside the simulation range, so it is
+// never a target of -- and never needs to coexist with -- the random
+// regions writer/reader threads pick). This matters because AccessImp
+// snapshots the branch's column table once, at construction, and never
+// refreshes it: a worker thread's Access constructed before a column
+// exists would never see it, reading 0 records from it forever. Call
+// this once, from the main thread, before spawning any worker threads.
+void preCreateColumns(nabu::DatabaseImpPtr db,
+                      const std::vector<nabu::ColumnName> &columns,
+                      int64_t regionMin,
+                      int openTimeoutSeconds);
+
+// loaded cross-run state: the starting value to seed the shared generation
+// counter with (one past the last value any run has ever used against
+// this database), plus whatever cumulative totals already existed,
+// carried forward so persistCrossRunState() can fold this run's counts
+// into them
+struct CrossRunState {
+    int64_t startingGeneration = 0;
+    int64_t priorTotalWritten = 0;
+    int64_t priorTotalRead = 0;
+    int64_t priorTotalCorruption = 0;
+    int64_t priorTotalReversion = 0;
+    int64_t priorRuns = 0;
+};
+
+// reads 'testStateColumn' (creating nothing if this is the first run
+// against this database -- a fresh database simply yields all-zero/empty
+// defaults)
+CrossRunState loadCrossRunState(nabu::DatabaseImpPtr db,
+                                const nabu::ColumnName &testStateColumn,
+                                int openTimeoutSeconds);
+
+// persists updated cross-run state: 'finalGeneration' (the new high-water
+// mark -- see writerThread()'s own comment on 'sharedGeneration' for how
+// to compute it) plus this run's 'stats' folded into the cumulative
+// totals carried in 'prior'. Call only after a run has been judged
+// successful -- see RATIONALE #3. Returns the new cumulative totals
+// actually written (useful for printing a summary).
+Json::Value persistCrossRunState(nabu::DatabaseImpPtr db,
+                                 const nabu::ColumnName &testStateColumn,
+                                 const CrossRunState &prior,
+                                 int64_t finalGeneration,
+                                 const StressStats &stats,
+                                 int openTimeoutSeconds);
+
+// ---------------------------------------------------------------------
+// orchestration: the reusable shape of "hammer reads and writes at each
+// other and check nothing broke"
+// ---------------------------------------------------------------------
+
+struct ConcurrentRWConfig {
+    std::string root;
+    int writers = 4;
+    int readers = 4;
+    int durationSeconds = 10;
+    int batchSize = 50;
+    int readSpan = 50;
+    int readBatchSize = 500;
+    int64_t regionMin = -5000;
+    int64_t regionMax = 5000;
+    int openTimeoutSeconds = 30;
+    int watchdogGraceSeconds = 60;
+    unsigned int seed = 0; // 0 is a valid seed; callers wanting randomness
+                          // should draw one themselves (e.g. std::random_device)
+                          // before constructing this, so it ends up in the
+                          // printed configuration and is reproducible
+};
+
+// Orchestrates one full concurrent-read/write stress run: opens or creates
+// the database, loads cross-run state, pre-creates columns, spawns a
+// watchdog plus writer/reader threads (see writerThread()/readerThread()
+// above) all targeting random sub-regions of [regionMin, regionMax),
+// waits for them to finish (or for the watchdog to declare a hang, which
+// force-exits the process), runs post-run integrity checks (orphans,
+// missing files, corruption, reversion, dead threads), and on success
+// persists updated cross-run state. A new stress test should reuse this
+// (constructing it and calling run()) unless its design genuinely calls
+// for something else -- see the module-level rationale above.
+class ConcurrentRWStress {
+public:
+    explicit ConcurrentRWStress(ConcurrentRWConfig config);
+
+    // does the entire run described above, synchronously, printing its
+    // own progress/summary to stdout/stderr as it goes. Returns an exit
+    // code suitable for returning directly from main() (0 = PASS, 1 =
+    // FAIL); never throws (a thrown cor::Exception is caught, reported,
+    // and turned into a 1).
+    int run();
+
+private:
+    ConcurrentRWConfig mConfig;
+};
+
+} // namespace stress

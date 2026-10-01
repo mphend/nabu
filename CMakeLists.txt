@@ -16,6 +16,7 @@ endif()
 
 option(MYAPP_BUILD_TESTS "Build the test suite" ON)
 option(MYAPP_BUILD_EXAMPLES "Build the src/examples programs" ON)
+option(MYAPP_BUILD_STRESS_TESTS "Build the stress_tests programs" ON)
 
 # -----------------------------------------------------------------------
 # Dependencies (all resolved through vcpkg — see vcpkg.json)
@@ -396,4 +397,12 @@ endif()
 if(MYAPP_BUILD_TESTS)
     enable_testing()
     add_subdirectory(tests)
+endif()
+
+# -----------------------------------------------------------------------
+# Stress tests
+# -----------------------------------------------------------------------
+
+if(MYAPP_BUILD_STRESS_TESTS)
+    add_subdirectory(stress_tests)
 endif()
