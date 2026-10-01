@@ -26,12 +26,12 @@
 namespace nabu {
 
 
-const uint16_t currentVersion = 5;
+const uint16_t currentVersion = 1;
 
 /* File format
  *
  *    MAGIC                         <string> aeieo
- *    VERSION                       <string> 5
+ *    VERSION                       <string> 1
  *    NUMBER_OF_ENTRIES             <integer>
  *
  * Record Format

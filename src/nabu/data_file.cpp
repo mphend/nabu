@@ -32,7 +32,7 @@
 #define CHUNK 26214
 
 namespace nabu {
-const uint16_t currentVersion = 4;
+const uint16_t currentVersion = 1;
 
 
 std::string
@@ -63,43 +63,29 @@ const unsigned char magic[] = {0xed, 0xae, 0xfd, 0xaf};
 /* File format
  *
  * MAGIC                         <4 bytes> 0xaeedaffd
- * VERSION                       <2 bytes> 0x00000003
+ * VERSION                       <2 bytes> 0x0001
  *
- * (version <= 3)
- *    earliest record : UTC SECONDS + NANOSECONDS    <4 bytes + 4 bytes>
- *    latest record   : UTC SECONDS + NANOSECONDS    <4 bytes + 4 bytes>
- * (version > 3)
- *    earliest record : UTC SECONDS + FEMPTOSECONDS  <8 bytes + 8 bytes>
- *    latest record   : UTC SECONDS + NANOSECONDS    <8 bytes + 8 bytes>
+ * earliest record : UTC SECONDS + ATTOSECONDS   <8 bytes + 8 bytes>
+ * latest record   : UTC SECONDS + ATTOSECONDS   <8 bytes + 8 bytes>
  *
  * NUMBER OF RECORDS IN FILE     <4 bytes>
  *
- * (version >= 3)
- *     compression type : <2 bytes>
- *                        0 -- none
- *                        1 -- zlib
- *     compressed bytes : <4 bytes>
- *        number of record bytes compressed (uncompressed size of records)
+ * compression type : <2 bytes>
+ *                    0 -- none
+ *                    1 -- zlib
+ * compressed bytes : <4 bytes>
+ *    number of record bytes compressed (uncompressed size of records)
  *
- * (version >= 2)
- *     MD5 of header (everything after VERSION up to here)
+ * MD5 of header (everything after VERSION up to here)
  *
  * RECORD x NUMBER OF RECORDS IN FILE, possibly compressed
  *
  * MD5 OF ALL UNCOMPRESSED RECORD BYTES (itself not compressed)    <16 bytes>
  *
  * Record Format
- * (version <= 3)
- *    UTC SECONDS + NANOSECONDS     <4 bytes + 4 bytes>
- *    UTC SECONDS + NANOSECONDS     <4 bytes + 4 bytes>
- *    (TRR records only) ENDING UTC SECONDS + NANOSECONDS     <4 bytes + 4 bytes>
- *    (Region records only) demarcation type <4 bytes>
- *    (Searchable records only) JSON size <4 bytes>
- *
- * (version > 3)
  *    UTC SECONDS + ATTOSECONDS   <8 bytes + 8 bytes>
  *    ENDING UTC SECONDS + ATTOSECONDS   <8 bytes + 8 bytes>
- *    demarcation type <4 bytes>
+ *    demarcation type <4 bytes>  (obsolete, kept for layout compatibility)
  *    JSON size <4 bytes>
  *    DATA SIZE                   <4 bytes>
  *    JSON
@@ -131,46 +117,27 @@ void DataFile::readHeaderOnly(cor::File &file, void *ctxPtr) {
     if ((n != 2))
         throw cor::Exception("EOF encountered reading VERSION");
     unsigned int version = cor::unpack16(buffer);
-    if (version > currentVersion)
+    if (version != currentVersion)
         throw cor::Exception("Unsupported data file version %d", version);
 
     mFormatVersion = version;
     //printf("Version = %d\n", mVersion);
 
-    // versions 2 and greater have the first and final time in the header
-    // for fast extent fetching
-    if (mFormatVersion >= 2) {
-        // versions 4 and higher use 64-bit time instead of 32-bit
-        if (mFormatVersion > 3) {
-            n = file.read((char *) buffer, 32);
-            if (n != 32)
-                throw cor::Exception("EOF encountered reading time range");
+    // first and final time in the header, for fast extent fetching
+    n = file.read((char *) buffer, 32);
+    if (n != 32)
+        throw cor::Exception("EOF encountered reading time range");
 
-            int64_t sec = cor::unpack64(buffer);
-            int64_t fsec = cor::unpack64(buffer + 8);
-            mTimeRange.first() = cor::Time(sec, fsec);
-            sec = cor::unpack64(buffer + 16);
-            fsec = cor::unpack64(buffer + 24);
-            mTimeRange.final() = cor::Time(sec, fsec);
+    int64_t sec = cor::unpack64(buffer);
+    int64_t fsec = cor::unpack64(buffer + 8);
+    mTimeRange.first() = cor::Time(sec, fsec);
+    sec = cor::unpack64(buffer + 16);
+    fsec = cor::unpack64(buffer + 24);
+    mTimeRange.final() = cor::Time(sec, fsec);
 
-            //printf("mTimeRange = %s\n", mTimeRange.print().c_str());
+    //printf("mTimeRange = %s\n", mTimeRange.print().c_str());
 
-            EVP_DigestUpdate(ctx, buffer, 32);
-        } else {
-            n = file.read((char *) buffer, 16);
-            if (n != 16)
-                throw cor::Exception("EOF encountered reading time range");
-
-            uint32_t sec = cor::unpack32(buffer);
-            uint32_t nsec = cor::unpack32(buffer + 4);
-            mTimeRange.first() = cor::Time(sec, nsec);
-            sec = cor::unpack32(buffer + 8);
-            nsec = cor::unpack32(buffer + 12);
-            mTimeRange.final() = cor::Time(sec, nsec);
-
-            EVP_DigestUpdate(ctx, buffer, 16);
-        }
-    }
+    EVP_DigestUpdate(ctx, buffer, 32);
 
     n = file.read((char *) buffer, 4);
     if (n != 4)
@@ -179,22 +146,17 @@ void DataFile::readHeaderOnly(cor::File &file, void *ctxPtr) {
     //printf("numRecords = %ld\n", numRecords);
     EVP_DigestUpdate(ctx, buffer, 4);
 
-    // versions 3 and higher have compression information
-    if (mFormatVersion >= 3) {
-        n = file.read((char *) buffer, 6);
-        if (n != 6)
-            throw cor::Exception("EOF encountered reading compression information");
-        mCompressionType = (CompressionType) cor::unpack16(buffer);
-        mUncompressedSize = cor::unpack32(buffer + 2);
-        //printf("compression = %d, uncompressed size = %ld\n", (int)mCompressionType, mUncompressedSize);
-        EVP_DigestUpdate(ctx, buffer, 6);
-    } else {
-        mCompressionType = eNoCompression;
-    }
+    // compression information
+    n = file.read((char *) buffer, 6);
+    if (n != 6)
+        throw cor::Exception("EOF encountered reading compression information");
+    mCompressionType = (CompressionType) cor::unpack16(buffer);
+    mUncompressedSize = cor::unpack32(buffer + 2);
+    //printf("compression = %d, uncompressed size = %ld\n", (int)mCompressionType, mUncompressedSize);
+    EVP_DigestUpdate(ctx, buffer, 6);
 
-    // versions 2 and greater have a checksum for the 'header', which is
-    // everything past version and up to here
-    if (mFormatVersion >= 2) {
+    // checksum for the 'header', which is everything past version and up to here
+    {
         n = file.read((char *) buffer, EVP_MAX_MD_SIZE);
         if (n != EVP_MAX_MD_SIZE)
             throw cor::Exception("EOF encountered reading header checksum");
@@ -371,9 +333,8 @@ bool DataFile::checkIntegrity(std::string &problem) {
 }
 
 
-// compute the size of the per-record header based on column info
-size_t RecordHeaderSize(int version) {
-    // version 4 and higher; 44 bytes
+// size of the per-record header: 44 bytes
+size_t RecordHeaderSize() {
     return 20 + // 16 bytes for time, and 4 bytes for size
            4 + // 4 bytes for JSON size
            16 + // 16 bytes for ending timestamp
@@ -441,7 +402,7 @@ void DataFile::readCompressedRecords(cor::File &file,
     size_t nRead = 0; // number of records read from this file
 
     try {
-        const size_t recordHeaderSize = RecordHeaderSize(mFormatVersion);
+        const size_t recordHeaderSize = RecordHeaderSize();
 
         // first data is intended for the header of the first record
         size_t headerRemainder = recordHeaderSize;
@@ -582,36 +543,24 @@ void DataFile::readCompressedRecords(cor::File &file,
                         if (headerRemainder == 0) {
                             const unsigned char *headerPtr = headerBuffer;
                             // parse the header and set up the Record
-                            if (mFormatVersion <= 3) {
-                                throw cor::Exception("Obsolete data format encountered");
-                            } else {
-                                // order of argument evaluation within a single
-                                // call expression is unspecified, so each
-                                // pointer-advancing unpack64() needs its own
-                                // statement -- combining two calls as
-                                // constructor arguments risked reading these
-                                // 4 fields out of the order they were written
-                                uint64_t bt1Int = cor::unpack64(&headerPtr);
-                                uint64_t bt1Frac = cor::unpack64(&headerPtr);
-                                uint64_t bt2Int = cor::unpack64(&headerPtr);
-                                uint64_t bt2Frac = cor::unpack64(&headerPtr);
-                                BigNumber bt1(bt1Int, bt1Frac);
-                                BigNumber bt2(bt2Int, bt2Frac);
+                            //
+                            // order of argument evaluation within a single
+                            // call expression is unspecified, so each
+                            // pointer-advancing unpack64() needs its own
+                            // statement -- combining two calls as
+                            // constructor arguments risked reading these
+                            // 4 fields out of the order they were written
+                            uint64_t bt1Int = cor::unpack64(&headerPtr);
+                            uint64_t bt1Frac = cor::unpack64(&headerPtr);
+                            uint64_t bt2Int = cor::unpack64(&headerPtr);
+                            uint64_t bt2Frac = cor::unpack64(&headerPtr);
+                            BigNumber bt1(bt1Int, bt1Frac);
+                            BigNumber bt2(bt2Int, bt2Frac);
 
-                                record.setTimeRange(cor::TimeRange(bt1, bt2));
-                            }
+                            record.setTimeRange(cor::TimeRange(bt1, bt2));
 
-                            if (mFormatVersion > 3) {
-                                cor::unpack32(&headerPtr);
-                                // This was previously demarcation. Keeping it here for consistency with write code  documentation.
-                                //printf("Read demarcation %d\n", record.mDemarcation);
-                            }
+                            cor::unpack32(&headerPtr); // obsolete demarcation field
 
-                            /*if ((mVersion > 3) || columnInfo.mSearchable)
-                            {
-                                jsonSize = cor::unpack32(&headerPtr);
-                                //printf("Read jsonSize %ld\n", jsonSize);
-                            }*/
                             jsonSize = cor::unpack32(&headerPtr);
 
                             size_t recordSize = cor::unpack32(&headerPtr);
@@ -728,23 +677,12 @@ void DataFile::readUncompressedRecords(cor::File &file,
     unsigned char buffer[100];
 
     DEBUG_LOCAL("DataFile::readUncompressed() -- Reading %zu records\n", mCount);
-    //printf("version = %d\n", mVersion);
     for (size_t i = 0; i < mCount; i++) {
         Record record;
 
-        // time of record (ePIT) or beginning of record (eTRR)
+        // beginning of record
         cor::Time begin;
-        if (mFormatVersion <= 3) {
-            size_t n = file.read((char *) buffer, 8);
-            if (n != 8)
-                throw cor::Exception("EOF encountered reading timestamp in record %d", i);
-
-            struct timespec ts;
-            ts.tv_sec = cor::unpack32(buffer);
-            ts.tv_nsec = cor::unpack32(buffer + 4);
-            begin = ts;
-            EVP_DigestUpdate(ctx, buffer, 8);
-        } else {
+        {
             size_t n = file.read((char *) buffer, 16);
             if (n != 16)
                 throw cor::Exception("EOF encountered reading timestamp in record %d", i);
@@ -756,44 +694,21 @@ void DataFile::readUncompressedRecords(cor::File &file,
         //printf("begin = %s\n", begin.print().c_str());
 
         // ending timestamp
-        if (mFormatVersion <= 3)
-            throw cor::Exception("Obsolete data file format");
-
-        //if ((mVersion > 3) || columnInfo.mRecordType == eTRR)
+        cor::Time end;
         {
-            cor::Time end;
-            if (mFormatVersion <= 3) {
-                throw cor::Exception("Obsolete data file format");
-                /*
-                size_t n = file.Read((char*)buffer, 8);
-                if (n != 8)
-                    throw cor::Exception("EOF encountered reading timestamp in record %d", i);
+            size_t n = file.read((char *) buffer, 16);
+            if (n != 16)
+                throw cor::Exception("EOF encountered reading timestamp in record %d", i);
 
-                struct timespec endTs;
-                endTs.tv_sec = cor::unpack32(buffer);
-                endTs.tv_nsec = cor::unpack32(buffer + 4);
-                end = endTs;
-                EVP_DigestUpdate(ctx, buffer, 8);*/
-            } else {
-                size_t n = file.read((char *) buffer, 16);
-                if (n != 16)
-                    throw cor::Exception("EOF encountered reading timestamp in record %d", i);
-
-                BigNumber bt(cor::unpack64(buffer),cor::unpack64(buffer + 8));
-                end = bt;
-                EVP_DigestUpdate(ctx, buffer, 16);
-                //printf("end = %s\n", end.print().c_str());
-            }
-
-            record.setTimeRange(cor::TimeRange(begin, end));
+            BigNumber bt(cor::unpack64(buffer),cor::unpack64(buffer + 8));
+            end = bt;
+            EVP_DigestUpdate(ctx, buffer, 16);
+            //printf("end = %s\n", end.print().c_str());
         }
-        //else
-        // {
-        //    record.SetTime(begin);
-        // }
+
+        record.setTimeRange(cor::TimeRange(begin, end));
         DEBUG_LOCAL("DataFile::readUncompressed() -- record %zu: %s\n", i, record.mTimeRange.print().c_str());
 
-        //if (mVersion > 3)
         {
             size_t n = file.read((char *) buffer, 4);
             if (n != 4)
@@ -804,7 +719,6 @@ void DataFile::readUncompressedRecords(cor::File &file,
 
         // searchable JSON
         size_t jsonSize = 0;
-        //if ((mVersion > 3) || columnInfo.mSearchable)
         {
             // size of JSON
             size_t n = file.read((char *) buffer, 4);
@@ -981,7 +895,7 @@ Version DataFile::write(const RecordVector &records,
             throw cor::Exception("EOF writing NUM RECORDS");
         EVP_DigestUpdate(ctx, buffer, 4);
 
-        const size_t recordHeaderSize = RecordHeaderSize(mFormatVersion);
+        const size_t recordHeaderSize = RecordHeaderSize();
 
         // compression info
         cor::pack16(buffer, mCompressionType);
@@ -1058,7 +972,7 @@ void DataFile::writeCompressedRecords(cor::File &file,
 
     size_t compressedSize = 0;
 
-    const size_t recordHeaderSize = RecordHeaderSize(mFormatVersion);
+    const size_t recordHeaderSize = RecordHeaderSize();
 
     try {
         // allocate deflate state
