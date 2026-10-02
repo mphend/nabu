@@ -41,14 +41,11 @@ void print(const MetaDataTableImp::TouchedMetaDataMap &map) {
 // access. Threads that enter after that lock is released will
 // call Commit on a different version (instance) of the table.
 //
-// If there were locking for this class, then deadlock would need to be
-// avoided by some strategy, possibly by use of a ReadWrite lock. One
-// example of such deadlock is a tag at version N+1 being compared to
-// a tag at version N, simultaneous to a tag at version N is being compared to a
-// tag at version N+1. This operation looks like:
-//   (N+1).Compare(N)
-//   N.Compare(N+1)
-// You can see the order reversal.
+// Please note there is a tricky read-modify-write locking problem on
+// data leaves that are accessed by two or more partial writers. That
+// is addressed in branch_imp.h with some comments describing the
+// need and solution rationale. The above comment just addresses the metadata
+// itself.
 
 MetaDataTableImp::MetaDataTableImp() {
 }
