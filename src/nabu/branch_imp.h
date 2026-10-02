@@ -9,7 +9,10 @@
 
 #include <map>
 #include <memory>
+#include <set>
+#include <utility>
 
+#include <mcor/mcondition.h>
 #include <mcor/mmutex.h>
 
 #include "access_table.h"
@@ -70,6 +73,13 @@ public:
     void commit(const Column& column,
                 const std::map<ChunkRow, Garbage::Entry>& writtenLeaves,
                 const cor::TimeRange& extent);
+
+    // Blocks until 'leaf' (within 'column') is not held by any other
+    // caller, then marks it held by this caller. Must be paired with a
+    // later unlockLeaf() of the same (column, leaf). See the rationale
+    // comment above the implementation in branch_imp.cpp.
+    void lockLeaf(const ColumnId& column, const ChunkRow& leaf);
+    void unlockLeaf(const ColumnId& column, const ChunkRow& leaf);
 
     // return the columns
     void getColumns(std::set<ColumnName>& columns) const override;
@@ -164,6 +174,11 @@ private:
 
     mutable cor::MMutex mJournalMutex;
     JournalMap mJournals;
+
+    typedef std::pair<ColumnId, ChunkRow> LeafKey;
+    mutable cor::MMutex mLeafLockMutex;
+    mutable cor::MCondition mLeafLockCondition;
+    std::set<LeafKey> mLockedLeaves;
 };
 
 

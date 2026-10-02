@@ -167,6 +167,11 @@ protected:
         // the files that were affected
         std::map<ChunkRow, Garbage::Entry> mOldFiles;
 
+        // leaves locked (via BranchImp::lockLeaf()) for this write so far,
+        // released in commitColumn()/abort() -- see the rationale comment
+        // above BranchImp::lockLeaf() in branch_imp.cpp
+        std::set<ChunkRow> mLockedLeaves;
+
         // the timerange of all records written
         cor::TimeRange mWrittenRange;
 
@@ -231,6 +236,12 @@ protected:
     void writeImpl(const Column& column, const RecordVector& records);
 
     void commitColumn(const Column& column);
+
+    // releases every leaf lock accumulated in imp.mLockedLeaves (by
+    // flushToFile()/writeAllToFile()) for columnId, and clears the set.
+    // Called once commitColumn() no longer needs them (commit succeeded or
+    // threw) or on abort().
+    void unlockLeaves(const ColumnId& columnId, WriteImp& imp);
 
     // if necessary, write the edges of the column if they have not been
     // already written with new data.

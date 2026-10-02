@@ -411,8 +411,14 @@ IOOperationImp::commitColumn(const Column& column)
         printf("written range %s\n", imp.mWrittenRange.print().c_str());
         printf("IO range %s\n", mCalendarRange.print().c_str());
 
+        unlockLeaves(columnId, imp);
         throw err;
     }
+
+    // the metadata commit above is done -- any writer now reading this
+    // leaf's version will see this commit's result, so these leaves no
+    // longer need to be held
+    unlockLeaves(columnId, imp);
 
     for (auto j = imp.mOldFiles.begin(); j != imp.mOldFiles.end(); j++)
     {
@@ -449,6 +455,8 @@ IOOperationImp::abort()
                 mDataBase.getGarbage().insert(j->second);
                 total++;
             }
+
+            unlockLeaves(i->first, imp);
         }
 
         // use post-increment because pre-C++11 no iterator is returned
@@ -456,6 +464,17 @@ IOOperationImp::abort()
     }
 
     DEBUG_LOCAL("IOOperationImp::Abort() %s aborted %zu files\n", mHandle.string().c_str(), total);
+}
+
+
+void
+IOOperationImp::unlockLeaves(const ColumnId& columnId, WriteImp& imp)
+{
+    for (const ChunkRow& leaf : imp.mLockedLeaves)
+    {
+        getBranchImp()->unlockLeaf(columnId, leaf);
+    }
+    imp.mLockedLeaves.clear();
 }
 
 void
@@ -526,6 +545,15 @@ IOOperationImp::writeAllToFile(WriteImp* imp,
                 timePath.getLiteral().c_str(),
                 tr.print().c_str());
 
+    // hold this leaf exclusively from here through commitColumn()'s call to
+    // BranchImp::commit() -- otherwise the lookupVersion() below can race
+    // with a concurrent writer to the same leaf; see the rationale comment
+    // above BranchImp::lockLeaf() in branch_imp.cpp
+    if (imp->mLockedLeaves.find(timePath) == imp->mLockedLeaves.end()) {
+        getBranchImp()->lockLeaf(columnId, timePath);
+        imp->mLockedLeaves.insert(timePath);
+    }
+
     MetaDataTable root = getHead();
     Version version = root->lookupVersion(mDataBase, column, timePath);
 
@@ -584,6 +612,12 @@ IOOperationImp::flushToFile(const Column& column,
     // and write everything to that file
 
     ChunkRow path = ar.resolveRow(0, timeOfData);
+
+    // see the matching comment in writeAllToFile()
+    if (imp->mLockedLeaves.find(path) == imp->mLockedLeaves.end()) {
+        getBranchImp()->lockLeaf(columnId, path);
+        imp->mLockedLeaves.insert(path);
+    }
 
     MetaDataTable root = getHead();
     Version version = root->lookupVersion(mDataBase, column, path);

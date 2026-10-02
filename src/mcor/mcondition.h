@@ -34,6 +34,9 @@ public:
 
     void signal() throw();
 
+    // wakes every thread currently blocked in wait(), rather than just one
+    void broadcast() throw();
+
 private:
     const std::string mName;
     pthread_cond_t mCondition;

@@ -116,4 +116,13 @@ MCondition::signal() throw() {
         printf("MCondition::Signal() : %d %s\n", rc, strerror(rc));
     }
 }
+
+
+void
+MCondition::broadcast() throw() {
+    int rc = pthread_cond_broadcast(&mCondition);
+    if (rc != 0) {
+        printf("MCondition::Broadcast() : %d %s\n", rc, strerror(rc));
+    }
+}
 }

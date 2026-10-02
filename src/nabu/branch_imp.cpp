@@ -32,7 +32,9 @@ BranchImp::BranchImp(DatabaseImp &database, const std::string &branchName, TagTy
     mDeleted(false),
     mColumnTable(this),
     mAccessTable(branchName),
-    mJournalMutex("BranchJournalMutex") {
+    mJournalMutex("BranchJournalMutex"),
+    mLeafLockMutex("BranchLeafLockMutex", false),
+    mLeafLockCondition("BranchLeafLockCondition", mLeafLockMutex) {
     DEBUG_LOCAL("BranchImp constructor '%s'\n", getLiteral().c_str());
     LeakDetector::get().increment("Branch");
 }
@@ -220,6 +222,65 @@ void BranchImp::commit(const Column &column,
 
     // put old version of this root in garbage
     mDatabase.getGarbage().insert(Garbage::Entry(head->getTableAddress(), FileType::eMetaData));
+}
+
+
+// Rationale for leaf-level locking (independent of mHeadMutex):
+//
+// IOOperationImp::flushToFile()/writeAllToFile() read the current (pre-write)
+// version of a leaf -- via getHead()+lookupVersion() -- to decide what
+// existing file content to merge their new data against, and which old file
+// version becomes garbage once the new one is committed. That read happens
+// before this class's commit() (above) is ever called, so it is not
+// protected by mHeadMutex.
+//
+// If two writers target disjoint sub-ranges of the same leaf concurrently,
+// both can read the same pre-write version, each merge against it
+// independently, and then commit in sequence (fully serialized by
+// mHeadMutex, with no corruption of the metadata tree itself). But since
+// each writer's merge was computed against a now-stale snapshot, the writer
+// that commits second overwrites the first writer's leaf version outright
+// -- losing the first writer's data -- and neither writer's locally-computed
+// "old version" ever names the first writer's intervening file, so it is
+// never queued with Garbage and survives on disk as an orphan.
+//
+// Locking the whole branch for the duration of the read-merge-write-commit
+// sequence would close this, but at the cost of serializing all concurrent
+// writers on the branch, not just ones actually contending for the same
+// leaf. Instead, lockLeaf()/unlockLeaf() below let a caller hold a
+// (column, leaf) pair for exactly that sequence: concurrent writers to
+// disjoint leaves never wait on each other, and only writers that actually
+// target the same leaf are serialized, at which point the second one
+// correctly observes the first one's committed result as "old".
+//
+// Leaves are always locked in non-decreasing time order within a single
+// IOOperation (flushToFile()/writeAllToFile() are only ever called that way
+// -- see io_op_imp_write.cpp), and that invariant holds for every writer, so
+// two callers can never hold-and-wait on each other's leaves in opposite
+// order; no ABBA deadlock is possible.
+void BranchImp::lockLeaf(const ColumnId &column, const ChunkRow &leaf) {
+    LeafKey key(column, leaf);
+    cor::ObjectLocker ol(mLeafLockMutex, "DB " + mDatabase.getLiteral() + " lockLeaf");
+    while (mLockedLeaves.find(key) != mLockedLeaves.end()) {
+        mLeafLockCondition.wait();
+    }
+    mLockedLeaves.insert(key);
+}
+
+
+void BranchImp::unlockLeaf(const ColumnId &column, const ChunkRow &leaf) {
+    LeafKey key(column, leaf);
+    cor::ObjectLocker ol(mLeafLockMutex, "DB " + mDatabase.getLiteral() + " unlockLeaf");
+    mLockedLeaves.erase(key);
+    // Every leaf shares this one condition, so all waiters sit in a single
+    // wait queue regardless of which leaf each one wants. A plain signal()
+    // wakes one arbitrarily chosen thread, which may be waiting on a
+    // different, still-held leaf -- it would re-check its own key, go back
+    // to sleep, and the thread that actually wanted the leaf freed here
+    // would never be woken. broadcast() wakes everyone so each can
+    // re-check its own key; see lockLeaf()'s rationale comment above for
+    // why this doesn't risk starving a waiter against new arrivals.
+    mLeafLockCondition.broadcast();
 }
 
 
