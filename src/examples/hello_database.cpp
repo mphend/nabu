@@ -66,7 +66,7 @@ int main(int argc, char *argv[]) {
         // write some sequential letters into some records
         RecordVector written(52);
         for (int i = 0; i < written.size(); i++) {
-            // payload is integer count, and so is it's 'time'
+            // payload is integer count, and so is its 'time'
             std::ostringstream oss;
             oss << i;
 
@@ -82,15 +82,19 @@ int main(int argc, char *argv[]) {
         access->open("Waiting for database access..."); // open is required, but blocking is impossible here
 
         IOOperationPtr iop = access.createIOOperation(cor::BigNumberRange::infinity());
-        iop->write(column, written);
-        iop->commit();
+        iop->write(column, written); // this creates new files in the database
+        iop->commit(); // and this makes them permanent, replacing whatever might have been there previously
 
-        // collect garbage. Normally this is done continually, but done in a discrete step after
-        // writes are done to test and demonstrate
+        // collect garbage. Normally this is done continually, but executed here in a discrete step after
+        // writes are done for test and demonstration
         db->getGarbage().emptyAllInteractive();
 
         printf("Reading back data...\n");
         RecordVector readBack;
+        // no problem using the same IOOperation for reading and writing; they maintain separate state
+        // so they act independently. The following read starts at the beginning of its time range, and reads
+        // all data sequentially. Since 'commit' was called on the write above, it will see that data, not
+        // whatever might have existed previously.
         iop->read(column, readBack);
 
         std::cout << "read " << readBack.size() << " records:" << std::endl;
