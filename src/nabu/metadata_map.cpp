@@ -101,7 +101,7 @@ void MetaDataMapImp::persistDocument(std::ostream &os) const {
     // compute md5
     EVP_MD_CTX* ctx = EVP_MD_CTX_new();
     EVP_DigestInit_ex(ctx, EVP_md5(), nullptr);
-    unsigned char md[EVP_MAX_MD_SIZE];
+    unsigned char md[EVP_MAX_MD_SIZE] = {};
 
     size_t line = 3;
     Base::const_iterator i = Base::begin();
@@ -146,8 +146,7 @@ void MetaDataMapImp::hash(unsigned char (*hash)[EVP_MAX_MD_SIZE]) const {
         i->second.MD5Update(ctx);
     }
 
-    unsigned char md[EVP_MAX_MD_SIZE];
-    memset(md, 0, EVP_MAX_MD_SIZE); // pad with zero
+    unsigned char md[EVP_MAX_MD_SIZE] = {};
     unsigned int md5Len = 0;
     EVP_DigestFinal_ex(ctx, md, &md5Len);
     EVP_MD_CTX_free(ctx);

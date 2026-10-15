@@ -254,10 +254,10 @@ void JournalImp::parseFile(const std::string &filename) {
             if (n != 16)
                 throw cor::Exception("EOF encountered reading checksum");
 
-            unsigned char md[EVP_MAX_MD_SIZE];
+            unsigned char md[EVP_MAX_MD_SIZE] = {};
             unsigned int md5Len = 0;
-        EVP_DigestFinal_ex(ctx, md, &md5Len);
-        EVP_MD_CTX_free(ctx);
+            EVP_DigestFinal_ex(ctx, md, &md5Len);
+            EVP_MD_CTX_free(ctx);
             for (size_t i = 0; i < EVP_MAX_MD_SIZE; i++) {
                 if (md[i] != buffer[i]) {
                     printf("Checksum error in record %zu, skipping\n", i);
@@ -370,10 +370,10 @@ void JournalImp::writeRecord(cor::File &file, Record r) {
         throw cor::Exception("EOF writing data for record");
     EVP_DigestUpdate(ctx, r.mData->data(), r.mData->size());
 
-    unsigned char md[EVP_MAX_MD_SIZE];
+    unsigned char md[EVP_MAX_MD_SIZE] = {};
     unsigned int md5Len = 0;
-        EVP_DigestFinal_ex(ctx, md, &md5Len);
-        EVP_MD_CTX_free(ctx);
+    EVP_DigestFinal_ex(ctx, md, &md5Len);
+    EVP_MD_CTX_free(ctx);
     n = file.write((char *) md, EVP_MAX_MD_SIZE);
     if (n != EVP_MAX_MD_SIZE)
         throw cor::Exception("EOF writing checksum");

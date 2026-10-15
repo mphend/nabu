@@ -18,6 +18,8 @@
 
 #include "safe_file.h"
 
+#include <cstring>
+
 #define DEBUG 0
 #define DEBUG_LOCAL(fmt, ...) \
             do { if (DEBUG) fprintf(stderr, fmt, __VA_ARGS__); } while (0)
@@ -73,7 +75,7 @@ SafeFile::load() {
 
         EVP_DigestUpdate(ctx, buffer, fs - EVP_MAX_MD_SIZE);
 
-        unsigned char md[EVP_MAX_MD_SIZE];
+        unsigned char md[EVP_MAX_MD_SIZE] = {};
         unsigned int md5Len = 0;
         EVP_DigestFinal_ex(ctx, md, &md5Len);
         EVP_MD_CTX_free(ctx);
@@ -178,10 +180,10 @@ SafeFile::save() {
             break; // done
     }
 
-    unsigned char md[EVP_MAX_MD_SIZE];
+    unsigned char md[EVP_MAX_MD_SIZE] = {};
     unsigned int md5Len = 0;
-        EVP_DigestFinal_ex(ctx, md, &md5Len);
-        EVP_MD_CTX_free(ctx);
+    EVP_DigestFinal_ex(ctx, md, &md5Len);
+    EVP_MD_CTX_free(ctx);
     newFile.write((const char *) md, sizeof(md));
 
     newFile.sync(); // go to disk
