@@ -263,10 +263,17 @@ void readerThread(nabu::DatabaseImpPtr db,
 // refreshes it: a worker thread's Access constructed before a column
 // exists would never see it, reading 0 records from it forever. Call
 // this once, from the main thread, before spawning any worker threads.
+//
+// Each column's sentinel write also carries a resolver chosen at random
+// (seeded by 'seed') from a small set of candidate radix schemes -- see
+// kRadixSchemes's own comment in stress_common.cpp for why: it adds
+// collisions in leaf-bucket geometry across the column pool, orthogonal
+// to the random-column-choice collisions RATIONALE #1 already covers.
 void preCreateColumns(nabu::DatabaseImpPtr db,
                       const std::vector<nabu::ColumnName> &columns,
                       int64_t regionMin,
-                      int openTimeoutSeconds);
+                      int openTimeoutSeconds,
+                      unsigned int seed);
 
 // loaded cross-run state: the starting value to seed the shared generation
 // counter with (one past the last value any run has ever used against

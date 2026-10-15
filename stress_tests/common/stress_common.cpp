@@ -23,6 +23,42 @@ namespace stress {
 const size_t kMaxReportsPrinted = 20;
 
 // ---------------------------------------------------------------------
+// column radix schemes
+// ---------------------------------------------------------------------
+//
+// Each entry is a set of periods for AddressResolver::singleDimension():
+// periods[0] is a column's leaf (data file) size, in simulation time
+// units; anything after it describes the metadata tree layers stacked
+// above that leaf (see AddressResolver's own class comment). When a
+// column is first created, preCreateColumns() assigns it one of these,
+// chosen at random, as its own resolver -- rather than every column
+// sharing one hard-coded scheme.
+//
+// Writers already deliberately collide with each other inside a shared
+// leaf (see RATIONALE #1 in stress_common.h: any writer may land on any
+// column). Varying the radix scheme per column adds an orthogonal kind
+// of collision: it varies WHERE each column's leaf boundaries fall, so
+// two columns can end up with identical leaf geometry (if their schemes
+// happen to share a leaf size) or entirely unrelated geometry, and both
+// cases get exercised across the column pool in the same run. Kept as
+// its own table, separate from the code that uses it, so a combination
+// can be added, removed, or tuned here directly when experimenting,
+// without digging through preCreateColumns()'s logic.
+const std::vector<std::vector<unsigned int>> kRadixSchemes = {
+    {60, 60, 24},       // seconds, minutes, hours
+    {24, 60, 60},       // the same three periods, reordered -- a much
+                        // coarser leaf size (24) than the scheme above,
+                        // despite sharing every period value with it
+    {100},              // one flat decimal-radix layer; shares no period
+                        // value with any other scheme here
+    {60, 100},          // same leaf size (60) as the first scheme above --
+                        // a column on this scheme and one on {60, 60, 24}
+                        // land on identical leaf-bucket boundaries, even
+                        // though the layers stacked above the leaf differ
+    {10, 10, 10, 10},   // four matched, much finer decimal layers
+};
+
+// ---------------------------------------------------------------------
 // ErrorLog
 // ---------------------------------------------------------------------
 
@@ -254,7 +290,8 @@ void readerThread(DatabaseImpPtr db,
 void preCreateColumns(DatabaseImpPtr db,
                       const std::vector<ColumnName> &columns,
                       int64_t regionMin,
-                      int openTimeoutSeconds) {
+                      int openTimeoutSeconds,
+                      unsigned int seed) {
     int64_t sentinelTime = regionMin - 1;
     cor::BigNumberRange sentinelRange(BigNumber(sentinelTime, 0), BigNumber(sentinelTime, 0));
 
@@ -262,12 +299,19 @@ void preCreateColumns(DatabaseImpPtr db,
     if (!setupAccess->open(openTimeoutSeconds))
         throw cor::Exception("could not open setup access to pre-create columns");
 
+    std::mt19937 rng(seed);
+    std::uniform_int_distribution<size_t> pickScheme(0, kRadixSchemes.size() - 1);
+
     for (const ColumnName &column : columns) {
+        // only takes effect for this column's first-ever write -- see
+        // kRadixSchemes's own comment above
+        AddressResolver resolver = AddressResolver::singleDimension(kRadixSchemes[pickScheme(rng)]);
+
         RecordVector sentinel(1);
         sentinel[0] = makeRecord(sentinelTime, -1, 1, 1);
 
         IOOperationPtr iop = setupAccess.createIOOperation(sentinelRange);
-        iop->write(column, sentinel);
+        iop->write(column, sentinel, &resolver);
         iop->commit();
     }
 }
@@ -388,7 +432,11 @@ int ConcurrentRWStress::run() {
         ColumnName testStateColumn("test_state");
         CrossRunState priorState = loadCrossRunState(db, testStateColumn, cfg.openTimeoutSeconds);
 
-        preCreateColumns(db, columns, cfg.regionMin, cfg.openTimeoutSeconds);
+        // offset past every seed handed to a writer/reader thread below
+        // (cfg.seed + 0..writers+readers-1), so scheme selection draws
+        // from its own independent stream
+        preCreateColumns(db, columns, cfg.regionMin, cfg.openTimeoutSeconds,
+                         cfg.seed + (unsigned int) (cfg.writers + cfg.readers));
 
         // one counter shared by every writer thread -- see RATIONALE #1
         // in stress_common.h for why a per-thread counter no longer works

@@ -775,8 +775,7 @@ void MetaDataTableImp::rootCommit(DatabaseImp &database,
         // synthetic columnTop entry recorded above, rather than the old 'root'
         Version newColumnTopVersion;
         std::map<size_t, TouchedMetaDataMap>::const_iterator i = touchedMetaData.begin();
-        size_t layer = 0;
-        for (; i != touchedMetaData.end(); i++, layer++) {
+        for (; i != touchedMetaData.end(); i++) {
             TouchedMetaDataMap::const_iterator j = i->second.begin();
             for (; j != i->second.end(); j++) {
                 MetaDataTable table;
@@ -829,18 +828,36 @@ void MetaDataTableImp::rootCommit(DatabaseImp &database,
                     }
                 }
 
-                int downTo = (int) columnAddressResolver.layerCount(0) - (int) layer - 2;
+                // 'table' is the direct child of columnTop iff its own
+                // layer is exactly one below columnTop's -- i.e. there is
+                // no intermediate table between them. This used to be
+                // inferred from an arithmetic expression (layerCount(0) -
+                // layer - 2) that implicitly assumed at most one
+                // intermediate layer ever existed between a leaf and
+                // columnTop (true of every column sharing the single
+                // historical radix scheme); with columns now able to use
+                // schemes with two or more intermediate layers, that
+                // expression could be wrong by more than one level, and
+                // the stale/short 'parentTimePath' it produced would never
+                // match a real entry in 'inext' below. The actual parent
+                // is always found by dropping exactly one (the finest)
+                // Chunk from this table's own time path, so compute that
+                // directly rather than re-deriving a drop count from
+                // layerCount(0).
+                bool parentIsColumnTop = (i->first == columnAddressResolver.layerCount(0) - 1);
 
                 ChunkRow parentTimePath;
-                if (downTo == 0) {
+                if (parentIsColumnTop) {
                     // parent is columnTop itself, whose time path is empty
                     parentTimePath = ChunkRow();
                 } else {
-                    // ordinary non-root table
-                    parentTimePath = addressOnly.getTimePath().rootDownTo(downTo);
+                    // ordinary non-root table: its parent's time path is
+                    // this table's own time path with its finest (own)
+                    // Chunk dropped
+                    parentTimePath = addressOnly.getTimePath().rootDownTo(1);
                 }
 
-                if (downTo == 0) {
+                if (parentIsColumnTop) {
                     // parent is columnTop, which we already hold directly
                     // (not reached via the touched-map machinery)
                     Chunk entryKey = table->getTableAddress().getTimePath().front();
