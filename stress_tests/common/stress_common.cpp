@@ -26,13 +26,18 @@ const size_t kMaxReportsPrinted = 20;
 // column radix schemes
 // ---------------------------------------------------------------------
 //
-// Each entry is a set of periods for AddressResolver::singleDimension():
-// periods[0] is a column's leaf (data file) size, in simulation time
-// units; anything after it describes the metadata tree layers stacked
-// above that leaf (see AddressResolver's own class comment). When a
-// column is first created, preCreateColumns() assigns it one of these,
-// chosen at random, as its own resolver -- rather than every column
-// sharing one hard-coded scheme.
+// Each entry describes one AddressResolver, built by buildResolver()
+// below rather than AddressResolver::singleDimension() so that a scheme
+// can include a fractional (sub-one-second) chain, not just an integer
+// one: 'fractionalPeriods' (may be empty) are pushed via
+// pushFractionalRadix(), finest first, same as 'integerPeriods' pushed
+// via pushIntegerRadix() (see AddressResolver's own class comment on
+// resolve()/resolveRow() for why fractional chunks always sit finer than
+// every integer chunk in the resolved row: a column's leaf is its
+// finest fractional period if it has any, otherwise its finest integer
+// period). When a column is first created, preCreateColumns() assigns
+// it one of these, chosen at random, as its own resolver -- rather than
+// every column sharing one hard-coded scheme.
 //
 // Writers already deliberately collide with each other inside a shared
 // leaf (see RATIONALE #1 in stress_common.h: any writer may land on any
@@ -44,18 +49,54 @@ const size_t kMaxReportsPrinted = 20;
 // its own table, separate from the code that uses it, so a combination
 // can be added, removed, or tuned here directly when experimenting,
 // without digging through preCreateColumns()'s logic.
-const std::vector<std::vector<unsigned int>> kRadixSchemes = {
-    {60, 60, 24},       // seconds, minutes, hours
-    {24, 60, 60},       // the same three periods, reordered -- a much
-                        // coarser leaf size (24) than the scheme above,
-                        // despite sharing every period value with it
-    {100},              // one flat decimal-radix layer; shares no period
-                        // value with any other scheme here
-    {60, 100},          // same leaf size (60) as the first scheme above --
-                        // a column on this scheme and one on {60, 60, 24}
-                        // land on identical leaf-bucket boundaries, even
-                        // though the layers stacked above the leaf differ
-    {10, 10, 10, 10},   // four matched, much finer decimal layers
+//
+// NOTE on the fractional-chain entries below: writer/readerThread()
+// always generate record times as whole simulation seconds (see
+// makeRecord()'s callers -- the fractional part of every BigNumber used
+// is always 0), so a fractional chunk always resolves to the same
+// (zero) value for every real write in this harness; these schemes
+// don't yet exercise fractional-time collisions the way the integer
+// schemes exercise integer-time ones. What they do exercise is simply
+// that a per-column resolver built with a non-empty fractional chain
+// commits and persists correctly at all -- including, deliberately, one
+// four-layer case ({10, 10, 10} under {100} below), the same leaf-count
+// depth that previously exposed the rootCommit() parent-path bug fixed
+// alongside this feature (see metadata_table.cpp).
+struct RadixScheme {
+    std::vector<unsigned int> fractionalPeriods; // sub-one-second chain, finest first (may be empty)
+    std::vector<unsigned int> integerPeriods;    // whole-second-and-up chain, finest first
+};
+
+AddressResolver buildResolver(const RadixScheme &scheme) {
+    AddressResolver resolver(1);
+    for (unsigned int period : scheme.fractionalPeriods)
+        resolver.pushFractionalRadix(0, period);
+    for (unsigned int period : scheme.integerPeriods)
+        resolver.pushIntegerRadix(0, period);
+    return resolver;
+}
+
+const std::vector<RadixScheme> kRadixSchemes = {
+    {{}, {60, 60, 24}},        // seconds, minutes, hours
+    {{}, {24, 60, 60}},        // the same three periods, reordered -- a much
+                               // coarser leaf size (24) than the scheme above,
+                               // despite sharing every period value with it
+    {{}, {100}},               // one flat decimal-radix layer; shares no period
+                               // value with any other scheme here
+    {{}, {60, 100}},           // same leaf size (60) as the first scheme above --
+                               // a column on this scheme and one on {60, 60, 24}
+                               // land on identical leaf-bucket boundaries, even
+                               // though the layers stacked above the leaf differ
+    {{}, {10, 10, 10, 10}},    // four matched, much finer decimal layers
+    {{1000}, {60, 60, 24}},    // one fractional layer (sub-second, below whole
+                               // seconds) under the familiar seconds/minutes/
+                               // hours chain -- this column's actual leaf is
+                               // that fractional layer, not the integer second
+    {{10, 10, 10}, {100}},     // three fine fractional layers under one coarse
+                               // integer layer -- entirely fractional below the
+                               // one-second mark, same four-layer depth as the
+                               // {10, 10, 10, 10} entry above but reached via
+                               // the fractional chain instead of the integer one
 };
 
 // ---------------------------------------------------------------------
@@ -305,7 +346,7 @@ void preCreateColumns(DatabaseImpPtr db,
     for (const ColumnName &column : columns) {
         // only takes effect for this column's first-ever write -- see
         // kRadixSchemes's own comment above
-        AddressResolver resolver = AddressResolver::singleDimension(kRadixSchemes[pickScheme(rng)]);
+        AddressResolver resolver = buildResolver(kRadixSchemes[pickScheme(rng)]);
 
         RecordVector sentinel(1);
         sentinel[0] = makeRecord(sentinelTime, -1, 1, 1);
