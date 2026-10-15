@@ -41,7 +41,7 @@ public:
 
     // loads columns
     void initialize();
-    // return a glob finding column alias files for this branch
+    // return a glob for the column name files of this tag
     std::string columnAliasGlob() const;
 
     MetaDataTable getHead();
@@ -54,6 +54,8 @@ public:
     // mark the tag to be deleted (potentially deleting data) on destruction
     void Delete();
     void getColumns(ColumnTable& columns) override;
+    // sets and persists this tag's own column table
+    void setColumns(const ColumnTable& columns);
     void persist();
 
     virtual TagImp& getImp()

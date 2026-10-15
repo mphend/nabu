@@ -655,6 +655,9 @@ TagImpPtr BranchImp::tagHead(const std::string &tagName, bool temporary) {
                                                      temporary ? eTemporary : ePublic
     ));
 
+    // create and persist column table for the new tag
+    r->setColumns(mColumnTable);
+
     // this registers the tag with the database and prevents garbage collection of
     // its data; this is done while holding mHeadMutex, so the head will not change
     // and data can not be garbage collected until the end of this function, so it

@@ -10,6 +10,7 @@
 
 #include "database_imp.h"
 #include "mcor/json_safe_file.h"
+#include "mcor/mfile.h"
 
 #define DEBUG 0
 #define DEBUG_LOCAL(fmt, ...) \
@@ -87,6 +88,9 @@ void ColumnTable::persist(const std::string &fileGlob) {
     if (empty()) {
         return;
     }
+
+    // Make sure the directory exists
+    cor::filesystem::makePath(fileGlob);
 
     Json::SafeJsonFile file(fileGlob);
     for (auto it = begin(); it != end(); ++it) {

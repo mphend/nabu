@@ -39,13 +39,25 @@ TagImp::~TagImp() {
     //printf("0x%x: TagImp::~TagImp() %s\n", cor::Thread::Self(), getLiteral().c_str());
 
     if (isDeleted()) {
+
+        // remove any data unique to this tag by inserting everything into garbage collection
         mDatabaseImp->removeTagInternal(this);
         TableAddress ta(ColumnId(), ChunkRow(), getVersion());
         mDatabaseImp->getGarbage().insert(Garbage::Entry(ta, FileType::eRoot));
 
+        // remove the symlink to the tag
         std::string symlinkName(mDatabaseImp->getFileNamer().getRoot() + "/snapshots/" + getLiteral() + ".head");
         if (!cor::filesystem::remove(symlinkName)) {
             printf("WARNING: Could not delete %s\n", symlinkName.c_str());
+        }
+
+        // remove the column files
+        std::vector<std::string> columnFiles;
+        cor::filesystem::findFilenames(columnAliasGlob(), columnFiles);
+        for (const std::string &columnFile : columnFiles) {
+            if (!cor::filesystem::remove(columnFile)) {
+                printf("WARNING: Could not delete %s\n", columnFile.c_str());
+            }
         }
     }
 }
@@ -91,6 +103,13 @@ void TagImp::Delete() {
 void TagImp::getColumns(ColumnTable &columns) {
     cor::ObjectLocker ol(mMutex, "getColumns");
     columns = mColumnTable;
+}
+
+
+void TagImp::setColumns(const ColumnTable &columns) {
+    cor::ObjectLocker ol(mMutex, "setColumns");
+    mColumnTable = columns;
+    mColumnTable.persist(columnAliasGlob());
 }
 
 
