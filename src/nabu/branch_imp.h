@@ -89,6 +89,7 @@ public:
     // XXX internal use
     void deleteColumnImp(Column& column);
     void getColumnTable(ColumnTable& columnTable);
+    void copyColumnTable(std::shared_ptr<BranchImp> otherBranch);
     // if columnName does not already exist, the new Column's own
     // AddressResolver is a copy of templateResolver, or (if null) of this
     // database's default

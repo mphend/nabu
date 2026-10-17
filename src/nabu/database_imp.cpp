@@ -501,6 +501,7 @@ BranchPtr DatabaseImp::createBranch(const std::string &newBranchName,
         throw cor::Exception("CreateBranch -- no such origin '%s'", originBranch.c_str());
 
     BranchImpPtr r = std::shared_ptr<BranchImp>(new BranchImp(*this, newBranchName, ePublic));
+    r->copyColumnTable(origin);
     r->moveHead(origin->getHead()->getTableAddress().getVersion());
 
     addBranch(r);

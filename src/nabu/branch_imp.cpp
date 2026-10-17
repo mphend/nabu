@@ -353,6 +353,14 @@ void BranchImp::getColumnTable(ColumnTable &columnTable) {
 }
 
 
+void BranchImp::copyColumnTable(std::shared_ptr<BranchImp> otherBranch) {
+    DEBUG_LOCAL("BranchImp::copyColumnTable %s\n", getLiteral().c_str());
+    cor::ObjectLocker ol(mHeadMutex, "copyColumnTable");
+    mColumnTable = otherBranch->mColumnTable;
+    mColumnTable.persist(columnAliasGlob());
+}
+
+
 ColumnPtr BranchImp::openColumn(const ColumnName &columnName, const AddressResolver *templateResolver) {
     DEBUG_LOCAL("BranchImp::openColumn %s\n", columnName.getLiteral().c_str());
     cor::ObjectLocker ol(mHeadMutex, "openColumn");
