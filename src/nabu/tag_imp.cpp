@@ -78,7 +78,7 @@ void TagImp::initialize() {
 
 
 std::string TagImp::columnAliasGlob() const {
-    return getDatabaseImp()->getFileNamer().getRoot() + "/tags/" + mTagName + "_columns.*.json";
+    return getDatabaseImp()->getFileNamer().getRoot() + "/snapshots/" + mTagName + "_columns.*.json";
 }
 
 
