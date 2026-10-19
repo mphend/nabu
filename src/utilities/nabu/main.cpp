@@ -48,7 +48,7 @@ bool useRemote = false;
 std::string remoteUrl;
 void useRemoteCB() { useRemote = true; }
 // branch for operation
-std::string branchName = mainBranch();
+std::string branchName = mainBranchName();
 // column matching glob
 std::string columnGlob;
 // all

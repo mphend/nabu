@@ -78,7 +78,7 @@ int main(int argc, char *argv[]) {
             written[i] = r;
         }
 
-        AccessPtr access = db->createAccess(mainBranch(), cor::BigNumberRange::infinity(), eWrite);
+        AccessPtr access = db->createAccess(mainBranchName(), cor::BigNumberRange::infinity(), eWrite);
         access->open("Waiting for database access..."); // open is required, but blocking is impossible here
 
         IOOperationPtr iop = access.createIOOperation(cor::BigNumberRange::infinity());

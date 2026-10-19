@@ -19,7 +19,7 @@
 
 namespace nabu {
 
-std::string mainBranch() {
+std::string mainBranchName() {
     return "main";
 }
 

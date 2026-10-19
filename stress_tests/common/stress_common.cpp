@@ -262,7 +262,7 @@ void writerThread(DatabaseImpPtr db,
             // is the point: see RATIONALE #1.
             cor::BigNumberRange range(BigNumber(start, 0), BigNumber(start + batchSize - 1, 0));
 
-            AccessPtr access = db->createAccess(mainBranch(), range, eWrite);
+            AccessPtr access = db->createAccess(mainBranchName(), range, eWrite);
             if (!access->open(openTimeoutSeconds)) {
                 stats.openTimeouts++;
                 continue;
@@ -303,7 +303,7 @@ void readerThread(DatabaseImpPtr db,
             int64_t start = pickStart(rng);
             cor::BigNumberRange range(BigNumber(start, 0), BigNumber(start + readSpan - 1, 0));
 
-            AccessPtr access = db->createAccess(mainBranch(), range, eRead);
+            AccessPtr access = db->createAccess(mainBranchName(), range, eRead);
             if (!access->open(openTimeoutSeconds)) {
                 stats.openTimeouts++;
                 continue;
@@ -336,7 +336,7 @@ void preCreateColumns(DatabaseImpPtr db,
     int64_t sentinelTime = regionMin - 1;
     cor::BigNumberRange sentinelRange(BigNumber(sentinelTime, 0), BigNumber(sentinelTime, 0));
 
-    AccessPtr setupAccess = db->createAccess(mainBranch(), sentinelRange, eWrite);
+    AccessPtr setupAccess = db->createAccess(mainBranchName(), sentinelRange, eWrite);
     if (!setupAccess->open(openTimeoutSeconds))
         throw cor::Exception("could not open setup access to pre-create columns");
 
@@ -363,7 +363,7 @@ CrossRunState loadCrossRunState(DatabaseImpPtr db,
     Json::Value priorState;
     {
         cor::BigNumberRange stateRange = cor::BigNumberRange::infinity();
-        AccessPtr access = db->createAccess(mainBranch(), stateRange, eRead);
+        AccessPtr access = db->createAccess(mainBranchName(), stateRange, eRead);
         if (access->open(openTimeoutSeconds)) {
             IOOperationPtr iop = access.createIOOperation(stateRange);
             RecordVector records;
@@ -400,7 +400,7 @@ Json::Value persistCrossRunState(DatabaseImpPtr db,
     newState["runs"] = (Json::Int64) (prior.priorRuns + 1);
 
     cor::BigNumberRange stateRange = cor::BigNumberRange::infinity();
-    AccessPtr access = db->createAccess(mainBranch(), stateRange, eWrite);
+    AccessPtr access = db->createAccess(mainBranchName(), stateRange, eWrite);
     if (!access->open(openTimeoutSeconds))
         throw cor::Exception("could not open access to persist test_state");
 

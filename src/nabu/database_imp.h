@@ -70,7 +70,7 @@ public:
     BranchPtr getMain();
     void getBranches(std::set<std::string>& branches);
     BranchPtr createBranch(const std::string& newBranchName,
-        const std::string& originBranch = mainBranch());
+        const std::string& originBranch = mainBranchName());
     BranchPtr createBranchAtVersion(const std::string& newBranchName,
         const Version& version);
     BranchPtr createBranchFromTag(const std::string& newBranchName,

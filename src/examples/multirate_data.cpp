@@ -71,7 +71,7 @@ int main(int argc, char *argv[]) {
         // case.
         db->countMissing(std::cout);
 
-        AccessPtr access = db->createAccess(mainBranch(), cor::BigNumberRange::infinity(), eWrite);
+        AccessPtr access = db->createAccess(mainBranchName(), cor::BigNumberRange::infinity(), eWrite);
         access->open("Waiting for database access..."); // open is required, but blocking is impossible here
 
         // ---- Write some readable data at rate A

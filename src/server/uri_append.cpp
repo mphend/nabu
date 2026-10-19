@@ -54,7 +54,7 @@ void AppendHandler::process(fcgi::Request &request,
     ColumnName column(columnString, ':');
     size_t r = 0;
     {
-        auto [isNew, master] = getDatabase(keyedFields)->getBranch(nabu::mainBranch());
+        auto [isNew, master] = getDatabase(keyedFields)->getBranch(nabu::mainBranchName());
         r = master->append(column, records);
     }
 

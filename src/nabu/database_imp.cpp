@@ -457,7 +457,7 @@ BranchImpPtr DatabaseImp::getBranchImp(const std::string &branchName) {
 
 
 BranchPtr DatabaseImp::getMain() {
-    return getBranchImp(mainBranch());
+    return getBranchImp(mainBranchName());
 }
 
 
@@ -578,7 +578,7 @@ bool DatabaseImp::deleteBranch(const std::string &branchName) {
     cor::ObjectLocker rl(mLabelMutex, "DB " + getLiteral() + " DeleteBranch");
 
     // delete of main branch is not allowed
-    if (branchName == mainBranch())
+    if (branchName == mainBranchName())
         throw cor::Exception("main branch cannot be deleted");
 
     // check for existing tag
@@ -652,7 +652,7 @@ bool DatabaseImp::tryCreateNew(const nabu::AddressResolver &addressResolver, muu
 
         initialize();
 
-        BranchImpPtr main = BranchImpPtr(new BranchImp(*this, mainBranch(), ePublic));
+        BranchImpPtr main = BranchImpPtr(new BranchImp(*this, mainBranchName(), ePublic));
         addBranch(main);
 
         // this creates an empty root table file, and the symlink to it.
@@ -1387,7 +1387,7 @@ CopyStats DatabaseImp::pull(const DatabasePtr remote, const std::string &label) 
     // has completed.
 
     AccessPtr destinationAccess = createAccess(
-        mainBranch(), // doesn't matter which branch
+        mainBranchName(), // doesn't matter which branch
         cor::TimeRange(cor::Time::negativeInf(), cor::Time::negativeInf()),
         eWrite
     );
@@ -1468,7 +1468,7 @@ CopyStats DatabaseImp::pullAll(const DatabasePtr remote, bool trim) {
     // has completed.
 
     AccessPtr destinationAccess = createAccess(
-        mainBranch(), // doesn't matter which branch
+        mainBranchName(), // doesn't matter which branch
         cor::TimeRange(cor::Time::negativeInf(), cor::Time::negativeInf()),
         eWrite
     );
@@ -1570,7 +1570,7 @@ CopyStats DatabaseImp::push(const DatabasePtr remote, const std::string &label) 
     // has completed.
 
     AccessPtr destinationAccess = remote->createAccess(
-        mainBranch(), // doesn't matter which branch
+        mainBranchName(), // doesn't matter which branch
         cor::TimeRange(cor::Time::negativeInf(), cor::Time::negativeInf()),
         eWrite
     );
@@ -1639,7 +1639,7 @@ CopyStats DatabaseImp::pushAll(const DatabasePtr remote, bool trim) {
     // has completed.
 
     AccessPtr destinationAccess = remote->createAccess(
-        mainBranch(), // doesn't matter which branch
+        mainBranchName(), // doesn't matter which branch
         cor::TimeRange(cor::Time::negativeInf(), cor::Time::negativeInf()),
         eWrite
     );
@@ -1679,7 +1679,7 @@ CopyStats DatabaseImp::pushAll(const DatabasePtr remote, bool trim) {
 
 BranchImpPtr DatabaseImp::getMainBranch() {
     cor::ObjectLocker ol(mLabelMutex, "GetMainBranch");
-    BranchTable::iterator it = mBranchTable.find(mainBranch());
+    BranchTable::iterator it = mBranchTable.find(mainBranchName());
     if (it != mBranchTable.end())
         return it->second;
 
@@ -2204,7 +2204,7 @@ CopyStats DatabaseImp::syncTag(TagImpPtr tag,
 
 bool DatabaseImp::isInitialized() const {
     cor::ObjectLocker ol(mLabelMutex, "IsInitialized");
-    return mBranchTable.find(mainBranch()) != mBranchTable.end();
+    return mBranchTable.find(mainBranchName()) != mBranchTable.end();
 }
 
 

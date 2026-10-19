@@ -286,7 +286,7 @@ std::pair<bool, nabu::BranchPtr> Database::getBranch(const std::string &branchNa
 
 
 nabu::BranchPtr Database::getMain() {
-    auto [isNew, main] = getBranch(nabu::mainBranch());
+    auto [isNew, main] = getBranch(nabu::mainBranchName());
     return main;
 }
 

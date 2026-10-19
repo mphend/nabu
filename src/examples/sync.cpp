@@ -63,7 +63,7 @@ void writeSampleData(DatabaseImpPtr db, const ColumnName &column, int64_t startT
         written[i] = r;
     }
 
-    AccessPtr access = db->createAccess(mainBranch(), cor::BigNumberRange::infinity(), eWrite);
+    AccessPtr access = db->createAccess(mainBranchName(), cor::BigNumberRange::infinity(), eWrite);
     access->open("Waiting for write access...");
 
     IOOperationPtr iop = access.createIOOperation(cor::BigNumberRange::infinity());
@@ -222,8 +222,8 @@ int main(int argc, char *argv[]) {
         destination->countMissing(std::cout);
 
         // ---- synchronize: push source's main branch to destination
-        std::cout << "pushing '" << mainBranch() << "' from source to destination..." << std::endl;
-        CopyStats stats = source->push(destination, mainBranch());
+        std::cout << "pushing '" << mainBranchName() << "' from source to destination..." << std::endl;
+        CopyStats stats = source->push(destination, mainBranchName());
         std::cout << "push complete: " << stats.print() << std::endl;
 
         // ---- garbage collection must be verified complete on both ends
