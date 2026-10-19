@@ -11,6 +11,7 @@
 #include "stress_common.h"
 
 #include <cstdio>
+#include <fstream>
 #include <functional>
 #include <iostream>
 #include <random>
@@ -416,6 +417,83 @@ Json::Value persistCrossRunState(DatabaseImpPtr db,
 }
 
 // ---------------------------------------------------------------------
+// filesystem-level database comparison
+// ---------------------------------------------------------------------
+
+namespace fs = std::filesystem;
+
+std::set<std::string> collectRelativePaths(const std::string &root) {
+    std::set<std::string> paths;
+    for (auto it = fs::recursive_directory_iterator(root, fs::directory_options::skip_permission_denied);
+        it != fs::recursive_directory_iterator(); ++it) {
+        if (fs::is_directory(it->symlink_status()))
+            continue;
+        paths.insert(fs::relative(it->path(), root).generic_string());
+    }
+    return paths;
+}
+
+namespace {
+
+std::vector<unsigned char> readFileBytes(const fs::path &path) {
+    std::ifstream file(path, std::ios::binary);
+    if (!file)
+        throw cor::Exception("could not open '%s' for reading", path.string().c_str());
+    return std::vector<unsigned char>(std::istreambuf_iterator<char>(file), std::istreambuf_iterator<char>());
+}
+
+} // end anonymous namespace
+
+bool filesAreIdentical(const std::string &rootA, const std::string &rootB, const std::string &relativePath) {
+    fs::path pathA = fs::path(rootA) / relativePath;
+    fs::path pathB = fs::path(rootB) / relativePath;
+
+    bool aIsSymlink = fs::is_symlink(fs::symlink_status(pathA));
+    bool bIsSymlink = fs::is_symlink(fs::symlink_status(pathB));
+    if (aIsSymlink != bIsSymlink)
+        return false;
+
+    if (aIsSymlink)
+        return fs::read_symlink(pathA) == fs::read_symlink(pathB);
+
+    return readFileBytes(pathA) == readFileBytes(pathB);
+}
+
+bool databasesAreIdentical(const std::string &rootA, const std::string &rootB,
+                           const std::string &labelA, const std::string &labelB,
+                           ErrorLog &errors) {
+    std::set<std::string> filesA = collectRelativePaths(rootA);
+    std::set<std::string> filesB = collectRelativePaths(rootB);
+
+    bool identical = true;
+
+    for (const std::string &path : filesA) {
+        if (filesB.find(path) == filesB.end()) {
+            errors.report(labelA + " vs " + labelB, "'" + path + "' exists in " + labelA + " but not " + labelB);
+            identical = false;
+        }
+    }
+    for (const std::string &path : filesB) {
+        if (filesA.find(path) == filesA.end()) {
+            errors.report(labelA + " vs " + labelB, "'" + path + "' exists in " + labelB + " but not " + labelA);
+            identical = false;
+        }
+    }
+
+    for (const std::string &path : filesA) {
+        if (filesB.find(path) == filesB.end())
+            continue; // already reported above as missing from B
+
+        if (!filesAreIdentical(rootA, rootB, path)) {
+            errors.report(labelA + " vs " + labelB, "'" + path + "' differs between " + labelA + " and " + labelB);
+            identical = false;
+        }
+    }
+
+    return identical;
+}
+
+// ---------------------------------------------------------------------
 // ConcurrentRWStress
 // ---------------------------------------------------------------------
 
@@ -590,6 +668,371 @@ int ConcurrentRWStress::run() {
         Json::Value newState = persistCrossRunState(db, testStateColumn, priorState, finalGeneration,
                                                      stats, cfg.openTimeoutSeconds);
 
+        std::cout << "cumulative (all runs against this database): "
+                  << newState["runs"].asInt64() << " run(s), "
+                  << newState["totalWritten"].asInt64() << " written, "
+                  << newState["totalRead"].asInt64() << " read, "
+                  << newState["totalCorruption"].asInt64() << " corrupted, "
+                  << newState["totalReversion"].asInt64() << " reverted"
+                  << std::endl;
+
+        std::cout << "PASS" << std::endl;
+        return 0;
+    } catch (const cor::Exception &err) {
+        std::cerr << "Error: " << err.what() << std::endl;
+        return 1;
+    }
+}
+
+// ---------------------------------------------------------------------
+// BranchTagSyncStress
+// ---------------------------------------------------------------------
+
+namespace {
+
+// Creates and deletes randomly-chosen branches and tags on 'original',
+// entirely independent of the read/write traffic on main. Branches are
+// always forked from main (via createBranch(), so they start with real,
+// inherited data by copy-on-write -- never empty); tags are taken of
+// either main's or a pool branch's current head. Every one of these
+// calls is already safe to race against another churn thread doing the
+// same thing, or against a sync thread's concurrent push()/pull(): a
+// name that no longer exists, or an origin branch that has disappeared,
+// is handled by nabu itself with an early, silent no-op (see
+// DatabaseImp::createBranch()/createTagOfBranchHead()'s own checks) --
+// not an exception. Only a genuinely unexpected cor::Exception is
+// reported here.
+void churnThread(DatabaseImpPtr original,
+                 std::vector<std::string> branchPool,
+                 std::vector<std::string> tagPool,
+                 unsigned int seed,
+                 Clock::time_point deadline,
+                 const std::string &who,
+                 std::atomic<size_t> &churnOps,
+                 ErrorLog &errors) {
+    try {
+        std::mt19937 rng(seed);
+        std::uniform_int_distribution<int> pickAction(0, 3);
+        std::uniform_int_distribution<size_t> pickBranch(0, branchPool.size() - 1);
+        std::uniform_int_distribution<size_t> pickTag(0, tagPool.size() - 1);
+        std::uniform_int_distribution<int> pickTagOrigin(0, 1);
+
+        while (Clock::now() < deadline) {
+            try {
+                switch (pickAction(rng)) {
+                case 0:
+                    original->createBranch(branchPool[pickBranch(rng)], mainBranchName());
+                    break;
+                case 1:
+                    original->deleteBranch(branchPool[pickBranch(rng)]);
+                    break;
+                case 2: {
+                    const std::string &branch =
+                        pickTagOrigin(rng) ? std::string(mainBranchName()) : branchPool[pickBranch(rng)];
+                    original->createTagOfBranchHead(tagPool[pickTag(rng)], branch, false);
+                    break;
+                }
+                case 3:
+                    original->deleteTag(tagPool[pickTag(rng)]);
+                    break;
+                }
+                churnOps++;
+            } catch (const cor::Exception &err) {
+                errors.report(who, err.what());
+            }
+        }
+    } catch (const std::exception &err) {
+        errors.report(who, err.what());
+    }
+}
+
+// Continually replicates 'original' into 'copy', alternating which nabu
+// entry point does the replicating: push() (called on original, the
+// direction a source normally initiates from) and pull() (called on
+// copy, the direction a destination normally initiates from) -- both
+// move data the same direction, original -> copy. copy is never written
+// to any other way, so there's no reason to ever pull the other
+// direction here; alternating just exercises both call paths against the
+// same live contention (concurrent reads/writes and branch/tag churn on
+// original) rather than only one of them.
+void syncThread(DatabaseImpPtr original,
+               DatabaseImpPtr copy,
+               unsigned int seed,
+               Clock::time_point deadline,
+               const std::string &who,
+               std::atomic<size_t> &syncOps,
+               ErrorLog &errors) {
+    std::mt19937 rng(seed);
+    std::uniform_int_distribution<int> jitterMs(0, 100);
+
+    bool usePush = true;
+    while (Clock::now() < deadline) {
+        try {
+            if (usePush)
+                original->pushAll(copy, true);
+            else
+                copy->pullAll(original, true);
+            syncOps++;
+        } catch (const cor::Exception &err) {
+            errors.report(who, err.what());
+        }
+        usePush = !usePush;
+        std::this_thread::sleep_for(std::chrono::milliseconds(jitterMs(rng)));
+    }
+}
+
+// runs garbage collection to completion on 'db' (already started
+// continually -- see BranchTagSyncStress::run()) and confirms it, then
+// stops the background thread
+void verifyGarbageCollected(DatabaseImpPtr db, const std::string &label) {
+    db->getGarbage().waitUntilEmpty();
+    if (!db->getGarbage().isEmpty())
+        throw cor::Exception("%s: garbage collection did not complete", label.c_str());
+    db->getGarbage().stop();
+    std::cout << label << ": garbage collection verified complete" << std::endl;
+}
+
+} // end anonymous namespace
+
+BranchTagSyncStress::BranchTagSyncStress(BranchTagSyncConfig config) : mConfig(std::move(config)) {
+}
+
+int BranchTagSyncStress::run() {
+    const BranchTagSyncConfig &cfg = mConfig;
+
+    std::cout << "branch_tag_sync_stress: root=" << cfg.root
+              << " copies=" << cfg.copies
+              << " churn-threads=" << cfg.churnThreads
+              << " writers=" << cfg.writers
+              << " readers=" << cfg.readers
+              << " duration=" << cfg.durationSeconds << "s"
+              << " region=[" << cfg.regionMin << ", " << cfg.regionMax << "]"
+              << " seed=" << cfg.seed
+              << std::endl;
+
+    if (cfg.regionMax - cfg.regionMin + 1 < cfg.batchSize) {
+        std::cerr << "region [" << cfg.regionMin << ", " << cfg.regionMax << "] is narrower than --batch-size "
+                  << cfg.batchSize << std::endl;
+        return 1;
+    }
+    if (cfg.regionMax - cfg.regionMin + 1 < cfg.readSpan) {
+        std::cerr << "region [" << cfg.regionMin << ", " << cfg.regionMax << "] is narrower than --read-span "
+                  << cfg.readSpan << std::endl;
+        return 1;
+    }
+
+    ErrorLog errors;
+    StressStats stats;
+
+    try {
+        // 'original'/'copyN' are each one new directory level below
+        // cfg.root; tryCreateNew()/clone() only create that one level,
+        // so cfg.root itself must already exist
+        fs::create_directories(cfg.root);
+
+        std::string originalRoot = cfg.root + "/original";
+        DatabaseImpPtr original(new DatabaseImp(originalRoot));
+        if (!original->exists()) {
+            std::vector<unsigned int> periods = {60, 60, 24};
+            original->tryCreateNew(AddressResolver::singleDimension(periods));
+            std::cout << "created new original database at " << originalRoot << std::endl;
+        } else {
+            std::cout << "opening existing original database at " << originalRoot << std::endl;
+        }
+        original->initialize();
+        original->cleanOrphans(std::cout);
+
+        std::vector<DatabaseImpPtr> copies;
+        std::vector<std::string> copyRoots;
+        for (int i = 0; i < cfg.copies; i++) {
+            std::string copyRoot = cfg.root + "/copy" + std::to_string(i + 1);
+            DatabaseImpPtr copy(new DatabaseImp(copyRoot));
+            if (!copy->exists()) {
+                // clone() creates a brand-new, empty database compatible
+                // with 'original' (same fingerprint and radix scheme) --
+                // required by push()/pull(), which refuse to sync
+                // unrelated databases. It transfers no branches or data;
+                // the sync threads below do that.
+                copy->clone(original);
+                std::cout << "cloned new copy database at " << copyRoot << std::endl;
+            } else {
+                std::cout << "opening existing copy database at " << copyRoot << std::endl;
+            }
+            copy->initialize();
+            copy->cleanOrphans(std::cout);
+            copies.push_back(copy);
+            copyRoots.push_back(copyRoot);
+        }
+
+        // garbage collection runs continually, for the whole run, on
+        // every database -- this is nabu's intended usage, not a
+        // discrete step run after the fact
+        original->getGarbage().start();
+        for (DatabaseImpPtr &copy : copies)
+            copy->getGarbage().start();
+
+        std::vector<ColumnName> columns;
+        for (int i = 0; i < cfg.writers; i++)
+            columns.push_back(ColumnName("stress_col_" + std::to_string(i)));
+        ColumnName testStateColumn("test_state");
+
+        CrossRunState priorState = loadCrossRunState(original, testStateColumn, cfg.openTimeoutSeconds);
+
+        // offset past every seed handed to a writer/reader thread below,
+        // same convention as ConcurrentRWStress::run()
+        preCreateColumns(original, columns, cfg.regionMin, cfg.openTimeoutSeconds,
+                         cfg.seed + (unsigned int) (cfg.writers + cfg.readers));
+
+        std::atomic<int64_t> sharedGeneration(priorState.startingGeneration);
+
+        std::vector<std::string> branchPool, tagPool;
+        for (int i = 0; i < cfg.branchPoolSize; i++)
+            branchPool.push_back("churn_branch_" + std::to_string(i));
+        for (int i = 0; i < cfg.tagPoolSize; i++)
+            tagPool.push_back("churn_tag_" + std::to_string(i));
+
+        Clock::time_point deadline = Clock::now() + std::chrono::seconds(cfg.durationSeconds);
+
+        // ---- watchdog: force-exit (rather than hang forever) if the
+        // worker threads have not all finished within duration + grace
+        std::atomic<bool> allWorkersDone{false};
+        std::thread watchdog([&]() {
+            Clock::time_point hangAt = deadline + std::chrono::seconds(cfg.watchdogGraceSeconds);
+            while (Clock::now() < hangAt) {
+                if (allWorkersDone.load())
+                    return;
+                std::this_thread::sleep_for(std::chrono::seconds(1));
+            }
+            if (!allWorkersDone.load()) {
+                std::cerr << "\n!!!! WATCHDOG: worker threads did not finish within "
+                          << cfg.durationSeconds << "s + " << cfg.watchdogGraceSeconds
+                          << "s grace -- declaring a hang/deadlock and force-exiting !!!!"
+                          << std::endl;
+                std::_Exit(2);
+            }
+        });
+
+        // ---- spawn workers
+        std::atomic<size_t> churnOps{0};
+        std::atomic<size_t> syncOps{0};
+        std::vector<std::thread> workers;
+
+        for (int i = 0; i < cfg.writers; i++) {
+            workers.emplace_back(writerThread, original, columns, cfg.batchSize, cfg.regionMin, cfg.regionMax,
+                                 std::ref(sharedGeneration), cfg.openTimeoutSeconds, cfg.seed + (unsigned int) i,
+                                 deadline, "writer" + std::to_string(i), std::ref(stats), std::ref(errors));
+        }
+        for (int i = 0; i < cfg.readers; i++) {
+            workers.emplace_back(readerThread, original, columns, cfg.readSpan, cfg.readBatchSize, cfg.regionMin,
+                                 cfg.regionMax, cfg.openTimeoutSeconds,
+                                 cfg.seed + (unsigned int) (cfg.writers + i), deadline,
+                                 "reader" + std::to_string(i), std::ref(stats), std::ref(errors));
+        }
+        for (int i = 0; i < cfg.churnThreads; i++) {
+            workers.emplace_back(churnThread, original, branchPool, tagPool,
+                                 cfg.seed + (unsigned int) (cfg.writers + cfg.readers + 1 + i), deadline,
+                                 "churn" + std::to_string(i), std::ref(churnOps), std::ref(errors));
+        }
+        for (int i = 0; i < (int) copies.size(); i++) {
+            workers.emplace_back(syncThread, original, copies[i],
+                                 cfg.seed + (unsigned int) (cfg.writers + cfg.readers + cfg.churnThreads + 1 + i),
+                                 deadline, "sync" + std::to_string(i + 1), std::ref(syncOps), std::ref(errors));
+        }
+
+        for (std::thread &t : workers)
+            t.join();
+        allWorkersDone = true;
+        watchdog.join();
+
+        std::cout << "\nworkers finished: wrote " << stats.recordsWritten.load()
+                  << " records, read " << stats.recordsRead.load() << " records, "
+                  << churnOps.load() << " churn op(s), " << syncOps.load() << " sync op(s)"
+                  << std::endl;
+
+        // ---- final convergence: one more push to every copy, now that
+        // nothing else is running, to close whatever small lag the last
+        // background sync iteration left open
+        std::cout << "performing final convergence sync to every copy..." << std::endl;
+        for (DatabaseImpPtr &copy : copies)
+            original->pushAll(copy, true);
+
+        // ---- garbage collection must be verified complete on every
+        // database before comparing
+        verifyGarbageCollected(original, "original");
+        for (int i = 0; i < (int) copies.size(); i++)
+            verifyGarbageCollected(copies[i], "copy" + std::to_string(i + 1));
+
+        // ---- per-database integrity checks: orphans, missing files, and
+        // painter's-algorithm violations against main's columns, on
+        // every one of the six databases
+        bool ok = true;
+        auto checkDatabase = [&](DatabaseImpPtr db, const std::string &label) {
+            AsyncStatus orphanStats = db->cleanOrphans(std::cout);
+            AsyncStatus missingStats = db->countMissing(std::cout);
+            if (orphanStats.count() != 0) {
+                std::cerr << "FAIL: " << label << " has " << orphanStats.count() << " orphan(s)" << std::endl;
+                ok = false;
+            }
+            if (missingStats.count() != 0) {
+                std::cerr << "FAIL: " << label << " has " << missingStats.count() << " missing file(s)"
+                          << std::endl;
+                ok = false;
+            }
+
+            for (const ColumnName &column : columns) {
+                AccessPtr access = db->createAccess(mainBranchName(), cor::BigNumberRange::infinity(), eRead);
+                if (!access->open(cfg.openTimeoutSeconds)) {
+                    std::cerr << "FAIL: " << label << " could not open read access to verify column '"
+                              << column.getLiteral() << "'" << std::endl;
+                    ok = false;
+                    continue;
+                }
+                IOOperationPtr iop = access.createIOOperation(cor::BigNumberRange::infinity());
+                RecordVector records;
+                iop->read(column, records);
+                verifyBatch(records, label, column, stats, errors);
+            }
+        };
+        checkDatabase(original, "original");
+        for (int i = 0; i < (int) copies.size(); i++)
+            checkDatabase(copies[i], "copy" + std::to_string(i + 1));
+
+        if (stats.corruptionCount.load() != 0) {
+            std::cerr << "FAIL: " << stats.corruptionCount.load() << " corrupted record(s) detected" << std::endl;
+            ok = false;
+        }
+        if (stats.reversionCount.load() != 0) {
+            std::cerr << "FAIL: " << stats.reversionCount.load()
+                      << " painter's-algorithm violation(s) detected" << std::endl;
+            ok = false;
+        }
+
+        // ---- file-level comparison: original vs each copy must be
+        // byte-for-byte identical -- external validation, independent of
+        // every nabu API exercised above
+        for (int i = 0; i < (int) copyRoots.size(); i++) {
+            std::string label = "copy" + std::to_string(i + 1);
+            if (databasesAreIdentical(originalRoot, copyRoots[i], "original", label, errors)) {
+                std::cout << "original and " << label << " are file-identical" << std::endl;
+            } else {
+                std::cerr << "FAIL: original and " << label << " are not file-identical" << std::endl;
+                ok = false;
+            }
+        }
+
+        if (errors.size() != 0) {
+            std::cerr << errors.size() << " thread(s) reported an error (see above)" << std::endl;
+            ok = false;
+        }
+
+        if (!ok) {
+            std::cerr << "FAIL" << std::endl;
+            return 1;
+        }
+
+        int64_t finalGeneration = sharedGeneration.load() - 1;
+        Json::Value newState = persistCrossRunState(original, testStateColumn, priorState, finalGeneration,
+                                                     stats, cfg.openTimeoutSeconds);
         std::cout << "cumulative (all runs against this database): "
                   << newState["runs"].asInt64() << " run(s), "
                   << newState["totalWritten"].asInt64() << " written, "

@@ -109,7 +109,9 @@
 #include <atomic>
 #include <chrono>
 #include <cstdint>
+#include <filesystem>
 #include <mutex>
+#include <set>
 #include <string>
 #include <vector>
 
@@ -310,6 +312,42 @@ Json::Value persistCrossRunState(nabu::DatabaseImpPtr db,
                                  int openTimeoutSeconds);
 
 // ---------------------------------------------------------------------
+// filesystem-level database comparison
+// ---------------------------------------------------------------------
+//
+// A purely filesystem-level comparison of two database root directories --
+// deliberately independent of any nabu API, as external validation that
+// two databases (e.g. after a sync) hold exactly the same files with
+// identical content, rather than a check that only exercises the same
+// read path a sync (or any other nabu operation) itself used.
+
+// collects the relative path of every file-system entry found by
+// recursively walking 'root', except directories themselves (containers
+// in this storage layout, not a comparable unit -- their contained
+// files/symlinks are what actually matters). Symlinks are included as
+// their own entries, classified via symlink_status() (never followed/
+// expanded), so a symlink -- even a dangling one -- is never mistaken
+// for, or silently resolved through to, whatever it points at.
+std::set<std::string> collectRelativePaths(const std::string &root);
+
+// compares the entry at 'relativePath' under both roots: a symlink is
+// compared by its target string (not followed -- two databases' roots
+// are entirely different absolute paths, so only the recorded target
+// itself is meaningful to compare), anything else by raw byte content
+bool filesAreIdentical(const std::string &rootA, const std::string &rootB, const std::string &relativePath);
+
+// Compares two database root directories file-by-file: verifies the same
+// set of files/symlinks exists under both (nothing extra, nothing
+// missing) and that every entry present under both is byte-identical
+// (symlinks by target). Reports every mismatch found via 'errors'
+// (prefixed with 'labelA'/'labelB' so a run comparing several pairs can
+// tell which pair a mismatch came from); returns true only if there were
+// none.
+bool databasesAreIdentical(const std::string &rootA, const std::string &rootB,
+                           const std::string &labelA, const std::string &labelB,
+                           ErrorLog &errors);
+
+// ---------------------------------------------------------------------
 // orchestration: the reusable shape of "hammer reads and writes at each
 // other and check nothing broke"
 // ---------------------------------------------------------------------
@@ -355,6 +393,69 @@ public:
 
 private:
     ConcurrentRWConfig mConfig;
+};
+
+// ---------------------------------------------------------------------
+// orchestration: branch/tag churn on an "original" database, replicated
+// continuously (via both push() and pull()) to several "copy" databases,
+// concurrent with ordinary read/write traffic on the original
+// ---------------------------------------------------------------------
+
+struct BranchTagSyncConfig {
+    std::string root; // 'original' and 'copy1'..'copyN' databases are
+                      // created/opened directly under this directory
+    int copies = 5;
+    int churnThreads = 4;
+    int writers = 4;
+    int readers = 4;
+    int durationSeconds = 15;
+    int batchSize = 50;
+    int readSpan = 50;
+    int readBatchSize = 500;
+    int64_t regionMin = -5000;
+    int64_t regionMax = 5000;
+    int openTimeoutSeconds = 30;
+    int watchdogGraceSeconds = 60;
+    int branchPoolSize = 8; // candidate branch names churn threads
+                            // create/delete from, besides main
+    int tagPoolSize = 8;    // candidate tag names churn threads
+                            // create/delete from
+    unsigned int seed = 0;
+};
+
+// Orchestrates one full run: opens or creates the 'original' database and
+// 'copies' clones of it, starts garbage collection continually on all of
+// them (see feedback_nabu_gc_continual's rationale -- this is nabu's
+// intended usage, not a discrete step), then concurrently runs:
+//   - writer/reader threads (see writerThread()/readerThread() above)
+//     against 'original's main branch only
+//   - churn threads that create and delete randomly-chosen branches
+//     (always forked from main, so they start with real, inherited data)
+//     and tags (of main's or a pool branch's current head) on 'original'
+//   - one sync thread per copy, continually replicating 'original' into
+//     it, alternating push() (called on original) and pull() (called on
+//     the copy) so both nabu entry points for the same original->copy
+//     direction get exercised against the same live contention
+// No thread ever reads or writes a copy except to synchronize it.
+//
+// After every thread stops, performs one final convergence push to each
+// copy (closing whatever small lag the last background sync iteration
+// left open), waits for and confirms garbage collection has completed on
+// every one of the six databases, then verifies each database in turn
+// (orphans, missing files, and painter's-algorithm violations against
+// main's columns -- see verifyBatch()), and finally compares the
+// original's root directory against each copy's, file-by-file (see
+// databasesAreIdentical()), independent of every nabu API exercised
+// above. Returns an exit code suitable for returning directly from
+// main() (0 = PASS, 1 = FAIL); never throws.
+class BranchTagSyncStress {
+public:
+    explicit BranchTagSyncStress(BranchTagSyncConfig config);
+
+    int run();
+
+private:
+    BranchTagSyncConfig mConfig;
 };
 
 } // namespace stress
