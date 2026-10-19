@@ -1416,8 +1416,18 @@ CopyStats DatabaseImp::pull(const DatabasePtr remote, const std::string &label) 
                 remoteTag->getColumns(columnTable);
                 n += rootOfSync->rootPullUniqueNodes(*remote, *this, columnTable);
 
+                // see the matching comment in pullAll()'s own tag loop
+                {
+                    TagPtr existing = getTag(label);
+                    if (existing && existing->getVersion() != remoteTag->getVersion())
+                        deleteTag(label);
+                }
+
                 auto [isNew, newTag] = createTagAtVersion(label, remoteTag->getVersion(), false); // not internal
                 n.mTagsAdded += isNew;
+
+                if (newTag)
+                    newTag->getImp().setColumns(columnTable);
             }
         }
     }
@@ -1514,8 +1524,23 @@ CopyStats DatabaseImp::pullAll(const DatabasePtr remote, bool trim) {
                 localTag->getColumns(columnTable);
                 n += rootOfSync->rootPullUniqueNodes(*remote, *this, columnTable);
 
+                // if a tag of this name already exists here at a
+                // DIFFERENT version, the source's tag of that name was
+                // deleted and recreated (or otherwise retargeted) since
+                // the last sync -- replace the stale local tag rather
+                // than letting createTagAtVersion() throw, since the
+                // whole point of pull is to make this look like remote
+                {
+                    TagPtr existing = getTag(tagName);
+                    if (existing && existing->getVersion() != localTag->getVersion())
+                        deleteTag(tagName);
+                }
+
                 auto [isNew, newTag] = createTagAtVersion(tagName, localTag->getVersion(), false); // not internal
                 n.mTagsAdded += isNew;
+
+                if (newTag)
+                    newTag->getImp().setColumns(columnTable);
             }
             if (trim) {
                 // remove all tags at destination (here) that are not at source (remote)
@@ -2194,9 +2219,25 @@ CopyStats DatabaseImp::syncTag(TagImpPtr tag,
         }
     }
 
+    // see the matching comment in pullAll()'s own tag loop: a tag of
+    // this name already on destination at a DIFFERENT version means the
+    // source's tag was deleted and recreated since the last sync --
+    // replace the stale destination tag rather than letting
+    // createTagAtVersion() throw
+    {
+        TagPtr existing = destination->getTag(tagName);
+        if (existing && existing->getVersion() != localTag->getVersion())
+            destination->deleteTag(tagName);
+    }
+
     auto [isNew, newTag] = destination->createTagAtVersion(tagName, localTag->getVersion(), false); // not internal
     copied.mTagsAdded += isNew;
     //printf("tag %s synced to %s\n", tagName.c_str(), destination->getLiteral().c_str());
+
+    // see the matching comment in pullAll()'s own tag loop: createTagAtVersion()
+    // never sets a column table of its own
+    if (newTag)
+        newTag->getImp().setColumns(columnTable);
 
     return copied;
 }

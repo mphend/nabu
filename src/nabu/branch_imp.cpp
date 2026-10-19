@@ -355,8 +355,17 @@ void BranchImp::getColumnTable(ColumnTable &columnTable) {
 
 void BranchImp::copyColumnTable(std::shared_ptr<BranchImp> otherBranch) {
     DEBUG_LOCAL("BranchImp::copyColumnTable %s\n", getLiteral().c_str());
+
+    // Make copy of other branch's columns while holding its mutex, and avoid
+    // simultaneously holding our own to avoid deadlock hazards
+    ColumnTable snapshot(nullptr);
+    {
+        cor::ObjectLocker sourceLock(otherBranch->mHeadMutex, "copyColumnTable (source)");
+        snapshot = otherBranch->mColumnTable;
+    }
+
     cor::ObjectLocker ol(mHeadMutex, "copyColumnTable");
-    mColumnTable = otherBranch->mColumnTable;
+    mColumnTable = snapshot;
     mColumnTable.persist(columnAliasGlob());
 }
 
