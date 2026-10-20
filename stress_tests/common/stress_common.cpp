@@ -233,22 +233,6 @@ void writerThread(DatabaseImpPtr db,
             const ColumnName &column = columns[pickColumn(rng)];
             int64_t start = pickStart(rng);
 
-            // every batch in the whole run, from every writer thread,
-            // gets its own distinct generation number -- see RATIONALE #1
-            // for why this must be shared rather than per-thread now that
-            // column choice is random rather than one-per-thread
-            int64_t generation = sharedGeneration.fetch_add(1);
-
-            // a batch must itself be in strictly increasing time order;
-            // one record per consecutive integer time satisfies that
-            // trivially while still being randomly placed overall. Every
-            // record in the batch shares this iteration's generation
-            // number, and self-describes its own position within it (see
-            // verifyBatch()).
-            RecordVector batch(batchSize);
-            for (int i = 0; i < batchSize; i++)
-                batch[i] = makeRecord(start + i, generation, i + 1, batchSize);
-
             // Access's default policy is eReadWrite: "reads cannot be
             // simultaneous with writes" -- any open Access (not just an
             // active write operation) whose time range intersects another
@@ -268,6 +252,37 @@ void writerThread(DatabaseImpPtr db,
                 stats.openTimeouts++;
                 continue;
             }
+
+            // Every batch in the whole run, from every writer thread, gets
+            // its own distinct generation number -- see RATIONALE #1 for
+            // why this must be shared rather than per-thread now that
+            // column choice is random rather than one-per-thread. Assigned
+            // only now, AFTER this access has actually been granted (not
+            // before, back when this thread merely decided to attempt a
+            // write): for two writers with overlapping regions, the
+            // access-table block above is what actually serializes their
+            // commits, and it does so in whatever order each one's open()
+            // call happens to be granted -- not in fetch_add() call order.
+            // Assigning generation before open() let those two orders
+            // disagree (lower generation granted access, and therefore
+            // committing, SECOND), which verifyBatch() -- correctly, by
+            // its own rule -- reports as a reversion, even though the
+            // underlying commits were perfectly correct "last write wins"
+            // behavior on a legitimate partial overlap. Assigning the
+            // generation number here instead ties it to the same ordering
+            // the access table already enforces, so the two can never
+            // disagree.
+            int64_t generation = sharedGeneration.fetch_add(1);
+
+            // a batch must itself be in strictly increasing time order;
+            // one record per consecutive integer time satisfies that
+            // trivially while still being randomly placed overall. Every
+            // record in the batch shares this iteration's generation
+            // number, and self-describes its own position within it (see
+            // verifyBatch()).
+            RecordVector batch(batchSize);
+            for (int i = 0; i < batchSize; i++)
+                batch[i] = makeRecord(start + i, generation, i + 1, batchSize);
 
             IOOperationPtr iop = access.createIOOperation(range);
             iop->write(column, batch);
