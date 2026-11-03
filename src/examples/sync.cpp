@@ -200,7 +200,7 @@ int main(int argc, char *argv[]) {
         }
         source->initialize();
         source->cleanOrphans(std::cout);
-        source->countMissing(std::cout);
+        source->getGarbage().start();
 
         // ---- write a little data to sync, spanning a couple of columns
         writeSampleData(source, ColumnName("sync_column_a"), 0, "a");
@@ -219,7 +219,7 @@ int main(int argc, char *argv[]) {
         }
         destination->initialize();
         destination->cleanOrphans(std::cout);
-        destination->countMissing(std::cout);
+        destination->getGarbage().start();
 
         // ---- synchronize: push source's main branch to destination
         std::cout << "pushing '" << mainBranchName() << "' from source to destination..." << std::endl;
@@ -238,6 +238,18 @@ int main(int argc, char *argv[]) {
             std::cerr << "FAIL: source and destination differ (see above)" << std::endl;
             return 1;
         }
+
+        // one does not normally run these checks at termination; done here
+        // to show correctness only.
+        printf("cleaning orphans on source...\n");
+        source->cleanOrphans(std::cout);
+        printf("counting missing on source...\n");
+        source->countMissing(std::cout);
+        printf("cleaning orphans on destination...\n");
+        destination->cleanOrphans(std::cout);
+        printf("counting missing on destination...\n");
+        destination->countMissing(std::cout);
+
     } catch (const cor::Exception &err) {
         std::cerr << "Error: " << err.what() << std::endl;
         return 1;
