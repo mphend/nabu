@@ -965,7 +965,7 @@ int updateFileNode(const char *fp, const struct stat *info,
                     // XXX this assumes Chunk type files; roots done manually, or need
                     // to autodetect the type somehow
                     {
-                        nabu::MetaDataMap meta(new nabu::MetaDataMapImp());
+                        const nabu::MetaDataMap meta(new nabu::MetaDataMapImp());
                         try {
                             meta->loadPermissive(s);
                             meta->persist(s);
@@ -1325,7 +1325,7 @@ size_t DatabaseImp::deleteRoot(const TableAddress &rootAddress) {
         throw cor::Exception("DatabaseImp::DeleteRoot() -- '%s' is not a root\n", rootAddress.getLiteral().c_str());
     }
 
-    // check the root itself
+    // if this root is being used, go no further; nothing to delete.
     if (versionInUse(rootAddress))
         return 0;
 
@@ -1335,7 +1335,20 @@ size_t DatabaseImp::deleteRoot(const TableAddress &rootAddress) {
 
     size_t r = 0;
     if (root) {
-        r += root->deleteUnused(*this);
+        // check each label (branch and tag) to delete anything dereferenced
+        // by this root.
+        cor::ObjectLocker ol(mLabelMutex, "DB " + getLiteral() + " deleteRoot");
+        for (BranchTable::const_iterator i = mBranchTable.begin(); i != mBranchTable.end(); ++i) {
+            ColumnTable columnTable(nullptr);
+            i->second->getColumnTable(columnTable);
+            r += root->rootDeleteUnused(*this, columnTable);
+        }
+        for (TagImpTable::const_iterator i = mTagImpTable.begin(); i != mTagImpTable.end(); ++i) {
+            ColumnTable columnTable(nullptr);
+            i->second->getColumns(columnTable);
+            r += root->rootDeleteUnused(*this, columnTable);
+        }
+
         std::string s = mFileNamer.nameOf(root->getTableAddress(), FileType::eMetaData);
         //printf("deleting '%s'\n", s.c_str());
         r += cor::filesystem::remove(s);
