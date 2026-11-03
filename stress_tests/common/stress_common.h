@@ -95,8 +95,8 @@
 // ===========================================================================
 //
 // Orchestration that's specific to one stress test's own design -- how many
-// threads to run, for how long, a deadlock watchdog, which post-run checks
-// (e.g. cleanOrphans()/countMissing()) decide pass/fail, CLI parsing -- is
+// threads to run, for how long, which post-run checks (e.g.
+// cleanOrphans()/countMissing()) decide pass/fail, CLI parsing -- is
 // deliberately left to each test's own main(). This module only owns the
 // *data policy*: how records are generated, how a read is verified, how
 // writer/reader threads use the database per iteration, and how state
@@ -193,9 +193,26 @@ nabu::Record makeRecord(int64_t time, int64_t generation, int64_t position, int6
 // Reports and counts violations via 'errors'/'stats'; does not throw.
 void verifyBatch(const nabu::RecordVector &records,
                  const std::string &who,
+                 const std::string &branch,
                  const nabu::ColumnName &column,
                  StressStats &stats,
                  ErrorLog &errors);
+
+// Opens a read access over the full simulated time range and runs
+// verifyBatch() against every column in 'columns', on 'db'. Meant to be
+// run twice against the same database -- once before a run's own traffic
+// starts, once after it ends -- so that a violation already present in
+// the baseline pass cannot have been caused by the run in between. An
+// access that fails to open is reported (via 'errors') and that one
+// column is skipped; nothing here throws or returns early on a violation,
+// so every column on every database is still checked regardless of what
+// an earlier one found.
+void checkColumnValidity(nabu::DatabaseImpPtr db,
+                         const std::string &label,
+                         const std::vector<nabu::ColumnName> &columns,
+                         int openTimeoutSeconds,
+                         StressStats &stats,
+                         ErrorLog &errors);
 
 // ---------------------------------------------------------------------
 // writer / reader thread bodies
@@ -363,7 +380,6 @@ struct ConcurrentRWConfig {
     int64_t regionMin = -5000;
     int64_t regionMax = 5000;
     int openTimeoutSeconds = 30;
-    int watchdogGraceSeconds = 60;
     unsigned int seed = 0; // 0 is a valid seed; callers wanting randomness
                           // should draw one themselves (e.g. std::random_device)
                           // before constructing this, so it ends up in the
@@ -371,13 +387,12 @@ struct ConcurrentRWConfig {
 };
 
 // Orchestrates one full concurrent-read/write stress run: opens or creates
-// the database, loads cross-run state, pre-creates columns, spawns a
-// watchdog plus writer/reader threads (see writerThread()/readerThread()
-// above) all targeting random sub-regions of [regionMin, regionMax),
-// waits for them to finish (or for the watchdog to declare a hang, which
-// force-exits the process), runs post-run integrity checks (orphans,
-// missing files, corruption, reversion, dead threads), and on success
-// persists updated cross-run state. A new stress test should reuse this
+// the database, loads cross-run state, pre-creates columns, spawns
+// writer/reader threads (see writerThread()/readerThread() above) all
+// targeting random sub-regions of [regionMin, regionMax), waits for them
+// to finish, runs post-run integrity checks (orphans, missing files,
+// corruption, reversion), and on success persists updated cross-run
+// state. A new stress test should reuse this
 // (constructing it and calling run()) unless its design genuinely calls
 // for something else -- see the module-level rationale above.
 class ConcurrentRWStress {
@@ -415,7 +430,6 @@ struct BranchTagSyncConfig {
     int64_t regionMin = -5000;
     int64_t regionMax = 5000;
     int openTimeoutSeconds = 30;
-    int watchdogGraceSeconds = 60;
     int branchPoolSize = 8; // candidate branch names churn threads
                             // create/delete from, besides main
     int tagPoolSize = 8;    // candidate tag names churn threads

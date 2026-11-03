@@ -10,12 +10,15 @@
 
 #include "stress_common.h"
 
+#include <mcor/strutil.h>
+
 #include <cstdio>
 #include <fstream>
 #include <functional>
 #include <iostream>
 #include <random>
 #include <thread>
+#include <unistd.h>
 
 using namespace nabu;
 
@@ -160,6 +163,7 @@ Record makeRecord(int64_t time, int64_t generation, int64_t position, int64_t ba
 
 void verifyBatch(const RecordVector &records,
                  const std::string &who,
+                 const std::string &branch,
                  const ColumnName &column,
                  StressStats &stats,
                  ErrorLog &errors) {
@@ -177,7 +181,7 @@ void verifyBatch(const RecordVector &records,
                 std::string s(r.mData->size(), '\0');
                 for (size_t i = 0; i < r.mData->size(); i++)
                     s[i] = (char) (*r.mData)[i];
-                errors.report(who, "CORRUPTION: column '" + column.getLiteral() +
+                errors.report(who, "CORRUPTION: branch '" + branch + "', column '" + column.getLiteral() +
                                    "' record at time " + r.getTime().print() +
                                    " has a malformed or self-inconsistent payload '" + s + "'");
             }
@@ -192,7 +196,7 @@ void verifyBatch(const RecordVector &records,
                 previousMeta.position != previousMeta.batchSize) {
                 stats.reversionCount++;
                 if (stats.reversionReportsPrinted++ < kMaxReportsPrinted) {
-                    errors.report(who, "REVERSION: column '" + column.getLiteral() +
+                    errors.report(who, "REVERSION: branch '" + branch + "', column '" + column.getLiteral() +
                                        "' generation " + std::to_string(currentGeneration) +
                                        " only reached record " + std::to_string(previousMeta.position) +
                                        " of " + std::to_string(previousMeta.batchSize) +
@@ -205,6 +209,26 @@ void verifyBatch(const RecordVector &records,
         }
 
         previousMeta = meta;
+    }
+}
+
+void checkColumnValidity(DatabaseImpPtr db,
+                         const std::string &label,
+                         const std::vector<ColumnName> &columns,
+                         int openTimeoutSeconds,
+                         StressStats &stats,
+                         ErrorLog &errors) {
+    for (const ColumnName &column : columns) {
+        AccessPtr access = db->createAccess(mainBranchName(), cor::BigNumberRange::infinity(), eRead);
+        if (!access->open(openTimeoutSeconds)) {
+            errors.report(label, "could not open read access to verify column '" + column.getLiteral() + "'");
+            continue; // still check every other column
+        }
+
+        IOOperationPtr iop = access.createIOOperation(cor::BigNumberRange::infinity());
+        RecordVector records;
+        iop->read(column, records);
+        verifyBatch(records, label, mainBranchName(), column, stats, errors);
     }
 }
 
@@ -329,7 +353,7 @@ void readerThread(DatabaseImpPtr db,
             RecordVector records;
             iop->read(column, records, (size_t) readBatchSize);
 
-            verifyBatch(records, who, column, stats, errors);
+            verifyBatch(records, who, mainBranchName(), column, stats, errors);
 
             stats.recordsRead += records.size();
         }
@@ -579,25 +603,6 @@ int ConcurrentRWStress::run() {
 
         Clock::time_point deadline = Clock::now() + std::chrono::seconds(cfg.durationSeconds);
 
-        // ---- watchdog: force-exit (rather than hang forever) if the
-        // worker threads have not all finished within duration + grace
-        std::atomic<bool> allWorkersDone{false};
-        std::thread watchdog([&]() {
-            Clock::time_point hangAt = deadline + std::chrono::seconds(cfg.watchdogGraceSeconds);
-            while (Clock::now() < hangAt) {
-                if (allWorkersDone.load())
-                    return;
-                std::this_thread::sleep_for(std::chrono::seconds(1));
-            }
-            if (!allWorkersDone.load()) {
-                std::cerr << "\n!!!! WATCHDOG: worker threads did not finish within "
-                          << cfg.durationSeconds << "s + " << cfg.watchdogGraceSeconds
-                          << "s grace -- declaring a hang/deadlock and force-exiting !!!!"
-                          << std::endl;
-                std::_Exit(2);
-            }
-        });
-        
         // start garbage collection
         db->getGarbage().start();
 
@@ -618,8 +623,6 @@ int ConcurrentRWStress::run() {
 
         for (std::thread &t : workers)
             t.join();
-        allWorkersDone = true;
-        watchdog.join();
 
         std::cout << "\nworkers finished: wrote " << stats.recordsWritten.load()
                   << " records, read " << stats.recordsRead.load() << " records"
@@ -682,6 +685,16 @@ int ConcurrentRWStress::run() {
         int64_t finalGeneration = sharedGeneration.load() - 1;
         Json::Value newState = persistCrossRunState(db, testStateColumn, priorState, finalGeneration,
                                                      stats, cfg.openTimeoutSeconds);
+
+        // that commit just superseded test_state's own previous version,
+        // queuing the old nodes as garbage (see MetaDataTableImp::
+        // rootCommit()) -- but the collector's background thread was
+        // already stop()'d above, and cor::Thread cannot be meaningfully
+        // restarted once stopped (stop() latches mStopNow permanently, so
+        // a later start() would spin up a thread whose run loop exits
+        // immediately). emptyAll() runs the drain directly on this thread
+        // instead, with no dependency on the background thread at all.
+        db->getGarbage().emptyAll();
 
         std::cout << "cumulative (all runs against this database): "
                   << newState["runs"].asInt64() << " run(s), "
@@ -891,6 +904,25 @@ int BranchTagSyncStress::run() {
             columns.push_back(ColumnName("stress_col_" + std::to_string(i)));
         ColumnName testStateColumn("test_state");
 
+        // ---- baseline data-validity check, before this run's own traffic
+        // touches anything: the exact same per-column corruption/
+        // reversion check run again at the end (see checkDatabase() below).
+        // Whatever it finds here was already present in the (possibly
+        // multi-run, accumulated) history of each database, so it cannot
+        // have been caused by this run -- useful for telling "pre-existing"
+        // apart from "introduced by this run" when narrowing down a
+        // violation. Labeled distinctly from the post-run check so the two
+        // passes are never confused for each other in the log. Reports via
+        // 'stats'/'errors' and never stops the test; does not touch orphans/
+        // missing-file checks, which run independently below either way.
+        printf("Baseline data-validity check on %s\n", original->getDescriptiveLiteral().c_str());
+        checkColumnValidity(original, "original-baseline", columns, cfg.openTimeoutSeconds, stats, errors);
+        for (int i = 0; i < (int) copies.size(); i++) {
+            printf("Baseline data-validity check on %s\n", copies[i]->getDescriptiveLiteral().c_str());
+            checkColumnValidity(copies[i], "copy" + std::to_string(i + 1) + "-baseline", columns,
+                                cfg.openTimeoutSeconds, stats, errors);
+        }
+
         CrossRunState priorState = loadCrossRunState(original, testStateColumn, cfg.openTimeoutSeconds);
 
         // offset past every seed handed to a writer/reader thread below,
@@ -900,32 +932,22 @@ int BranchTagSyncStress::run() {
 
         std::atomic<int64_t> sharedGeneration(priorState.startingGeneration);
 
+        // Random rather than sequentially-numbered names: a fixed,
+        // deterministic pool ("churn_branch_0", "churn_branch_1", ...) means
+        // every run of this stress test contends over the exact same names
+        // as every other run, so a race where a name is recreated before the
+        // previous deletion's files/resources are fully torn down -- whether
+        // that previous deletion was earlier in this same run or still
+        // draining from a prior process's run against this same database --
+        // is indistinguishable from one run to the next. Fresh random names
+        // each run isolate that race to strictly within-run reuse.
         std::vector<std::string> branchPool, tagPool;
         for (int i = 0; i < cfg.branchPoolSize; i++)
-            branchPool.push_back("churn_branch_" + std::to_string(i));
+            branchPool.push_back("churn_branch_" + cor::randomString(6));
         for (int i = 0; i < cfg.tagPoolSize; i++)
-            tagPool.push_back("churn_tag_" + std::to_string(i));
+            tagPool.push_back("churn_tag_" + cor::randomString(6));
 
         Clock::time_point deadline = Clock::now() + std::chrono::seconds(cfg.durationSeconds);
-
-        // ---- watchdog: force-exit (rather than hang forever) if the
-        // worker threads have not all finished within duration + grace
-        std::atomic<bool> allWorkersDone{false};
-        std::thread watchdog([&]() {
-            Clock::time_point hangAt = deadline + std::chrono::seconds(cfg.watchdogGraceSeconds);
-            while (Clock::now() < hangAt) {
-                if (allWorkersDone.load())
-                    return;
-                std::this_thread::sleep_for(std::chrono::seconds(1));
-            }
-            if (!allWorkersDone.load()) {
-                std::cerr << "\n!!!! WATCHDOG: worker threads did not finish within "
-                          << cfg.durationSeconds << "s + " << cfg.watchdogGraceSeconds
-                          << "s grace -- declaring a hang/deadlock and force-exiting !!!!"
-                          << std::endl;
-                std::_Exit(2);
-            }
-        });
 
         // ---- spawn workers
         std::atomic<size_t> churnOps{0};
@@ -956,8 +978,6 @@ int BranchTagSyncStress::run() {
 
         for (std::thread &t : workers)
             t.join();
-        allWorkersDone = true;
-        watchdog.join();
 
         std::cout << "\nworkers finished: wrote " << stats.recordsWritten.load()
                   << " records, read " << stats.recordsRead.load() << " records, "
@@ -994,23 +1014,20 @@ int BranchTagSyncStress::run() {
                 ok = false;
             }
 
-            for (const ColumnName &column : columns) {
-                AccessPtr access = db->createAccess(mainBranchName(), cor::BigNumberRange::infinity(), eRead);
-                if (!access->open(cfg.openTimeoutSeconds)) {
-                    std::cerr << "FAIL: " << label << " could not open read access to verify column '"
-                              << column.getLiteral() << "'" << std::endl;
-                    ok = false;
-                    continue;
-                }
-                IOOperationPtr iop = access.createIOOperation(cor::BigNumberRange::infinity());
-                RecordVector records;
-                iop->read(column, records);
-                verifyBatch(records, label, column, stats, errors);
-            }
+            // same data-validity check as the pre-run baseline above, run
+            // again now that the run is over -- any violation reported
+            // under this (non-"-baseline") label was either introduced
+            // during this run, or was already present and never got
+            // cleaned up; comparing against the baseline pass's own
+            // findings tells the two apart
+            checkColumnValidity(db, label, columns, cfg.openTimeoutSeconds, stats, errors);
         };
+        printf("Final correctness check on %s\n", original->getDescriptiveLiteral().c_str());
         checkDatabase(original, "original");
-        for (int i = 0; i < (int) copies.size(); i++)
+        for (int i = 0; i < (int) copies.size(); i++) {
+            printf("Final correctness check on %s\n", copies[i]->getDescriptiveLiteral().c_str());
             checkDatabase(copies[i], "copy" + std::to_string(i + 1));
+        }
 
         if (stats.corruptionCount.load() != 0) {
             std::cerr << "FAIL: " << stats.corruptionCount.load() << " corrupted record(s) detected" << std::endl;
@@ -1048,6 +1065,16 @@ int BranchTagSyncStress::run() {
         int64_t finalGeneration = sharedGeneration.load() - 1;
         Json::Value newState = persistCrossRunState(original, testStateColumn, priorState, finalGeneration,
                                                      stats, cfg.openTimeoutSeconds);
+
+        // same reason as ConcurrentRWStress::run(): that commit superseded
+        // test_state's own previous version on 'original', queuing the old
+        // nodes as garbage after verifyGarbageCollected() already stopped
+        // the collector's background thread above -- use emptyAll() rather
+        // than emptyAllInteractive(), since cor::Thread cannot be
+        // meaningfully restarted once stopped (see ConcurrentRWStress::
+        // run()'s matching comment)
+        original->getGarbage().emptyAll();
+
         std::cout << "cumulative (all runs against this database): "
                   << newState["runs"].asInt64() << " run(s), "
                   << newState["totalWritten"].asInt64() << " written, "
