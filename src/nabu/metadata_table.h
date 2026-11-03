@@ -223,9 +223,10 @@ public:
     // true for the full-hash-keyed ".clm" leaf of the column-hash chain
     bool isColumnHashLeaf() const { return isColumnChain() && (mTableAddress.getLayer() == 0); }
 
-    // iterate contents and delete any node not otherwise in use in the database;
-    // returns number of nodes removed
-    size_t deleteUnused(DatabaseImp& database);
+    // Walks each column in columnTable (resolved via lookupColumn()) into its own
+    // time-tree and deletes it too, if unused.
+    // Valid only on root MetaDataTable
+    size_t rootDeleteUnused(DatabaseImp& database, const ColumnTable& columnTable);
 
     // columnTable resolves (via lookupColumn()) each known column's own
     // time-tree so it is synced too -- the column-hash chain's own sync
@@ -262,6 +263,12 @@ protected:
 
     // the address of this table
     TableAddress mTableAddress;
+
+    // This is called by rootDeleteUnused, and iterates contents and delete any
+    // node not otherwise in use in the database.
+    // Returns number of nodes removed. Stops at a ".clm" leaf without
+    // descending into any column's own tree
+    size_t deleteUnused(DatabaseImp& database);
 
     // number of layers in whichever chain this table belongs to; 'resolver'
     // must be this column's own resolver (ignored for the column-hash chain,

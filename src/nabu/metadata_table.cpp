@@ -193,8 +193,11 @@ Version MetaDataTableImp::lookupColumn(const Database &database, const ColumnId 
             throw cor::Exception(
                 "MetaDataTableImp::lookupColumn() -- called on non-root table '%s'", getLiteral().c_str());
 
+        // turn the column ID, a long integer, into a multi-tier address of
+        // bucket numbers (chunks)
         ChunkRow columnRow = AddressResolver::resolveColumnRow(columnId);
 
+        // iterate the multi-tier address to find the version of the column root
         MetaDataTableImp *node = this;
         MetaDataTable holder; // keeps 'node' alive once we leave 'this'
         for (size_t depth = 0; depth < AddressResolver::columnChainDepth(); depth++) {
@@ -1002,7 +1005,10 @@ size_t MetaDataTableImp::deleteUnused(DatabaseImp &database) {
     size_t removed = 0;
 
     if (isColumnHashLeaf())
-        return removed; // .clm leaves hold Versions of time-trees, not sub-tables to descend into here
+        return removed; // .clm leaves hold Versions of column time-trees, keyed only by
+                         // hash -- there is no ColumnId here to descend with; see
+                         // rootDeleteUnused(), which resolves columns via a ColumnTable
+                         // the way rootPullUniqueNodes()/rootCountMissing()/rootTotalSize() do
 
     MetaDataMapImp::iterator i = mMetaDataMap->begin();
     for (; i != mMetaDataMap->end(); i++) {
@@ -1033,6 +1039,51 @@ size_t MetaDataTableImp::deleteUnused(DatabaseImp &database) {
             }
         }
     }
+    return removed;
+}
+
+
+size_t MetaDataTableImp::rootDeleteUnused(DatabaseImp &database, const ColumnTable &columnTable) {
+    DEBUG_LOCAL("MetaDataTableImp::rootDeleteUnused()%s\n", "");
+
+    // DEFENSIVE
+    if (!isRoot()) {
+        throw cor::Exception("MetaDataTable::rootDeleteUnused -- table '%s' is not root", getLiteral().c_str());
+    }
+
+    size_t removed = 0;
+
+    // the column-hash chain below cannot reach per-column data on its own
+    // (a .clm entry has no ColumnId, only a hash) -- so walk each known
+    // column's own time-tree too, exactly as rootPullUniqueNodes()/
+    // rootCountMissing()/rootTotalSize() do
+    for (ColumnTable::const_iterator ci = columnTable.begin(); ci != columnTable.end(); ++ci) {
+        ColumnId columnId = ci->second->getId();
+        Version v = lookupColumn(database, columnId);
+        if (!v.valid())
+            continue; // column exists but has no data at this (possibly historical) root
+
+        TableAddress columnTopTa(columnId, ChunkRow(), v);
+        columnTopTa.setLayer(ci->second->getAddressResolver().layerCount(0));
+        // Directly access cache, rather than getTable(), so that a column top
+        // already swept via another branch/tag sharing this ColumnId is not
+        // recreated empty
+        MetaDataTable columnTop = Cache::get().at(database, columnTopTa);
+        if (!columnTop)
+            continue; // already deleted
+
+        if (!database.versionInUse(columnTop->mTableAddress)) {
+            removed += columnTop->deleteUnused(database);
+            std::string s = database.getFileNamer().nameOf(columnTop->mTableAddress, FileType::eMetaData);
+            removed += cor::filesystem::remove(s);
+            Cache::get().remove(columnTop);
+        }
+    }
+
+    // now that data has been deleted, do the same for the column version metadata,
+    // which is what this root holds
+    removed += deleteUnused(database);
+
     return removed;
 }
 
@@ -1691,10 +1742,14 @@ bool MetaDataTableImp::load(const Database &database) {
         MetaDataMapImp::iterator ci = mMetaDataMap->begin();
 
         for (; ci != mMetaDataMap->end(); ci++) {
-            ChunkRow newPath = ci->first + mTableAddress.getTimePath();
+            // explicit Chunk cast: ci->first is MetaDataMapImp's signed
+            // key_type (see metadata_map.h), and an ambiguous-overload
+            // warning (operator+(Chunk, const ChunkRow&) vs. the builtin
+            // int+int) results without it
+            ChunkRow newPath = (Chunk) ci->first + mTableAddress.getTimePath();
 
             DEBUG_LOCAL("MetaDataTableImp::load() -- creating new sub-table at key '%u', timepath '%s'\n",
-                        ci->first, newPath.getLiteral().c_str());
+                        (Chunk) ci->first, newPath.getLiteral().c_str());
 
             // every child's own path is its key prepended to this table's
             // path -- including root's children (the mid Chunk layer(s) of
