@@ -127,7 +127,22 @@ void AddressResolver::pushFractionalRadix(size_t dimension, unsigned int period)
 
 // mirrors UtcTimeScheme::getPath()'s per-dimension decomposition loop,
 // generalized from cor::Time's secondPortion() to an arbitrary int64_t
-// (either a coordinate's integerPart() or its fractionalPart())
+// (either a coordinate's integerPart() or its fractionalPart()).
+//
+// 'value' can be negative -- any moment before this resolver's origin,
+// which for the integer chain is a real, legitimate input (fractionalPart()
+// is kept non-negative by BigNumber::normalize(), but integerPart() is not).
+// C++'s '/' truncates toward zero rather than toward negative infinity, so
+// a plain 'value / period' leaves a remainder with the same sign as a
+// negative 'value' (in (-period, 0]) instead of the [0, period) every
+// layer below the coarsest one needs to stay consistent; the explicit
+// floor-style correction below (decrement chunk, add period back to the
+// remainder) is what makes every value in a given bucket -- positive or
+// negative -- resolve to the same chunk at every layer. Only the coarsest
+// layer's chunk is ever actually negative after this; it is stored via the
+// same twos-complement truncation to Chunk's 32 bits as everything else,
+// which reconstructChain() below must undo by reinterpreting, not just
+// widening.
 void AddressResolver::resolveChain(int64_t value, const std::vector<unsigned int> &periods, std::vector<Chunk> &out) {
     out.assign(periods.size(), 0);
     if (periods.empty())
@@ -139,7 +154,12 @@ void AddressResolver::resolveChain(int64_t value, const std::vector<unsigned int
 
     for (int i = (int) periods.size() - 1; i >= 0; i--) {
         int64_t chunk = value / period;
-        value -= chunk * period;
+        int64_t remainder = value - chunk * period;
+        if (remainder < 0) {
+            chunk -= 1;
+            remainder += period;
+        }
+        value = remainder;
         period /= periods[i];
         out[i] = (Chunk) chunk;
     }
@@ -147,7 +167,17 @@ void AddressResolver::resolveChain(int64_t value, const std::vector<unsigned int
 
 
 // the inverse of resolveChain(): mirrors UtcTimeScheme::getTime()'s
-// reconstruction loop
+// reconstruction loop.
+//
+// Each Chunk is reinterpreted as a signed int32_t before widening to
+// int64_t, not just zero-extended -- resolveChain() above may have stored
+// a negative chunk (for any moment before this resolver's origin) via
+// twos-complement truncation to Chunk's 32 bits, and a plain unsigned
+// widen would recover a huge positive value instead of the small negative
+// one intended. Every chunk below the coarsest layer is always in
+// [0, periods[i]) by construction, far below 2^31, so reinterpreting it as
+// signed first is a no-op for those and only matters for the one layer
+// that can legitimately be negative.
 void AddressResolver::reconstructChain(const std::vector<Chunk> &chunks, const std::vector<unsigned int> &periods,
                                        int64_t &first, int64_t &final) {
     int64_t period = 1;
@@ -156,7 +186,7 @@ void AddressResolver::reconstructChain(const std::vector<Chunk> &chunks, const s
 
     int64_t value = 0;
     for (int i = (int) chunks.size() - 1; i >= 0; i--) {
-        value += (int64_t) chunks[i] * period;
+        value += (int64_t) (int32_t) chunks[i] * period;
         period /= periods[i];
     }
 
