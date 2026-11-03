@@ -54,8 +54,6 @@ int main(int argc, char *argv[]) {
     app.add_option("--region-max", config.regionMax, "high end (inclusive) of the simulated time range (default 5000)");
     app.add_option("--open-timeout", config.openTimeoutSeconds,
                   "seconds a thread waits for its Access to open before giving up (default 30)");
-    app.add_option("--watchdog-grace", config.watchdogGraceSeconds,
-                  "extra seconds beyond --duration before the watchdog declares a hang and force-exits (default 60)");
     app.add_option("--branch-pool", config.branchPoolSize,
                   "number of candidate branch names churn threads create/delete from (default 8)");
     app.add_option("--tag-pool", config.tagPoolSize,

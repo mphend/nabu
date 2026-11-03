@@ -347,6 +347,30 @@ target_link_libraries(nabu PRIVATE
         CURL::libcurl
         unofficial::UUID::uuid)
 
+add_executable(data
+        src/utilities/data/data.cpp
+)
+target_include_directories(data PUBLIC src)
+target_link_libraries(data PRIVATE
+        nabulib
+        mcor
+        CLI11::CLI11
+        ${_myapp_jsoncpp_target}
+        unofficial::UUID::uuid
+)
+
+add_executable(nlocate
+        src/utilities/nlocate/nlocate.cpp
+)
+target_include_directories(nlocate PUBLIC src)
+target_link_libraries(nlocate PRIVATE
+        nabulib
+        mcor
+        CLI11::CLI11
+        ${_myapp_jsoncpp_target}
+        unofficial::UUID::uuid
+)
+
 add_executable(nabu_server
         src/server/access.cpp
         src/server/database_handler.cpp
