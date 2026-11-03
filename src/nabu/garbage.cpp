@@ -187,6 +187,7 @@ size_t Garbage::deleteEntries(size_t maxDelete) {
             // top-down delete of roots
             if (fsi->mType == FileType::eRoot) {
                 Trace::printf("Deleting root (%s)\n", fsi->mTableAddress.getLiteral().c_str());
+                mHistory.push_back(fsi->print());
                 size_t n = mDataBase.deleteRoot(fsi->mTableAddress);
                 Trace::printf("Deleted %ld files from root '%s'\n", n, fsi->mTableAddress.getLiteral().c_str());
                 count += n;
