@@ -61,6 +61,18 @@ BranchImp::~BranchImp() {
         if (!cor::filesystem::remove(symlinkName)) {
             printf("WARNING: Could not delete %s\n", symlinkName.c_str());
         }
+
+        // also remove this branch's persisted ColumnTable (see
+        // columnAliasGlob()) -- otherwise it is orphaned in /branches
+        // forever, since nothing else ever references it once the branch
+        // itself is gone
+        std::vector<std::string> columnAliasFiles;
+        cor::filesystem::findFilenames(columnAliasGlob(), columnAliasFiles);
+        for (const std::string &f : columnAliasFiles) {
+            if (!cor::filesystem::remove(f)) {
+                printf("WARNING: Could not delete %s\n", f.c_str());
+            }
+        }
     }
 }
 
