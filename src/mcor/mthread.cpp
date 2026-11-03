@@ -13,6 +13,10 @@
 #include <stdio.h>
 #include <string>
 
+#define DEBUG 0
+#define DEBUG_LOCAL(fmt, ...) \
+            do { if (DEBUG) fprintf(stderr, fmt, __VA_ARGS__); } while (0)
+
 namespace cor {
 Thread::Thread(const std::string &name) : mThreadName(name),
                                           mThreadId(static_cast<pthread_t>(NULL)),
@@ -61,28 +65,28 @@ void
 Thread::stop() {
     // static const std::string c = "[Thread::Stop] ";
     static const char *c = "[Thread::Stop] ";
-    fprintf(stderr, "%s[%s]\n", c, mThreadName.c_str());
+    DEBUG_LOCAL("%s[%s]\n", c, mThreadName.c_str());
 
-    fprintf(stderr, "%s[%s][AskStop()]\n", c, mThreadName.c_str());
+    DEBUG_LOCAL( "%s[%s][AskStop()]\n", c, mThreadName.c_str());
     askStop();
 
     if (!mDetached && (mThreadId != 0)) {
-        fprintf(stderr, "%s[%s] [!mDetached && (mThreadId != 0)]\n", c, mThreadName.c_str());
+        DEBUG_LOCAL("%s[%s] [!mDetached && (mThreadId != 0)]\n", c, mThreadName.c_str());
         int n = pthread_join(mThreadId, NULL);
         if (n != 0) {
-            fprintf(stderr, "%s[%s] [n != 0]; printing error and throwing.\n", c, mThreadName.c_str());
+            DEBUG_LOCAL("%s[%s] [n != 0]; printing error and throwing.\n", c, mThreadName.c_str());
             printf("Stop error: this = %lu, thread = %lu\n",
                    (unsigned long) pthread_self(),
                    (unsigned long) mThreadId);
 
             throw cor::ErrException(n, "Thread '%s' Stop", mThreadName.c_str());
         } else {
-            fprintf(stderr, "%s[%s] [n == 0]\n", c, mThreadName.c_str());
+            DEBUG_LOCAL("%s[%s] [n == 0]\n", c, mThreadName.c_str());
         }
-        fprintf(stderr, "%s[%s] [mRunning = false]\n", c, mThreadName.c_str());
+        DEBUG_LOCAL("%s[%s] [mRunning = false]\n", c, mThreadName.c_str());
         mRunning = false;
     } else {
-        fprintf(stderr, "%s[%s] [ !( !mDetached && (mThreadId != 0) ) ]\n", c, mThreadName.c_str());
+        DEBUG_LOCAL("%s[%s] [ !( !mDetached && (mThreadId != 0) ) ]\n", c, mThreadName.c_str());
     }
 }
 
@@ -118,13 +122,13 @@ Thread::startDetached() {
 void
 Thread::askStop() {
     static const char *c = "[Thread::AskStop] ";
-    fprintf(stderr, "%s[%s] Locking mutex.\n", c, mThreadName.c_str());
+    DEBUG_LOCAL("%s[%s] Locking mutex.\n", c, mThreadName.c_str());
     cor::ObjectLocker ol(mStopMutex);
-    fprintf(stderr, "%s[%s] [mStopNow = true]\n", c, mThreadName.c_str());
+    DEBUG_LOCAL("%s[%s] [mStopNow = true]\n", c, mThreadName.c_str());
     mStopNow = true;
-    fprintf(stderr, "%s[%s] [mStopCondition.Signal()]\n", c, mThreadName.c_str());
+    DEBUG_LOCAL("%s[%s] [mStopCondition.Signal()]\n", c, mThreadName.c_str());
     mStopCondition.signal();
-    fprintf(stderr, "%s[%s] End.\n", c, mThreadName.c_str());
+    DEBUG_LOCAL("%s[%s] End.\n", c, mThreadName.c_str());
 }
 
 
