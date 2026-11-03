@@ -21,10 +21,22 @@ namespace nabu
 {
 
 
-/** Metadata keyed by Chunk, with file based persistence
+/** Metadata keyed by Chunk, with file based persistence.
  *
+ *  Keyed by int32_t rather than Chunk (uint32_t) itself: every entry's key
+ *  is a Chunk value produced by AddressResolver -- ordinary small
+ *  non-negative numbers for every layer except the coarsest one, which can
+ *  be negative (any moment before the resolver's origin) and is stored via
+ *  twos-complement truncation to Chunk's 32 bits. MetaDataTableImp::
+ *  advance() relies on this map's own key ordering to mean chronological
+ *  order (lower_bound()/upper_bound()/++/--); unsigned comparison of that
+ *  truncated value sorts every negative-origin key after every positive
+ *  one, backwards from chronological order, right at the one place it
+ *  would matter (crossing the origin). Signed comparison of the identical
+ *  bits sorts correctly on both sides of that boundary, and is a no-op for
+ *  every other (always small, non-negative) layer.
  */
-class MetaDataMapImp : public std::map<Chunk, MetaData>
+class MetaDataMapImp : public std::map<int32_t, MetaData>
 {
 public:
     MetaDataMapImp();
@@ -49,7 +61,7 @@ public:
     std::string print() const;
 
 protected:
-    typedef std::map<Chunk, MetaData> Base;
+    typedef std::map<int32_t, MetaData> Base;
 
     void persistDocument(std::ostream& os) const;
     void loadDocument(std::istream& is, bool permissive);

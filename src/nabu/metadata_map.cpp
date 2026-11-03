@@ -111,7 +111,7 @@ void MetaDataMapImp::persistDocument(std::ostream &os) const {
             throw cor::Exception("Could not write line %ld", line);
 
         i->second.mVersion.MD5_Update(ctx);
-        EVP_DigestUpdate(ctx, &(i->first), sizeof(Chunk));
+        EVP_DigestUpdate(ctx, &(i->first), sizeof(i->first));
     }
 
     unsigned int md5Len = 0;
@@ -142,7 +142,7 @@ void MetaDataMapImp::hash(unsigned char (*hash)[EVP_MAX_MD_SIZE]) const {
 
     const_iterator i = begin();
     for (; i != end(); i++) {
-        EVP_DigestUpdate(ctx, &(i->first), sizeof(Chunk));
+        EVP_DigestUpdate(ctx, &(i->first), sizeof(i->first));
         i->second.MD5Update(ctx);
     }
 
@@ -197,9 +197,9 @@ void MetaDataMapImp::loadDocument(std::istream &ifs, bool permissive) {
     EVP_MD_CTX* ctx = EVP_MD_CTX_new();
     EVP_DigestInit_ex(ctx, EVP_md5(), nullptr);
 
-    std::map<Chunk, MetaData> incoming;
+    Base incoming;
     for (size_t i = 0; i < size; ++lineNo, i++) {
-        Chunk key;
+        Base::key_type key;
 
         Version version;
 
@@ -218,7 +218,7 @@ void MetaDataMapImp::loadDocument(std::istream &ifs, bool permissive) {
         md.mVersion = version;
         incoming[key] = md;
 
-        EVP_DigestUpdate(ctx, &key, sizeof(Chunk));
+        EVP_DigestUpdate(ctx, &key, sizeof(key));
     }
 
     unsigned char md5[EVP_MAX_MD_SIZE];
@@ -249,11 +249,14 @@ void MetaDataMapImp::loadDocument(std::istream &ifs, bool permissive) {
 }
 
 
+// the key is rendered as the Chunk (unsigned) bit pattern rather than its
+// signed key_type, so the wire format doesn't change just because this
+// map's own key type did -- see fromJson()'s matching cast back
 void MetaDataMapImp::toJson(Json::Value &v) const {
     const_iterator i = begin();
     for (; i != end(); i++) {
         Json::Value entry;
-        entry["key"] = (Json::UInt) i->first;
+        entry["key"] = (Json::UInt) (Chunk) i->first;
         i->second.toJson(entry["value"]);
         v.append(entry);
     }
@@ -264,7 +267,7 @@ void MetaDataMapImp::fromJson(const Json::Value &v) {
     clear();
     Json::ValueConstIterator i = v.begin();
     for (; i != v.end(); i++) {
-        Chunk key = (Chunk) (*i)["key"].asUInt();
+        Base::key_type key = (Base::key_type) (Chunk) (*i)["key"].asUInt();
         MetaData value;
         value.fromJson((*i)["value"]);
 
