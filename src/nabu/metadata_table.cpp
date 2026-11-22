@@ -729,7 +729,7 @@ void MetaDataTableImp::rootCommit(DatabaseImp &database,
             TableAddress addressOnly = columnTop->getTableAddress();
             addressOnly.zero();
             VersionPair entry;
-            entry.mOld = oldColumnTopVersion; // invalid Version() for a brand new column
+            entry.mOld = oldColumnTopVersion; // invalid Version() for a brand-new column
             entry.mNew = columnTop->getTableAddress().getVersion();
             touchedMetaData[columnAddressResolver.layerCount(0)][addressOnly] = entry;
         }
@@ -800,7 +800,7 @@ void MetaDataTableImp::rootCommit(DatabaseImp &database,
                 Version newVersion;
                 table->hash(newVersion);
 
-                // put old version in garbage (a brand new column's placeholder
+                // put old version in garbage (a brand-new column's placeholder
                 // 'old' version is invalid, and simply will not match any file)
                 TableAddress garbageTA = table->getTableAddress();
                 garbageTA.setVersion(j->second.mOld);
@@ -929,9 +929,9 @@ void MetaDataTableImp::rootCommit(DatabaseImp &database,
                 MetaDataMapImp::iterator ci = node->mMetaDataMap->find(key);
 
                 MetaDataTable childOld;
-                Version oldVersion; // invalid for a brand new bucket
+                Version oldVersion; // invalid for a brand-new bucket
                 if (ci == node->mMetaDataMap->end()) {
-                    // brand new bucket at this depth
+                    // brand-new bucket at this depth
                     ChunkRow childPath = columnRow.rootDownTo(depth - d - 1);
 
                     TableAddress ta(ColumnId(), childPath, Version());
