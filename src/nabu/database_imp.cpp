@@ -34,6 +34,7 @@ namespace nabu {
 
 DatabaseImp::DatabaseImp(const std::string &rootDirectory) : Database("file://" + rootDirectory),
                                                              mFileNamer(rootDirectory),
+                                                             mGlobalRootMutex("global_root_mutex"),
                                                              mGarbageCollector(*this),
                                                              mLabelMutex("label_mutex") {
     DEBUG_LOCAL("DatabaseImp::DatabaseImp() -- root %s\n", rootDirectory.c_str());
@@ -403,6 +404,7 @@ bool DatabaseImp::deleteTag(const std::string &tagName) {
 
     i->second->remove();
     mLabelImpTable.erase(i);
+    updateGlobalRoot(tagName, Version());
 
     //printf("DatabaseImp::DeleteTag tag %s deleted\n", tagName.c_str());
     return true;
@@ -429,8 +431,10 @@ CopyStats DatabaseImp::trimTags(const std::set<std::string> &tags) {
             // must advance iterator prior to erase with post-increment; pre C++11,
             // no iterator is returned by 'erase'
             LabelImpTable::iterator ic = i++;
+            std::string erasedName = ic->first;
             ic->second->remove();
             mLabelImpTable.erase(ic);
+            updateGlobalRoot(erasedName, Version());
             r.mTagsRemoved++;
         } else {
             i++;
@@ -618,6 +622,7 @@ bool DatabaseImp::deleteBranch(const std::string &branchName) {
 
     i->second->remove();
     mLabelImpTable.erase(i);
+    updateGlobalRoot(branchName, Version());
 
     //printf("DatabaseImp::DeleteBranch branch %s deleted\n", branchName.c_str());
     return true;
@@ -643,8 +648,10 @@ CopyStats DatabaseImp::trimBranches(const std::set<std::string> &branches) {
             // must advance iterator prior to erase with post-increment; pre C++11,
             // no iterator is returned by 'erase'
             LabelImpTable::iterator ic = i++;
+            std::string erasedName = ic->first;
             ic->second->remove();
             mLabelImpTable.erase(ic);
+            updateGlobalRoot(erasedName, Version());
             r.mBranchesRemoved++;
         } else {
             i++;
@@ -680,6 +687,7 @@ bool DatabaseImp::tryCreateNew(const nabu::AddressResolver &addressResolver, muu
         cfg.create(addressResolver, mFingerprint);
 
         initialize();
+        bootstrapGlobalRoot();
 
         LabelImpPtr main = std::make_shared<LabelImp>(*this, mainBranchName(), eBranch, ePublic);
         addLabel(main);
@@ -739,6 +747,7 @@ void DatabaseImp::initialize() {
 
     cor::ObjectLocker ol(mLabelMutex, "Initialize");
 
+    loadGlobalRoot();
     initializeBranches();
     initializeTags();
 }
@@ -1890,6 +1899,86 @@ void DatabaseImp::addLabel(LabelImpPtr newLabel) {
 }
 
 
+void DatabaseImp::bootstrapGlobalRoot() {
+    DEBUG_LOCAL("DatabaseImp::BootstrapGlobalRoot%s\n", "");
+
+    Version bootstrapVersion;
+    TableAddress ta(ColumnId(), ChunkRow(), bootstrapVersion);
+    ta.setLayer(AddressResolver::globalRootLayer());
+    MetaDataTableImp *root = new MetaDataTableImp(ta);
+
+    root->hashVersion();
+    root->persist(*this);
+    Cache::get().put(MetaDataTable(root));
+
+    mGlobalRootVersion = root->getTableAddress().getVersion();
+    persistGlobalRoot();
+}
+
+
+void DatabaseImp::loadGlobalRoot() {
+    DEBUG_LOCAL("DatabaseImp::LoadGlobalRoot%s\n", "");
+
+    std::string symlinkName = mFileNamer.getRoot() + "/root.head";
+    if (!cor::filesystem::exists(symlinkName))
+        return; // not yet bootstrapped -- see tryCreateNew()/bootstrapGlobalRoot()
+
+    std::string actualFile = cor::filesystem::followSymlink(symlinkName);
+    mGlobalRootVersion = FileNamer::extractVersion(actualFile);
+}
+
+
+void DatabaseImp::persistGlobalRoot() {
+    std::string symlinkName = mFileNamer.getRoot() + "/root.head";
+    std::string tempSymlinkName = mFileNamer.getRoot() + "/" + ColumnId::random().string() + ".head";
+    std::string newRootPath = "root." + mGlobalRootVersion.getLiteral() + ".met";
+    cor::filesystem::createSymlink(tempSymlinkName, newRootPath);
+    cor::filesystem::rename(tempSymlinkName, symlinkName);
+}
+
+
+void DatabaseImp::updateGlobalRoot(const std::string &labelName, const Version &newLabelVersion) {
+    DEBUG_LOCAL("DatabaseImp::UpdateGlobalRoot %s -> %s\n", labelName.c_str(), newLabelVersion.getLiteral().c_str());
+
+    cor::ObjectLocker ol(mGlobalRootMutex, "DB " + getLiteral() + " UpdateGlobalRoot");
+
+    TableAddress ta(ColumnId(), ChunkRow(), mGlobalRootVersion);
+    ta.setLayer(AddressResolver::globalRootLayer());
+    MetaDataTable root = Cache::get().find(*this, ta);
+
+    MetaDataTableImp *newRoot = root->replicate();
+    Cache::get().remove(root);
+
+    newRoot->rootCommitLabel(*this, labelName, newLabelVersion);
+    newRoot->hashVersion();
+    newRoot->persist(*this);
+
+    Cache::get().put(MetaDataTable(newRoot));
+
+    mGlobalRootVersion = newRoot->getTableAddress().getVersion();
+    persistGlobalRoot();
+
+    // FileType::eRoot (not used here) tells Garbage::deleteSingleEntry()
+    // to run the full per-label deleteRoot()/rootDeleteUnused() treatment,
+    // which assumes per-label column-hash-chain semantics and would
+    // misinterpret the global root as one, corrupting/crashing. The
+    // global root's old version is just a stale ordinary metadata node --
+    // nothing descends from it the way a label's own data does.
+    mGarbageCollector.insert(Garbage::Entry(root->getTableAddress(), FileType::eMetaData));
+}
+
+
+Version DatabaseImp::lookupGlobalLabel(const std::string &labelName) {
+    cor::ObjectLocker ol(mGlobalRootMutex, "DB " + getLiteral() + " lookupGlobalLabel");
+
+    TableAddress ta(ColumnId(), ChunkRow(), mGlobalRootVersion);
+    ta.setLayer(AddressResolver::globalRootLayer());
+    MetaDataTable root = Cache::get().find(*this, ta);
+
+    return root->lookupLabel(*this, labelName);
+}
+
+
 std::pair<bool, LabelPtr> DatabaseImp::getBranch(const std::string &branchName, BranchFlag flag) {
     DEBUG_LOCAL("DatabaseImp::getBranch() -- %s%s\n",
                 branchName.c_str(),
@@ -1953,6 +2042,21 @@ bool DatabaseImp::versionInUse(const TableAddress &nodeAddress) {
         return false;
 
     cor::ObjectLocker rl(mLabelMutex, "DB " + getLiteral() + " VersionInUse");
+
+    // check the global root's own small, fixed-shape chain (the root
+    // itself, its labelChainDepth() intermediate layer(s), and its leaf)
+    // -- not reachable from any label's own head, so the per-label checks
+    // below would otherwise never recognize these files as in use. This
+    // is deliberately narrow (just this one chain, not a full
+    // reachability walk through every label into it) -- see M7 for that.
+    {
+        cor::ObjectLocker gl(mGlobalRootMutex, "DB " + getLiteral() + " VersionInUse (global root)");
+        TableAddress ta(ColumnId(), ChunkRow(), mGlobalRootVersion);
+        ta.setLayer(AddressResolver::globalRootLayer());
+        MetaDataTable globalRoot = Cache::get().find(*this, ta);
+        if (globalRoot->globalRootReaches(*this, nodeAddress))
+            return true;
+    }
 
     // no live Column exists for a bare TableAddress walked during garbage
     // collection -- reconstruct one (label-less; only its id and resolver

@@ -34,26 +34,44 @@ class MetaDataTableImp;
 typedef std::shared_ptr<MetaDataTableImp> MetaDataTable;
 
 /** class MetaDataTableImp : a Chunk-keyed table of versions of either other
- *  MetaDataTables, ".clm" hash tables, or data files themselves.
+ *  MetaDataTables, ".clm"-style hash tables, or data files themselves.
  *
- *  Every node is one of two chains, distinguished by
- *  getTableAddress().getColumn():
+ *  Every node belongs to one of three chains, distinguished by
+ *  getTableAddress().getColumn() and, within the empty-column case, by
+ *  layer (see isLabelHashLeaf()/isColumnHashLeaf()):
  *
- *   - the column-hash chain (column is empty): root, and columnChainDepth()
- *     Chunk-keyed layers below it, selecting a bucket from a ColumnId's
- *     hash. Root is the single, fixed entry point for every lookup. The
- *     deepest layer (isColumnHashLeaf()) is not Chunk-keyed -- it is a
- *     ".clm" file (mColumnHashMap) keyed by the full hash, so that distinct
- *     columns colliding on the same Chunk path are still told apart; its
- *     entries hold the Version of that column's own topmost time-tree
- *     table. The ".clm" file is analogous to data files, but holding versions
- *     and used internally by nabu.
+ *   - the label-hash chain (column empty, layer in
+ *     [AddressResolver::labelHashLeafLayer(), AddressResolver::globalRootLayer()]):
+ *     the single global root (DatabaseImp::updateGlobalRoot()), and
+ *     labelChainDepth() Chunk-keyed layers below it, selecting a bucket
+ *     from a label name's hash. Deliberately placed one layer above the
+ *     column-hash chain's own root layer (not contiguous with it) so a
+ *     per-label root and a label-hash leaf, both empty-column, are never
+ *     confused. The deepest layer (isLabelHashLeaf()) is a hash-keyed leaf
+ *     (mColumnHashMap, reused -- see below) keyed by the full hash of the
+ *     name; its entries hold the Version of that label's own root (the
+ *     top of the column-hash chain below).
+ *   - the column-hash chain (column empty, layer in
+ *     [0, AddressResolver::columnChainDepth()]):
+ *     a label's own root, and columnChainDepth() Chunk-keyed layers below
+ *     it, selecting a bucket from a ColumnId's hash. This root is the
+ *     single, fixed entry point for every per-label lookup (the only
+ *     meaning of TableAddress::isRoot()/MetaDataTableImp::isRoot()). The
+ *     deepest layer (isColumnHashLeaf()) is a ".clm" file (mColumnHashMap)
+ *     keyed by the full hash, so that distinct columns colliding on the
+ *     same Chunk path are still told apart; its entries hold the Version
+ *     of that column's own topmost time-tree table.
  *   - an ordinary tree table (column is a resolved ColumnId):
  *     Chunk-keyed exactly as before, down to isLeaf() (whose entries
  *     address DataFiles rather than further tables). The table at the top
  *     of this chain (getTableAddress().getLayer() == that column's own
  *     AddressResolver::layerCount(0)) is reached via the Version held in a
  *     ".clm" leaf entry -- it is not otherwise special.
+ *
+ *  mColumnHashMap holds this node's contents at either hash chain's leaf
+ *  (isHashLeaf()) -- the same HashValue->Version shape serves both; only
+ *  mMetaDataMap's Chunk-keyed entries differ in meaning between the three
+ *  chains, never its format.
  */
 class MetaDataTableImp
 {
@@ -94,6 +112,22 @@ public:
     // during sync.
     Version lookupColumn(const Database& database, const ColumnId& columnId);
 
+    // resolves labelName through the label-hash chain (the database-wide
+    // chain one level above columnChainDepth()) down to its hash-keyed
+    // leaf, returning that label's own current head Version, or an
+    // invalid Version if no such label exists. Valid only on the single
+    // global root (see DatabaseImp::updateGlobalRoot()).
+    Version lookupLabel(const Database& database, const std::string& labelName);
+
+    // true if 'target' is this node's own address, or is found anywhere
+    // in the label-hash chain reached by descending from this (which must
+    // be the global root). Deliberately narrow -- just this one small,
+    // fixed-shape chain, not a full reachability walk through every
+    // label's own tree into it (that is M7's job) -- used only to keep
+    // DatabaseImp::versionInUse()/cleanOrphans() from treating the global
+    // root's own files as unreachable.
+    bool globalRootReaches(const Database& database, const TableAddress& target) const;
+
     // return the extents of writable data for given column. If there
     // is no data, TimeRange will be Invalid
     cor::TimeRange rootWriteExtents(DatabaseImp& database, const Column& column);
@@ -107,6 +141,20 @@ public:
                     const Column& column,
                     const std::map<ChunkRow, Garbage::Entry>& writtenLeaves,
                     const cor::TimeRange& extent);
+
+    // commits a single label's version change into the label-hash chain.
+    // Valid only on the single global root (must already be a freshly
+    // replicated node, exactly as rootCommit() expects of its own 'this').
+    // Mirrors rootCommit()'s column-hash-chain-update block one layer up:
+    // walks root -> intermediate Chunk layer(s) -> hash-keyed leaf, and
+    // updates (or, if newLabelVersion is invalid, erases -- supporting
+    // label deletion) the leaf entry for labelName, propagating the
+    // hashed/persisted version of each touched node back up. Like
+    // rootCommit(), it does not hash/persist 'this' (the root) itself --
+    // that is the caller's job (see DatabaseImp::updateGlobalRoot()).
+    void rootCommitLabel(DatabaseImp& database,
+                         const std::string& labelName,
+                         const Version& newLabelVersion);
 
     // sets timePath to point to first data in column either before
     // (eIterateBackwards) or after (eIterateForwards) the time 'mark'
@@ -218,10 +266,23 @@ public:
     virtual bool isRoot() const { return mTableAddress.isRoot(); }
     // true for a time-tree table one level above the actual data files
     virtual bool isLeaf() const { return !isColumnChain() && (mTableAddress.getLayer() == 1); }
-    // true anywhere in the column-hash chain, including root
+    // true anywhere in either hash chain (column-hash or label-hash),
+    // as opposed to a resolved column's own tree
     bool isColumnChain() const { return mTableAddress.getColumn().empty(); }
     // true for the full-hash-keyed ".clm" leaf of the column-hash chain
     bool isColumnHashLeaf() const { return isColumnChain() && (mTableAddress.getLayer() == 0); }
+    // true for the full-hash-keyed leaf of the label-hash chain -- the
+    // database-wide chain whose layer sits one above columnChainDepth()
+    // (see AddressResolver::labelHashLeafLayer() for why: so a per-label
+    // root is never confused with a label-hash leaf despite both having
+    // an empty column)
+    bool isLabelHashLeaf() const {
+        return isColumnChain() && (mTableAddress.getLayer() == AddressResolver::labelHashLeafLayer());
+    }
+    // true at the full-hash-keyed leaf of either chain -- the only two
+    // places mColumnHashMap (rather than mMetaDataMap) holds this node's
+    // contents
+    bool isHashLeaf() const { return isColumnHashLeaf() || isLabelHashLeaf(); }
 
     // Walks each column in columnTable (resolved via lookupColumn()) into its own
     // time-tree and deletes it too, if unused.
@@ -279,8 +340,10 @@ protected:
     size_t layerOfThis() const { return mTableAddress.getLayer(); }
     size_t layerAddressed() const { return mTableAddress.getLayer() - 1; }
 
-    // metadata contents: mMetaDataMap for every node except the ".clm"
-    // leaf, which uses mColumnHashMap instead
+    // metadata contents: mMetaDataMap for every node except a hash-chain
+    // leaf (isHashLeaf()), which uses mColumnHashMap instead -- the same
+    // class/format serves the column-hash chain's leaf and the
+    // label-hash chain's leaf alike
     MetaDataMap mMetaDataMap;
     ColumnHashMap mColumnHashMap;
 };

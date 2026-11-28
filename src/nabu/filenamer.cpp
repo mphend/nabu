@@ -399,9 +399,9 @@ std::string FileNamer::extension(FileType t) {
         return "gar";
     else if (t == eJournal)
         return "jou";
-    else if (t == eColumnMap)
-        return "clm";
-    else // eMetaData or eRoot
+    else // eMetaData, eRoot, or eColumnMap -- one extension throughout the
+         // unified metadata tree; which hash-chain leaf (if any) a node is
+         // belongs to its TableAddress (depth-from-root), not its filename
         return "met";
 }
 

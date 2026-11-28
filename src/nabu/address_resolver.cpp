@@ -342,17 +342,29 @@ size_t AddressResolver::columnChainDepth() {
 }
 
 
-ChunkRow AddressResolver::resolveColumnRow(const ColumnId &columnId) {
-    cor::HashValue hash = columnId.hash();
+size_t AddressResolver::labelChainDepth() {
+    return 2;
+}
 
-    // top bits of the 128-bit hash select the column-hash chain's buckets,
+
+size_t AddressResolver::labelHashLeafLayer() {
+    return columnChainDepth() + 1;
+}
+
+
+size_t AddressResolver::globalRootLayer() {
+    return labelHashLeafLayer() + labelChainDepth();
+}
+
+
+ChunkRow AddressResolver::resolveHashRow(const cor::HashValue &hash, size_t depth) {
+    // top bits of the 128-bit hash select the chain's buckets,
     // 'numberOfColumnTableBits' bits per layer. A hash is not a physical
     // quantity -- there is no sign, no decimal scaling, and no normalize()
     // to worry about corrupting, so a direct bit shift of the raw bytes is
     // fine here (unlike anywhere else in this class).
     uint64_t upper = cor::unpack64(hash.mValue);
 
-    size_t depth = columnChainDepth();
     ChunkRow r(depth);
     Chunk mask = (Chunk(1) << numberOfColumnTableBits) - 1;
     for (size_t i = 0; i < depth; i++) {
@@ -360,6 +372,16 @@ ChunkRow AddressResolver::resolveColumnRow(const ColumnId &columnId) {
         r[depth - 1 - i] = (Chunk) ((upper >> shift) & mask);
     }
     return r;
+}
+
+
+ChunkRow AddressResolver::resolveColumnRow(const ColumnId &columnId) {
+    return resolveHashRow(columnId.hash(), columnChainDepth());
+}
+
+
+ChunkRow AddressResolver::resolveLabelRow(const std::string &labelName) {
+    return resolveHashRow(cor::Hash::of(labelName), labelChainDepth());
 }
 
 

@@ -224,11 +224,49 @@ public:
     void addLabel(LabelImpPtr newLabel);
     void removeLabelInternal(LabelImp* erasedLabel);
 
+    // propagates a single label's version change into the single,
+    // database-wide global root (the label-hash chain), persisting the
+    // new root's "root.head" pointer. newLabelVersion invalid means the
+    // label was deleted -- its leaf entry is cleared. Called from
+    // LabelImp::persist() (every version-changing path already must call
+    // persist() for the change to become durable) and from the 4 places a
+    // label is erased from mLabelImpTable.
+    void updateGlobalRoot(const std::string& labelName, const Version& newLabelVersion);
+
+    // resolves labelName through the single global root; returns that
+    // label's current head Version (matching its LabelImp::getVersion()),
+    // or an invalid Version if no such label exists in the global root.
+    Version lookupGlobalLabel(const std::string& labelName);
+
 protected:
     muuid::uuid mFingerprint;
     nabu::AddressResolver mAddressResolver;
 
     FileNamer mFileNamer;
+
+    // the current version of the single, database-wide global root (the
+    // top of the label-hash chain); see updateGlobalRoot()
+    Version mGlobalRootVersion;
+    // guards mGlobalRootVersion and the global root's commit. Deliberately
+    // separate from mLabelMutex: updateGlobalRoot() is called from
+    // LabelImp::persist(), itself called while a label's own per-label
+    // mMutex is held (see LabelImp::commit()), and mLabelMutex is already
+    // taken in the opposite order elsewhere (e.g. versionInUse(), which
+    // holds mLabelMutex while calling a label's own getHead(), which takes
+    // that label's mMutex) -- sharing mLabelMutex here would deadlock.
+    // This mutex is never acquired together with mLabelMutex or any
+    // per-label mutex in any order, so no such cycle is possible.
+    mutable cor::MMutex mGlobalRootMutex;
+    // creates the brand-new, empty global root and its "root.head"
+    // pointer; called once, from tryCreateNew()
+    void bootstrapGlobalRoot();
+    // reads the "root.head" pointer into mGlobalRootVersion; called from
+    // initialize()
+    void loadGlobalRoot();
+    // (re)writes the top-level "root.head" pointer to mGlobalRootVersion's
+    // file, via the same random-temp-symlink-then-rename approach
+    // LabelImp::persist() uses for a label's own ".head" pointer
+    void persistGlobalRoot();
 
     Garbage mGarbageCollector;
 

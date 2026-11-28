@@ -211,6 +211,12 @@ void LabelImp::persist() {
     std::string newRootPath = "../root." + getVersion().getLiteral() + ".met";
     cor::filesystem::createSymlink(tempSymlinkName, newRootPath);
     cor::filesystem::rename(tempSymlinkName, symlinkName);
+
+    // propagate this label's new head version into the single global
+    // root; every version-changing path (commit(), and whoever calls
+    // moveHead()/tagHead()) already must call persist() for the change
+    // to become durable, so this is the one choke point that needs it
+    mDatabase.updateGlobalRoot(getLiteral(), getVersion());
 }
 
 
