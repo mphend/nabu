@@ -9,8 +9,7 @@
 
 #include <nabu/database.h>
 #include <nabu/interface_types.h>
-#include <nabu/branch.h>
-#include <nabu/tag.h>
+#include <nabu/label.h>
 
 #include <mcor/url.h>
 
@@ -47,22 +46,22 @@ public:
 
     // ---- Tags
     void getTags(std::set<std::string>& tags);
-    std::pair<bool, std::shared_ptr<nabu::Tag>> createTagAtVersion(const std::string& tagName,
+    std::pair<bool, std::shared_ptr<nabu::Label>> createTagAtVersion(const std::string& tagName,
         const Version& version,
         bool internal,
         const cor::TimeRange& limits = cor::TimeRange(cor::Time::negativeInf(), cor::Time::positiveInf()));
-    std::pair<bool, std::shared_ptr<nabu::Tag>> createTagFromTag(const std::string& tagName,
+    std::pair<bool, std::shared_ptr<nabu::Label>> createTagFromTag(const std::string& tagName,
         const std::string& sourceTagName,
         bool internal,
         const cor::TimeRange& limits = cor::TimeRange(cor::Time::negativeInf(), cor::Time::positiveInf()));
     // create the tag at head of given branch; if tag already exists, then
     // it is returned without change.
-    std::pair<bool, std::shared_ptr<nabu::Tag>> createTagOfBranchHead(const std::string& tagName,
+    std::pair<bool, std::shared_ptr<nabu::Label>> createTagOfBranchHead(const std::string& tagName,
        const std::string& branchName,
        bool internal,
        const cor::TimeRange& limits = cor::TimeRange(cor::Time::negativeInf(), cor::Time::positiveInf()));
     // return the given Tag; if no such tag exists, object will be false
-    std::shared_ptr<nabu::Tag> getTag(const std::string& tagName);
+    std::shared_ptr<nabu::Label> getTag(const std::string& tagName);
     // delete the tag of the given name; returns whether tag was found.
     // This puts the root of the tag in the garbage, which will result
     // in all files unique to the tag being deleted.
@@ -72,12 +71,12 @@ public:
 
 
     // ---- Branches
-    std::pair<bool, std::shared_ptr<nabu::Branch>> getBranch(const std::string& branchName, BranchFlag flag = eExists);
-    std::shared_ptr<nabu::Branch> getMain();
+    std::pair<bool, std::shared_ptr<nabu::Label>> getBranch(const std::string& branchName, BranchFlag flag = eExists);
+    std::shared_ptr<nabu::Label> getMain();
     void getBranches(std::set<std::string>& branches);
-    std::shared_ptr<nabu::Branch> createBranch(const std::string& newBranchName,
+    std::shared_ptr<nabu::Label> createOrReturnBranch(const std::string& newBranchName,
         const std::string& originBranch = mainBranchName());
-    std::shared_ptr<nabu::Branch> createBranchFromTag(const std::string& newBranchName,
+    std::shared_ptr<nabu::Label> createBranchFromTag(const std::string& newBranchName,
         const std::string& tagName);
     bool deleteBranch(const std::string& branchName);
     // remove all branches from this that are not in branchSet
@@ -112,7 +111,7 @@ public:
     bool getColumnMap(ColumnHashMap columnHashMap, const TableAddress& ta) const;
     void persistColumnMap(ColumnHashMap columnHashMap, const TableAddress& ta) const;
 
-    std::vector<unsigned int> getPeriods() const;
+    std::vector<unsigned int> getDefaultPeriods() const;
     muuid::uuid getFingerprint() const;
 
     // return number of seconds for IOOperationPtr and Access timeout

@@ -18,6 +18,15 @@ enum TagType { ePublic, eTemporary };
 TagType stringToTagType(const std::string& s);
 std::string tagTypeToString(TagType type);
 
+// what type of entity a Label represents: a branch (mutable head) or a tag
+// (an immutable snapshot of some branch's head at a point in time). This is
+// identity, fixed for the Label's lifetime -- orthogonal to TagType above,
+// which is a visibility flag (public vs. temporary/internal) applicable to
+// either type.
+enum LabelType { eBranch, eTag };
+LabelType stringToLabelType(const std::string& s);
+std::string labelTypeToString(LabelType type);
+
 // branch flags; assert that it already exist, or allow it to be created if missing
 enum BranchFlag { eExists, eCreate };
 BranchFlag stringToBranchFlag(const std::string& s);

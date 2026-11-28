@@ -31,15 +31,14 @@ namespace nabu
 class AccessImp;
 class Database;
 class IOOperation;
-class Branch;
-class Tag;
+class Label;
 
 
 /** class Access : contains the information about an ongoing or requested access
  *  of the database, from a data (not security) point of view.
  *
  *  The state of the access (whether it is granted access or not) is the
- *  responsibility of the AccessTable for the Branch that the Access is
+ *  responsibility of the AccessTable for the Label that the Access is
  *  addressing. That state is tracked in the entries of the AccessTable
  *  (AccessState), not in this object.
  *
@@ -48,12 +47,11 @@ class Access
 {
 public:
     //Access();
-    Access(std::shared_ptr<Branch> branch,
+    // 'type' is only meaningful for a branch-kind label; a tag access is
+    // always read-only
+    Access(std::shared_ptr<Label> label,
            const muuid::uuid& handle,
            AccessType type,
-           const cor::BigNumberRange& timeRange);
-    Access(std::shared_ptr<Tag> tag,
-           const muuid::uuid& handle,
            const cor::BigNumberRange& timeRange);
     virtual ~Access();
 
@@ -126,10 +124,10 @@ public:
         throw nabu::FatalException(cor::Url(), "AccessImp::getImp() called on a non-concrete instance");
     }
 
-    bool isBranch() const { return (bool)mBranch; }
-    bool isTag() const { return (bool)mTag; }
+    bool isBranch() const;
+    bool isTag() const;
 
-    // return name of either branch or tag, as applicable
+    // return name of the label this access addresses
     std::string getLabelName() const;
 
     // return version of tag; throws if this is not a tag access
@@ -137,9 +135,7 @@ public:
 
 protected:
     Database& mDatabase;
-    // exactly one of the following is non-null
-    std::shared_ptr<Branch> mBranch;
-    std::shared_ptr<Tag> mTag;
+    std::shared_ptr<Label> mLabel;
 
     muuid::uuid mHandle;
     AccessType mType;

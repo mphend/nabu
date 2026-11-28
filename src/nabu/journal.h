@@ -20,7 +20,7 @@
 namespace nabu
 {
 
-class BranchImp;
+class LabelImp;
 class DatabaseImp;
 
 
@@ -31,7 +31,7 @@ class DatabaseImp;
 class JournalImp
 {
 public:
-    JournalImp(BranchImp* branch, const ColumnId& column);
+    JournalImp(LabelImp* label, const ColumnId& column);
 
     // construct a journal just to parse a file; this object cannot
     // behave fully like a journal, for instance, be Clear()ed, etc.
@@ -58,7 +58,7 @@ public:
     void clear(const BigNumber& final);
 
 protected:
-    BranchImp* mBranch;
+    LabelImp* mLabel;
     const ColumnId mColumnAddress;
 
     mutable cor::MMutex mMutex;

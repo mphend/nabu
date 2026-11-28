@@ -11,7 +11,7 @@
 #include <mfcgi/exception.h>
 #include <mfcgi/header.h>
 
-#include <nabu/branch_imp.h>
+#include <nabu/label_imp.h>
 
 #include "uri_simple.h"
 
@@ -31,15 +31,15 @@ void SimpleAPIExtents::process(Request &request,
     }
 
     auto [isNew, branch] = getDatabase(keyedFields)->getBranch(branchName);
-    std::set<ColumnName> columns;
+    ColumnTable columns(nullptr);
     branch->getColumns(columns);
     Json::Value reply;
     for (auto ii = columns.begin(); ii != columns.end(); ++ii) {
-        cor::TimeRange tr = branch->extents(*ii, Branch::eWriteable);
+        cor::TimeRange tr = branch->extents(ii->first, Label::eWriteable);
 
         Json::Value v;
         Json::timeRangeToJson(tr, v);
-        reply[ii->getLiteral()] = v;
+        reply[ii->first.getLiteral()] = v;
     }
 
     Header responseHeader;
@@ -152,7 +152,7 @@ void SimpleAPIReadLatest::process(Request &request,
     DatabasePtr database = getDatabase(keyedFields);
     auto [isNew, branch] = database->getBranch(branchName);
 
-    cor::TimeRange tr = branch->extents(column, Branch::eReadable);
+    cor::TimeRange tr = branch->extents(column, Label::eReadable);
 
     // last data record and one second prior
     cor::TimeRange whence = cor::TimeRange(tr.final() - delaySec - cor::Time::oneSecond(), tr.final() - delaySec);

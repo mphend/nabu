@@ -10,7 +10,7 @@
 
 #include <mcor/json_time.h>
 #include <mcor/strutil.h>
-#include <nabu/branch.h>
+#include <nabu/label.h>
 #include <nabu/filenamer.h>
 
 #include "uri_branch.h"
@@ -46,7 +46,7 @@ void BranchExtents::process(fcgi::Request &request,
 
     ColumnName column(columnString, ':');
     auto [isNew, branch] = getDatabase(keyedFields)->getBranch(branchName);
-    cor::TimeRange tr = branch->extents(column, write ? Branch::eWriteable : Branch::eReadable);
+    cor::TimeRange tr = branch->extents(column, write ? Label::eWriteable : Label::eReadable);
 
     Json::Value v;
     Json::timeRangeToJson(tr, v);
@@ -168,13 +168,11 @@ void BranchgetColumns::process(fcgi::Request &request,
     if (!branch)
         throw fcgi::Exception(404, "no such branch '%s'", branchName.c_str());
 
-    std::set<nabu::ColumnName> columns;
+    nabu::ColumnTable columns(nullptr);
     branch->getColumns(columns);
 
     Json::Value v;
-    for (auto ii = columns.begin(); ii != columns.end(); ii++) {
-        v[ii->getLiteral()];
-    }
+    columns.toJson(v);
 
     fcgi::Header responseHeader;
     request.reply(200, responseHeader, v);

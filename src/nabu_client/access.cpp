@@ -14,10 +14,9 @@
 #include <mcor/binary.h>
 
 #include <nabu/io_op.h>
-#include <nabu/tag_imp.h>
+#include <nabu/label.h>
 
 #include "access.h"
-#include "branch.h"
 #include "iop.h"
 
 #define DEBUG 0
@@ -53,22 +52,10 @@ public:
 };
 
 
-Access::Access(nabu::BranchPtr branch,
+Access::Access(nabu::LabelPtr label,
                const muuid::uuid &handle,
                nabu::AccessType type,
-               const cor::BigNumberRange &timeRange) : nabu::Access(branch, handle, type, timeRange),
-                                                  mBorrowed(false),
-                                                  mTickThread(NULL) {
-    mTimeRange = timeRange;
-
-    mTickThread = new TickThread(this);
-    mTickThread->start();
-}
-
-
-Access::Access(nabu::TagPtr tag,
-               const muuid::uuid &handle,
-               const cor::BigNumberRange &timeRange) : nabu::Access(tag, handle, timeRange),
+               const cor::BigNumberRange &timeRange) : nabu::Access(label, handle, type, timeRange),
                                                   mBorrowed(false),
                                                   mTickThread(NULL) {
     mTimeRange = timeRange;
@@ -111,13 +98,13 @@ nabu::IOOperationPtr Access::createIOOperation(const cor::BigNumberRange &timeRa
         p.setBool("backwards_iteration", direction == eIterateBackwards);
 
         http::RequestPtr response = rq.post(
-            mBranch->getDatabase().getUrl() + "/access/" + getHandle().string() + "/iop", p);
+            mLabel->getDatabase().getUrl() + "/access/" + getHandle().string() + "/iop", p);
 
         response->assertNonErrorCode();
         muuid::uuid handle;
         handle.set(response->getJson().asString());
 
-        IOOperationPtr r(new IOOperation(mBranch->getDatabase().getUrl(), this, timeRange, direction, handle));
+        IOOperationPtr r(new IOOperation(mLabel->getDatabase().getUrl(), this, timeRange, direction, handle));
         return r;
     } catch (cor::Exception &err) {
         err.setWhat("Access::CreateIOOperation() -- %s", err.what());
@@ -150,7 +137,7 @@ bool Access::open(int secWait) {
             http::ParameterMap p;
             p.setInteger("timeout", timeoutSec);
 
-            http::RequestPtr response = rq.post(mBranch->getDatabase().getUrl() + "/access/" + mHandle.string(), p, 35);
+            http::RequestPtr response = rq.post(mLabel->getDatabase().getUrl() + "/access/" + mHandle.string(), p, 35);
 
             if (response->code() == 200) {
                 open = true;
@@ -217,7 +204,7 @@ SelectResult Access::select(const std::set<nabu::ColumnName> &columns,
             }
 
             http::RequestPtr response = rq.post(
-                mBranch->getDatabase().getUrl() + "/access/" + mHandle.string() + "/select",
+                mLabel->getDatabase().getUrl() + "/access/" + mHandle.string() + "/select",
                 p,
                 callTimeoutSeconds);
 
@@ -254,7 +241,7 @@ bool Access::abortSelect() {
         http::Request rq;
 
         http::RequestPtr response = rq.post(
-            mBranch->getDatabase().getUrl() + "/access/" + mHandle.string() + "/abortselect", p);
+            mLabel->getDatabase().getUrl() + "/access/" + mHandle.string() + "/abortselect", p);
         response->assertNonErrorCode();
 
         return response->getJson().asBool();
@@ -330,7 +317,7 @@ void Access::extents(const std::set<ColumnName> &columns, WrittenColumnsMap &wcm
         p.setJson("columns", v);
 
         http::RequestPtr response = rq.post(
-            mBranch->getDatabase().getUrl() + "/access/" + mHandle.string() + "/extents", p);
+            mLabel->getDatabase().getUrl() + "/access/" + mHandle.string() + "/extents", p);
         response->assertNonErrorCode();
 
         wcm.fromJson(response->getJson());
@@ -346,7 +333,7 @@ void Access::tick() {
         http::ParameterMap p;
         http::Request rq;
 
-        http::RequestPtr response = rq.put(mBranch->getDatabase().getUrl() + "/access/" + mHandle.string() + "/tick",
+        http::RequestPtr response = rq.put(mLabel->getDatabase().getUrl() + "/access/" + mHandle.string() + "/tick",
                                            p);
         response->assertNonErrorCode();
     } catch (cor::Exception &err) {
@@ -363,7 +350,7 @@ void Access::disableGarbageCollection() {
 
         p.setBool("disable", true);
 
-        http::RequestPtr response = rq.put(mBranch->getDatabase().getUrl() + "/access/" + mHandle.string() + "/garbage",
+        http::RequestPtr response = rq.put(mLabel->getDatabase().getUrl() + "/access/" + mHandle.string() + "/garbage",
                                            p);
         response->assertNonErrorCode();
     } catch (cor::Exception &err) {
@@ -380,7 +367,7 @@ void Access::enableGarbageCollection() {
 
         p.setBool("disable", false);
 
-        http::RequestPtr response = rq.put(mBranch->getDatabase().getUrl() + "/access/" + mHandle.string() + "/garbage",
+        http::RequestPtr response = rq.put(mLabel->getDatabase().getUrl() + "/access/" + mHandle.string() + "/garbage",
                                            p);
         response->assertNonErrorCode();
     } catch (cor::Exception &err) {
@@ -401,7 +388,7 @@ const muuid::uuid& Access::getHandle() const {
 
 
 void Access::toJson(Json::Value &v) const {
-    v["url"] = mBranch->getDatabase().getUrl().getLiteral();
+    v["url"] = mLabel->getDatabase().getUrl().getLiteral();
     v["uuid"] = mHandle.string();
     v["type"] = mType == eRead ? "read" : "write";
     Json::timeRangeToJson(mTimeRange, v["timerange"]);
@@ -425,7 +412,7 @@ void Access::close() {
         http::ParameterMap p;
         http::Request rq;
 
-        http::RequestPtr response = rq.Delete(mBranch->getDatabase().getUrl() + "/access/" + mHandle.string(), p);
+        http::RequestPtr response = rq.Delete(mLabel->getDatabase().getUrl() + "/access/" + mHandle.string(), p);
         response->assertNonErrorCode();
 
         mHandle.string() = "";

@@ -749,7 +749,7 @@ void churnThread(DatabaseImpPtr original,
             try {
                 switch (pickAction(rng)) {
                 case 0:
-                    original->createBranch(branchPool[pickBranch(rng)], mainBranchName());
+                    original->createOrReturnBranch(branchPool[pickBranch(rng)], mainBranchName());
                     break;
                 case 1:
                     original->deleteBranch(branchPool[pickBranch(rng)]);

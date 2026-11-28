@@ -8,10 +8,9 @@
 #include <errno.h>
 #include <ftw.h>
 
-#include "branch.h"
 #include "database.h"
+#include "label.h"
 #include "leak_detector.h"
-#include "tag.h"
 
 #define DEBUG 0
 #define DEBUG_LOCAL(fmt, ...) \
@@ -39,7 +38,7 @@ std::string Database::getLiteral() const {
 }
 
 
-bool Database::deleteTag(std::shared_ptr<Tag> tag) {
+bool Database::deleteTag(std::shared_ptr<Label> tag) {
     return deleteTag(tag->getLiteral());
 }
 
@@ -53,7 +52,7 @@ CopyStats Database::trimTags(Database &source) {
 }
 
 
-bool Database::deleteBranch(std::shared_ptr<Branch> branch) {
+bool Database::deleteBranch(std::shared_ptr<Label> branch) {
     return deleteBranch(branch->getLiteral());
 }
 
@@ -83,7 +82,7 @@ void Database::printLabels(std::ostream &os) {
         std::string sindent(tabSpaces + 4, ' ');
         std::set<std::string>::const_iterator i = tags.begin();
         for (; i != tags.end(); i++) {
-            TagPtr t = getTag(*i);
+            LabelPtr t = getTag(*i);
             if (t)
                 os << sindent << t->getLiteral() << " = " << t->getVersion() << std::endl;
         }

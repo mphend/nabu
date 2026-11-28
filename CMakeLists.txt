@@ -222,16 +222,14 @@ target_link_libraries(mfcgi
 add_library(nabu_client STATIC
         src/nabu_client/simple.h
         src/nabu_client/simple.cpp
-        src/nabu_client/branch.cpp
+        src/nabu_client/label.cpp
         src/nabu_client/access.cpp
         src/nabu_client/iop.h
         src/nabu_client/database.cpp
         src/nabu_client/access.h
-        src/nabu_client/tag.cpp
         src/nabu_client/iop.cpp
         src/nabu_client/database.h
-        src/nabu_client/branch.h
-        src/nabu_client/tag.h
+        src/nabu_client/label.h
         src/interweb/http_parameters.h
         src/interweb/base64url.h
         src/interweb/http_parameters.cpp
@@ -255,10 +253,10 @@ add_library(nabulib STATIC
         src/nabu/address.h
         src/nabu/async_status.cpp
         src/nabu/async_status.h
-        src/nabu/branch.cpp
-        src/nabu/branch.h
-        src/nabu/branch_imp.cpp
-        src/nabu/branch_imp.h
+        src/nabu/label.cpp
+        src/nabu/label.h
+        src/nabu/label_imp.cpp
+        src/nabu/label_imp.h
         src/nabu/cache.cpp
         src/nabu/cache.h
         src/nabu/chunk_path.cpp
@@ -309,10 +307,6 @@ add_library(nabulib STATIC
         src/nabu/record.h
         src/nabu/table_address.h
         src/nabu/table_address.cpp
-        src/nabu/tag.cpp
-        src/nabu/tag.h
-        src/nabu/tag_imp.cpp
-        src/nabu/tag_imp.h
         src/nabu/trace.cpp
         src/nabu/trace.h
         src/nabu/version.cpp

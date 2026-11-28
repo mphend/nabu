@@ -17,12 +17,11 @@
 
 #include "access_table.h"
 #include "async_status.h"
-#include "branch.h"
 #include "column.h"
 #include "interface_types.h"
 #include "journal.h"
+#include "label.h"
 #include "metadata_table.h"
-#include "tag_imp.h"
 #include "version.h"
 
 namespace nabu
@@ -33,19 +32,25 @@ class Database;
 class DatabaseImp;
 
 
-/** class BranchImp
+/** class LabelImp : the local, disk-backed implementation of Label.
  *
+ *  One class serves both branches and tags (see Label::getType()); the
+ *  branch-only methods (append, extents, moveHead, deleteColumn, commit,
+ *  lockLeaf/unlockLeaf) throw if this instance's type is eTag. Journals and
+ *  leaf-locking are likewise only ever populated for a branch-type
+ *  instance -- a tag-type instance simply never touches them.
  */
-
-class BranchImp : public Branch
+class LabelImp : public Label
 {
 public:
-    BranchImp(DatabaseImp& database,
-        const std::string& branchName,
-        TagType tagType);
-    virtual ~BranchImp();
+    LabelImp(DatabaseImp& database,
+             const std::string& labelName,
+             LabelType labelType,
+             TagType type,
+             const Version& version = Version());
+    virtual ~LabelImp();
 
-    // ---- Branch implementation
+    // ---- Label implementation
 
     size_t append(const ColumnName& column, const RecordVector& newData);
 
@@ -62,47 +67,46 @@ public:
     // persist head version
     void persist();
 
-    // returns true if the node is referenced by any tag or by head
+    // returns true if the node is referenced by any label
     bool versionInUse(const TableAddress& nodeAddress);
 
     // filter out the versions in 'diffs' that are in use in this database,
     // returning only those that are missing.
     void getUnusedVersions(const TableAddress& ta, MetaDataMap diffs);
 
-    // commits pending to current
+    // commits pending to current; branch-only
     void commit(const Column& column,
                 const std::map<ChunkRow, Garbage::Entry>& writtenLeaves,
                 const cor::TimeRange& extent);
 
     // Blocks until 'leaf' (within 'column') is not held by any other
     // caller, then marks it held by this caller. Must be paired with a
-    // later unlockLeaf() of the same (column, leaf). See the rationale
-    // comment above the implementation in branch_imp.cpp.
+    // later unlockLeaf() of the same (column, leaf); branch-only. See the
+    // rationale comment above the implementation in label_imp.cpp.
     void lockLeaf(const ColumnId& column, const ChunkRow& leaf);
     void unlockLeaf(const ColumnId& column, const ChunkRow& leaf);
 
     // return the columns
-    void getColumns(std::set<ColumnName>& columns) const override;
-    // remove the given column from the database
+    void getColumns(ColumnTable& columns) override;
+    // remove the given column from this label; branch-only
     void deleteColumn(const ColumnName& columnName);
 
     // XXX internal use
     void deleteColumnImp(Column& column);
-    void getColumnTable(ColumnTable& columnTable);
-    void copyColumnTable(std::shared_ptr<BranchImp> otherBranch);
+    void copyColumnTable(std::shared_ptr<LabelImp> otherLabel);
     // if columnName does not already exist, the new Column's own
     // AddressResolver is a copy of templateResolver, or (if null) of this
     // database's default
     ColumnPtr openColumn(const ColumnName& columnName, const AddressResolver* templateResolver = nullptr);
-    // return a glob finding column alias files for this branch
+    // return a glob finding column alias files for this label
     std::string columnAliasGlob() const;
 
-    // returns the journals
+    // returns the journals; branch-only (always empty for a tag)
     void getJournals(JournalMap& journals);
     // return a specific journal; will be NULL if not found
     Journal getJournal(const ColumnId& column);
 
-    AccessTable&  getAccessTable();
+    AccessTable& getAccessTable();
 
     bool isTemporary() const { return mType == eTemporary; }
     bool isDeleted() const;
@@ -110,68 +114,58 @@ public:
     // send all data in journals to indexed storage; will block
     // until access is available to perform this action based on
     // data contents of all journals. This is not threadsafe, and
-    // should only be called by the JournalThread.
+    // should only be called by the JournalThread. Branch-only (a no-op
+    // for a tag, which has no journals).
     void flushJournals();
 
-    // load journals
+    // load journals; branch-only
     void loadJournals();
 
-    // find all persistence files for this branch and determine the
-    // latest version; flush any journals
-    void initialize(const Version& headVersion);
+    // loads columns (and, for a branch, journals); the version is already
+    // established by the constructor
+    void initialize();
 
-    // fetch the current head of this branch
     MetaDataTable getHead();
 
-    // Returns the database implementation
-    virtual DatabaseImp& getDatabaseImp()
-    {
-        return mDatabase;
-    }
-    // Returns the database implementation
-    virtual const DatabaseImp& getDatabaseImp() const
-    {
-        return mDatabase;
-    }
+    virtual DatabaseImp& getDatabaseImp() { return mDatabase; }
+    virtual const DatabaseImp& getDatabaseImp() const { return mDatabase; }
 
-    virtual BranchImp& getImp()
-    {
-        return *this;
-    }
+    virtual LabelImp& getImp() { return *this; }
+    virtual const LabelImp& getImp() const { return *this; }
 
-    virtual const BranchImp& getImp() const
-    {
-        return *this;
-    }
-
-    // iterates head, tags, and child branches to return the total node
-    // count
+    // iterates head, and (for a branch) its columns, to return the total
+    // node count
     size_t totalSize();
 
-    // iterates head, tags, and child branches to determine if all files
-    // exist, updating stats
+    // iterates head, and (for a branch) its columns, to determine if all
+    // files exist, updating stats
     void countMissing(AsyncStatus& stats);
 
     void validateAccess() { mAccessTable.validate(); }
 
-    // create a new tag on the head of this branch
-    TagImpPtr tagHead(const std::string& tagName, bool temporary);
+    // create a new tag on the head of this label; branch-only
+    std::shared_ptr<LabelImp> tagHead(const std::string& tagName, bool temporary);
 
-    // mark the branch to be deleted (potentially deleting data) on destruction
+    // mark the label to be deleted (potentially deleting data) on destruction
     void remove();
 
 private:
     DatabaseImp& mDatabase;
-    TagType mType;
 
-    mutable cor::MMutex mHeadMutex;
-    Version mHeadVersion;
+    mutable cor::MMutex mMutex;
     bool mDeleted;
     ColumnTable mColumnTable;
     // return column of given name, or empty pointer if no such column
     ColumnPtr getColumn(const ColumnName& columnName);
 
     AccessTable mAccessTable;
+    TagType mType;
+
+    // "branches" or "snapshots", depending on getType()
+    std::string getLabelDirectory() const;
+    // throws if this instance's type is not eBranch; call at the top of
+    // every branch-only method
+    void requireBranch(const char* operation) const;
 
     mutable cor::MMutex mJournalMutex;
     JournalMap mJournals;
@@ -183,6 +177,6 @@ private:
 };
 
 
-typedef std::shared_ptr<BranchImp> BranchImpPtr;
+typedef std::shared_ptr<LabelImp> LabelImpPtr;
 
 }

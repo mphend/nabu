@@ -11,6 +11,7 @@
 
 #include "access.h"
 #include "io_op.h"
+#include "label.h"
 
 #define DEBUG 0
 #define DEBUG_LOCAL(fmt, ...) \
@@ -24,35 +25,20 @@ namespace nabu {
     mType(eInvalid)
 {}*/
 
-Access::Access(std::shared_ptr<Branch> branch,
+Access::Access(std::shared_ptr<Label> label,
                const muuid::uuid& handle,
                AccessType type,
                const cor::BigNumberRange& timeRange) :
-               mDatabase(branch->getDatabase()),
-               mBranch(branch),
+               mDatabase(label->getDatabase()),
+               mLabel(label),
                mHandle(handle),
                mType(type),
                mTimeRange(timeRange),
                mMutex("Access"),
                mIsOpen(false)
 {
-    DEBUG_LOCAL("Access::Access() branch %s id %s\n", branch->getLiteral().c_str(),
-        mHandle.string().c_str());
-}
-
-Access::Access(TagPtr tag,
-               const muuid::uuid& handle,
-               const cor::BigNumberRange& timeRange) :
-               mDatabase(tag->getDatabase()),
-               mTag(tag),
-               mType(eRead),
-               mHandle(handle),
-               mTimeRange(timeRange),
-               mMutex("Access"),
-               mIsOpen(false)
-{
-    DEBUG_LOCAL("Access::Access() tag %s id %s\n", tag->getLiteral().c_str(),
-        mHandle.string().c_str());
+    DEBUG_LOCAL("Access::Access() %s %s id %s\n", labelTypeToString(label->getType()).c_str(),
+        label->getLiteral().c_str(), mHandle.string().c_str());
 }
 
 Access::~Access()
@@ -106,13 +92,23 @@ bool Access::isOpen() const {
     return mIsOpen;
 }
 
+
+bool
+Access::isBranch() const
+{
+    return mLabel->isBranch();
+}
+
+bool
+Access::isTag() const
+{
+    return mLabel->isTag();
+}
+
 std::string
 Access::getLabelName() const
 {
-    if (isBranch())
-        return mBranch->getLiteral();
-    else
-        return mTag->getLiteral();
+    return mLabel->getLiteral();
 }
 
 Version
@@ -120,7 +116,7 @@ Access::getTagVersion() const
 {
     if (!isTag())
         throw cor::Exception("Access::GetTagVersion() called on a non-tag object");
-    return mTag->getVersion();
+    return mLabel->getVersion();
 }
 
 void

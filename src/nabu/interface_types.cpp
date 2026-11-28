@@ -33,6 +33,24 @@ std::string tagTypeToString(TagType policy) {
 }
 
 
+LabelType stringToLabelType(const std::string &s) {
+    if (cor::iEquals(s, "branch"))
+        return eBranch;
+    if (cor::iEquals(s, "tag"))
+        return eTag;
+    throw cor::Exception("StringToLabelType -- '%s' not valid", s.c_str());
+}
+
+
+std::string labelTypeToString(LabelType type) {
+    if (type == eBranch)
+        return "branch";
+    if (type == eTag)
+        return "tag";
+    throw cor::Exception("LabelTypeToString -- '%d' not valid", (int) type);
+}
+
+
 BranchFlag stringToBranchFlag(const std::string &s) {
     if (cor::iEquals(s, "exists"))
         return eExists;

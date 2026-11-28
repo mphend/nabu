@@ -20,8 +20,7 @@
 
 namespace nabu {
 
-class Branch;
-class Tag;
+class Label;
 
 namespace client {
 
@@ -34,12 +33,9 @@ class Access : public nabu::Access
 {
 public:
 
-    Access(std::shared_ptr<Branch> branch,
+    Access(std::shared_ptr<Label> label,
            const muuid::uuid& handle,
            nabu::AccessType type,
-           const cor::BigNumberRange& timeRange);
-    Access(std::shared_ptr<Tag> tag,
-           const muuid::uuid& handle,
            const cor::BigNumberRange& timeRange);
     virtual ~Access();
 
@@ -69,8 +65,6 @@ public:
     const cor::BigNumberRange& getTimeRange() const { return mTimeRange; }
 
     void toJson(Json::Value& v) const;
-
-    std::shared_ptr<Branch> getBranch() { return mBranch; }
 
     void borrow();
 

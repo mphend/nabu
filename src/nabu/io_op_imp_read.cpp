@@ -5,7 +5,7 @@
 // https://www.opensource.org/licenses/MIT
 //
 
-#include "branch.h"
+#include "label_imp.h"
 #include "cache.h"
 #include "context.h"
 #include "database_imp.h"
@@ -557,10 +557,10 @@ bool IOOperationImp::fetchFromJournal(const Column &column, ReadImp *imp) {
     DEBUG_LOCAL("IOOperationImp::FetchFromJournal() -- reading '%s'\n", columnId.string().c_str());
 
     // DEFENSIVE!  No journals on a tag
-    if (!getBranchImp())
+    if (!getLabelImp())
         return false;
 
-    Journal j = getBranchImp()->getJournal(columnId);
+    Journal j = getLabelImp()->getJournal(columnId);
     if (!j)
         return false;
 

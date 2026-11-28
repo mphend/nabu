@@ -17,7 +17,7 @@
 #include <mcor/mtime.h>
 #include <mcor/strutil.h>
 
-#include <nabu/branch_imp.h>
+#include <nabu/label_imp.h>
 #include <nabu/config.h>
 #include <nabu/database_imp.h>
 
@@ -104,7 +104,7 @@ int main(int argc, char *argv[]) {
         MetaDataTable root;
         ColumnTable columnTable(nullptr);
         if (!tagName.empty()) {
-            TagPtr tag = database->getTag(tagName);
+            LabelPtr tag = database->getTag(tagName);
             if (!tag)
                 throw cor::Exception("No such snapshot '%s'", tagName.c_str());
             root = tag->getHead();
@@ -113,9 +113,8 @@ int main(int argc, char *argv[]) {
             auto [isNew, branch] = database->getBranch(branchName);
             if (!branch)
                 throw cor::Exception("No such branch '%s'", branchName.c_str());
-            BranchImp &branchImp = branch->getImp();
-            root = branchImp.getHead();
-            branchImp.getColumnTable(columnTable);
+            root = branch->getHead();
+            branch->getColumns(columnTable);
         }
 
         ColumnTable::const_iterator ci = columnTable.find(ColumnName(columnName));

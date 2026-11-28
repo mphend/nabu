@@ -14,7 +14,7 @@
 #include <mcor/timerange.h>
 
 #include "access.h"
-#include "branch.h"
+#include "label.h"
 #include "interface_types.h"
 #include "column_name.h"
 #include "record.h"
@@ -24,6 +24,7 @@ namespace nabu
 {
 
 class AddressResolver;
+class IOOperationImp;
 
 /** class IOOperation : an IO operation on the data
  *

@@ -14,7 +14,7 @@
 #include <mcor/timerange.h>
 
 #include "access_imp.h"
-#include "branch_imp.h"
+#include "label_imp.h"
 #include "data_file.h"
 #include "io_op.h"
 #include "column_name.h"
@@ -26,7 +26,7 @@ namespace nabu
 {
 
 
-class BranchImp;
+class LabelImp;
 
 /** class IOOperationImp : an IO operation on the data
  *
@@ -43,7 +43,7 @@ public:
 
     virtual ~IOOperationImp();
 
-    BranchImpPtr getBranchImp() const { return mAccessImp->getBranchImp(); }
+    LabelImpPtr getLabelImp() const { return mAccessImp->getLabelImp(); }
 
     // ---- Read operations
 
@@ -167,9 +167,9 @@ protected:
         // the files that were affected
         std::map<ChunkRow, Garbage::Entry> mOldFiles;
 
-        // leaves locked (via BranchImp::lockLeaf()) for this write so far,
+        // leaves locked (via LabelImp::lockLeaf()) for this write so far,
         // released in commitColumn()/abort() -- see the rationale comment
-        // above BranchImp::lockLeaf() in branch_imp.cpp
+        // above LabelImp::lockLeaf() in label_imp.cpp
         std::set<ChunkRow> mLockedLeaves;
 
         // the timerange of all records written

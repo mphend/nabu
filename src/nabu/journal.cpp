@@ -12,7 +12,7 @@
 #include <mcor/binary.h>
 #include <nabu/record.h>
 
-#include "branch.h"
+#include "label_imp.h"
 #include "data_file.h"
 #include "database_imp.h"
 #include "filenamer.h"
@@ -32,15 +32,15 @@ namespace nabu {
 const unsigned char magic[] = {0x4d, 0x49, 0x4e, 0x41};
 
 
-JournalImp::JournalImp(BranchImp *branch, const ColumnId &column) : mColumnAddress(column),
-                                                                   mBranch(branch),
+JournalImp::JournalImp(LabelImp *label, const ColumnId &column) : mColumnAddress(column),
+                                                                   mLabel(label),
                                                                    mMutex("JournalImp") {
     LeakDetector::get().increment("JournalImp");
 }
 
 
 // again, this constructor only used for utility of parsing a file
-JournalImp::JournalImp(const std::string &fileName) : mBranch(NULL),
+JournalImp::JournalImp(const std::string &fileName) : mLabel(NULL),
                                                       mMutex("JournalImp") {
     LeakDetector::get().increment("JournalImp");
     parseFile(fileName);
@@ -104,7 +104,7 @@ void JournalImp::append(RecordVector &records) {
 
     Version version;
     version.asNumber(normalVersion);
-    std::string fileName = mBranch->getDatabaseImp().getFileNamer().nameOf(
+    std::string fileName = mLabel->getDatabaseImp().getFileNamer().nameOf(
         mColumnAddress, ChunkRow(), version, FileType::eJournal);
 
     // create the file, if necessary
@@ -173,7 +173,7 @@ cor::BigNumberRange JournalImp::extents() const {
 void JournalImp::load() {
     getProfiler().count("JournalImp::load");
 
-    std::string glob = mBranch->getDatabaseImp().getFileNamer().journalGlob(mBranch->getLiteral(), mColumnAddress);
+    std::string glob = mLabel->getDatabaseImp().getFileNamer().journalGlob(mLabel->getLiteral(), mColumnAddress);
 
     std::vector<std::string> fileNames;
     cor::filesystem::findFilenames(glob, fileNames);
@@ -294,7 +294,7 @@ void JournalImp::clear(const BigNumber &final) {
     Version version;
     version.asNumber(copiedVersion);
     std::string fileName =
-            mBranch->getDatabaseImp().getFileNamer().nameOf(mColumnAddress,
+            mLabel->getDatabaseImp().getFileNamer().nameOf(mColumnAddress,
                                                             tpIgnored,
                                                             version,
                                                             FileType::eJournal);
@@ -322,7 +322,7 @@ void JournalImp::clear(const BigNumber &final) {
 
     version.asNumber(normalVersion);
     std::string standardName =
-            mBranch->getDatabaseImp().getFileNamer().nameOf(mColumnAddress,
+            mLabel->getDatabaseImp().getFileNamer().nameOf(mColumnAddress,
                                                             tpIgnored,
                                                             version,
                                                             FileType::eJournal);

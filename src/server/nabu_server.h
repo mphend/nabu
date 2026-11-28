@@ -22,8 +22,8 @@ typedef cor::ResourceAccessor<IOOperationPtr> IOP;
 typedef cor::ResourceCache<AccessPtr> AccessCache;
 typedef cor::ResourceAccessor<AccessPtr> IOAccess;
 
-typedef cor::ResourceCache<TagPtr> TagCache;
-typedef cor::ResourceAccessor<TagPtr> TagAccessor;
+typedef cor::ResourceCache<LabelPtr> LabelCache;
+typedef cor::ResourceAccessor<LabelPtr> LabelAccessor;
 
 /** class Server : Wraps the library and listening socket
  *

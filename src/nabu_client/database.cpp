@@ -11,9 +11,8 @@
 #include <mcor/url.h>
 
 #include "access.h"
-#include "branch.h"
 #include "iop.h"
-#include "tag.h"
+#include "label.h"
 
 #include "database.h"
 
@@ -87,7 +86,7 @@ void Database::getTags(std::set<std::string> &tags) {
 }
 
 
-std::pair<bool, nabu::TagPtr> Database::createTagAtVersion(const std::string &tagName,
+std::pair<bool, nabu::LabelPtr> Database::createTagAtVersion(const std::string &tagName,
                                                            const Version &version,
                                                            bool internal,
                                                            const cor::TimeRange &limits) {
@@ -107,7 +106,7 @@ std::pair<bool, nabu::TagPtr> Database::createTagAtVersion(const std::string &ta
 
         bool isNew = response->getJson()["isNew"].asBool();
 
-        return {isNew, TagPtr(new nabu::client::Tag(*this, tagName, version))};
+        return {isNew, LabelPtr(new nabu::client::Label(*this, tagName, eTag, version))};
     } catch (const std::exception &err) {
         throw cor::Exception("Database::createTagAtVersion() -- %s", err.what());
         throw err;
@@ -115,7 +114,7 @@ std::pair<bool, nabu::TagPtr> Database::createTagAtVersion(const std::string &ta
 }
 
 
-std::pair<bool, nabu::TagPtr> Database::createTagFromTag(const std::string &tagName,
+std::pair<bool, nabu::LabelPtr> Database::createTagFromTag(const std::string &tagName,
                                                          const std::string &sourceTagName,
                                                          bool internal,
                                                          const cor::TimeRange &limits) {
@@ -141,9 +140,9 @@ std::pair<bool, nabu::TagPtr> Database::createTagFromTag(const std::string &tagN
             isNew = jv["isNew"].asBool();
         }
         if (!v.valid())
-            return {false, TagPtr()}; // no such tag
+            return {false, LabelPtr()}; // no such tag
 
-        return {isNew, TagPtr(new nabu::client::Tag(*this, tagName, v))};
+        return {isNew, LabelPtr(new nabu::client::Label(*this, tagName, eTag, v))};
     } catch (const std::exception &err) {
         throw cor::Exception("Database::createTagFromTag() -- %s", err.what());
         throw err;
@@ -151,7 +150,7 @@ std::pair<bool, nabu::TagPtr> Database::createTagFromTag(const std::string &tagN
 }
 
 
-std::pair<bool, nabu::TagPtr> Database::createTagOfBranchHead(const std::string &tagName,
+std::pair<bool, nabu::LabelPtr> Database::createTagOfBranchHead(const std::string &tagName,
                                                               const std::string &branchName,
                                                               bool internal,
                                                               const cor::TimeRange &limits) {
@@ -178,9 +177,9 @@ std::pair<bool, nabu::TagPtr> Database::createTagOfBranchHead(const std::string 
             isNew = jv["isNew"].asBool();
         }
         if (!v.valid())
-            return {false, TagPtr()}; // no such branch
+            return {false, LabelPtr()}; // no such branch
 
-        return {isNew, TagPtr(new nabu::client::Tag(*this, tagName, v))};
+        return {isNew, LabelPtr(new nabu::client::Label(*this, tagName, eTag, v))};
     } catch (const std::exception &err) {
         throw cor::Exception("Database::createTagOfBranchHead() -- %s", err.what());
         throw err;
@@ -188,7 +187,7 @@ std::pair<bool, nabu::TagPtr> Database::createTagOfBranchHead(const std::string 
 }
 
 
-std::shared_ptr<nabu::Tag> Database::getTag(const std::string &tagName) {
+std::shared_ptr<nabu::Label> Database::getTag(const std::string &tagName) {
     DEBUG_LOCAL("Database(client)::GetTag %s\n", tagName.c_str());
     try {
         http::Request rq;
@@ -206,9 +205,9 @@ std::shared_ptr<nabu::Tag> Database::getTag(const std::string &tagName) {
             v.fromJson(jv);
         }
         if (!v.valid())
-            return TagPtr(); // no such tag
+            return LabelPtr(); // no such tag
 
-        return TagPtr(new nabu::client::Tag(*this, tagName, v));
+        return LabelPtr(new nabu::client::Label(*this, tagName, eTag, v));
     } catch (const std::exception &err) {
         throw cor::Exception("Database::GetTag() -- %s", err.what());
         throw err;
@@ -263,7 +262,7 @@ CopyStats Database::trimTags(const std::set<std::string> &tagSet) {
 }
 
 
-std::pair<bool, nabu::BranchPtr> Database::getBranch(const std::string &branchName, BranchFlag flag) {
+std::pair<bool, nabu::LabelPtr> Database::getBranch(const std::string &branchName, BranchFlag flag) {
     DEBUG_LOCAL("Database(client)::getBranch %s\n", branchName.c_str());
     try {
         http::Request rq;
@@ -277,15 +276,15 @@ std::pair<bool, nabu::BranchPtr> Database::getBranch(const std::string &branchNa
 
         bool isNew = response->getJson()["isNew"].asBool();
         if (response->getJson()["exists"].asBool())
-            return {isNew, BranchPtr(new nabu::client::Branch(*this, branchName))};
-        return {false, BranchPtr()}; // no such branch
+            return {isNew, LabelPtr(new nabu::client::Label(*this, branchName, eBranch))};
+        return {false, LabelPtr()}; // no such branch
     } catch (const std::exception &err) {
         throw cor::Exception("Database::getBranch() -- %s", err.what());
     }
 }
 
 
-nabu::BranchPtr Database::getMain() {
+nabu::LabelPtr Database::getMain() {
     auto [isNew, main] = getBranch(nabu::mainBranchName());
     return main;
 }
@@ -321,7 +320,7 @@ void Database::getBranches(std::set<std::string> &branches) {
 }
 
 
-nabu::BranchPtr Database::createBranch(const std::string &branchName, const std::string &originBranch) {
+nabu::LabelPtr Database::createOrReturnBranch(const std::string &branchName, const std::string &originBranch) {
     DEBUG_LOCAL("Database(client)::CreateBranch %s\n", branchName.c_str());
     try {
         http::Request rq;
@@ -334,14 +333,14 @@ nabu::BranchPtr Database::createBranch(const std::string &branchName, const std:
                                             "/branch/" + branchName, p);
         response->assertNonErrorCode();
 
-        return BranchPtr(new nabu::client::Branch(*this, branchName));
+        return LabelPtr(new nabu::client::Label(*this, branchName, eBranch));
     } catch (const std::exception &err) {
         throw cor::Exception("Database::CreateBranch() -- %s", err.what());
     }
 }
 
 
-nabu::BranchPtr Database::createBranchFromTag(const std::string &newBranchName,
+nabu::LabelPtr Database::createBranchFromTag(const std::string &newBranchName,
                                               const std::string &tagName) {
     DEBUG_LOCAL("Database(client)::CreateBranchFromTag %s\n", tagName.c_str());
     try {
@@ -358,7 +357,7 @@ nabu::BranchPtr Database::createBranchFromTag(const std::string &newBranchName,
                                             "/branch_tag/" + newBranchName, p);
         response->assertNonErrorCode();
 
-        return BranchPtr(new nabu::client::Branch(*this, newBranchName));
+        return LabelPtr(new nabu::client::Label(*this, newBranchName, eBranch));
     } catch (const std::exception &err) {
         throw cor::Exception("Database::CreateBranchFromTag() -- %s", err.what());
     }
@@ -670,7 +669,7 @@ void Database::persistMetadata(MetaDataMap metaDataMap, const TableAddress &ta) 
 }
 
 
-std::vector<unsigned int> Database::getPeriods() const {
+std::vector<unsigned int> Database::getDefaultPeriods() const {
     DEBUG_LOCAL("Database(client)::GetPeriods %s\n", "");
     try {
         http::ParameterMap p;

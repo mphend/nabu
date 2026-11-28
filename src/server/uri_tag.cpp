@@ -7,7 +7,7 @@
 #include <mfcgi/exception.h>
 #include <mfcgi/header.h>
 
-#include <nabu/tag.h>
+#include <nabu/label.h>
 
 #include "uri_tag.h"
 
@@ -23,7 +23,7 @@ void TagGetHead::process(fcgi::Request &request,
         throw fcgi::Exception(400, "missing tag name");
     }
 
-    nabu::TagPtr tag = getDatabase(keyedFields)->getTag(tagName);
+    nabu::LabelPtr tag = getDatabase(keyedFields)->getTag(tagName);
     if (!tag)
         throw fcgi::Exception(404, "no such tag '%s'", tagName.c_str());
 
@@ -47,7 +47,7 @@ void TagPersist::process(fcgi::Request &request,
         throw fcgi::Exception(400, "missing tag name");
     }
 
-    nabu::TagPtr tag = getDatabase(keyedFields)->getTag(tagName);
+    nabu::LabelPtr tag = getDatabase(keyedFields)->getTag(tagName);
     if (!tag)
         throw fcgi::Exception(404, "no such tag '%s'", tagName.c_str());
     tag->persist();

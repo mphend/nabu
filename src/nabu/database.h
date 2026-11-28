@@ -23,8 +23,7 @@
 namespace nabu
 {
 
-class Tag;
-class Branch;
+class Label;
 class DatabaseImp;
 
 // name of the branch every database starts with
@@ -55,29 +54,29 @@ public:
     virtual void getTags(std::set<std::string>& tags) = 0;
     // create the tag at given version; returns tag, and if new tag was created or existing tag
     // (with no change) if not
-    virtual std::pair<bool, std::shared_ptr<Tag>> createTagAtVersion(const std::string& tagName,
+    virtual std::pair<bool, std::shared_ptr<Label>> createTagAtVersion(const std::string& tagName,
         const Version& version,
         bool internal,
         const cor::TimeRange& limits = cor::TimeRange(cor::Time::negativeInf(), cor::Time::positiveInf())) = 0;
     // create the tag from source tag; returns tag, and if new tag was created or existing tag
     // (with no change) if not
-    virtual std::pair<bool, std::shared_ptr<Tag>> createTagFromTag(const std::string& tagName,
+    virtual std::pair<bool, std::shared_ptr<Label>> createTagFromTag(const std::string& tagName,
         const std::string& sourceTagName,
         bool internal,
         const cor::TimeRange& limits = cor::TimeRange(cor::Time::negativeInf(), cor::Time::positiveInf())) = 0;
     // create the tag at head of branch; returns tag, and if new tag was created or existing tag
     // (with no change) if not
-    virtual std::pair<bool, std::shared_ptr<Tag>> createTagOfBranchHead(const std::string& tagName,
+    virtual std::pair<bool, std::shared_ptr<Label>> createTagOfBranchHead(const std::string& tagName,
        const std::string& branchName,
        bool internal,
        const cor::TimeRange& limits = cor::TimeRange(cor::Time::negativeInf(), cor::Time::positiveInf())) = 0;
     // return the given Tag; if no such tag exists, object will be false
-    virtual std::shared_ptr<Tag> getTag(const std::string& tagName) = 0;
+    virtual std::shared_ptr<Label> getTag(const std::string& tagName) = 0;
     // delete the tag of the given name; returns whether tag was found.
     // This puts the root of the tag in the garbage, which will result
     // in all files unique to the tag being deleted.
     virtual bool deleteTag(const std::string& tagName) = 0;
-    bool deleteTag(std::shared_ptr<Tag> tag);
+    bool deleteTag(std::shared_ptr<Label> tag);
     // remove all tags from this that are not in tagSet
     virtual CopyStats trimTags(const std::set<std::string>& tagSet) = 0;
     // remove all tags found in this that are not in source
@@ -85,17 +84,17 @@ public:
 
     // ---- Branches
     // returns null pointer if no such branch exists, unless flag is eCreate; returns true if new branch was created
-    virtual std::pair<bool, std::shared_ptr<Branch>> getBranch(const std::string& branchName, BranchFlag flag = eExists) = 0;
-    virtual std::shared_ptr<Branch> getMain() = 0;
+    virtual std::pair<bool, std::shared_ptr<Label>> getBranch(const std::string& branchName, BranchFlag flag = eExists) = 0;
+    virtual std::shared_ptr<Label> getMain() = 0;
     virtual void getBranches(std::set<std::string>& branches) = 0;
     // create a new branch; if a branch already exists by this name, it is returned
-    virtual std::shared_ptr<Branch> createBranch(const std::string& newBranchName,
+    virtual std::shared_ptr<Label> createOrReturnBranch(const std::string& newBranchName,
         const std::string& originBranch = mainBranchName()) = 0;
     // create a new branch from a tag; if a branch already exists by this name, it is returned
-    virtual std::shared_ptr<Branch> createBranchFromTag(const std::string& newBranchName,
+    virtual std::shared_ptr<Label> createBranchFromTag(const std::string& newBranchName,
         const std::string& tagName) = 0;
     virtual bool deleteBranch(const std::string& branchName) = 0;
-    bool deleteBranch(std::shared_ptr<Branch> branch);
+    bool deleteBranch(std::shared_ptr<Label> branch);
     // remove all branches from this that are not in branchSet
     virtual CopyStats trimBranches(const std::set<std::string>& branchSet) = 0;
     // remove all branches found in this that are not in source
@@ -107,9 +106,10 @@ public:
     // returning only those that are missing.
     virtual void getUnusedVersions(const TableAddress& ta, MetaDataMap diffs) = 0;
 
-    // print the tree of branches and labels
+    // print the tree of branches and labels; Debug only
     void printLabels(std::ostream& os);
 
+    // internal synchronization use only! XXX move
     virtual void copyFileTo(Database& destination,
                             const TableAddress& tableAddress,
                             FileType fileType) const;
@@ -131,13 +131,13 @@ public:
     virtual bool getColumnMap(ColumnHashMap columnHashMap, const TableAddress& ta) const = 0;
     virtual void persistColumnMap(ColumnHashMap columnHashMap, const TableAddress& ta) const = 0;
 
-    virtual std::vector<unsigned int> getPeriods() const = 0;
+    virtual std::vector<unsigned int> getDefaultPeriods() const = 0;
     virtual muuid::uuid getFingerprint() const = 0;
 
     // remove any labels that exist in this but not in source
     CopyStats trimLabels(Database& source);
 
-    // Create an access of the given type on the branch
+    // Create an access of the given type on the branch; XXX move to Branch
     virtual AccessPtr createAccess(const std::string& branchName,
                                    const cor::BigNumberRange& timeRange,
                                    AccessType type) = 0;

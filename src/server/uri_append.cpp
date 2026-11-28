@@ -10,7 +10,7 @@
 
 #include "uri_append.h"
 
-#include <nabu/branch.h>
+#include <nabu/label.h>
 
 namespace nabu {
 

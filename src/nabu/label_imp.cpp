@@ -11,12 +11,12 @@
 #include <mcor/profiler.h>
 #include <mcor/thread_analysis.h>
 
-#include "branch_imp.h"
 #include "cache.h"
 #include "context.h"
 #include "database_imp.h"
 #include "io_op_imp.h"
 #include "journal.h"
+#include "label_imp.h"
 #include "leak_detector.h"
 #include "trace.h"
 
@@ -25,47 +25,48 @@
             do { if (DEBUG) fprintf(stderr, fmt, __VA_ARGS__); } while (0)
 
 namespace nabu {
-BranchImp::BranchImp(DatabaseImp &database, const std::string &branchName, TagType type) : Branch(database, branchName),
+
+LabelImp::LabelImp(DatabaseImp &database,
+                    const std::string &labelName,
+                    LabelType labelType,
+                    TagType type,
+                    const Version &version) : Label(database, labelName, labelType, version),
     mDatabase(database),
-    mType(type),
-    mHeadMutex("BranchHeadMutex"),
+    mMutex(std::string("label_") + labelName + "_mutex"),
     mDeleted(false),
     mColumnTable(this),
-    mAccessTable(branchName),
-    mJournalMutex("BranchJournalMutex"),
-    mLeafLockMutex("BranchLeafLockMutex", false),
-    mLeafLockCondition("BranchLeafLockCondition", mLeafLockMutex) {
-    DEBUG_LOCAL("BranchImp constructor '%s'\n", getLiteral().c_str());
-    LeakDetector::get().increment("Branch");
+    mAccessTable(labelName),
+    mType(type),
+    mJournalMutex("LabelJournalMutex"),
+    mLeafLockMutex("LabelLeafLockMutex", false),
+    mLeafLockCondition("LabelLeafLockCondition", mLeafLockMutex) {
+    DEBUG_LOCAL("LabelImp constructor '%s' (%s)\n", getLiteral().c_str(), labelTypeToString(labelType).c_str());
+    LeakDetector::get().increment("Label");
 }
 
 
-BranchImp::~BranchImp() {
-    DEBUG_LOCAL("BranchImp destructor '%s'\n", getLiteral().c_str());
-    LeakDetector::get().decrement("Branch");
+LabelImp::~LabelImp() {
+    DEBUG_LOCAL("LabelImp destructor '%s'\n", getLiteral().c_str());
+    LeakDetector::get().decrement("Label");
 
-    // this object will only be destroyed if the branch has been
-    // deleted, and only when the last user of the branch has
-    // stopped using it.
-    // During the period when "Delete" was called and this moment,
-    // the branch is no longer available to open new Accesses, but
-    // the data is still around.
-    //printf("0x%x: BranchImp::~BranchImp() %s\n", cor::Thread::Self(), getLiteral().c_str());
-
+    // this object will only be destroyed if the label has been deleted,
+    // and only when the last user of the label has stopped using it.
+    // During the period when "remove" was called and this moment, the
+    // label is no longer available to open new Accesses, but the data is
+    // still around.
     if (isDeleted()) {
-        mDatabase.removeBranchInternal(this);
-        TableAddress ta(ColumnId(), ChunkRow(), getHead()->getTableAddress().getVersion());
+        mDatabase.removeLabelInternal(this);
+        TableAddress ta(ColumnId(), ChunkRow(), getVersion());
         mDatabase.getGarbage().insert(Garbage::Entry(ta, FileType::eRoot));
 
-        std::string symlinkName(mDatabase.getFileNamer().getRoot() + "/branches/" + getLiteral() + ".head");
+        std::string symlinkName(mDatabase.getFileNamer().getRoot() + "/" + getLabelDirectory() + "/" + getLiteral() + ".head");
         if (!cor::filesystem::remove(symlinkName)) {
             printf("WARNING: Could not delete %s\n", symlinkName.c_str());
         }
 
-        // also remove this branch's persisted ColumnTable (see
-        // columnAliasGlob()) -- otherwise it is orphaned in /branches
-        // forever, since nothing else ever references it once the branch
-        // itself is gone
+        // also remove this label's persisted ColumnTable (see
+        // columnAliasGlob()) -- otherwise it is orphaned forever, since
+        // nothing else ever references it once the label itself is gone
         std::vector<std::string> columnAliasFiles;
         cor::filesystem::findFilenames(columnAliasGlob(), columnAliasFiles);
         for (const std::string &f : columnAliasFiles) {
@@ -77,7 +78,21 @@ BranchImp::~BranchImp() {
 }
 
 
-size_t BranchImp::append(const ColumnName &columnName, const RecordVector &records) {
+std::string LabelImp::getLabelDirectory() const {
+    return isBranch() ? "branches" : "snapshots";
+}
+
+
+void LabelImp::requireBranch(const char *operation) const {
+    if (!isBranch()) {
+        throw cor::Exception("LabelImp::%s() -- '%s' is a tag, not a branch", operation, getLiteral().c_str());
+    }
+}
+
+
+size_t LabelImp::append(const ColumnName &columnName, const RecordVector &records) {
+    requireBranch("append");
+
     if (records.empty())
         return 0;
 
@@ -85,7 +100,7 @@ size_t BranchImp::append(const ColumnName &columnName, const RecordVector &recor
 
     cor::Time ft = records.front().getTime();
     cor::Time lt = records.back().getTime();
-    Context ctx("Branch::Append column %s, %s to %s  (%s to %s)",
+    Context ctx("Label::Append column %s, %s to %s  (%s to %s)",
                 column.string().c_str(),
                 ft.print().c_str(),
                 lt.print().c_str(),
@@ -126,14 +141,15 @@ size_t BranchImp::append(const ColumnName &columnName, const RecordVector &recor
 }
 
 
-cor::BigNumberRange BranchImp::extents(const ColumnName &columnName, ExtentsType extentsType) {
-    DEBUG_LOCAL("BranchImp::Extents %s\n", columnName.getLiteral().c_str());
+cor::BigNumberRange LabelImp::extents(const ColumnName &columnName, ExtentsType extentsType) {
+    requireBranch("extents");
+    DEBUG_LOCAL("LabelImp::Extents %s\n", columnName.getLiteral().c_str());
 
     try {
         // get column
         ColumnPtr columnPtr = getColumn(columnName);
         if (!columnPtr) {
-            throw cor::Exception("Branch %s has no column '%s'", getLiteral().c_str(), columnName.getLiteral().c_str());
+            throw cor::Exception("Label %s has no column '%s'", getLiteral().c_str(), columnName.getLiteral().c_str());
         }
 
         ColumnId columnId = columnPtr->getId();
@@ -150,21 +166,22 @@ cor::BigNumberRange BranchImp::extents(const ColumnName &columnName, ExtentsType
 
         return tr;
     } catch (cor::Exception &err) {
-        err.setWhat("BranchImp::Extents() -- %s", err.what());
+        err.setWhat("LabelImp::Extents() -- %s", err.what());
         throw err;
     }
 }
 
 
-void BranchImp::moveHead(const Version &newHead) {
-    DEBUG_LOCAL("BranchImp::MoveHead branch %s moving head to %s\n",
+void LabelImp::moveHead(const Version &newHead) {
+    requireBranch("moveHead");
+    DEBUG_LOCAL("LabelImp::MoveHead label %s moving head to %s\n",
                 getLiteral().c_str(),
                 newHead.getLiteral().c_str());
 
-    cor::ObjectLocker ol(mHeadMutex, "DB " + mDatabase.getLiteral() + " MoveHead");
+    cor::ObjectLocker ol(mMutex, "DB " + mDatabase.getLiteral() + " MoveHead");
 
-    Version discarded = mHeadVersion;
-    mHeadVersion = newHead;
+    Version discarded = mVersion;
+    mVersion = newHead;
 
     // put contents of old head, if present, into garbage
     // (unless the head didn't move!)
@@ -176,44 +193,41 @@ void BranchImp::moveHead(const Version &newHead) {
 }
 
 
-void BranchImp::setColumns(const ColumnTable &columns) {
-    cor::ObjectLocker ol(mHeadMutex, "setColumns");
+void LabelImp::setColumns(const ColumnTable &columns) {
+    cor::ObjectLocker ol(mMutex, "setColumns");
     mColumnTable = columns;
     mColumnTable.persist(columnAliasGlob());
 }
 
 
-void BranchImp::persist() {
-    DEBUG_LOCAL("BranchImp::Persist() branch %s, version %s\n", getLiteral().c_str(),
-                mHeadVersion.getLiteral().c_str());
+void LabelImp::persist() {
+    DEBUG_LOCAL("LabelImp::Persist() label %s, version %s\n", getLiteral().c_str(),
+                getVersion().getLiteral().c_str());
 
-    std::string symlinkName(mDatabase.getFileNamer().getRoot() + "/branches/" + getLiteral() + ".head");
-    //printf("symlinkName: %s\n", symlinkName.c_str());
+    const std::string dir = getLabelDirectory();
+    std::string symlinkName(mDatabase.getFileNamer().getRoot() + "/" + dir + "/" + getLiteral() + ".head");
     std::string tempSymlinkName(
-        mDatabase.getFileNamer().getRoot() + "/branches/" + ColumnId::random().string() + ".head");
-    //printf("tempSymlinkName: %s\n", tempSymlinkName.c_str());
-    //std::string newRootPath = mDatabase.getFileNamer().nameOf(newHead->GetTableAddress(), eMetaData);
-    std::string newRootPath = "../root." + mHeadVersion.getLiteral() + ".met";
-    //printf("newRootPath: %s\n", newRootPath.c_str());
+        mDatabase.getFileNamer().getRoot() + "/" + dir + "/" + ColumnId::random().string() + ".head");
+    std::string newRootPath = "../root." + getVersion().getLiteral() + ".met";
     cor::filesystem::createSymlink(tempSymlinkName, newRootPath);
     cor::filesystem::rename(tempSymlinkName, symlinkName);
-    //printf("renamed %s to %s\n", tempSymlinkName.c_str(), symlinkName.c_str());
 }
 
 
-void BranchImp::commit(const Column &column,
+void LabelImp::commit(const Column &column,
                   const std::map<ChunkRow, Garbage::Entry> &writtenLeaves,
                   const cor::TimeRange &extent) {
+    requireBranch("commit");
     ColumnId columnId = column.getId();
-    DEBUG_LOCAL("BranchImp::Commit %s %s\n", columnId.string().c_str(), extent.print().c_str());
-    cor::ObjectLocker ol(mHeadMutex, "DB " + mDatabase.getLiteral() + " Commit");
+    DEBUG_LOCAL("LabelImp::Commit %s %s\n", columnId.string().c_str(), extent.print().c_str());
+    cor::ObjectLocker ol(mMutex, "DB " + mDatabase.getLiteral() + " Commit");
 
-    Context ctx("BranchImp::Commit column %s %s",
+    Context ctx("LabelImp::Commit column %s %s",
                 columnId.string().c_str(),
                 extent.print().c_str());
 
     // avoid using getHead here due to recursion being prohibited by RWLock
-    TableAddress ta(ColumnId(), ChunkRow(), mHeadVersion);
+    TableAddress ta(ColumnId(), ChunkRow(), mVersion);
     ta.setLayer(AddressResolver::columnChainDepth());
     MetaDataTable head = Cache::get().find(mDatabase, ta);
 
@@ -228,8 +242,8 @@ void BranchImp::commit(const Column &column,
     // add new version to cache
     Cache::get().put(MetaDataTable(newHead));
 
-    // update info about branch, and persist
-    mHeadVersion = newHead->getTableAddress().getVersion();
+    // update info about label, and persist
+    mVersion = newHead->getTableAddress().getVersion();
     persist();
 
     // put old version of this root in garbage
@@ -237,28 +251,28 @@ void BranchImp::commit(const Column &column,
 }
 
 
-// Rationale for leaf-level locking (independent of mHeadMutex):
+// Rationale for leaf-level locking (independent of mMutex):
 //
 // IOOperationImp::flushToFile()/writeAllToFile() read the current (pre-write)
 // version of a leaf -- via getHead()+lookupVersion() -- to decide what
 // existing file content to merge their new data against, and which old file
 // version becomes garbage once the new one is committed. That read happens
 // before this class's commit() (above) is ever called, so it is not
-// protected by mHeadMutex.
+// protected by mMutex.
 //
 // If two writers target disjoint sub-ranges of the same leaf concurrently,
 // both can read the same pre-write version, each merge against it
-// independently, and then commit in sequence (fully serialized by
-// mHeadMutex, with no corruption of the metadata tree itself). But since
-// each writer's merge was computed against a now-stale snapshot, the writer
-// that commits second overwrites the first writer's leaf version outright
-// -- losing the first writer's data -- and neither writer's locally-computed
-// "old version" ever names the first writer's intervening file, so it is
-// never queued with Garbage and survives on disk as an orphan.
+// independently, and then commit in sequence (fully serialized by mMutex,
+// with no corruption of the metadata tree itself). But since each writer's
+// merge was computed against a now-stale snapshot, the writer that commits
+// second overwrites the first writer's leaf version outright -- losing the
+// first writer's data -- and neither writer's locally-computed "old
+// version" ever names the first writer's intervening file, so it is never
+// queued with Garbage and survives on disk as an orphan.
 //
-// Locking the whole branch for the duration of the read-merge-write-commit
+// Locking the whole label for the duration of the read-merge-write-commit
 // sequence would close this, but at the cost of serializing all concurrent
-// writers on the branch, not just ones actually contending for the same
+// writers on the label, not just ones actually contending for the same
 // leaf. Instead, lockLeaf()/unlockLeaf() below let a caller hold a
 // (column, leaf) pair for exactly that sequence: concurrent writers to
 // disjoint leaves never wait on each other, and only writers that actually
@@ -270,7 +284,7 @@ void BranchImp::commit(const Column &column,
 // -- see io_op_imp_write.cpp), and that invariant holds for every writer, so
 // two callers can never hold-and-wait on each other's leaves in opposite
 // order; no ABBA deadlock is possible.
-void BranchImp::lockLeaf(const ColumnId &column, const ChunkRow &leaf) {
+void LabelImp::lockLeaf(const ColumnId &column, const ChunkRow &leaf) {
     LeafKey key(column, leaf);
     cor::ObjectLocker ol(mLeafLockMutex, "DB " + mDatabase.getLiteral() + " lockLeaf");
     while (mLockedLeaves.find(key) != mLockedLeaves.end()) {
@@ -280,7 +294,7 @@ void BranchImp::lockLeaf(const ColumnId &column, const ChunkRow &leaf) {
 }
 
 
-void BranchImp::unlockLeaf(const ColumnId &column, const ChunkRow &leaf) {
+void LabelImp::unlockLeaf(const ColumnId &column, const ChunkRow &leaf) {
     LeafKey key(column, leaf);
     cor::ObjectLocker ol(mLeafLockMutex, "DB " + mDatabase.getLiteral() + " unlockLeaf");
     mLockedLeaves.erase(key);
@@ -296,31 +310,23 @@ void BranchImp::unlockLeaf(const ColumnId &column, const ChunkRow &leaf) {
 }
 
 
-void BranchImp::getColumns(std::set<ColumnName> &columns) const {
-    try {
-        DEBUG_LOCAL("BranchImp::getColumns%s\n", "");
-
-        cor::ObjectLocker ol(mHeadMutex, "getColumns");
-        for (auto ii = mColumnTable.begin(); ii != mColumnTable.end(); ++ii) {
-            columns.insert(ii->first);
-        }
-    } catch (cor::Exception &err) {
-        err.setWhat("BranchImp::getColumns() -- %s", err.what());
-        throw err;
-    }
+void LabelImp::getColumns(ColumnTable &columns) {
+    cor::ObjectLocker ol(mMutex, "getColumns");
+    columns = mColumnTable;
 }
 
 
-void BranchImp::deleteColumn(const ColumnName &columnName) {
+void LabelImp::deleteColumn(const ColumnName &columnName) {
+    requireBranch("deleteColumn");
     try {
-        DEBUG_LOCAL("BranchImp::DeleteColumn %s\n", columnName.getLiteral().c_str());
+        DEBUG_LOCAL("LabelImp::DeleteColumn %s\n", columnName.getLiteral().c_str());
 
         // remove the column lifetime object from the table; when the last instance
         // is destroyed, the data is deleted by deleteColumnImp below
         {
             // don't allow destructor to call deleteColumnImp while holding this mutex, thus the
             // scoping here
-            cor::ObjectLocker ol(mHeadMutex, "DeleteColumn");
+            cor::ObjectLocker ol(mMutex, "DeleteColumn");
             auto ii = mColumnTable.find(columnName);
             if (ii != mColumnTable.end()) {
                 ii->second->deleteOnDestruction(); // arm deletion of data
@@ -329,21 +335,21 @@ void BranchImp::deleteColumn(const ColumnName &columnName) {
         mColumnTable.erase(columnName.getLiteral());
         mColumnTable.persist(columnAliasGlob());
     } catch (cor::Exception &err) {
-        err.setWhat("BranchImp::DeleteColumn() -- %s", err.what());
+        err.setWhat("LabelImp::DeleteColumn() -- %s", err.what());
         throw err;
     }
 }
 
 
-void BranchImp::deleteColumnImp(Column &column) {
+void LabelImp::deleteColumnImp(Column &column) {
     try {
-        printf("BranchImp::deleteColumnImp %s\n", column.getId().string().c_str());
+        printf("LabelImp::deleteColumnImp %s\n", column.getId().string().c_str());
 
         // delete the data for this column
 
         // grab write access to eternity
         cor::TimeRange tr(cor::Time::negativeInf(), cor::Time::positiveInf());
-        AccessPtr ac = mDatabase.createInternalAccess(mBranchName);
+        AccessPtr ac = mDatabase.createInternalAccess(getLiteral());
 
         IOOperationPtr op = ac.createIOOperation(tr, eIterateForwards);
         if (!op)
@@ -352,39 +358,33 @@ void BranchImp::deleteColumnImp(Column &column) {
         op->getImp().write(column, RecordVector());
         op->commit();
     } catch (cor::Exception &err) {
-        err.setWhat("BranchImp::deleteColumn() -- %s", err.what());
+        err.setWhat("LabelImp::deleteColumn() -- %s", err.what());
         throw err;
     }
 }
 
 
-void BranchImp::getColumnTable(ColumnTable &columnTable) {
-    DEBUG_LOCAL("BranchImp::getColumnTable %s\n", getLiteral().c_str());
-    cor::ObjectLocker ol(mHeadMutex, "getColumnTable");
-    columnTable = mColumnTable;
-}
+void LabelImp::copyColumnTable(std::shared_ptr<LabelImp> otherLabel) {
+    DEBUG_LOCAL("LabelImp::copyColumnTable %s\n", getLiteral().c_str());
 
-
-void BranchImp::copyColumnTable(std::shared_ptr<BranchImp> otherBranch) {
-    DEBUG_LOCAL("BranchImp::copyColumnTable %s\n", getLiteral().c_str());
-
-    // Make copy of other branch's columns while holding its mutex, and avoid
+    // Make copy of other label's columns while holding its mutex, and avoid
     // simultaneously holding our own to avoid deadlock hazards
     ColumnTable snapshot(nullptr);
     {
-        cor::ObjectLocker sourceLock(otherBranch->mHeadMutex, "copyColumnTable (source)");
-        snapshot = otherBranch->mColumnTable;
+        cor::ObjectLocker sourceLock(otherLabel->mMutex, "copyColumnTable (source)");
+        snapshot = otherLabel->mColumnTable;
     }
 
-    cor::ObjectLocker ol(mHeadMutex, "copyColumnTable");
+    cor::ObjectLocker ol(mMutex, "copyColumnTable");
     mColumnTable = snapshot;
     mColumnTable.persist(columnAliasGlob());
 }
 
 
-ColumnPtr BranchImp::openColumn(const ColumnName &columnName, const AddressResolver *templateResolver) {
-    DEBUG_LOCAL("BranchImp::openColumn %s\n", columnName.getLiteral().c_str());
-    cor::ObjectLocker ol(mHeadMutex, "openColumn");
+ColumnPtr LabelImp::openColumn(const ColumnName &columnName, const AddressResolver *templateResolver) {
+    requireBranch("openColumn");
+    DEBUG_LOCAL("LabelImp::openColumn %s\n", columnName.getLiteral().c_str());
+    cor::ObjectLocker ol(mMutex, "openColumn");
 
     if (mColumnTable.find(columnName) == mColumnTable.end()) {
         ColumnId newColumn = ColumnId::random();
@@ -396,12 +396,12 @@ ColumnPtr BranchImp::openColumn(const ColumnName &columnName, const AddressResol
 }
 
 
-std::string BranchImp::columnAliasGlob() const {
-    return getDatabaseImp().getFileNamer().getRoot() + "/branches/" + mBranchName + "_columns.*.json";
+std::string LabelImp::columnAliasGlob() const {
+    return getDatabaseImp().getFileNamer().getRoot() + "/" + getLabelDirectory() + "/" + getLiteral() + "_columns.*.json";
 }
 
 
-void BranchImp::getJournals(JournalMap &journals) {
+void LabelImp::getJournals(JournalMap &journals) {
     cor::ObjectLocker ol(mJournalMutex, "DB " + mDatabase.getLiteral() + " getJournals");
 
     journals.clear();
@@ -409,7 +409,7 @@ void BranchImp::getJournals(JournalMap &journals) {
 }
 
 
-Journal BranchImp::getJournal(const ColumnId &column) {
+Journal LabelImp::getJournal(const ColumnId &column) {
     cor::ObjectLocker ol(mJournalMutex, "DB " + mDatabase.getLiteral() + " getJournal");
 
     Journal r;
@@ -420,27 +420,26 @@ Journal BranchImp::getJournal(const ColumnId &column) {
 }
 
 
-AccessTable& BranchImp::getAccessTable() {
+AccessTable& LabelImp::getAccessTable() {
     return mAccessTable;
 }
 
 
-bool BranchImp::isDeleted() const {
-    cor::ObjectLocker ol(mHeadMutex);
+bool LabelImp::isDeleted() const {
+    cor::ObjectLocker ol(mMutex);
     return mDeleted;
 }
 
 
-void BranchImp::remove() {
-    cor::ObjectLocker ol(mHeadMutex);
-    //printf("Branch %s marked for Delete\n", getLiteral().c_str());
+void LabelImp::remove() {
+    cor::ObjectLocker ol(mMutex);
     mDeleted = true;
 }
 
 
-ColumnPtr BranchImp::getColumn(const ColumnName &columnName) {
-    DEBUG_LOCAL("BranchImp::getColumn %s\n", columnName.getLiteral().c_str());
-    cor::ObjectLocker ol(mHeadMutex, "getColumn");
+ColumnPtr LabelImp::getColumn(const ColumnName &columnName) {
+    DEBUG_LOCAL("LabelImp::getColumn %s\n", columnName.getLiteral().c_str());
+    cor::ObjectLocker ol(mMutex, "getColumn");
 
     if (mColumnTable.find(columnName) == mColumnTable.end()) {
         return ColumnPtr(); // no such column
@@ -449,21 +448,24 @@ ColumnPtr BranchImp::getColumn(const ColumnName &columnName) {
 }
 
 
-void BranchImp::flushJournals() {
-    DEBUG_LOCAL("[BranchImp::FlushJournals]%s\n", "");
+void LabelImp::flushJournals() {
+    if (!isBranch()) // tags have no journals
+        return;
+
+    DEBUG_LOCAL("[LabelImp::FlushJournals]%s\n", "");
     Context ctx("FlushJournals");
     JournalMap journals;
     getJournals(journals);
 
     if (journals.empty()) // nothing to do
     {
-        DEBUG_LOCAL("[BranchImp::FlushJournals] Journals are empty; done flushing.%s\n", "");
+        DEBUG_LOCAL("[LabelImp::FlushJournals] Journals are empty; done flushing.%s\n", "");
         return;
     }
 
     // find extents of new data to write
     cor::TimeRange writeExtents;
-    DEBUG_LOCAL("[BranchImp::FlushJournals] Initial value of writeExtents: [%s].\n", writeExtents.print().c_str());
+    DEBUG_LOCAL("[LabelImp::FlushJournals] Initial value of writeExtents: [%s].\n", writeExtents.print().c_str());
 
     // The journals are not locked during the flushing, deliberately,
     // so that incoming data is not stalled. This means that the Journal
@@ -478,40 +480,19 @@ void BranchImp::flushJournals() {
     // is OK; the new data will be flushed next time around.
 
     // produce the extents of all columns, to make the data appear atomically
-    DEBUG_LOCAL("[BranchImp::FlushJournals] Producing extents of all journals...%s\n", "");
     {
         JournalMap::const_iterator jmci = journals.begin();
         for (; jmci != journals.end(); jmci++) {
             cor::TimeRange tr = jmci->second->extents();
-            DEBUG_LOCAL(
-                "[BranchImp::FlushJournals] Producing extents of journal [%s]: tr is [%s]...\n",
-                jmci->first.string().c_str(),
-                tr.print().c_str()
-            );
             if (tr.valid()) {
-                DEBUG_LOCAL("[BranchImp::FlushJournals] Producing extents of journal [%s]: tr             valid.\n",
-                            jmci->first.string().c_str());
                 if (!writeExtents.valid()) {
-                    DEBUG_LOCAL("[BranchImp::FlushJournals] Producing extents of journal [%s]: writeExtents invalid.\n",
-                                jmci->first.string().c_str());
-                    DEBUG_LOCAL(
-                        "[BranchImp::FlushJournals] Producing extents of journal [%s]: writeExtents becoming tr [%s].\n",
-                        jmci->first.string().c_str(), tr.print().c_str());
                     writeExtents = tr;
                 } else {
-                    DEBUG_LOCAL("[BranchImp::FlushJournals] Producing extents of journal [%s]: writeExtents invalid.\n",
-                                jmci->first.string().c_str());
                     writeExtents = writeExtents.superUnion(tr);
                 }
-            } else {
-                DEBUG_LOCAL("[BranchImp::FlushJournals] Producing extents of journal [%s]: tr           invalid.\n",
-                            jmci->first.string().c_str());
             }
-            DEBUG_LOCAL("[BranchImp::FlushJournals] Producing extents of journal [%s]: Done.\n",
-                        jmci->first.string().c_str());
         }
     }
-    DEBUG_LOCAL("[BranchImp::FlushJournals] Producing extents of all journals: Done.%s\n", "");
 
     if (writeExtents.valid()) {
         JournalMap::iterator jmi = journals.begin();
@@ -519,38 +500,18 @@ void BranchImp::flushJournals() {
             Journal journal = jmi->second;
 
             cor::TimeRange tr = journal->extents();
-            DEBUG_LOCAL("[BranchImp::FlushJournals] Flushing journal [%s]: [%s]...\n", jmi->first.string().c_str(),
-                        tr.print().c_str());
 
             // nothing to write
             if (!tr.valid()) {
-                DEBUG_LOCAL("[BranchImp::FlushJournals] Extents empty; nothing to write.%s\n", "");
                 continue;
             }
 
-            AccessPtr ac = mDatabase.createAccess(mBranchName, tr, eWrite);
+            AccessPtr ac = mDatabase.createAccess(getLiteral(), tr, eWrite);
             ac->open();
 
-            DEBUG_LOCAL("[BranchImp::FlushJournals] [%s] flushing [%" PRId64 "] to [%" PRId64 "].\n",
-                        jmi->first.string().c_str(),
-                        tr.first().secondPortion(),
-                        tr.final().secondPortion());
             RecordVector records;
             bool exclusiveBeginning = tr.first() == tr.final() ? false : true;
             journal->read(tr, records, exclusiveBeginning);
-            DEBUG_LOCAL("[BranchImp::FlushJournals] [%s] has [%zu] records to flush.\n",
-                        jmi->first.string().c_str(), records.size());
-            DEBUG_LOCAL(
-                "[BranchImp::FlushJournals] Journal [%s] w/ Extents [%s].\n",
-                jmi->first.string().c_str(),
-                journal->extents().print().c_str()
-            );
-            if (!records.empty()) {
-                DEBUG_LOCAL("[BranchImp::FlushJournals] Read [%zu] records, [%" PRId64 "] to [%" PRId64 "] from journal.\n",
-                            records.size(),
-                            records.front().getTime().integerPart(),
-                            records.back().getTime().integerPart());
-            }
             // sanity
             if (records.empty()) {
                 throw cor::Exception("Non-empty write timerange %s for journal at %s but no data to write",
@@ -559,7 +520,7 @@ void BranchImp::flushJournals() {
 
             IOOperationPtr op = ac.createIOOperation(tr, eIterateForwards);
             if (!op)
-                return; // branch no longer exists!
+                return; // label no longer exists!
 
             // find this column's own Column object (for its AddressResolver);
             // mJournals is keyed by ColumnId, mColumnTable by ColumnName
@@ -572,30 +533,25 @@ void BranchImp::flushJournals() {
             }
             // DEFENSIVE
             if (!columnPtr)
-                throw cor::Exception("BranchImp::flushJournals() -- column '%s' no longer exists",
+                throw cor::Exception("LabelImp::flushJournals() -- column '%s' no longer exists",
                                      jmi->first.string().c_str());
 
             op->getImp().write(*columnPtr, records);
             op->commit();
 
-            DEBUG_LOCAL("[BranchImp::FlushJournals] [%s] wrote [%zu] records ending at [%" PRId64 "], flushing up to [%" PRId64 "].\n",
-                        jmi->first.string().c_str(),
-                        records.size(),
-                        records.back().getTime().integerPart(),
-                        tr.final().secondPortion());
-
             journal->clear(tr.final());
         }
-    } else {
-        DEBUG_LOCAL("[BranchImp::FlushJournals] All journals are empty.%s\n", "");
     }
 }
 
 
-void BranchImp::loadJournals() {
-    DEBUG_LOCAL("BranchImp::LoadJournals()%s\n", "");
+void LabelImp::loadJournals() {
+    if (!isBranch()) // tags have no journals
+        return;
 
-    // create a Journal for every column this branch knows about (from
+    DEBUG_LOCAL("LabelImp::LoadJournals()%s\n", "");
+
+    // create a Journal for every column this label knows about (from
     // mColumnTable, the authoritative source of which columns exist --
     // the metadata tree itself no longer enumerates columns by name)
     for (auto ci = mColumnTable.begin(); ci != mColumnTable.end(); ++ci) {
@@ -614,84 +570,74 @@ void BranchImp::loadJournals() {
 }
 
 
-void BranchImp::initialize(const Version &headVersion) {
-    DEBUG_LOCAL("BranchImp::Initialize() %s at %s\n", getLiteral().c_str(), headVersion.getLiteral().c_str());
-
-    {
-        cor::ObjectLocker ol(mHeadMutex, "DB " + mDatabase.getLiteral() + " Initialize");
-        mHeadVersion = headVersion;
-    }
+void LabelImp::initialize() {
+    DEBUG_LOCAL("LabelImp::Initialize() %s at %s\n", getLiteral().c_str(), getVersion().getLiteral().c_str());
 
     try {
         mColumnTable.load(columnAliasGlob());
-        loadJournals();
+        loadJournals(); // no-op for a tag
     } catch (cor::Exception &err) {
-        err.setWhat("BranchImp::Initialize() -- %s", err.what());
+        err.setWhat("LabelImp::Initialize() -- %s", err.what());
         throw err;
     }
 
-    DEBUG_LOCAL("BranchImp::Initialize() -- %s complete\n", getLiteral().c_str());
+    DEBUG_LOCAL("LabelImp::Initialize() -- %s complete\n", getLiteral().c_str());
 }
 
 
-MetaDataTable BranchImp::getHead() {
-    cor::ObjectLocker ol(mHeadMutex, "DB " + mDatabase.getLiteral() + " getHead");
+MetaDataTable LabelImp::getHead() {
+    cor::ObjectLocker ol(mMutex, "DB " + mDatabase.getLiteral() + " getHead");
 
-    TableAddress ta(ColumnId(), ChunkRow(), mHeadVersion);
+    TableAddress ta(ColumnId(), ChunkRow(), mVersion);
     ta.setLayer(AddressResolver::columnChainDepth());
     return Cache::get().find(mDatabase, ta);
 }
 
 
-size_t BranchImp::totalSize() {
-    DEBUG_LOCAL("BranchImp::TotalSize -- %s\n", getLiteral().c_str());
+size_t LabelImp::totalSize() {
+    DEBUG_LOCAL("LabelImp::TotalSize -- %s\n", getLiteral().c_str());
 
-    // head
-    size_t count = getHead()->rootTotalSize(mDatabase, mColumnTable);
-
-    return count;
+    return getHead()->rootTotalSize(mDatabase, mColumnTable);
 }
 
 
-void BranchImp::countMissing(AsyncStatus &stats) {
-    DEBUG_LOCAL("BranchImp::countMissing -- %s\n", getLiteral().c_str());
+void LabelImp::countMissing(AsyncStatus &stats) {
+    DEBUG_LOCAL("LabelImp::countMissing -- %s\n", getLiteral().c_str());
 
-
-    // check head
-    MetaDataTable head = getHead();
-    head->rootCountMissing(mDatabase, stats, mColumnTable);
+    getHead()->rootCountMissing(mDatabase, stats, mColumnTable);
 }
 
 
-TagImpPtr BranchImp::tagHead(const std::string &tagName, bool temporary) {
-    DEBUG_LOCAL("BranchImp::TagHead -- %s, tag %s\n", getLiteral().c_str(), tagName.c_str());
+LabelImpPtr LabelImp::tagHead(const std::string &tagName, bool temporary) {
+    requireBranch("tagHead");
+    DEBUG_LOCAL("LabelImp::TagHead -- %s, tag %s\n", getLiteral().c_str(), tagName.c_str());
 
     // can't let head change during this operation
-    cor::ObjectLocker headLock(mHeadMutex);
+    cor::ObjectLocker headLock(mMutex);
 
-    Version tagVersion = getHead()->getTableAddress().getVersion();
+    Version tagVersion = getVersion();
 
     // DEFENSIVE; do not allow tag of empty branch
     if (tagVersion.invalid()) {
-        printf("Branch::CreateTag (%s) -- branch is empty\n", tagName.c_str());
-        return TagImpPtr();
+        printf("LabelImp::tagHead (%s) -- branch is empty\n", tagName.c_str());
+        return LabelImpPtr();
     }
 
-    TagImpPtr r = std::shared_ptr<TagImp>(new TagImp(&mDatabase,
-                                                     tagName,
-                                                     tagVersion,
-                                                     getHead(),
-                                                     temporary ? eTemporary : ePublic
-    ));
+    LabelImpPtr r = std::make_shared<LabelImp>(mDatabase,
+                                                tagName,
+                                                eTag,
+                                                temporary ? eTemporary : ePublic,
+                                                tagVersion
+    );
 
     // create and persist column table for the new tag
     r->setColumns(mColumnTable);
 
     // this registers the tag with the database and prevents garbage collection of
-    // its data; this is done while holding mHeadMutex, so the head will not change
+    // its data; this is done while holding mMutex, so the head will not change
     // and data can not be garbage collected until the end of this function, so it
     // is data safe
-    mDatabase.addTag(r);
+    mDatabase.addLabel(r);
 
     return r;
 }

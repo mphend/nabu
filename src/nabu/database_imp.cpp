@@ -15,7 +15,7 @@
 #include <mcor/thread_analysis.h>
 
 #include "access_imp.h"
-#include "branch_imp.h"
+#include "label_imp.h"
 #include "cache.h"
 #include "config.h"
 #include "exception.h"
@@ -52,21 +52,23 @@ void DatabaseImp::getTags(std::set<std::string> &tags) {
     tags.clear();
     cor::ObjectLocker rl(mLabelMutex, "DB " + getLiteral() + " getTags");
 
-    TagImpTable::const_iterator i = mTagImpTable.begin();
-    for (; i != mTagImpTable.end(); ++i) {
+    LabelImpTable::const_iterator i = mLabelImpTable.begin();
+    for (; i != mLabelImpTable.end(); ++i) {
+        if (i->second->isBranch())
+            continue;
         // avoid local temporary tags
         if (i->second->isTemporary())
             continue;
 
         tags.insert(i->first);
-        if (mTagImpInternalTable.find(i->second.get()) == mTagImpInternalTable.end()) {
+        if (mLabelImpInternalTable.find(i->second.get()) == mLabelImpInternalTable.end()) {
             throw FatalException(getUrl(), "tag %s is not in internal table", i->first.c_str());
         }
     }
 }
 
 
-std::pair<bool, TagPtr> DatabaseImp::createTagAtVersion(const std::string &tagName,
+std::pair<bool, LabelPtr> DatabaseImp::createTagAtVersion(const std::string &tagName,
                                 const Version &version,
                                 bool internal,
                                 const cor::TimeRange &limits) {
@@ -91,10 +93,13 @@ std::pair<bool, TagPtr> DatabaseImp::createTagAtVersion(const std::string &tagNa
 
     cor::ObjectLocker rl(mLabelMutex, "DB " + getLiteral() + " createTagAtVersion");
 
-    // check for existing tag
+    // check for existing label of this name (branches and tags share one namespace)
     {
-        TagImpTable::const_iterator i = mTagImpTable.find(tagName);
-        if (i != mTagImpTable.end()) {
+        LabelImpTable::const_iterator i = mLabelImpTable.find(tagName);
+        if (i != mLabelImpTable.end()) {
+            if (i->second->isBranch())
+                throw cor::Exception("DatabaseImp::createTagAtVersion -- '%s' is already in use by a branch",
+                                     tagName.c_str());
             if (i->second->getVersion() == version) {
                 return {false, i->second}; //  tag exists already
             }
@@ -111,15 +116,15 @@ std::pair<bool, TagPtr> DatabaseImp::createTagAtVersion(const std::string &tagNa
     // corner case; empty database
     if (tagHead->empty()) {
         printf("DatabaseImp::createTagAtVersion() -- ignoring tag of empty database\n");
-        return {false, TagPtr()};
+        return {false, LabelPtr()};
     }
 
-    TagImpPtr r;
+    LabelImpPtr r;
 
     // if this tag is limited in time, remove out-of-bound data
     if (!limits.isInfinite()) {
         const std::string tempBranchName = tagName + "_branch";
-        nabu::BranchPtr tempBranch = createBranch(tempBranchName);
+        nabu::LabelPtr tempBranch = createOrReturnBranch(tempBranchName);
 
         if (limits.first() != cor::Time::negativeInf()) {
             cor::TimeRange deleteTr(cor::Time::negativeInf(), limits.first());
@@ -152,15 +157,15 @@ std::pair<bool, TagPtr> DatabaseImp::createTagAtVersion(const std::string &tagNa
 
         r = tempBranch->getImp().tagHead(tagName, internal);
     } else {
-        r = std::shared_ptr<TagImp>(new TagImp(this,
-                                               tagName,
-                                               version,
-                                               tagHead,
-                                               internal ? eTemporary : ePublic
-        ));
+        r = std::make_shared<LabelImp>(*this,
+                                       tagName,
+                                       eTag,
+                                       internal ? eTemporary : ePublic,
+                                       version
+        );
     }
 
-    addTag(r);
+    addLabel(r);
     r->persist();
 
     DEBUG_LOCAL("DatabaseImp::createTagAtVersion tag %s added at version %s\n",
@@ -171,7 +176,7 @@ std::pair<bool, TagPtr> DatabaseImp::createTagAtVersion(const std::string &tagNa
 }
 
 
-std::pair<bool, TagPtr> DatabaseImp::createTagFromTag(const std::string &tagName,
+std::pair<bool, LabelPtr> DatabaseImp::createTagFromTag(const std::string &tagName,
                               const std::string &sourceTagName,
                               bool internal,
                               const cor::TimeRange &limits) {
@@ -192,15 +197,18 @@ std::pair<bool, TagPtr> DatabaseImp::createTagFromTag(const std::string &tagName
         }
     }
 
-    TagPtr sourceTag = getTag(sourceTagName);
+    LabelPtr sourceTag = getTag(sourceTagName);
     if (!sourceTag)
         throw cor::Exception("CreateTagFromTag() -- no source tag '%s'", sourceTagName.c_str());
 
     cor::ObjectLocker rl(mLabelMutex, "DB " + getLiteral() + " CreateTagFromTag");
-    // check for existing tag
+    // check for existing label of this name
     {
-        TagImpTable::const_iterator i = mTagImpTable.find(tagName);
-        if (i != mTagImpTable.end()) {
+        LabelImpTable::const_iterator i = mLabelImpTable.find(tagName);
+        if (i != mLabelImpTable.end()) {
+            if (i->second->isBranch())
+                throw cor::Exception("DatabaseImp::createTagFromTag -- '%s' is already in use by a branch",
+                                     tagName.c_str());
             return {false, i->second};
         }
     }
@@ -213,15 +221,15 @@ std::pair<bool, TagPtr> DatabaseImp::createTagFromTag(const std::string &tagName
     // corner case; empty database
     if (tagHead->empty()) {
         printf("DatabaseImp::CreateTagFromTag() -- ignoring tag of empty database\n");
-        return {false, TagPtr()};
+        return {false, LabelPtr()};
     }
 
-    TagImpPtr r;
+    LabelImpPtr r;
 
     // if this tag is limited in time, remove out-of-bound data
     if (!limits.isInfinite()) {
         const std::string tempBranchName = tagName + "_branch";
-        nabu::BranchPtr tempBranch = createBranch(tempBranchName);
+        nabu::LabelPtr tempBranch = createOrReturnBranch(tempBranchName);
         tempBranch->moveHead(tagHead->getTableAddress().getVersion());
 
         if (limits.first() != cor::Time::negativeInf()) {
@@ -255,15 +263,15 @@ std::pair<bool, TagPtr> DatabaseImp::createTagFromTag(const std::string &tagName
 
         r = tempBranch->getImp().tagHead(tagName, internal);
     } else {
-        r = std::shared_ptr<TagImp>(new TagImp(this,
-                                               tagName,
-                                               sourceTag->getVersion(),
-                                               tagHead,
-                                               internal ? eTemporary : ePublic
-        ));
+        r = std::make_shared<LabelImp>(*this,
+                                       tagName,
+                                       eTag,
+                                       internal ? eTemporary : ePublic,
+                                       sourceTag->getVersion()
+        );
     }
 
-    addTag(r);
+    addLabel(r);
     r->persist();
 
     DEBUG_LOCAL("DatabaseImp::CreateTagFromTag tag %s added at version %s\n",
@@ -274,7 +282,7 @@ std::pair<bool, TagPtr> DatabaseImp::createTagFromTag(const std::string &tagName
 }
 
 
-std::pair<bool, TagPtr> DatabaseImp::createTagOfBranchHead(const std::string &tagName,
+std::pair<bool, LabelPtr> DatabaseImp::createTagOfBranchHead(const std::string &tagName,
                                    const std::string &branchName,
                                    bool internal,
                                    const cor::TimeRange &limits) {
@@ -297,26 +305,29 @@ std::pair<bool, TagPtr> DatabaseImp::createTagOfBranchHead(const std::string &ta
 
     cor::ObjectLocker rl(mLabelMutex, "DB " + getLiteral() + " createTagOfBranchHead");
 
-    // check for existing tag
+    // check for existing label of this name
     {
-        TagImpTable::const_iterator i = mTagImpTable.find(tagName);
-        if (i != mTagImpTable.end()) {
+        LabelImpTable::const_iterator i = mLabelImpTable.find(tagName);
+        if (i != mLabelImpTable.end()) {
+            if (i->second->isBranch())
+                throw cor::Exception("DatabaseImp::createTagOfBranchHead -- '%s' is already in use by a branch",
+                                     tagName.c_str());
             return {false, i->second};
         }
     }
 
-    BranchImpPtr branch = getBranchImp(branchName);
+    LabelImpPtr branch = getBranchImp(branchName);
     if (!branch) {
         //printf("DatabaseImp::CreateTagOfBranchHead() -- branch '%s' does not exist\n", branchName.c_str());
-        return {false, TagPtr()};
+        return {false, LabelPtr()};
     }
 
-    TagImpPtr r;
+    LabelImpPtr r;
 
     // if this tag is limited in time, remove out-of-bound data
     if (!limits.isInfinite()) {
         const std::string tempBranchName = tagName + "_branch";
-        nabu::BranchPtr tempBranch = createBranch(tempBranchName);
+        nabu::LabelPtr tempBranch = createOrReturnBranch(tempBranchName);
 
         if (limits.first() != cor::Time::negativeInf()) {
             cor::TimeRange deleteTr(cor::Time::negativeInf(), limits.first());
@@ -356,7 +367,7 @@ std::pair<bool, TagPtr> DatabaseImp::createTagOfBranchHead(const std::string &ta
         DEBUG_LOCAL("DatabaseImp::CreateTagOfBranchHead() -- branch %s is empty; ignoring\n", branchName.c_str());
         return {false, r};
     }
-    addTag(r);
+    addLabel(r);
     r->persist();
 
     DEBUG_LOCAL("DatabaseImp::CreateTagOfBranchHead tag %s added at version %s\n",
@@ -367,11 +378,11 @@ std::pair<bool, TagPtr> DatabaseImp::createTagOfBranchHead(const std::string &ta
 }
 
 
-TagPtr DatabaseImp::getTag(const std::string &tagName) {
+LabelPtr DatabaseImp::getTag(const std::string &tagName) {
     cor::ObjectLocker ol(mLabelMutex, "DB " + getLiteral() + " getTag");
-    TagImpTable::iterator i = mTagImpTable.find(tagName);
-    if (i == mTagImpTable.end())
-        return TagPtr();
+    LabelImpTable::iterator i = mLabelImpTable.find(tagName);
+    if ((i == mLabelImpTable.end()) || i->second->isBranch())
+        return LabelPtr();
 
     return i->second;
 }
@@ -382,16 +393,16 @@ bool DatabaseImp::deleteTag(const std::string &tagName) {
 
     // check for existing tag
     // (this can't be const_iterator for pre C++11)
-    TagImpTable::iterator i = mTagImpTable.find(tagName);
-    if (i == mTagImpTable.end()) {
+    LabelImpTable::iterator i = mLabelImpTable.find(tagName);
+    if ((i == mLabelImpTable.end()) || i->second->isBranch()) {
         DEBUG_LOCAL("DatabaseImp::DeleteTag branch %s -- tag %s not found\n",
                     getLiteral().c_str(),
                     tagName.c_str());
         return false;
     }
 
-    i->second->Delete();
-    mTagImpTable.erase(i);
+    i->second->remove();
+    mLabelImpTable.erase(i);
 
     //printf("DatabaseImp::DeleteTag tag %s deleted\n", tagName.c_str());
     return true;
@@ -404,18 +415,22 @@ CopyStats DatabaseImp::trimTags(const std::set<std::string> &tags) {
     cor::ObjectLocker rl(mLabelMutex, "DB " + getLiteral() + " TrimTags");
 
     // iterate tags
-    TagImpTable::iterator i = mTagImpTable.begin();
+    LabelImpTable::iterator i = mLabelImpTable.begin();
 
     CopyStats r;
 
-    while (i != mTagImpTable.end()) {
+    while (i != mLabelImpTable.end()) {
+        if (i->second->isBranch()) {
+            i++;
+            continue;
+        }
         // if non-temporary tag does not exist in other branch
         if (!i->second->isTemporary() && (tags.find(i->first) == tags.end())) {
             // must advance iterator prior to erase with post-increment; pre C++11,
             // no iterator is returned by 'erase'
-            TagImpTable::iterator ic = i++;
-            ic->second->Delete();
-            mTagImpTable.erase(ic);
+            LabelImpTable::iterator ic = i++;
+            ic->second->remove();
+            mLabelImpTable.erase(ic);
             r.mTagsRemoved++;
         } else {
             i++;
@@ -426,37 +441,37 @@ CopyStats DatabaseImp::trimTags(const std::set<std::string> &tags) {
 }
 
 
-TagImpPtr DatabaseImp::getTagImp(TagPtr tag) {
+LabelImpPtr DatabaseImp::getTagImp(LabelPtr tag) {
     return getTagImp(tag->getLiteral());
 }
 
 
-TagImpPtr DatabaseImp::getTagImp(const std::string &tagName) {
+LabelImpPtr DatabaseImp::getTagImp(const std::string &tagName) {
     cor::ObjectLocker rl(mLabelMutex, "DB " + getLiteral() + " getTagImp");
-    TagImpTable::iterator i = mTagImpTable.find(tagName);
+    LabelImpTable::iterator i = mLabelImpTable.find(tagName);
 
     // SANITY
-    if (i == mTagImpTable.end())
+    if (i == mLabelImpTable.end())
         throw cor::Exception("DatabaseImp::GetTagImp -- tag implementation for '%s' not found", tagName.c_str());
 
     return i->second;
 }
 
 
-BranchImpPtr DatabaseImp::getBranchImp(const std::string &branchName) {
+LabelImpPtr DatabaseImp::getBranchImp(const std::string &branchName) {
     DEBUG_LOCAL("DatabaseImp::GetBranchImp() -- %s\n", branchName.c_str());
 
     verifyInitialized();
 
     cor::ObjectLocker rl(mLabelMutex, "DB " + getLiteral() + " getBranchImp");
-    BranchTable::iterator i = mBranchTable.find(branchName);
-    if (i != mBranchTable.end())
+    LabelImpTable::iterator i = mLabelImpTable.find(branchName);
+    if ((i != mLabelImpTable.end()) && i->second->isBranch())
         return i->second;
-    return BranchImpPtr();
+    return LabelImpPtr();
 }
 
 
-BranchPtr DatabaseImp::getMain() {
+LabelPtr DatabaseImp::getMain() {
     return getBranchImp(mainBranchName());
 }
 
@@ -465,8 +480,10 @@ void DatabaseImp::getBranches(std::set<std::string> &branches) {
     branches.clear();
     cor::ObjectLocker rl(mLabelMutex, "DB " + getLiteral() + " getBranches");
 
-    BranchTable::const_iterator i = mBranchTable.begin();
-    for (; i != mBranchTable.end(); ++i) {
+    LabelImpTable::const_iterator i = mLabelImpTable.begin();
+    for (; i != mLabelImpTable.end(); ++i) {
+        if (!i->second->isBranch())
+            continue;
         // avoid local temporary labels
         if (i->second->isTemporary())
             continue;
@@ -476,7 +493,7 @@ void DatabaseImp::getBranches(std::set<std::string> &branches) {
 }
 
 
-BranchPtr DatabaseImp::createBranch(const std::string &newBranchName,
+LabelPtr DatabaseImp::createOrReturnBranch(const std::string &newBranchName,
                           const std::string &originBranch) {
     // make sure user is not asking for an illegal name (like "main" or ".mike")
     {
@@ -489,38 +506,43 @@ BranchPtr DatabaseImp::createBranch(const std::string &newBranchName,
 
     cor::ObjectLocker ol(mLabelMutex, "DB " + getLiteral() + " CreateBranch");
 
-    // if a branch of this name already exists, return that
+    // if a label of this name already exists, return it if it is a branch
     {
-        BranchTable::iterator i = mBranchTable.find(newBranchName);
-        if (i != mBranchTable.end())
+        LabelImpTable::iterator i = mLabelImpTable.find(newBranchName);
+        if (i != mLabelImpTable.end()) {
+            if (!i->second->isBranch())
+                throw cor::Exception("CreateBranch -- '%s' is already in use by a tag", newBranchName.c_str());
             return i->second;
+        }
     }
 
-    BranchImpPtr origin = getBranchImp(originBranch);
+    LabelImpPtr origin = getBranchImp(originBranch);
     if (!origin)
         throw cor::Exception("CreateBranch -- no such origin '%s'", originBranch.c_str());
 
-    BranchImpPtr r = std::shared_ptr<BranchImp>(new BranchImp(*this, newBranchName, ePublic));
+    LabelImpPtr r = std::make_shared<LabelImp>(*this, newBranchName, eBranch, ePublic);
     r->copyColumnTable(origin);
     r->moveHead(origin->getHead()->getTableAddress().getVersion());
 
-    addBranch(r);
+    addLabel(r);
     r->persist();
 
     return r;
 }
 
 
-BranchPtr DatabaseImp::createBranchAtVersion(const std::string &newBranchName,
+LabelPtr DatabaseImp::createBranchAtVersion(const std::string &newBranchName,
                                    const Version &version) {
     DEBUG_LOCAL("DatabaseImp::CreateBranchAtVersion() -- %s at %s\n", newBranchName.c_str(),
                 version.getLiteral().c_str());
     cor::ObjectLocker ol(mLabelMutex, "DB " + getLiteral() + " CreateBranch");
 
-    BranchImpPtr r;
+    LabelImpPtr r;
 
-    BranchTable::iterator i = mBranchTable.find(newBranchName);
-    if (i != mBranchTable.end()) {
+    LabelImpTable::iterator i = mLabelImpTable.find(newBranchName);
+    if (i != mLabelImpTable.end()) {
+        if (!i->second->isBranch())
+            throw cor::Exception("CreateBranchAtVersion -- '%s' is already in use by a tag", newBranchName.c_str());
         r = i->second;
     } else // new branch
     {
@@ -531,8 +553,8 @@ BranchPtr DatabaseImp::createBranchAtVersion(const std::string &newBranchName,
                                  nameViolation.c_str());
         }
 
-        r = std::shared_ptr<BranchImp>(new BranchImp(*this, newBranchName, ePublic));
-        addBranch(r);
+        r = std::make_shared<LabelImp>(*this, newBranchName, eBranch, ePublic);
+        addLabel(r);
     }
 
     r->moveHead(version);
@@ -542,7 +564,7 @@ BranchPtr DatabaseImp::createBranchAtVersion(const std::string &newBranchName,
 }
 
 
-BranchPtr DatabaseImp::createBranchFromTag(const std::string &newBranchName,
+LabelPtr DatabaseImp::createBranchFromTag(const std::string &newBranchName,
                                  const std::string &tagName) {
     // make sure user is not asking for an illegal name (like "main" or ".mike")
     {
@@ -555,20 +577,23 @@ BranchPtr DatabaseImp::createBranchFromTag(const std::string &newBranchName,
 
     cor::ObjectLocker ol(mLabelMutex, "DB " + getLiteral() + " CreateBranchFromTag");
 
-    // if a branch of this name already exists, return that
+    // if a label of this name already exists, return it if it is a branch
     {
-        BranchTable::iterator i = mBranchTable.find(newBranchName);
-        if (i != mBranchTable.end())
+        LabelImpTable::iterator i = mLabelImpTable.find(newBranchName);
+        if (i != mLabelImpTable.end()) {
+            if (!i->second->isBranch())
+                throw cor::Exception("CreateBranch -- '%s' is already in use by a tag", newBranchName.c_str());
             return i->second;
+        }
     }
 
-    TagImpPtr origin = getTagImp(tagName);
+    LabelImpPtr origin = getTagImp(tagName);
     if (!origin)
         throw cor::Exception("CreateBranch -- no such tag '%s'", tagName.c_str());
 
-    BranchImpPtr r = std::shared_ptr<BranchImp>(new BranchImp(*this, newBranchName, ePublic));
+    LabelImpPtr r = std::make_shared<LabelImp>(*this, newBranchName, eBranch, ePublic);
     r->moveHead(origin->getVersion());
-    addBranch(r);
+    addLabel(r);
 
     return r;
 }
@@ -581,10 +606,10 @@ bool DatabaseImp::deleteBranch(const std::string &branchName) {
     if (branchName == mainBranchName())
         throw cor::Exception("main branch cannot be deleted");
 
-    // check for existing tag
+    // check for existing branch
     // (this can't be const_iterator for pre C++11)
-    BranchTable::iterator i = mBranchTable.find(branchName);
-    if (i == mBranchTable.end()) {
+    LabelImpTable::iterator i = mLabelImpTable.find(branchName);
+    if ((i == mLabelImpTable.end()) || !i->second->isBranch()) {
         DEBUG_LOCAL("DatabaseImp::DeleteBranch database %s -- branch %s not found\n",
                     getLiteral().c_str(),
                     branchName.c_str());
@@ -592,7 +617,7 @@ bool DatabaseImp::deleteBranch(const std::string &branchName) {
     }
 
     i->second->remove();
-    mBranchTable.erase(i);
+    mLabelImpTable.erase(i);
 
     //printf("DatabaseImp::DeleteBranch branch %s deleted\n", branchName.c_str());
     return true;
@@ -605,17 +630,21 @@ CopyStats DatabaseImp::trimBranches(const std::set<std::string> &branches) {
     cor::ObjectLocker rl(mLabelMutex, "DB " + getLiteral() + " trimBranches");
 
     // iterate branches
-    BranchTable::iterator i = mBranchTable.begin();
+    LabelImpTable::iterator i = mLabelImpTable.begin();
 
     CopyStats r;
-    while (i != mBranchTable.end()) {
-        // if non-temporary tag does not exist in other branch
+    while (i != mLabelImpTable.end()) {
+        if (!i->second->isBranch()) {
+            i++;
+            continue;
+        }
+        // if non-temporary branch does not exist in other database
         if (!i->second->isTemporary() && (branches.find(i->first) == branches.end())) {
             // must advance iterator prior to erase with post-increment; pre C++11,
             // no iterator is returned by 'erase'
-            BranchTable::iterator ic = i++;
+            LabelImpTable::iterator ic = i++;
             ic->second->remove();
-            mBranchTable.erase(ic);
+            mLabelImpTable.erase(ic);
             r.mBranchesRemoved++;
         } else {
             i++;
@@ -652,8 +681,8 @@ bool DatabaseImp::tryCreateNew(const nabu::AddressResolver &addressResolver, muu
 
         initialize();
 
-        BranchImpPtr main = BranchImpPtr(new BranchImp(*this, mainBranchName(), ePublic));
-        addBranch(main);
+        LabelImpPtr main = std::make_shared<LabelImp>(*this, mainBranchName(), eBranch, ePublic);
+        addLabel(main);
 
         // this creates an empty root table file, and the symlink to it.
         // The bootstrap Column's own resolver is never consulted (rootCommit()
@@ -684,7 +713,7 @@ void DatabaseImp::clone(const DatabasePtr remote) {
         fingerprint.set(remote->getFingerprint().string());
 
         // get time periods
-        std::vector<unsigned int> timePeriods = remote->getPeriods();
+        std::vector<unsigned int> timePeriods = remote->getDefaultPeriods();
         AddressResolver addressResolver = AddressResolver::singleDimension(timePeriods);
 
         tryCreateNew(addressResolver, fingerprint);
@@ -743,7 +772,7 @@ AccessPtr DatabaseImp::createAccess(const std::string &branchName,
 
     AccessPtr newAccess;
 
-    BranchImpPtr branch = getBranchImp(branchName);
+    LabelImpPtr branch = getBranchImp(branchName);
     if (branch) {
         cor::BigNumberRange timeRange = timeRangeIn;
 
@@ -768,7 +797,7 @@ AccessPtr DatabaseImp::createInternalAccess(const std::string &branchName) {
 
     AccessPtr newAccess;
 
-    BranchImpPtr branch = getBranchImp(branchName);
+    LabelImpPtr branch = getBranchImp(branchName);
     if (branch) {
         newAccess.reset(new AccessImp(branch,
                                       muuid::uuid::random()));
@@ -788,7 +817,7 @@ AccessPtr DatabaseImp::createTagAccess(const std::string &tagName,
 
     AccessPtr newAccess;
 
-    TagImpPtr tag = getTagImp(tagName);
+    LabelImpPtr tag = getTagImp(tagName);
     if (tag) {
         cor::BigNumberRange timeRange = timeRangeIn;
 
@@ -796,6 +825,7 @@ AccessPtr DatabaseImp::createTagAccess(const std::string &tagName,
         try {
             newAccess.reset(new AccessImp(tag,
                                           muuid::uuid::random(),
+                                          eRead,
                                           timeRange));
             //printf("DatabaseImp::CreateAccess %s on tag '%s'\n", newAccess->GetHandle().string().c_str(), tagName.c_str());
         } catch (const cor::Exception &err) {
@@ -1151,24 +1181,11 @@ DatabaseImp::countMissing() {
     {
         cor::ObjectLocker ol(mLabelMutex, "countMissing");
 
-        // tags
-        {
-            TagImpTable::const_iterator i = mTagImpTable.begin();
-            for (; i != mTagImpTable.end(); ++i) {
-                ColumnTable columnTable(nullptr);
-                i->second->getColumns(columnTable);
-                total += i->second->getHead()->rootTotalSize(*this, columnTable);
-            }
-        }
-
-        // branches
-        {
-            BranchTable::const_iterator i = mBranchTable.begin();
-            for (; i != mBranchTable.end(); ++i) {
-                ColumnTable columnTable(nullptr);
-                i->second->getColumnTable(columnTable);
-                total += i->second->getHead()->rootTotalSize(*this, columnTable);
-            }
+        LabelImpTable::const_iterator i = mLabelImpTable.begin();
+        for (; i != mLabelImpTable.end(); ++i) {
+            ColumnTable columnTable(nullptr);
+            i->second->getColumns(columnTable);
+            total += i->second->getHead()->rootTotalSize(*this, columnTable);
         }
     }
     mAsyncData.setTotal(total);
@@ -1206,24 +1223,9 @@ void DatabaseImp::doCountMissing() {
     try {
         cor::ObjectLocker rl(mLabelMutex, "DB " + getLiteral() + " countMissing");
 
-        // check tags
-        {
-            TagImpTable::const_iterator i = mTagImpTable.begin();
-            for (; i != mTagImpTable.end(); i++) {
-                MetaDataTable tag = getTagMetaData(i->first);
-
-                ColumnTable columnTable(nullptr);
-                i->second->getColumns(columnTable);
-                tag->rootCountMissing(*this, mAsyncData, columnTable);
-            }
-        }
-
-        // check branches
-        {
-            BranchTable::const_iterator i = mBranchTable.begin();
-            for (; i != mBranchTable.end(); i++) {
-                i->second->countMissing(mAsyncData);
-            }
+        LabelImpTable::const_iterator i = mLabelImpTable.begin();
+        for (; i != mLabelImpTable.end(); i++) {
+            i->second->countMissing(mAsyncData);
         }
         mAsyncData.setRunning(false);
     } catch (cor::Exception &err) {
@@ -1310,9 +1312,9 @@ void DatabaseImp::flushJournals() {
 
     cor::ObjectLocker rl(mLabelMutex, "DB " + getLiteral() + " FlushJournals");
 
-    BranchTable::const_iterator i = mBranchTable.begin();
-    for (; i != mBranchTable.end(); i++)
-        i->second->flushJournals();
+    LabelImpTable::const_iterator i = mLabelImpTable.begin();
+    for (; i != mLabelImpTable.end(); i++)
+        i->second->flushJournals(); // no-op for a tag
 }
 
 
@@ -1338,12 +1340,7 @@ size_t DatabaseImp::deleteRoot(const TableAddress &rootAddress) {
         // check each label (branch and tag) to delete anything dereferenced
         // by this root.
         cor::ObjectLocker ol(mLabelMutex, "DB " + getLiteral() + " deleteRoot");
-        for (BranchTable::const_iterator i = mBranchTable.begin(); i != mBranchTable.end(); ++i) {
-            ColumnTable columnTable(nullptr);
-            i->second->getColumnTable(columnTable);
-            r += root->rootDeleteUnused(*this, columnTable);
-        }
-        for (TagImpTable::const_iterator i = mTagImpTable.begin(); i != mTagImpTable.end(); ++i) {
+        for (LabelImpTable::const_iterator i = mLabelImpTable.begin(); i != mLabelImpTable.end(); ++i) {
             ColumnTable columnTable(nullptr);
             i->second->getColumns(columnTable);
             r += root->rootDeleteUnused(*this, columnTable);
@@ -1422,7 +1419,7 @@ CopyStats DatabaseImp::pull(const DatabasePtr remote, const std::string &label) 
 
         // get tag at given label
         {
-            TagPtr remoteTag = remote->getTag(label);
+            LabelPtr remoteTag = remote->getTag(label);
             if (remoteTag) {
                 MetaDataTable rootOfSync = remoteTag->getHead();
                 ColumnTable columnTable(nullptr);
@@ -1431,7 +1428,7 @@ CopyStats DatabaseImp::pull(const DatabasePtr remote, const std::string &label) 
 
                 // see the matching comment in pullAll()'s own tag loop
                 {
-                    TagPtr existing = getTag(label);
+                    LabelPtr existing = getTag(label);
                     if (existing && existing->getVersion() != remoteTag->getVersion())
                         deleteTag(label);
                 }
@@ -1526,7 +1523,7 @@ CopyStats DatabaseImp::pullAll(const DatabasePtr remote, bool trim) {
             for (; i != sourceTags.end(); i++) {
                 const std::string &tagName = *i;
 
-                TagPtr localTag = remote->getTag(tagName);
+                LabelPtr localTag = remote->getTag(tagName);
                 if (!localTag) {
                     //printf("0x%lx : Skipping tag %s: it no longer exists\n", cor::Thread::Self(), tagName.c_str());
                     continue;
@@ -1544,7 +1541,7 @@ CopyStats DatabaseImp::pullAll(const DatabasePtr remote, bool trim) {
                 // than letting createTagAtVersion() throw, since the
                 // whole point of pull is to make this look like remote
                 {
-                    TagPtr existing = getTag(tagName);
+                    LabelPtr existing = getTag(tagName);
                     if (existing && existing->getVersion() != localTag->getVersion())
                         deleteTag(tagName);
                 }
@@ -1625,10 +1622,10 @@ CopyStats DatabaseImp::push(const DatabasePtr remote, const std::string &label) 
     }
 
     // tag at given label
-    try {
-        TagImpPtr localTag = mTagImpTable.at(label);
-        n += syncTag(localTag, this, remote.get(), ePush);
-    } catch (const std::out_of_range &) {
+    {
+        LabelImpTable::const_iterator i = mLabelImpTable.find(label);
+        if ((i != mLabelImpTable.end()) && i->second->isTag())
+            n += syncTag(i->second, this, remote.get(), ePush);
     }
 
     return n;
@@ -1690,8 +1687,9 @@ CopyStats DatabaseImp::pushAll(const DatabasePtr remote, bool trim) {
 
         cor::ObjectLocker ol(mLabelMutex, "BranchPush");
 
-        for (BranchTable::const_iterator i = mBranchTable.begin(); i != mBranchTable.end(); ++i) {
-            n += syncBranch(i->second->getLiteral(), this, remote.get(), ePush);
+        for (LabelImpTable::const_iterator i = mLabelImpTable.begin(); i != mLabelImpTable.end(); ++i) {
+            if (i->second->isBranch())
+                n += syncBranch(i->second->getLiteral(), this, remote.get(), ePush);
         }
         // remove all branches at destination (remote) that are not at source (here)
         std::set<std::string> branches;
@@ -1700,8 +1698,9 @@ CopyStats DatabaseImp::pushAll(const DatabasePtr remote, bool trim) {
             n += remote->trimBranches(branches);
         }
 
-        for (TagImpTable::const_iterator i = mTagImpTable.begin(); i != mTagImpTable.end(); ++i) {
-            n += syncTag(i->second, this, remote.get(), ePush);
+        for (LabelImpTable::const_iterator i = mLabelImpTable.begin(); i != mLabelImpTable.end(); ++i) {
+            if (i->second->isTag())
+                n += syncTag(i->second, this, remote.get(), ePush);
         }
         if (trim) {
             // remove all tags at destination (remote) that are not at source (here)
@@ -1715,13 +1714,13 @@ CopyStats DatabaseImp::pushAll(const DatabasePtr remote, bool trim) {
 }
 
 
-BranchImpPtr DatabaseImp::getMainBranch() {
+LabelImpPtr DatabaseImp::getMainBranch() {
     cor::ObjectLocker ol(mLabelMutex, "GetMainBranch");
-    BranchTable::iterator it = mBranchTable.find(mainBranchName());
-    if (it != mBranchTable.end())
+    LabelImpTable::iterator it = mLabelImpTable.find(mainBranchName());
+    if ((it != mLabelImpTable.end()) && it->second->isBranch())
         return it->second;
 
-    return BranchImpPtr(); // database is not initialized
+    return LabelImpPtr(); // database is not initialized
 }
 
 
@@ -1760,9 +1759,9 @@ void DatabaseImp::initializeBranches() {
                 Version version = FileNamer::extractVersion(actualFile);
                 //printf("Found branch '%s' at version '%s'\n", branchName.c_str(), version.getLiteral().c_str());
 
-                BranchImpPtr r = std::shared_ptr<BranchImp>(new BranchImp(*this, branchName, ePublic));
-                addBranch(r);
-                r->initialize(version);
+                LabelImpPtr r = std::make_shared<LabelImp>(*this, branchName, eBranch, ePublic, version);
+                addLabel(r);
+                r->initialize();
             } catch (const cor::Exception &err) {
                 printf("Database::InitializeBranches() -- error initializing branch '%s' : %s\n", ri->c_str(),
                        err.what());
@@ -1816,14 +1815,10 @@ void DatabaseImp::initializeTags() {
                 Version version = FileNamer::extractVersion(actualFile);
                 //printf("Found tag '%s' at version '%s'\n", tagName.c_str(), version.getLiteral().c_str());
 
-                TableAddress ta(ColumnId(), ChunkRow(), version);
-                ta.setLayer(AddressResolver::columnChainDepth());
-                MetaDataTable tagRoot = Cache::get().find(*this, ta);
-                if (tagRoot->empty())
+                LabelImpPtr r = std::make_shared<LabelImp>(*this, tagName, eTag, ePublic, version);
+                if (r->getHead()->empty())
                     printf("WARNING: empty tag '%s' found\n", tagName.c_str());
-
-                TagImpPtr r = std::shared_ptr<TagImp>(new TagImp(this, tagName, version, tagRoot, ePublic));
-                addTag(r);
+                addLabel(r);
                 r->initialize();
             } catch (const cor::Exception &err) {
                 printf("Database::InitializeTags() -- error initializing tag '%s' : %s\n", ri->c_str(), err.what());
@@ -1845,13 +1840,11 @@ void DatabaseImp::initializeTags() {
 MetaDataTable DatabaseImp::getTagMetaData(const std::string &tagName) {
     cor::ObjectLocker rl(mLabelMutex, "DB " + getLiteral() + " getTagMetaData");
 
-    TagImpTable::const_iterator i = mTagImpTable.find(tagName);
-    if (i == mTagImpTable.end())
+    LabelImpTable::const_iterator i = mLabelImpTable.find(tagName);
+    if ((i == mLabelImpTable.end()) || i->second->isBranch())
         return MetaDataTable();
 
-    TableAddress ta(ColumnId(), ChunkRow(), i->second->getVersion());
-    ta.setLayer(AddressResolver::columnChainDepth());
-    return Cache::get().find(*this, ta);
+    return i->second->getHead();
 }
 
 
@@ -1860,88 +1853,52 @@ size_t DatabaseImp::totalNodeCount() {
 
     size_t count = 0;
 
-    // tags
-    {
-        TagImpTable::const_iterator i = mTagImpTable.begin();
-        for (; i != mTagImpTable.end(); i++) {
-            ColumnTable columnTable(nullptr);
-            i->second->getColumns(columnTable);
-            count += getTagMetaData(i->first)->rootTotalSize(*this, columnTable);
-        }
-    }
-
-    // branches
-    {
-        BranchTable::const_iterator i = mBranchTable.begin();
-        for (; i != mBranchTable.end(); i++) {
-            count += i->second->totalSize();
-        }
+    LabelImpTable::const_iterator i = mLabelImpTable.begin();
+    for (; i != mLabelImpTable.end(); i++) {
+        count += i->second->totalSize();
     }
 
     return count;
 }
 
 
-void DatabaseImp::removeTagInternal(TagImp *erasedTag) {
-    DEBUG_LOCAL("DatabaseImp::RemoveTagInternal %s\n", erasedTag->getLiteral().c_str());
-    cor::ObjectLocker ol(mLabelMutex, "RemoveTagInternal");
+void DatabaseImp::removeLabelInternal(LabelImp *erasedLabel) {
+    DEBUG_LOCAL("DatabaseImp::RemoveLabelInternal %s\n", erasedLabel->getLiteral().c_str());
+    cor::ObjectLocker ol(mLabelMutex, "RemoveLabelInternal");
 
-    TagImpSet::iterator i = mTagImpInternalTable.find(erasedTag);
-    if (i == mTagImpInternalTable.end())
-        throw cor::Exception("DatabaseImp::RemoveTagInternal -- erased tag 0x%x (%s) not found",
-                             (unsigned long) erasedTag,
-                             erasedTag->getLiteral().c_str());
+    LabelImpSet::iterator i = mLabelImpInternalTable.find(erasedLabel);
+    if (i == mLabelImpInternalTable.end())
+        throw cor::Exception("DatabaseImp::RemoveLabelInternal -- erased label 0x%x (%s) not found",
+                             (unsigned long) erasedLabel,
+                             erasedLabel->getLiteral().c_str());
 
-    mTagImpInternalTable.erase(i);
+    mLabelImpInternalTable.erase(i);
 }
 
 
-void DatabaseImp::removeBranchInternal(BranchImp *erasedBranch) {
-    DEBUG_LOCAL("DatabaseImp::RemoveBranchInternal %s\n", erasedBranch->getLiteral().c_str());
-    cor::ObjectLocker ol(mLabelMutex, "RemoveBranchInternal");
+void DatabaseImp::addLabel(LabelImpPtr newLabel) {
+    DEBUG_LOCAL("DatabaseImp::AddLabel %s\n", newLabel->getLiteral().c_str());
+    cor::ObjectLocker ol(mLabelMutex, "AddLabel");
 
-    BranchImpSet::iterator i = mBranchImpInternalTable.find(erasedBranch);
-    if (i == mBranchImpInternalTable.end())
-        throw cor::Exception("DatabaseImp::RemoveBranchInternal -- erased tag 0x%x (%s) not found",
-                             (unsigned long) erasedBranch,
-                             erasedBranch->getLiteral().c_str());
+    // SANITY -- branches and tags share one namespace
+    if (mLabelImpTable.find(newLabel->getLiteral()) != mLabelImpTable.end())
+        throw nabu::FatalException(mUrl, "DatabaseImp::AddLabel() -- label %s already exists",
+                                   newLabel->getLiteral().c_str());
 
-    mBranchImpInternalTable.erase(i);
+    mLabelImpTable[newLabel->getLiteral()] = newLabel;
+    mLabelImpInternalTable.insert(newLabel.get());
 }
 
 
-void DatabaseImp::addTag(TagImpPtr newTag) {
-    DEBUG_LOCAL("DatabaseImp::AddTag %s\n", newTag->getLiteral().c_str());
-    cor::ObjectLocker ol(mLabelMutex, "AddTag");
-
-    mTagImpTable[newTag->getLiteral()] = newTag;
-    mTagImpInternalTable.insert(newTag.get());
-}
-
-
-void DatabaseImp::addBranch(BranchImpPtr newBranch) {
-    DEBUG_LOCAL("DatabaseImp::AddBranch %s\n", newBranch->getLiteral().c_str());
-    cor::ObjectLocker ol(mLabelMutex, "AddBranch");
-
-    // SANITY
-    if (mBranchTable.find(newBranch->getLiteral()) != mBranchTable.end())
-        throw nabu::FatalException(mUrl, "DatabaseImp::AddBranch() -- branch %s already exists",
-                                   newBranch->getLiteral().c_str());
-
-    mBranchTable[newBranch->getLiteral()] = newBranch;
-    mBranchImpInternalTable.insert(newBranch.get());
-}
-
-
-std::pair<bool, BranchPtr> DatabaseImp::getBranch(const std::string &branchName, BranchFlag flag) {
+std::pair<bool, LabelPtr> DatabaseImp::getBranch(const std::string &branchName, BranchFlag flag) {
     DEBUG_LOCAL("DatabaseImp::getBranch() -- %s%s\n",
                 branchName.c_str(),
                 flag == eExists ? "" : " (create)");
 
     cor::ObjectLocker ol(mLabelMutex, "getBranch");
-    BranchPtr r = getBranchImp(branchName);
+    LabelPtr r = getBranchImp(branchName);
     if (!r && (flag == eCreate)) {
-        return {true, createBranch(branchName)};
+        return {true, createOrReturnBranch(branchName)};
     }
     return {false, r};
 }
@@ -1951,38 +1908,26 @@ AddressResolver DatabaseImp::findColumnAddressResolver(const ColumnId &columnId)
     if (columnId.empty())
         return getAddressResolver();
 
-    // check branches (both the internal set of currently-open BranchImps
-    // and the canonical name-keyed table -- a column could be known to
-    // either without necessarily being in both at any given moment)
+    // check every live label (both the internal set of currently-open
+    // LabelImps and the canonical name-keyed table -- a column could be
+    // known to either without necessarily being in both at any given
+    // moment)
     {
-        BranchImpSet::const_iterator i = mBranchImpInternalTable.begin();
-        for (; i != mBranchImpInternalTable.end(); i++) {
-            ColumnTable columnTable(nullptr);
-            (*i)->getColumnTable(columnTable);
-            for (auto ci = columnTable.begin(); ci != columnTable.end(); ++ci) {
-                if (ci->second->getId() == columnId)
-                    return ci->second->getAddressResolver();
-            }
-        }
-    }
-    {
-        BranchTable::const_iterator i = mBranchTable.begin();
-        for (; i != mBranchTable.end(); i++) {
-            ColumnTable columnTable(nullptr);
-            i->second->getColumnTable(columnTable);
-            for (auto ci = columnTable.begin(); ci != columnTable.end(); ++ci) {
-                if (ci->second->getId() == columnId)
-                    return ci->second->getAddressResolver();
-            }
-        }
-    }
-
-    // check tags
-    {
-        TagImpSet::const_iterator i = mTagImpInternalTable.begin();
-        for (; i != mTagImpInternalTable.end(); i++) {
+        LabelImpSet::const_iterator i = mLabelImpInternalTable.begin();
+        for (; i != mLabelImpInternalTable.end(); i++) {
             ColumnTable columnTable(nullptr);
             (*i)->getColumns(columnTable);
+            for (auto ci = columnTable.begin(); ci != columnTable.end(); ++ci) {
+                if (ci->second->getId() == columnId)
+                    return ci->second->getAddressResolver();
+            }
+        }
+    }
+    {
+        LabelImpTable::const_iterator i = mLabelImpTable.begin();
+        for (; i != mLabelImpTable.end(); i++) {
+            ColumnTable columnTable(nullptr);
+            i->second->getColumns(columnTable);
             for (auto ci = columnTable.begin(); ci != columnTable.end(); ++ci) {
                 if (ci->second->getId() == columnId)
                     return ci->second->getAddressResolver();
@@ -2010,19 +1955,19 @@ bool DatabaseImp::versionInUse(const TableAddress &nodeAddress) {
     cor::ObjectLocker rl(mLabelMutex, "DB " + getLiteral() + " VersionInUse");
 
     // no live Column exists for a bare TableAddress walked during garbage
-    // collection -- reconstruct one (branch-less; only its id and resolver
+    // collection -- reconstruct one (label-less; only its id and resolver
     // are used by lookupVersion()) so it can be passed the same way a real
     // Column is everywhere else
     Column nodeColumn(nodeAddress.getColumn(), findColumnAddressResolver(nodeAddress.getColumn()), nullptr);
 
-    // check branches
+    // check every currently-open label
     {
-        BranchImpSet::const_iterator i = mBranchImpInternalTable.begin();
-        for (; i != mBranchImpInternalTable.end(); i++) {
+        LabelImpSet::const_iterator i = mLabelImpInternalTable.begin();
+        for (; i != mLabelImpInternalTable.end(); i++) {
             MetaDataTable head = (*i)->getHead();
             Version v = head->lookupVersion(*this, nodeColumn, nodeAddress.getTimePath());
             if (v == nodeAddress.getVersion()) {
-                Trace::printf("VersionInUse -- address '%s' is used by branch %s\n",
+                Trace::printf("VersionInUse -- address '%s' is used by %s\n",
                               nodeAddress.getLiteral().c_str(),
                               (*i)->getLiteral().c_str());
                 return true;
@@ -2030,28 +1975,13 @@ bool DatabaseImp::versionInUse(const TableAddress &nodeAddress) {
         }
     }
 
-    // check tags
+    // check every label in the canonical table
     {
-        TagImpSet::const_iterator i = mTagImpInternalTable.begin();
-        for (; i != mTagImpInternalTable.end(); i++) {
-            MetaDataTable tag = (*i)->getHead();
-            Version v = tag->lookupVersion(*this, nodeColumn, nodeAddress.getTimePath());
-            Trace::printf("VersionInUse -- tag %s = %s\n", (*i)->getLiteral().c_str(), v.getLiteral().c_str());
-            Trace::printf("   %d %d\n", nodeAddress.getColumn().empty(), nodeAddress.getTimePath().valid());
-            if (v == nodeAddress.getVersion()) {
-                Trace::printf("   in use in tag 0x%x\n", (unsigned long) *i);
-                return true;
-            }
-        }
-    }
-
-    // check branches
-    {
-        BranchTable::const_iterator i = mBranchTable.begin();
-        for (; i != mBranchTable.end(); i++) {
+        LabelImpTable::const_iterator i = mLabelImpTable.begin();
+        for (; i != mLabelImpTable.end(); i++) {
             Version v = i->second->getHead()->lookupVersion(*this, nodeColumn, nodeAddress.getTimePath());
             if (v == nodeAddress.getVersion()) {
-                Trace::printf("   in use in branch\n", i->first.c_str());
+                Trace::printf("   in use in %s\n", i->first.c_str());
                 return true;
             }
         }
@@ -2080,13 +2010,14 @@ void DatabaseImp::getUnusedVersions(const TableAddress &ta, MetaDataMap diffs) {
     while (j != diffs->end()) {
         TableAddress nodeAddress(ta.getColumn(), j->second.mPath, j->second.mVersion);
 
-        // check branches
-        BranchImpSet::const_iterator i = mBranchImpInternalTable.begin();
-        for (; i != mBranchImpInternalTable.end(); i++) {
+        // check every currently-open label
+        LabelImpSet::const_iterator i = mLabelImpInternalTable.begin();
+        for (; i != mLabelImpInternalTable.end(); i++) {
             MetaDataTable head = (*i)->getHead();
             Version v = head->lookupVersion(*this, nodeColumn, nodeAddress.getTimePath());
             if (v == nodeAddress.getVersion()) {
-                Trace::printf("GetUnusedVersions -- address '%s' is used by Head\n", nodeAddress.getLiteral().c_str());
+                Trace::printf("GetUnusedVersions -- address '%s' is used by %s\n",
+                              nodeAddress.getLiteral().c_str(), (*i)->getLiteral().c_str());
                 // stay compatible with pre C++11
                 MetaDataMapImp::iterator jc = j++;
                 diffs->erase(jc);
@@ -2094,36 +2025,8 @@ void DatabaseImp::getUnusedVersions(const TableAddress &ta, MetaDataMap diffs) {
             }
         }
         // early exit means entry was found
-        if (i != mBranchImpInternalTable.end())
+        if (i != mLabelImpInternalTable.end())
             continue;
-
-        // check tags
-        {
-            TagImpSet::const_iterator i = mTagImpInternalTable.begin();
-            for (; i != mTagImpInternalTable.end(); i++) {
-                MetaDataTable tag = (*i)->getHead();
-
-                Version v = tag->lookupVersion(*this, nodeColumn, nodeAddress.getTimePath());
-                Trace::printf("GetUnusedVersions -- tag %s\n", v.getLiteral().c_str());
-                Trace::printf("   %d %d\n", nodeAddress.getColumn().empty(), nodeAddress.getTimePath().valid());
-                if (v == nodeAddress.getVersion()) {
-                    Trace::printf("   in use\n");
-                    // stay compatible with pre C++11
-                    MetaDataMapImp::iterator jc = j++;
-                    diffs->erase(jc);
-                    // existence in any tag is sufficient; continue with next entry in outer
-                    // loop
-                    break;
-                }
-                Trace::printf("   not in use\n");
-                Trace::printf("   v = %s\n", v.getLiteral().c_str());
-                Trace::printf("   nodeAddress.v = %s\n",
-                              nodeAddress.getVersion().getLiteral().c_str());
-            }
-            // early exit means entry was found
-            if (i != mTagImpInternalTable.end())
-                continue;
-        }
 
         Trace::printf("not in use\n");
         j++;
@@ -2187,7 +2090,7 @@ CopyStats DatabaseImp::syncBranch(const std::string &branchName,
 }
 
 
-CopyStats DatabaseImp::syncTag(TagImpPtr tag,
+CopyStats DatabaseImp::syncTag(LabelImpPtr tag,
                      Database *source,
                      Database *destination,
                      SyncDirection syncDirection) {
@@ -2201,7 +2104,7 @@ CopyStats DatabaseImp::syncTag(TagImpPtr tag,
 
     std::string tagName = tag->getLiteral();
 
-    TagPtr localTag = source->getTag(tagName);
+    LabelPtr localTag = source->getTag(tagName);
     if (!localTag) {
         //printf("0x%lx : Skipping tag %s: it no longer exists\n", cor::Thread::Self(), tagName.c_str());
         return copied;
@@ -2238,7 +2141,7 @@ CopyStats DatabaseImp::syncTag(TagImpPtr tag,
     // replace the stale destination tag rather than letting
     // createTagAtVersion() throw
     {
-        TagPtr existing = destination->getTag(tagName);
+        LabelPtr existing = destination->getTag(tagName);
         if (existing && existing->getVersion() != localTag->getVersion())
             destination->deleteTag(tagName);
     }
@@ -2258,7 +2161,7 @@ CopyStats DatabaseImp::syncTag(TagImpPtr tag,
 
 bool DatabaseImp::isInitialized() const {
     cor::ObjectLocker ol(mLabelMutex, "IsInitialized");
-    return mBranchTable.find(mainBranchName()) != mBranchTable.end();
+    return mLabelImpTable.find(mainBranchName()) != mLabelImpTable.end();
 }
 
 

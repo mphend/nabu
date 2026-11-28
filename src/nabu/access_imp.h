@@ -28,8 +28,7 @@ namespace nabu
 {
 
 class AccessTable;
-class BranchImp;
-class TagImp;
+class LabelImp;
 class DatabaseImp;
 class IOOperationImp;
 
@@ -39,7 +38,7 @@ class IOOperationImp;
  *  of the database, from a data (not security) point of view.
  *
  *  The state of the access (whether it is granted access or not) is the
- *  responsibility of the AccessTable for the Branch that the Access is
+ *  responsibility of the AccessTable for the Label that the Access is
  *  addressing. That state is tracked in the entries of the AccessTable
  *  (AccessState), not in this object.
  *
@@ -60,8 +59,7 @@ public:
 
     std::string print() const;
 
-    std::shared_ptr<BranchImp> getBranchImp() { return mBranchImp; }
-    std::shared_ptr<TagImp> getTagImp() { return mTagImp; }
+    std::shared_ptr<LabelImp> getLabelImp() { return mLabelImp; }
 
     const WrittenColumnsMap& getWrittenColumns(cor::TimeRange& extents) const;
 
@@ -99,25 +97,23 @@ protected:
     friend class AccessTable;
     friend class DatabaseImp;
 
-    AccessImp(std::shared_ptr<BranchImp> branchImp,
+    // 'type' is only meaningful for a branch-kind label; throws if label is
+    // a tag and type is not eRead
+    AccessImp(std::shared_ptr<LabelImp> labelImp,
               const muuid::uuid& handle,
               AccessType type,
               const cor::BigNumberRange& timeRange);
 
-    // form for internal database use
+    // form for internal database use (branch-only); infinite TimeRange
     // XXX this is motivated for column deletion, specifically  to avoid taking
     // out new smart pointers for columns while handling the deletion of a column
     // itself; this causes a feedback which results in infinite recursion.
     // Using an Access like this is useful for engage the deletion of data through
     // the normal code paths, but it otherwise is not a user Access. --MPH July 2026
-    AccessImp(std::shared_ptr<BranchImp> branchImp,
+    AccessImp(std::shared_ptr<LabelImp> labelImp,
               const muuid::uuid& handle);
 
-    AccessImp(std::shared_ptr<TagImp> tag,
-              const muuid::uuid& handle,
-              const cor::BigNumberRange& timeRange);
-
-    std::shared_ptr<BranchImp> mBranchImp;
+    std::shared_ptr<LabelImp> mLabelImp;
     // internal access, which:
     //    does not participate in AccessTable R/W scheme
     //    is of infinite TimeRange
@@ -133,8 +129,6 @@ protected:
 
     WrittenColumnsMap mWrittenColumnsMap;
     cor::TimeRange mWrittenTimeRange;
-
-    std::shared_ptr<TagImp> mTagImp;
 };
 
 typedef std::shared_ptr<AccessImp> AccessImpPtr;

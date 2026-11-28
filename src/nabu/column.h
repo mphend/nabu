@@ -15,7 +15,7 @@
 
 namespace nabu {
 
-class BranchImp;
+class LabelImp;
 
 class AddressResolver;
 
@@ -59,7 +59,7 @@ public:
     // 'addressResolver' becomes this column's own, independent copy (used
     // to resolve this column's data into ChunkRows/DataFiles), letting
     // different columns use different radix schemes
-    Column(const ColumnId& id, const AddressResolver& addressResolver, BranchImp* branch);
+    Column(const ColumnId& id, const AddressResolver& addressResolver, LabelImp* label);
     virtual ~Column();
 
     // delete the column in the database when this object is destroyed
@@ -74,7 +74,7 @@ protected:
     ColumnId mId;
     std::shared_ptr<AddressResolver> mAddressResolver;
     bool mDelete = false;
-    BranchImp* mBranchImp = nullptr;
+    LabelImp* mLabelImp = nullptr;
 };
 
 
@@ -88,7 +88,7 @@ typedef std::shared_ptr<Column> ColumnPtr;
 class ColumnTable : public std::map<ColumnName, ColumnPtr>
 {
 public:
-    ColumnTable(BranchImp* branch);
+    ColumnTable(LabelImp* label);
     virtual ~ColumnTable();
 
     void load(const std::string& fileGlob);
@@ -98,7 +98,7 @@ public:
     void toJson(Json::Value& root) const;
     std::string print() const;
 private:
-    BranchImp* mBranchImp = nullptr;
+    LabelImp* mLabelImp = nullptr;
 };
 
 }

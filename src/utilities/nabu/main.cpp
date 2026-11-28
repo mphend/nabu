@@ -336,7 +336,7 @@ void branchCreate(const std::vector<std::string> &args) {
         db = getLocalDatabase();
     }
 
-    BranchPtr newBranch = db->createBranch(branchName, sourceBranch);
+    LabelPtr newBranch = db->createOrReturnBranch(branchName, sourceBranch);
     if (!newBranch)
         throw cor::Exception("Could not create '%s' from '%s'", branchName.c_str(), sourceBranch.c_str());
 }
@@ -501,7 +501,7 @@ void syncPush() {
 void dataExtents() {
     DatabasePtr database = getEitherDatabase();
 
-    std::set<nabu::ColumnName> allColumns;
+    nabu::ColumnTable allColumns(nullptr);
     auto [isNew, branch] = database->getBranch(branchName);
 
     if (!branch) {
@@ -509,9 +509,9 @@ void dataExtents() {
     }
     branch->getColumns(allColumns);
     for (auto ii = allColumns.begin(); ii != allColumns.end(); ++ii) {
-        if (columnGlob.empty() || cor::globMatch(ii->getLiteral(), columnGlob)) {
-            cor::TimeRange tr = branch->extents(*ii, nabu::Branch::eReadable);
-            printf("%-60s %s\n", ii->getLiteral().c_str(), tr.print().c_str());
+        if (columnGlob.empty() || cor::globMatch(ii->first.getLiteral(), columnGlob)) {
+            cor::TimeRange tr = branch->extents(ii->first, nabu::Label::eReadable);
+            printf("%-60s %s\n", ii->first.getLiteral().c_str(), tr.print().c_str());
         }
     }
 }
@@ -520,7 +520,7 @@ void dataExtents() {
 void deleteColumns() {
     DatabasePtr database = getEitherDatabase();
 
-    std::set<nabu::ColumnName> allColumns;
+    nabu::ColumnTable allColumns(nullptr);
     auto [isNew, branch] = database->getBranch(branchName);
 
     if (!branch) {
@@ -528,21 +528,21 @@ void deleteColumns() {
     }
     branch->getColumns(allColumns);
     for (auto ii = allColumns.begin(); ii != allColumns.end(); ++ii) {
-        if (cor::globMatch(ii->getLiteral(), columnGlob)) {
-            cor::TimeRange tr = branch->extents(*ii, nabu::Branch::eReadable);
+        if (cor::globMatch(ii->first.getLiteral(), columnGlob)) {
+            cor::TimeRange tr = branch->extents(ii->first, nabu::Label::eReadable);
 
 
             char yesno = 'X';
             if (!force) {
-                printf("delete column %s? (%s)\n", ii->getLiteral().c_str(), tr.print().c_str());
+                printf("delete column %s? (%s)\n", ii->first.getLiteral().c_str(), tr.print().c_str());
                 std::cin >> yesno;
                 if (std::cin.fail())
                     throw cor::Exception("Bad input");
             } else {
-                printf("deleting %s (%s)\n", ii->getLiteral().c_str(), tr.print().c_str());
+                printf("deleting %s (%s)\n", ii->first.getLiteral().c_str(), tr.print().c_str());
             }
             if (force || (yesno == 'y' || yesno == 'Y')) {
-                branch->deleteColumn(*ii);
+                branch->deleteColumn(ii->first);
             }
         }
     }

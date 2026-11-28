@@ -6,7 +6,7 @@
 //
 #pragma once
 
-#include "branch_imp.h"
+#include "label_imp.h"
 #include <mcor/muuid.h>
 
 #include "async_status.h"
@@ -42,15 +42,15 @@ public:
 
     // ---- Tags
     void getTags(std::set<std::string>& tags);
-    std::pair<bool, TagPtr> createTagAtVersion(const std::string& tagName,
+    std::pair<bool, LabelPtr> createTagAtVersion(const std::string& tagName,
         const Version& version,
         bool internal,
         const cor::TimeRange& limits = cor::TimeRange(cor::Time::negativeInf(), cor::Time::positiveInf()));
-    std::pair<bool, TagPtr> createTagFromTag(const std::string& tagName,
+    std::pair<bool, LabelPtr> createTagFromTag(const std::string& tagName,
         const std::string& sourceTagName,
         bool internal,
         const cor::TimeRange& limits = cor::TimeRange(cor::Time::negativeInf(), cor::Time::positiveInf()));
-    std::pair<bool, TagPtr> createTagOfBranchHead(const std::string& tagName,
+    std::pair<bool, LabelPtr> createTagOfBranchHead(const std::string& tagName,
        const std::string& branchName,
        bool internal,
        const cor::TimeRange& limits = cor::TimeRange(cor::Time::negativeInf(), cor::Time::positiveInf()));
@@ -58,22 +58,22 @@ public:
     // This puts the root of the tag in the garbage, which will result
     // in all files unique to the tag being deleted.
     bool deleteTag(const std::string& tagName);
-    bool deleteTag(TagPtr tag) { return deleteTag(tag->getLiteral()); }
+    bool deleteTag(LabelPtr tag) { return deleteTag(tag->getLiteral()); }
     // remove all labels (recursively) found in this that are not in source
     CopyStats trimLabels(Database& source);
     CopyStats trimTags(const std::set<std::string>& tagSet);
-    TagImpPtr getTagImp(TagPtr tag);
-    TagImpPtr getTagImp(const std::string& tagName);
+    LabelImpPtr getTagImp(LabelPtr tag);
+    LabelImpPtr getTagImp(const std::string& tagName);
 
     // ---- Branches
-    std::pair<bool, BranchPtr> getBranch(const std::string& branchName, BranchFlag flag = eExists);
-    BranchPtr getMain();
+    std::pair<bool, LabelPtr> getBranch(const std::string& branchName, BranchFlag flag = eExists);
+    LabelPtr getMain();
     void getBranches(std::set<std::string>& branches);
-    BranchPtr createBranch(const std::string& newBranchName,
+    LabelPtr createOrReturnBranch(const std::string& newBranchName,
         const std::string& originBranch = mainBranchName());
-    BranchPtr createBranchAtVersion(const std::string& newBranchName,
+    LabelPtr createBranchAtVersion(const std::string& newBranchName,
         const Version& version);
-    BranchPtr createBranchFromTag(const std::string& newBranchName,
+    LabelPtr createBranchFromTag(const std::string& newBranchName,
         const std::string& tagName);
     bool deleteBranch(const std::string& branchName);
     CopyStats trimBranches(const std::set<std::string> &branchSet);
@@ -83,12 +83,12 @@ public:
         Database* source,
         Database* destination,
         SyncDirection direction);
-    static CopyStats syncTag(TagImpPtr tag,
+    static CopyStats syncTag(LabelImpPtr tag,
         Database* source,
         Database* destination,
         SyncDirection direction);
 
-    BranchImpPtr getBranchImp(const std::string& branchName);
+    LabelImpPtr getBranchImp(const std::string& branchName);
 
     // create a brand-new database
     // throws if one already exists
@@ -203,13 +203,13 @@ public:
     // make remote look like this, optionally including trimming of tags and branches
     CopyStats pushAll(const DatabasePtr remote, bool trim = true);
 
-    std::vector<unsigned int> getPeriods() const
+    std::vector<unsigned int> getDefaultPeriods() const
     {
         return getAddressResolver().integerPeriods(0);
     }
     muuid::uuid getFingerprint() const { return mFingerprint; }
 
-    TagPtr getTag(const std::string& tagName);
+    LabelPtr getTag(const std::string& tagName);
 
     // fetch the named tag; if tag does not exit, table will be false
     MetaDataTable getTagMetaData(const std::string& tagName);
@@ -219,11 +219,10 @@ public:
     DatabaseImp& getImp() { return *this; }
     const DatabaseImp& getImp() const { return *this; }
 
-    void addTag(TagImpPtr newTag);
-    void removeTagInternal(TagImp* erasedTag);
-
-    void addBranch(BranchImpPtr newBranch);
-    void removeBranchInternal(BranchImp* erasedBranch);
+    // adds a new label (branch or tag); throws if a label of this name
+    // already exists (either kind -- branches and tags share one namespace)
+    void addLabel(LabelImpPtr newLabel);
+    void removeLabelInternal(LabelImp* erasedLabel);
 
 protected:
     muuid::uuid mFingerprint;
@@ -233,26 +232,19 @@ protected:
 
     Garbage mGarbageCollector;
 
-    // must hold to access either tags or branches
+    // must hold to access labels (branches and tags share this one table
+    // and one namespace)
     mutable cor::MMutex mLabelMutex;
 
-    typedef std::map<std::string, TagImpPtr> TagImpTable;
-    TagImpTable mTagImpTable;
-    // this is the non-public set of tags used to determine
-    // data lifetime, manipulated by the TagImp destructor so
-    // that the TagImp's lifetime equates to the data lifetime
-    typedef std::set<TagImp*> TagImpSet;
-    TagImpSet mTagImpInternalTable;
+    typedef std::map<std::string, LabelImpPtr> LabelImpTable;
+    LabelImpTable mLabelImpTable;
+    // this is the non-public set of labels used to determine data
+    // lifetime, manipulated by the LabelImp destructor so that the
+    // LabelImp's lifetime equates to the data lifetime
+    typedef std::set<LabelImp*> LabelImpSet;
+    LabelImpSet mLabelImpInternalTable;
 
-    typedef std::map<std::string, BranchImpPtr> BranchTable;
-    BranchTable mBranchTable;
-    // this is the non-public set of branches used to determine
-    // data lifetime, manipulated by the BranchImp destructor so
-    // that the BranchImp's lifetime equates to the data lifetime
-    typedef std::set<BranchImp*> BranchImpSet;
-    BranchImpSet mBranchImpInternalTable;
-
-    BranchImpPtr getMainBranch();
+    LabelImpPtr getMainBranch();
 
     // find the initial version of all branches,
     // and flush the journals for each branch

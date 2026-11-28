@@ -5,7 +5,7 @@
 //
 
 #include "address_resolver.h"
-#include "branch_imp.h"
+#include "label_imp.h"
 #include "column.h"
 
 #include "database_imp.h"
@@ -24,17 +24,17 @@ cor::HashValue ColumnId::hash() const {
 }
 
 
-Column::Column(const ColumnId &id, const AddressResolver &addressResolver, BranchImp *branch) :
+Column::Column(const ColumnId &id, const AddressResolver &addressResolver, LabelImp *label) :
     mId(id),
     mAddressResolver(std::make_shared<AddressResolver>(addressResolver)),
-    mBranchImp(branch) {
+    mLabelImp(label) {
 }
 
 
 Column::~Column() {
     DEBUG_LOCAL("Column::~Column() %s\n", mId.string().c_str());
-    if (mDelete && (mBranchImp != nullptr)) {
-        mBranchImp->deleteColumnImp(*this);
+    if (mDelete && (mLabelImp != nullptr)) {
+        mLabelImp->deleteColumnImp(*this);
     }
 }
 
@@ -45,7 +45,7 @@ void Column::deleteOnDestruction() {
 }
 
 
-ColumnTable::ColumnTable(BranchImp *branch) : mBranchImp(branch) {
+ColumnTable::ColumnTable(LabelImp *label) : mLabelImp(label) {
 }
 
 
@@ -76,7 +76,7 @@ void ColumnTable::load(const std::string &fileGlob) {
         value.set((*it)["id"].asString());
         AddressResolver addressResolver;
         addressResolver.fromJson((*it)["periods"]);
-        ColumnPtr newColumn = std::make_shared<Column>(value, addressResolver, mBranchImp);
+        ColumnPtr newColumn = std::make_shared<Column>(value, addressResolver, mLabelImp);
         ColumnName key = it.key().asString();
         insert(std::make_pair(key, newColumn));
     }
@@ -114,7 +114,7 @@ void ColumnTable::fromJson(const Json::Value &root) {
         id.set((*it)["id"].asString());
         AddressResolver addressResolver;
         addressResolver.fromJson((*it)["periods"]);
-        ColumnPtr column(new Column(id, addressResolver, mBranchImp));
+        ColumnPtr column(new Column(id, addressResolver, mLabelImp));
         insert(std::make_pair(key, column));
     }
 }

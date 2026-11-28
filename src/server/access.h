@@ -55,7 +55,7 @@ protected:
 class Access : public AccessImp
 {
 public:
-    Access(std::shared_ptr<BranchImp> branch,
+    Access(std::shared_ptr<LabelImp> labelImp,
             const muuid::uuid& handle,
             AccessType type,
             const cor::BigNumberRange& timeRange,

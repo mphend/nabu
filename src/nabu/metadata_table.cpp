@@ -687,7 +687,7 @@ void MetaDataTableImp::rootCommit(DatabaseImp &database,
         //   with the new topmost-table version
 
         // this is the newly replicated node, so create a new (placeholder)
-        // version; its final (hashed) version is assigned by BranchImp::commit()
+        // version; its final (hashed) version is assigned by LabelImp::commit()
         mTableAddress.newVersion();
 
         // an empty column is the bootstrap sentinel used to create the
@@ -962,7 +962,7 @@ void MetaDataTableImp::rootCommit(DatabaseImp &database,
 
             // hash/persist/rename the chain from the .clm leaf back up to
             // (but not including) root, whose own entries are updated as we
-            // go and whose own hash/persist happens in BranchImp::commit()
+            // go and whose own hash/persist happens in LabelImp::commit()
             for (size_t d = 0; d < depth; d++) {
                 size_t idx = depth - 1 - d;
                 MetaDataTableImp *cur = holders[idx].get();

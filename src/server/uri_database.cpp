@@ -169,7 +169,7 @@ void DatabaseGetTag::process(fcgi::Request &request,
         throw fcgi::Exception(400, "missing tag name");
     }
 
-    TagPtr tag = getDatabase(keyedFields)->getTag(tagName);
+    LabelPtr tag = getDatabase(keyedFields)->getTag(tagName);
 
     Json::Value v;
     if (tag)
@@ -297,7 +297,7 @@ void DatabaseCreateBranch::process(fcgi::Request &request,
         throw fcgi::Exception(400, "illegal branch name, '%s': %s", branchName.c_str(), problem.c_str());
     }
 
-    getDatabase(keyedFields)->createBranch(branchName, originBranchName);
+    getDatabase(keyedFields)->createOrReturnBranch(branchName, originBranchName);
 
     fcgi::Header responseHeader;
     request.reply(200, responseHeader);
@@ -479,7 +479,7 @@ void DatabasePersistMetadata::process(fcgi::Request &request,
 void DatabaseGetPeriods::process(fcgi::Request &request,
                             const fcgi::KeyedFieldMap &keyedFields,
                             const fcgi::ParameterMap &parameters) {
-    std::vector<unsigned int> tp = getDatabase(keyedFields)->getPeriods();
+    std::vector<unsigned int> tp = getDatabase(keyedFields)->getDefaultPeriods();
     Json::Value v;
     for (unsigned int i = 0; i < tp.size(); i++)
         v[i] = tp[i];

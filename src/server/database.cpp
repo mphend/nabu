@@ -39,7 +39,7 @@ AccessPtr Database::createAccess(const std::string &branchName,
 
     AccessPtr newAccess;
 
-    BranchImpPtr branch = getBranchImp(branchName);
+    LabelImpPtr branch = getBranchImp(branchName);
     if (branch) {
         newAccess.reset(new nabu::server::Access(branch, // XXX this is the only change
                                                  muuid::uuid::random(),

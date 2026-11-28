@@ -296,7 +296,7 @@ AccessTable::ready(AccessImp* accessImp, unsigned int waitSeconds)
     cor::ObjectLocker ol(mMutex);
     // SANITY
     if (r == eComplete && state->isPending())
-        throw FatalException(accessImp->getBranchImp()->getLiteral(),
+        throw FatalException(accessImp->getLabelImp()->getLiteral(),
                              "AccessTable::Ready() -- Wait returned true while Pending on table %s", mName.c_str());
 
     // this occurs if the process is being stopping or if this object is being
@@ -343,7 +343,7 @@ AccessTable::select(AccessImp* accessImp,
             }
             else
             {
-                throw FatalException(accessImp->getBranchImp()->getLiteral(),
+                throw FatalException(accessImp->getLabelImp()->getLiteral(),
                                      "Access entering select state is neither read nor write");
             }
 
@@ -375,7 +375,7 @@ AccessTable::select(AccessImp* accessImp,
 
     // SANITY
     if ((result == eComplete) && state->isPending())
-        throw FatalException(accessImp->getBranchImp()->getLiteral(),
+        throw FatalException(accessImp->getLabelImp()->getLiteral(),
                              "AccessTable::Select() -- Wait returned eComplete while Pending");
 
     return result;

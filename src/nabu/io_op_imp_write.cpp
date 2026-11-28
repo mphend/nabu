@@ -5,7 +5,7 @@
 // https://www.opensource.org/licenses/MIT
 //
 
-#include "branch.h"
+#include "label_imp.h"
 #include "cache.h"
 #include "context.h"
 #include "database_imp.h"
@@ -207,7 +207,7 @@ IOOperationImp::writeImpl(const Column& column, const RecordVector& recordsIn)
 
                 // SANITY
                 if (begin == 0)
-                    throw FatalException(getBranchImp()->getLiteral(),
+                    throw FatalException(getLabelImp()->getLiteral(),
                                          "IOOperation::Write() -- no leading data");
 
                 if (!imp->mLeadingEdge.empty())
@@ -368,7 +368,7 @@ IOOperationImp::commit()
             // real Column) back when writeImpl() first created it; a
             // temporary Column with the same id+resolver behaves
             // identically for every read-only purpose downstream
-            Column column(i->first, imp.mAddressResolver, getBranchImp().get());
+            Column column(i->first, imp.mAddressResolver, getLabelImp().get());
             commitColumn(column);
         }
         // use post-increment because pre-C++11 no iterator is returned
@@ -402,7 +402,7 @@ IOOperationImp::commitColumn(const Column& column)
     try
     {
         flushEdges(column);
-        getBranchImp()->commit(column, imp.mNewFiles, mCalendarRange);
+        getLabelImp()->commit(column, imp.mNewFiles, mCalendarRange);
     } catch (const cor::Exception& err)
     {
         printf("Exception committing column %s\n", columnId.string().c_str());
@@ -472,7 +472,7 @@ IOOperationImp::unlockLeaves(const ColumnId& columnId, WriteImp& imp)
 {
     for (const ChunkRow& leaf : imp.mLockedLeaves)
     {
-        getBranchImp()->unlockLeaf(columnId, leaf);
+        getLabelImp()->unlockLeaf(columnId, leaf);
     }
     imp.mLockedLeaves.clear();
 }
@@ -546,11 +546,11 @@ IOOperationImp::writeAllToFile(WriteImp* imp,
                 tr.print().c_str());
 
     // hold this leaf exclusively from here through commitColumn()'s call to
-    // BranchImp::commit() -- otherwise the lookupVersion() below can race
+    // LabelImp::commit() -- otherwise the lookupVersion() below can race
     // with a concurrent writer to the same leaf; see the rationale comment
-    // above BranchImp::lockLeaf() in branch_imp.cpp
+    // above LabelImp::lockLeaf() in label_imp.cpp
     if (imp->mLockedLeaves.find(timePath) == imp->mLockedLeaves.end()) {
-        getBranchImp()->lockLeaf(columnId, timePath);
+        getLabelImp()->lockLeaf(columnId, timePath);
         imp->mLockedLeaves.insert(timePath);
     }
 
@@ -615,7 +615,7 @@ IOOperationImp::flushToFile(const Column& column,
 
     // see the matching comment in writeAllToFile()
     if (imp->mLockedLeaves.find(path) == imp->mLockedLeaves.end()) {
-        getBranchImp()->lockLeaf(columnId, path);
+        getLabelImp()->lockLeaf(columnId, path);
         imp->mLockedLeaves.insert(path);
     }
 

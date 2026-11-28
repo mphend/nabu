@@ -105,7 +105,7 @@ int main(int argc, char *argv[]) {
         }
 
         // create a new branch based on main; this will inherit the modification to main
-        db->createBranch("branch2", mainBranchName());
+        db->createOrReturnBranch("branch2", mainBranchName());
         std::cout << "\ncreated branch 'branch2' from '" << mainBranchName() << "'" << std::endl;
 
         // take a snapshot of branch2
