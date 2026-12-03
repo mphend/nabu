@@ -305,8 +305,8 @@ add_library(nabulib STATIC
         src/nabu/profiler.h
         src/nabu/record.cpp
         src/nabu/record.h
-        src/nabu/table_address.h
-        src/nabu/table_address.cpp
+        src/nabu/node_address.h
+        src/nabu/node_address.cpp
         src/nabu/trace.cpp
         src/nabu/trace.h
         src/nabu/version.cpp

@@ -68,11 +68,11 @@ public:
     void persist();
 
     // returns true if the node is referenced by any label
-    bool versionInUse(const TableAddress& nodeAddress);
+    bool versionInUse(const NodeAddress& nodeAddress);
 
     // filter out the versions in 'diffs' that are in use in this database,
     // returning only those that are missing.
-    void getUnusedVersions(const TableAddress& ta, MetaDataMap diffs);
+    void getUnusedVersions(const NodeAddress& ta, MetaDataMap diffs);
 
     // commits pending to current; branch-only
     void commit(const Column& column,
@@ -83,8 +83,8 @@ public:
     // caller, then marks it held by this caller. Must be paired with a
     // later unlockLeaf() of the same (column, leaf); branch-only. See the
     // rationale comment above the implementation in label_imp.cpp.
-    void lockLeaf(const ColumnId& column, const ChunkRow& leaf);
-    void unlockLeaf(const ColumnId& column, const ChunkRow& leaf);
+    void lockLeaf(const ColumnName& column, const ChunkRow& leaf);
+    void unlockLeaf(const ColumnName& column, const ChunkRow& leaf);
 
     // return the columns
     void getColumns(ColumnTable& columns) override;
@@ -93,18 +93,21 @@ public:
 
     // XXX internal use
     void deleteColumnImp(Column& column);
-    void copyColumnTable(std::shared_ptr<LabelImp> otherLabel);
     // if columnName does not already exist, the new Column's own
     // AddressResolver is a copy of templateResolver, or (if null) of this
     // database's default
     ColumnPtr openColumn(const ColumnName& columnName, const AddressResolver* templateResolver = nullptr);
-    // return a glob finding column alias files for this label
-    std::string columnAliasGlob() const;
+    // rebuilds mColumnTable from the column-hash chain reachable from the
+    // current head (see MetaDataTableImp::rootEnumerateColumns()) -- the
+    // in-memory index is derived from the tree, not persisted separately.
+    // Called at initialize() and whenever this label's own head is set to
+    // a version it didn't already reflect (tagHead(), createOrReturnBranch()).
+    void refreshColumnTable();
 
     // returns the journals; branch-only (always empty for a tag)
     void getJournals(JournalMap& journals);
     // return a specific journal; will be NULL if not found
-    Journal getJournal(const ColumnId& column);
+    Journal getJournal(const ColumnName& column);
 
     AccessTable& getAccessTable();
 
@@ -161,8 +164,6 @@ private:
     AccessTable mAccessTable;
     TagType mType;
 
-    // "branches" or "snapshots", depending on getType()
-    std::string getLabelDirectory() const;
     // throws if this instance's type is not eBranch; call at the top of
     // every branch-only method
     void requireBranch(const char* operation) const;
@@ -170,7 +171,7 @@ private:
     mutable cor::MMutex mJournalMutex;
     JournalMap mJournals;
 
-    typedef std::pair<ColumnId, ChunkRow> LeafKey;
+    typedef std::pair<ColumnName, ChunkRow> LeafKey;
     mutable cor::MMutex mLeafLockMutex;
     mutable cor::MCondition mLeafLockCondition;
     std::set<LeafKey> mLockedLeaves;

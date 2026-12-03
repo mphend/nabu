@@ -15,7 +15,7 @@
 #include <mcor/timerange.h>
 
 #include "record.h"
-#include "column.h"
+#include "column_name.h"
 
 namespace nabu
 {
@@ -31,7 +31,7 @@ class DatabaseImp;
 class JournalImp
 {
 public:
-    JournalImp(LabelImp* label, const ColumnId& column);
+    JournalImp(LabelImp* label, const ColumnName& column);
 
     // construct a journal just to parse a file; this object cannot
     // behave fully like a journal, for instance, be Clear()ed, etc.
@@ -59,7 +59,7 @@ public:
 
 protected:
     LabelImp* mLabel;
-    const ColumnId mColumnAddress;
+    const ColumnName mColumnAddress;
 
     mutable cor::MMutex mMutex;
     typedef std::map<BigNumber, Record> RecordMap;
@@ -72,6 +72,6 @@ protected:
 };
 
 typedef std::shared_ptr<JournalImp> Journal;
-typedef std::map<ColumnId, Journal> JournalMap;
+typedef std::map<ColumnName, Journal> JournalMap;
 
 }

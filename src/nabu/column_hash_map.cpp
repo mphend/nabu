@@ -26,38 +26,54 @@ namespace nabu {
 
 const uint16_t currentVersion = 1;
 
-const std::string magic = "aeiioeai";
+const std::string directoryMagic = "aeiioeai3";
 
-/* File format ('.clm')
+/* File format
  *
- *    MAGIC                         <string> aeiioeai
+ *    MAGIC                         <string> aeiioeai3
  *    VERSION                       <string> 1
+ *    DEPTH                         <integer>
+ *    KIND                          <integer>
  *    NUMBER_OF_ENTRIES             <integer>
  *
  * Record Format
- *      hash (hex)    version (16-byte UUID)
+ *      hash (hex)    {"name":..., "version":..., "policy":...}
  *
  * trailing line: MD5 of the above, hex
  */
 
-ColumnHashMapImp::ColumnHashMapImp() {
-    LeakDetector::get().increment("ColumnHashMapImp");
+void DirectoryEntry::toJson(Json::Value &json) const {
+    json["name"] = mName;
+    mVersion.toJson(json["version"]);
+    json["policy"] = mPolicy;
 }
 
 
-ColumnHashMapImp::~ColumnHashMapImp() {
-    LeakDetector::get().decrement("ColumnHashMapImp");
+void DirectoryEntry::fromJson(const Json::Value &json) {
+    mName = json["name"].asString();
+    mVersion.fromJson(json["version"]);
+    mPolicy = json["policy"];
 }
 
 
-void ColumnHashMapImp::persistDocument(std::string &document) const {
+DirectoryImp::DirectoryImp() {
+    LeakDetector::get().increment("DirectoryImp");
+}
+
+
+DirectoryImp::~DirectoryImp() {
+    LeakDetector::get().decrement("DirectoryImp");
+}
+
+
+void DirectoryImp::persistDocument(std::string &document, size_t depth, size_t kind) const {
     std::ostringstream oss(document);
-    persistDocument(oss);
+    persistDocument(oss, depth, kind);
     document = oss.str();
 }
 
 
-void ColumnHashMapImp::persist(const std::string &filename) const {
+void DirectoryImp::persist(const std::string &filename, size_t depth, size_t kind) const {
     cor::filesystem::makePath(filename);
 
     std::string tempName = filename + "." + muuid::uuid::random().string();
@@ -68,7 +84,7 @@ void ColumnHashMapImp::persist(const std::string &filename) const {
             throw cor::Exception("Could not open file '%s'", filename.c_str());
 
         try {
-            persistDocument(ofs);
+            persistDocument(ofs, depth, kind);
         } catch (cor::Exception &err) {
             err.setWhat("Error with %s: %s", filename.c_str(), err.what());
             throw err;
@@ -82,26 +98,72 @@ void ColumnHashMapImp::persist(const std::string &filename) const {
 }
 
 
-void ColumnHashMapImp::persistDocument(std::ostream &os) const {
-    os << magic << std::endl;
+namespace {
+cor::HashValue parseHash(const std::string &s) {
+    cor::HashValue h;
+    h.reset();
+    size_t numDigits = s.length() / 2;
+    for (size_t i = 0; i < numDigits; i++) {
+        unsigned int digit;
+        sscanf(s.c_str() + (i * 2), "%02x", &digit);
+        h.mValue[i] = (unsigned char) digit;
+    }
+    h.mSize = numDigits;
+    return h;
+}
+
+
+// a single entry's name/version/policy, as one line-safe JSON blob
+// (FastWriter's trailing newline stripped)
+std::string entryToJsonLine(const DirectoryEntry &entry) {
+    Json::Value v;
+    entry.toJson(v);
+    Json::FastWriter writer;
+    std::string s = writer.write(v);
+    while (!s.empty() && (s.back() == '\n' || s.back() == '\r'))
+        s.pop_back();
+    return s;
+}
+
+
+DirectoryEntry entryFromJsonLine(const std::string &line) {
+    Json::Value v;
+    Json::Reader reader;
+    if (!reader.parse(line, v))
+        throw cor::Exception("DirectoryImp -- entry is not valid JSON: '%s'", line.c_str());
+    DirectoryEntry entry;
+    entry.fromJson(v);
+    return entry;
+}
+}
+
+
+// see MetaDataMapImp::hash()'s comment for why depth/kind are folded in
+void DirectoryImp::persistDocument(std::ostream &os, size_t depth, size_t kind) const {
+    os << directoryMagic << std::endl;
     os << currentVersion << std::endl;
+    os << depth << std::endl;
+    os << kind << std::endl;
     os << Base::size() << std::endl;
     if (os.fail() || os.bad())
         throw cor::Exception("Could not write file header");
 
     EVP_MD_CTX* ctx = EVP_MD_CTX_new();
     EVP_DigestInit_ex(ctx, EVP_md5(), nullptr);
+    EVP_DigestUpdate(ctx, &depth, sizeof(depth));
+    EVP_DigestUpdate(ctx, &kind, sizeof(kind));
     unsigned char md[EVP_MAX_MD_SIZE] = {};
 
-    size_t line = 3;
+    size_t line = 5;
     Base::const_iterator i = Base::begin();
     for (; i != Base::end(); i++, line++) {
-        os << i->first.print() << " " << i->second.getLiteral() << std::endl;
+        std::string jsonLine = entryToJsonLine(i->second);
+        os << i->first.print() << " " << jsonLine << std::endl;
         if (os.fail() || os.bad())
             throw cor::Exception("Could not write line %ld", line);
 
         EVP_DigestUpdate(ctx, i->first.mValue, i->first.size());
-        i->second.MD5_Update(ctx);
+        EVP_DigestUpdate(ctx, jsonLine.data(), jsonLine.size());
     }
 
     unsigned int md5Len = 0;
@@ -120,20 +182,23 @@ void ColumnHashMapImp::persistDocument(std::ostream &os) const {
 }
 
 
-void ColumnHashMapImp::loadDocument(const std::string &document) {
+void DirectoryImp::loadDocument(const std::string &document, size_t depth, size_t kind) {
     std::istringstream iss(document);
-    loadDocument(iss, false);
+    loadDocument(iss, depth, kind, false);
 }
 
 
-void ColumnHashMapImp::hash(unsigned char (*hash)[EVP_MAX_MD_SIZE]) const {
+void DirectoryImp::hash(unsigned char (*hash)[EVP_MAX_MD_SIZE], size_t depth, size_t kind) const {
     EVP_MD_CTX* ctx = EVP_MD_CTX_new();
     EVP_DigestInit_ex(ctx, EVP_md5(), nullptr);
+    EVP_DigestUpdate(ctx, &depth, sizeof(depth));
+    EVP_DigestUpdate(ctx, &kind, sizeof(kind));
 
     const_iterator i = begin();
     for (; i != end(); i++) {
+        std::string jsonLine = entryToJsonLine(i->second);
         EVP_DigestUpdate(ctx, i->first.mValue, i->first.size());
-        i->second.MD5_Update(ctx);
+        EVP_DigestUpdate(ctx, jsonLine.data(), jsonLine.size());
     }
 
     unsigned char md[EVP_MAX_MD_SIZE] = {};
@@ -145,30 +210,14 @@ void ColumnHashMapImp::hash(unsigned char (*hash)[EVP_MAX_MD_SIZE]) const {
 }
 
 
-void ColumnHashMapImp::loadImp(const std::string &filename, bool permissive) {
-    getProfiler().count("ColumnHashMap::Read");
+void DirectoryImp::loadImp(const std::string &filename, size_t &depth, size_t &kind, bool permissive) {
+    getProfiler().count("Directory::Read");
     std::ifstream ifs(filename);
-    loadDocument(ifs, permissive);
+    loadDocument(ifs, depth, kind, permissive);
 }
 
 
-namespace {
-cor::HashValue parseHash(const std::string &s) {
-    cor::HashValue h;
-    h.reset();
-    size_t numDigits = s.length() / 2;
-    for (size_t i = 0; i < numDigits; i++) {
-        unsigned int digit;
-        sscanf(s.c_str() + (i * 2), "%02x", &digit);
-        h.mValue[i] = (unsigned char) digit;
-    }
-    h.mSize = numDigits;
-    return h;
-}
-}
-
-
-void ColumnHashMapImp::loadDocument(std::istream &ifs, bool permissive) {
+void DirectoryImp::loadDocument(std::istream &ifs, size_t &depth, size_t &kind, bool permissive) {
     int formatVersion;
     std::string clump;
     ifs >> clump;
@@ -178,7 +227,7 @@ void ColumnHashMapImp::loadDocument(std::istream &ifs, bool permissive) {
     if (ifs.fail() || ifs.bad())
         throw cor::Exception("incomplete (or corrupted) line %ld", lineNo);
 
-    if (clump != magic)
+    if (clump != directoryMagic)
         throw cor::Exception("bad magic on line %ld", lineNo);
 
     ifs >> formatVersion;
@@ -186,35 +235,68 @@ void ColumnHashMapImp::loadDocument(std::istream &ifs, bool permissive) {
     if (ifs.fail() || ifs.bad())
         throw cor::Exception("bad version number on line %ld", lineNo);
 
+    size_t fileDepth;
+    ifs >> fileDepth;
+    lineNo++;
+    if (ifs.fail() || ifs.bad())
+        throw cor::Exception("incomplete (or corrupted) depth on line %ld", lineNo);
+
+    size_t fileKind;
+    ifs >> fileKind;
+    lineNo++;
+    if (ifs.fail() || ifs.bad())
+        throw cor::Exception("incomplete (or corrupted) kind on line %ld", lineNo);
+
     size_t size;
     ifs >> size;
     lineNo++;
     if (ifs.fail() || ifs.bad())
         throw cor::Exception("incomplete (or corrupted) size on line %ld", lineNo);
 
+    // consume the rest of the size line before reading record lines
+    std::string discardRestOfLine;
+    std::getline(ifs, discardRestOfLine);
+
+    // see MetaDataMapImp::loadDocument()'s comment on permissive's
+    // in/out use of depth/kind
+    if (permissive) {
+        depth = fileDepth;
+        kind = fileKind;
+    } else {
+        if (fileDepth != depth)
+            throw cor::Exception("DirectoryImp::load() -- depth mismatch: file has depth %zu, expected %zu",
+                                 fileDepth, depth);
+        if (fileKind != kind)
+            throw cor::Exception("DirectoryImp::load() -- kind mismatch: file has kind %zu, expected %zu",
+                                 fileKind, kind);
+    }
+
     EVP_MD_CTX* ctx = EVP_MD_CTX_new();
     EVP_DigestInit_ex(ctx, EVP_md5(), nullptr);
+    EVP_DigestUpdate(ctx, &fileDepth, sizeof(fileDepth));
+    EVP_DigestUpdate(ctx, &fileKind, sizeof(fileKind));
 
-    std::map<cor::HashValue, Version> incoming;
+    std::map<cor::HashValue, DirectoryEntry> incoming;
     for (size_t i = 0; i < size; ++lineNo, i++) {
         std::string shash;
-        std::string suuid;
-        ifs >> shash >> suuid;
+        std::string jsonLine;
+        ifs >> shash;
+        std::getline(ifs, jsonLine);
+        // istream >> left a leading space before the json blob
+        size_t firstNonSpace = jsonLine.find_first_not_of(" \t");
+        if (firstNonSpace != std::string::npos)
+            jsonLine = jsonLine.substr(firstNonSpace);
 
         if (ifs.fail() || ifs.bad())
             throw cor::Exception("incomplete or corrupted line %d", lineNo);
 
-        if (!muuid::uuid::is_valid(suuid))
-            throw cor::Exception("line %d: invalid GUID '%s'", lineNo, suuid.c_str());
-
         cor::HashValue h = parseHash(shash);
-        Version version;
-        version.parse(suuid);
+        DirectoryEntry entry = entryFromJsonLine(jsonLine);
 
         EVP_DigestUpdate(ctx, h.mValue, h.size());
-        version.MD5_Update(ctx);
+        EVP_DigestUpdate(ctx, jsonLine.data(), jsonLine.size());
 
-        incoming[h] = version;
+        incoming[h] = entry;
     }
 
     unsigned char md5[EVP_MAX_MD_SIZE];
@@ -243,7 +325,7 @@ void ColumnHashMapImp::loadDocument(std::istream &ifs, bool permissive) {
 }
 
 
-void ColumnHashMapImp::toJson(Json::Value &v) const {
+void DirectoryImp::toJson(Json::Value &v) const {
     const_iterator i = begin();
     for (; i != end(); i++) {
         Json::Value entry;
@@ -254,12 +336,12 @@ void ColumnHashMapImp::toJson(Json::Value &v) const {
 }
 
 
-void ColumnHashMapImp::fromJson(const Json::Value &v) {
+void DirectoryImp::fromJson(const Json::Value &v) {
     clear();
     Json::ValueConstIterator i = v.begin();
     for (; i != v.end(); i++) {
         cor::HashValue key = parseHash((*i)["hash"].asString());
-        Version value;
+        DirectoryEntry value;
         value.fromJson((*i)["value"]);
 
         (*this)[key] = value;
@@ -267,11 +349,12 @@ void ColumnHashMapImp::fromJson(const Json::Value &v) {
 }
 
 
-std::string ColumnHashMapImp::print() const {
+std::string DirectoryImp::print() const {
     std::ostringstream oss;
     const_iterator i = begin();
     for (; i != end(); i++) {
-        oss << i->first.print() << " : " << i->second.getLiteral() << std::endl;
+        oss << i->first.print() << " : " << i->second.mName
+            << " " << i->second.mVersion.getLiteral() << std::endl;
     }
 
     return oss.str();

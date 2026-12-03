@@ -126,16 +126,17 @@ public:
     // layer of the single global root: the top of the label-hash chain
     static size_t globalRootLayer();
 
-    // resolves a column's identity into the row of Chunks that select its
+    // resolves a column's name into the row of Chunks that select its
     // column-hash chain bucket, one entry per layer (finest/nearest-the-
-    // .clm-leaf first, root's chunk last) -- mirroring resolveRow()'s
+    // directory-leaf first, root's chunk last) -- mirroring resolveRow()'s
     // finest-first convention. Independent of any dimension/period
     // configuration on this AddressResolver (a hash is not a physical
-    // quantity); uses a fixed bit-based split of the column's hash bytes.
+    // quantity); uses a fixed bit-based split of the hash of the column's
+    // name (cor::Hash::of()), exactly like resolveLabelRow() below.
     // Collisions -- distinct columns resolving to the same row -- are
-    // expected and are disambiguated by the .clm leaf, which is keyed by
-    // the full hash.
-    static ChunkRow resolveColumnRow(const ColumnId& columnId);
+    // expected and are disambiguated by the directory leaf, which is keyed
+    // by the full hash.
+    static ChunkRow resolveColumnRow(const ColumnName& columnName);
 
     // same idea as resolveColumnRow(), one level up: resolves a label's
     // name into the row of Chunks that select its label-hash chain bucket.

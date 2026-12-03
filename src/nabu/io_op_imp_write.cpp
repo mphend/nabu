@@ -75,7 +75,7 @@ IOOperationImp::write(const ColumnName& columnName, const RecordVector& records,
 void
 IOOperationImp::write(Column& column, const RecordVector& records)
   {
-    DEBUG_LOCAL("IOOperation::Write %s %zu records\n", column.getId().string().c_str(), records.size());
+    DEBUG_LOCAL("IOOperation::Write %s %zu records\n", column.getName().getLiteral().c_str(), records.size());
 
     // see if there is any such column
 
@@ -96,7 +96,7 @@ IOOperationImp::write(Column& column, const RecordVector& records)
             {
                 throw cor::Exception("IOOperation::Write() -- existing TRR record in %s ending at %s has start time %s "
                                      "which preceeds that of the IO operation (%s), but would be interfered by this write",
-                                     column.getId().string().c_str(),
+                                     column.getName().getLiteral().c_str(),
                                      firstExistingTRR.mTimeRange.final().print().c_str(),
                                      firstExistingTRR.mTimeRange.first().print().c_str(),
                                      mCalendarRange.print().c_str());
@@ -116,7 +116,7 @@ IOOperationImp::write(Column& column, const RecordVector& records)
             {
                 throw cor::Exception("IOOperation::Write() -- existing TRR record in %s at %s has end time %s "
                                      "which exceeds that of the IO operation (%s), but would be cleared by this write",
-                                     column.getId().string().c_str(),
+                                     column.getName().getLiteral().c_str(),
                                      lastExistingTRR.mTimeRange.first().print().c_str(),
                                      lastExistingTRR.mTimeRange.final().print().c_str(),
                                      mCalendarRange.print().c_str());
@@ -130,17 +130,17 @@ IOOperationImp::write(Column& column, const RecordVector& records)
 void
 IOOperationImp::writeImpl(const Column& column, const RecordVector& recordsIn)
 {
-    const ColumnId columnId = column.getId();
+    const ColumnName columnName = column.getName();
     const AddressResolver& ar = column.getAddressResolver();
 
     DEBUG_LOCAL("IOOperationImp::Write -- %s %zu records\n",
-                columnId.string().c_str(), recordsIn.size());
+                columnName.getLiteral().c_str(), recordsIn.size());
     cor::TimeRange tr; // used only for Context statement below
     if (!recordsIn.empty())
         tr = cor::TimeRange(recordsIn.front().mTimeRange.first(), recordsIn.back().mTimeRange.final());
     Context ctx("IOOperation::Write %s : %s, %ld records over timeRange %s",
                 mHandle.string().c_str(),
-                columnId.string().c_str(),
+                columnName.getLiteral().c_str(),
                 recordsIn.size(),
                 tr.print().c_str());
 
@@ -153,7 +153,7 @@ IOOperationImp::writeImpl(const Column& column, const RecordVector& recordsIn)
 
     try {
         cor::ObjectLocker ol(mWriteImpMutex, "WriteImpl");
-        WriteImp* imp = &mWriteImpMap[columnId];
+        WriteImp* imp = &mWriteImpMap[columnName];
         imp->mAddressResolver = ar;
         cor::ObjectLocker iol(imp->mMutex);
         ol.unlock();
@@ -176,14 +176,14 @@ IOOperationImp::writeImpl(const Column& column, const RecordVector& recordsIn)
         {
             if (!records->front().getTime().valid() || records->front().getTime().isInfinite())
                 throw cor::Exception("IOOperation::Write() -- column %s, Invalid time value (%s) in records\n",
-                                     columnId.string().c_str(),
+                                     columnName.getLiteral().c_str(),
                                      records->front().getTime().print().c_str());
 
             // cannot write backwards
             if (imp->mLastTime.valid() && (records->front().getTime() <= BigNumber(imp->mLastTime)))
             {
                 throw cor::Exception("IOOperation::Write() -- attempted to write backwards in time in column %s (%s after %s)",
-                    columnId.string().c_str(),
+                    columnName.getLiteral().c_str(),
                     records->front().getTime().print().c_str(),
                     imp->mLastTime.print().c_str());
             }
@@ -243,7 +243,7 @@ IOOperationImp::writeImpl(const Column& column, const RecordVector& recordsIn)
                     {
                         throw cor::Exception("%s: %s -- time in record (%s) is outside of write access range (%s)",
                                              mHandle.string().c_str(),
-                                             columnId.string().c_str(),
+                                             columnName.getLiteral().c_str(),
                                              r.getTime().print().c_str(),
                                              mCalendarRange.print().c_str());
                     }
@@ -278,7 +278,7 @@ IOOperationImp::writeImpl(const Column& column, const RecordVector& recordsIn)
             {
                 throw cor::Exception("%s: %s -- Non-increasing time value in write (current = %s, last = %s)",
                                      mHandle.string().c_str(),
-                                     columnId.string().c_str(),
+                                     columnName.getLiteral().c_str(),
                                      r.getTime().print().c_str(),
                                      imp->mLastTime.print().c_str());
             }
@@ -287,7 +287,7 @@ IOOperationImp::writeImpl(const Column& column, const RecordVector& recordsIn)
             {
                 throw cor::Exception("%s: %s -- time in record (%s) is outside of write access range (%s)",
                                      mHandle.string().c_str(),
-                                     columnId.string().c_str(),
+                                     columnName.getLiteral().c_str(),
                                      r.getTime().print().c_str(),
                                      mCalendarRange.print().c_str());
             }
@@ -345,7 +345,7 @@ IOOperationImp::commit()
         // FlushEdges, and Branch->Commit to be atomic
         //cor::ObjectLocker columnLock(mAccessImp->getColumnMutex(i->first));
 
-        DEBUG_LOCAL("   > Commiting %s\n", i->first.string().c_str());
+        DEBUG_LOCAL("   > Commiting %s\n", i->first.getLiteral().c_str());
         WriteImp& imp = i->second;
         {
             cor::ObjectLocker iol(imp.mMutex);
@@ -353,7 +353,7 @@ IOOperationImp::commit()
             // note the range written to this column, if anything was
             if (i->second.mWrittenRange.valid())
             {
-                mSelectMap[i->first.string()].insert(i->second.mWrittenRange);
+                mSelectMap[i->first.getLiteral()].insert(i->second.mWrittenRange);
                 mSelectTimeRange = mSelectTimeRange.superUnion(i->second.mWrittenRange);
                 /*printf("Commit() -- adding written range %s into %s\n",
                        i->second.mWrittenRange.print().c_str(),
@@ -364,10 +364,11 @@ IOOperationImp::commit()
                 //printf("Commit() -- Nothing actually written to column %s\n", i->first.getLiteral().c_str());
             }
 
-            // this state entry's own AddressResolver was captured (from a
-            // real Column) back when writeImpl() first created it; a
-            // temporary Column with the same id+resolver behaves
-            // identically for every read-only purpose downstream
+            // this state entry's own AddressResolver was captured from
+            // the real Column back when writeImpl() first created it; a
+            // temporary Column with the same name+resolver behaves
+            // identically for every purpose downstream, including
+            // rootCommit()'s column-directory write for a brand-new column
             Column column(i->first, imp.mAddressResolver, getLabelImp().get());
             commitColumn(column);
         }
@@ -380,15 +381,15 @@ IOOperationImp::commit()
 void
 IOOperationImp::commitColumn(const Column& column)
 {
-    const ColumnId columnId = column.getId();
+    const ColumnName columnName = column.getName();
 
     // both map mutex and column mutex should be held during this call
-    DEBUG_LOCAL("IOOperation::CommitColumn() -- %s column %s\n", mHandle.string().c_str(), columnId.string().c_str());
+    DEBUG_LOCAL("IOOperation::CommitColumn() -- %s column %s\n", mHandle.string().c_str(), columnName.getLiteral().c_str());
     Context ctx("IOOperation::CommitColumn %s %s",
                 mHandle.string().c_str(),
-                columnId.string().c_str());
+                columnName.getLiteral().c_str());
 
-    WriteImp& imp = mWriteImpMap[columnId];
+    WriteImp& imp = mWriteImpMap[columnName];
 
     size_t total = 0;
     if (!imp.mWriteBuffer.empty())
@@ -405,20 +406,28 @@ IOOperationImp::commitColumn(const Column& column)
         getLabelImp()->commit(column, imp.mNewFiles, mCalendarRange);
     } catch (const cor::Exception& err)
     {
-        printf("Exception committing column %s\n", columnId.string().c_str());
+        printf("Exception committing column %s\n", columnName.getLiteral().c_str());
         printf("IO handle %s\n", mHandle.string().c_str());
         printf("Access handle %s\n", mAccessImp->getHandle().string().c_str());
         printf("written range %s\n", imp.mWrittenRange.print().c_str());
         printf("IO range %s\n", mCalendarRange.print().c_str());
 
-        unlockLeaves(columnId, imp);
+        // the commit that would have published tree references to these
+        // files never landed -- they're neither reachable nor queued for
+        // deletion, so just release the pins that were holding them open
+        unpinNewFiles(imp);
+        unlockLeaves(columnName, imp);
         throw err;
     }
 
-    // the metadata commit above is done -- any writer now reading this
-    // leaf's version will see this commit's result, so these leaves no
-    // longer need to be held
-    unlockLeaves(columnId, imp);
+    // the metadata commit above is done -- these files are now reachable
+    // from the tree itself, so the pins that held them open against
+    // collection before that commit landed are no longer needed
+    unpinNewFiles(imp);
+
+    // any writer now reading this leaf's version will see this commit's
+    // result, so these leaves no longer need to be held
+    unlockLeaves(columnName, imp);
 
     for (auto j = imp.mOldFiles.begin(); j != imp.mOldFiles.end(); j++)
     {
@@ -456,6 +465,11 @@ IOOperationImp::abort()
                 total++;
             }
 
+            // these files are now queued for deletion rather than ever
+            // becoming tree-reachable -- release the pins that held them
+            // open against collection while this write was in flight
+            unpinNewFiles(imp);
+
             unlockLeaves(i->first, imp);
         }
 
@@ -468,19 +482,43 @@ IOOperationImp::abort()
 
 
 void
-IOOperationImp::unlockLeaves(const ColumnId& columnId, WriteImp& imp)
+IOOperationImp::unlockLeaves(const ColumnName& columnName, WriteImp& imp)
 {
     for (const ChunkRow& leaf : imp.mLockedLeaves)
     {
-        getLabelImp()->unlockLeaf(columnId, leaf);
+        getLabelImp()->unlockLeaf(columnName, leaf);
     }
     imp.mLockedLeaves.clear();
+}
+
+
+void
+IOOperationImp::setNewFile(WriteImp* imp, const ChunkRow& key, const Garbage::Entry& entry)
+{
+    // the same timePath can be flushed more than once within one write
+    // operation (e.g. flushEdges() re-flushing a chunk writeAllToFile()
+    // already touched); unpin whatever was previously recorded here
+    // before replacing it, so its pin isn't orphaned
+    std::map<ChunkRow, Garbage::Entry>::iterator existing = imp->mNewFiles.find(key);
+    if (existing != imp->mNewFiles.end())
+        mDataBase.getGarbage().unpin(existing->second.mNodeAddress);
+
+    imp->mNewFiles[key] = entry;
+    mDataBase.getGarbage().pin(entry.mNodeAddress);
+}
+
+
+void
+IOOperationImp::unpinNewFiles(WriteImp& imp)
+{
+    for (std::map<ChunkRow, Garbage::Entry>::const_iterator j = imp.mNewFiles.begin(); j != imp.mNewFiles.end(); j++)
+        mDataBase.getGarbage().unpin(j->second.mNodeAddress);
 }
 
 void
 IOOperationImp::flushEdges(const Column& column)
 {
-    const ColumnId columnId = column.getId();
+    const ColumnName columnName = column.getName();
     const AddressResolver& ar = column.getAddressResolver();
 
     ChunkRow first = ar.resolveRow(0, mCalendarRange.first());
@@ -496,7 +534,7 @@ IOOperationImp::flushEdges(const Column& column)
     // edges. If they are not already in the writtenLeaves collection,
     // explicitly write them now.
 
-    WriteImpMap::iterator i = mWriteImpMap.find(columnId);
+    WriteImpMap::iterator i = mWriteImpMap.find(columnName);
     if (i != mWriteImpMap.end())
     {
         //cor::ObjectLocker iol(i->second.mMutex);
@@ -525,10 +563,10 @@ IOOperationImp::writeAllToFile(WriteImp* imp,
                                const ChunkRow& timePath,
                                RecordVector& records)
 {
-    const ColumnId columnId = column.getId();
+    const ColumnName columnName = column.getName();
 
     DEBUG_LOCAL("WriteAllToFile %s length = %zu\n",
-                columnId.string().c_str(),
+                columnName.getLiteral().c_str(),
                 records.size());
 
     // DEFENSIVE
@@ -541,7 +579,7 @@ IOOperationImp::writeAllToFile(WriteImp* imp,
         tr = cor::TimeRange(records.front().mTimeRange.first(), records.back().mTimeRange.final());
 
     Context ctx("IOOperation::WriteAllToFile %s timepath %s records span %s",
-                columnId.string().c_str(),
+                columnName.getLiteral().c_str(),
                 timePath.getLiteral().c_str(),
                 tr.print().c_str());
 
@@ -550,7 +588,7 @@ IOOperationImp::writeAllToFile(WriteImp* imp,
     // with a concurrent writer to the same leaf; see the rationale comment
     // above LabelImp::lockLeaf() in label_imp.cpp
     if (imp->mLockedLeaves.find(timePath) == imp->mLockedLeaves.end()) {
-        getLabelImp()->lockLeaf(columnId, timePath);
+        getLabelImp()->lockLeaf(columnName, timePath);
         imp->mLockedLeaves.insert(timePath);
     }
 
@@ -558,8 +596,10 @@ IOOperationImp::writeAllToFile(WriteImp* imp,
     Version version = root->lookupVersion(mDataBase, column, timePath);
 
     // taNew is a temporary name at this point, to be changed to the hash of the data file just below
-    TableAddress taNew(columnId, timePath, version.newVersion());
-    TableAddress taOld(columnId, timePath, version);
+    NodeAddress taNew(timePath, version.newVersion());
+    taNew.setColumn(columnName);
+    NodeAddress taOld(timePath, version);
+    taOld.setColumn(columnName);
     std::string newFileName = mDataBase.getFileNamer().nameOf(taNew, FileType::eData);
     std::string oldFileName = mDataBase.getFileNamer().nameOf(taOld, FileType::eData);
 
@@ -576,12 +616,13 @@ IOOperationImp::writeAllToFile(WriteImp* imp,
                     records.back().getTime().print().c_str());
 
         DataFile dataFile(newFileName);
-        v = dataFile.write(records, mDirection);
+        v = dataFile.write(records, mDirection, taNew);
 
-        taNew = TableAddress(columnId, timePath, v);
+        taNew = NodeAddress(timePath, v);
+        taNew.setColumn(columnName);
         dataFile.rename( mDataBase.getFileNamer().nameOf(taNew, FileType::eData));
 
-        imp->mNewFiles[taNew.getTimePath()] = Garbage::Entry(taNew, FileType::eData);
+        setNewFile(imp, taNew.getTimePath(), Garbage::Entry(taNew, FileType::eData));
     }
 }
 
@@ -590,12 +631,12 @@ IOOperationImp::flushToFile(const Column& column,
                             WriteImp* imp,
                             const cor::Time& timeOfData)
 {
-    const ColumnId columnId = column.getId();
+    const ColumnName columnName = column.getName();
     const AddressResolver& ar = column.getAddressResolver();
 
-    Context ctx("IOOperation::FlushToFile %s", columnId.string().c_str());
+    Context ctx("IOOperation::FlushToFile %s", columnName.getLiteral().c_str());
     DEBUG_LOCAL("IOOperationImp::FlushToFile() -- column %s, %zu records, time %s\n",
-                columnId.string().c_str(),
+                columnName.getLiteral().c_str(),
                 imp->mWriteBuffer.size(),
                 timeOfData.print().c_str());
 
@@ -615,7 +656,7 @@ IOOperationImp::flushToFile(const Column& column,
 
     // see the matching comment in writeAllToFile()
     if (imp->mLockedLeaves.find(path) == imp->mLockedLeaves.end()) {
-        getLabelImp()->lockLeaf(columnId, path);
+        getLabelImp()->lockLeaf(columnName, path);
         imp->mLockedLeaves.insert(path);
     }
 
@@ -623,8 +664,10 @@ IOOperationImp::flushToFile(const Column& column,
     Version version = root->lookupVersion(mDataBase, column, path);
 
     // taNew is a temporary name at this point, to be changed to the hash of the data file just below
-    TableAddress taNew(columnId, path, version.newVersion());
-    TableAddress taOld(columnId, path, version);
+    NodeAddress taNew(path, version.newVersion());
+    taNew.setColumn(columnName);
+    NodeAddress taOld(path, version);
+    taOld.setColumn(columnName);
     std::string newFileName = mDataBase.getFileNamer().nameOf(taNew, FileType::eData);
     std::string oldFileName = mDataBase.getFileNamer().nameOf(taOld, FileType::eData);
 
@@ -672,7 +715,7 @@ IOOperationImp::flushToFile(const Column& column,
         return; // nothing to do
     }
 
-    imp->mNewFiles[taNew.getTimePath()] = Garbage::Entry(taNew, FileType::eData);
+    setNewFile(imp, taNew.getTimePath(), Garbage::Entry(taNew, FileType::eData));
     imp->mOldFiles[taOld.getTimePath()] = Garbage::Entry(taOld, FileType::eData);
 
     DEBUG_LOCAL("IOOperationImp::FlushToFile() -- writing file '%s', %zu records from %s to %s\n",
@@ -681,12 +724,13 @@ IOOperationImp::flushToFile(const Column& column,
                 imp->mWriteBuffer.front().getTime().print().c_str(),
                 imp->mWriteBuffer.back().getTime().print().c_str());
     DataFile dataFile(newFileName);
-    Version v = dataFile.write(imp->mWriteBuffer,eIterateForwards);
+    Version v = dataFile.write(imp->mWriteBuffer, eIterateForwards, taNew);
 
-    taNew = TableAddress(columnId, path, v);
+    taNew = NodeAddress(path, v);
+    taNew.setColumn(columnName);
     dataFile.rename(mDataBase.getFileNamer().nameOf(taNew, FileType::eData));
 
-    imp->mNewFiles[taNew.getTimePath()] = Garbage::Entry(taNew, FileType::eData);
+    setNewFile(imp, taNew.getTimePath(), Garbage::Entry(taNew, FileType::eData));
 
     imp->mWriteBuffer.clear();
 }

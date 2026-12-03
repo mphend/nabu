@@ -142,7 +142,8 @@ int main(int argc, char *argv[]) {
             return 0;
         }
 
-        TableAddress ta(column->getId(), fullPath, version);
+        NodeAddress ta(fullPath, version);
+        ta.setColumn(column->getName());
         std::cout << database->getFileNamer().nameOf(ta, FileType::eData) << std::endl;
     } catch (const cor::Exception &err) {
         std::cerr << "Error: " << err.what() << std::endl;

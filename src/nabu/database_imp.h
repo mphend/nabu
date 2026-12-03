@@ -124,22 +124,22 @@ public:
 
     // returns whether the given node (data or metadata) is in use by any
     // branch or tag
-    bool versionInUse(const TableAddress& nodeAddress);
+    bool versionInUse(const NodeAddress& nodeAddress);
 
-    void getUnusedVersions(const TableAddress& ta, MetaDataMap diffs);
+    void getUnusedVersions(const NodeAddress& ta, MetaDataMap diffs);
 
     virtual void writeFile(const std::vector<unsigned char>& data,
-                           const TableAddress& tableAddress,
+                           const NodeAddress& tableAddress,
                            FileType fileType);
     virtual void readFile(std::vector<unsigned char>& data,
-                          const TableAddress& tableAddress,
+                          const NodeAddress& tableAddress,
                           FileType fileType) const;
 
-    virtual bool getMetadata(MetaDataMap metaDataMap, const TableAddress& ta) const;
-    virtual void persistMetadata(MetaDataMap metaDataMap, const TableAddress& ta) const;
+    virtual bool getMetadata(MetaDataMap metaDataMap, const NodeAddress& ta) const;
+    virtual void persistMetadata(MetaDataMap metaDataMap, const NodeAddress& ta) const;
 
-    virtual bool getColumnMap(ColumnHashMap columnHashMap, const TableAddress& ta) const;
-    virtual void persistColumnMap(ColumnHashMap columnHashMap, const TableAddress& ta) const;
+    virtual bool getDirectory(Directory directory, const NodeAddress& ta) const;
+    virtual void persistDirectory(Directory directory, const NodeAddress& ta) const;
 
     void waitForGarbageEmpty();
 
@@ -168,13 +168,13 @@ public:
 
     const AddressResolver& getAddressResolver() const { return mAddressResolver; }
 
-    // finds columnId's own AddressResolver by scanning every branch's and
-    // tag's ColumnTable (columns are identified by a globally-unique
-    // ColumnId, not scoped to one branch/tag). Returns this database's
-    // default if columnId is empty, or if it is not found in any live
-    // ColumnTable (e.g. a deleted column whose data is only now being
-    // garbage-collected -- its resolver can no longer matter).
-    AddressResolver findColumnAddressResolver(const ColumnId& columnId) const;
+    // finds columnName's own AddressResolver by scanning every branch's and
+    // tag's ColumnTable (a column's identity is just its name, not scoped
+    // to one branch/tag). Returns this database's default if columnName is
+    // empty, or if it is not found in any live ColumnTable (e.g. a deleted
+    // column whose data is only now being garbage-collected -- its
+    // resolver can no longer matter).
+    AddressResolver findColumnAddressResolver(const ColumnName& columnName) const;
 
     // send all data in journals to indexed storage; will block
     // until access is available to perform this action based on
@@ -187,7 +187,7 @@ public:
 
     // delete a root of the given version (probably a tag) though top-down
     // iteration; returns number of files deleted
-    size_t deleteRoot(const TableAddress& root);
+    size_t deleteRoot(const NodeAddress& root);
 
     const FileNamer& getFileNamer() const { return mFileNamer; }
 
@@ -227,11 +227,11 @@ public:
     // propagates a single label's version change into the single,
     // database-wide global root (the label-hash chain), persisting the
     // new root's "root.head" pointer. newLabelVersion invalid means the
-    // label was deleted -- its leaf entry is cleared. Called from
-    // LabelImp::persist() (every version-changing path already must call
-    // persist() for the change to become durable) and from the 4 places a
-    // label is erased from mLabelImpTable.
-    void updateGlobalRoot(const std::string& labelName, const Version& newLabelVersion);
+    // label was deleted -- its leaf entry is cleared, and 'policy' is
+    // ignored. Called from LabelImp::persist() (every version-changing
+    // path already must call persist() for the change to become durable)
+    // and from the 4 places a label is erased from mLabelImpTable.
+    void updateGlobalRoot(const std::string& labelName, const Version& newLabelVersion, const Json::Value& policy);
 
     // resolves labelName through the single global root; returns that
     // label's current head Version (matching its LabelImp::getVersion()),
@@ -284,12 +284,12 @@ protected:
 
     LabelImpPtr getMainBranch();
 
-    // find the initial version of all branches,
-    // and flush the journals for each branch
-    void initializeBranches();
-
-    // find the initial version of all tags
-    void initializeTags();
+    // populates mLabelImpTable by walking the global root's label-hash
+    // chain (MetaDataTableImp::rootEnumerateLabels()), reading each
+    // entry's policy to decide branch-vs-tag -- replaces the old
+    // per-label ".head" symlink glob-scan now that there is only the one
+    // "root.head" symlink in the whole system
+    void initializeLabels();
 
     // returns if database is initialized
     bool isInitialized() const;

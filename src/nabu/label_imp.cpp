@@ -56,30 +56,14 @@ LabelImp::~LabelImp() {
     // still around.
     if (isDeleted()) {
         mDatabase.removeLabelInternal(this);
-        TableAddress ta(ColumnId(), ChunkRow(), getVersion());
+        // version-keyed, so immune to this label's name having since been
+        // reused by a new incarnation (see the plan's M4 writeup) -- this
+        // label's structural removal from the global root already
+        // happened synchronously, in deleteBranch()/deleteTag()/
+        // trimBranches()/trimTags(); nothing name-keyed is done here
+        NodeAddress ta(ChunkRow(), getVersion());
         mDatabase.getGarbage().insert(Garbage::Entry(ta, FileType::eRoot));
-
-        std::string symlinkName(mDatabase.getFileNamer().getRoot() + "/" + getLabelDirectory() + "/" + getLiteral() + ".head");
-        if (!cor::filesystem::remove(symlinkName)) {
-            printf("WARNING: Could not delete %s\n", symlinkName.c_str());
-        }
-
-        // also remove this label's persisted ColumnTable (see
-        // columnAliasGlob()) -- otherwise it is orphaned forever, since
-        // nothing else ever references it once the label itself is gone
-        std::vector<std::string> columnAliasFiles;
-        cor::filesystem::findFilenames(columnAliasGlob(), columnAliasFiles);
-        for (const std::string &f : columnAliasFiles) {
-            if (!cor::filesystem::remove(f)) {
-                printf("WARNING: Could not delete %s\n", f.c_str());
-            }
-        }
     }
-}
-
-
-std::string LabelImp::getLabelDirectory() const {
-    return isBranch() ? "branches" : "snapshots";
 }
 
 
@@ -96,12 +80,12 @@ size_t LabelImp::append(const ColumnName &columnName, const RecordVector &record
     if (records.empty())
         return 0;
 
-    ColumnId column = openColumn(columnName)->getId();
+    openColumn(columnName);
 
     cor::Time ft = records.front().getTime();
     cor::Time lt = records.back().getTime();
     Context ctx("Label::Append column %s, %s to %s  (%s to %s)",
-                column.string().c_str(),
+                columnName.getLiteral().c_str(),
                 ft.print().c_str(),
                 lt.print().c_str(),
                 mDatabase.getAddressResolver().resolveRow(0, ft).getLiteral().c_str(),
@@ -109,10 +93,10 @@ size_t LabelImp::append(const ColumnName &columnName, const RecordVector &record
     );
     cor::ObjectLocker ol(mJournalMutex, "DB " + mDatabase.getLiteral() + " Append");
 
-    if (mJournals.find(column) == mJournals.end()) {
-        mJournals[column] = Journal(new JournalImp(this, column));
+    if (mJournals.find(columnName) == mJournals.end()) {
+        mJournals[columnName] = Journal(new JournalImp(this, columnName));
     }
-    Journal &journal = mJournals[column];
+    Journal &journal = mJournals[columnName];
 
     size_t i;
     for (i = 0; i < records.size(); i++) {
@@ -120,7 +104,7 @@ size_t LabelImp::append(const ColumnName &columnName, const RecordVector &record
         const BigNumber &lastTime = journal->getLastTime();
         if (lastTime.valid() && (r.getTime() <= lastTime)) {
             printf("Warning: Ignoring non-increasing time value in Append to %s (current = %s, last = %s)\n",
-                   column.string().c_str(),
+                   columnName.getLiteral().c_str(),
                    r.getTime().print().c_str(),
                    lastTime.print().c_str());
             continue;
@@ -152,13 +136,11 @@ cor::BigNumberRange LabelImp::extents(const ColumnName &columnName, ExtentsType 
             throw cor::Exception("Label %s has no column '%s'", getLiteral().c_str(), columnName.getLiteral().c_str());
         }
 
-        ColumnId columnId = columnPtr->getId();
-
         cor::TimeRange tr = getHead()->rootWriteExtents(mDatabase, *columnPtr);
 
         // if looking for readable extents, include any records in the journal
         if (extentsType == eReadable) {
-            Journal journal = getJournal(columnId);
+            Journal journal = getJournal(columnName);
             if (journal) {
                 tr = tr.superUnion(journal->extents());
             }
@@ -186,7 +168,7 @@ void LabelImp::moveHead(const Version &newHead) {
     // put contents of old head, if present, into garbage
     // (unless the head didn't move!)
     if (discarded.valid() && (discarded != newHead)) {
-        TableAddress ta(ColumnId(), ChunkRow(), discarded);
+        NodeAddress ta(ChunkRow(), discarded);
         Garbage::Entry entry(ta, FileType::eRoot);
         mDatabase.getGarbage().insert(entry);
     }
@@ -196,7 +178,6 @@ void LabelImp::moveHead(const Version &newHead) {
 void LabelImp::setColumns(const ColumnTable &columns) {
     cor::ObjectLocker ol(mMutex, "setColumns");
     mColumnTable = columns;
-    mColumnTable.persist(columnAliasGlob());
 }
 
 
@@ -204,19 +185,18 @@ void LabelImp::persist() {
     DEBUG_LOCAL("LabelImp::Persist() label %s, version %s\n", getLiteral().c_str(),
                 getVersion().getLiteral().c_str());
 
-    const std::string dir = getLabelDirectory();
-    std::string symlinkName(mDatabase.getFileNamer().getRoot() + "/" + dir + "/" + getLiteral() + ".head");
-    std::string tempSymlinkName(
-        mDatabase.getFileNamer().getRoot() + "/" + dir + "/" + ColumnId::random().string() + ".head");
-    std::string newRootPath = "../root." + getVersion().getLiteral() + ".met";
-    cor::filesystem::createSymlink(tempSymlinkName, newRootPath);
-    cor::filesystem::rename(tempSymlinkName, symlinkName);
-
     // propagate this label's new head version into the single global
     // root; every version-changing path (commit(), and whoever calls
     // moveHead()/tagHead()) already must call persist() for the change
-    // to become durable, so this is the one choke point that needs it
-    mDatabase.updateGlobalRoot(getLiteral(), getVersion());
+    // to become durable, so this is the one choke point that needs it.
+    // 'policy' (branch-vs-tag type) is only actually written on this
+    // label's first commit -- see rootCommitLabel()'s comment -- but
+    // costs nothing to pass every time, so there is no separate
+    // create-vs-update entry point to maintain.
+    Json::Value policy;
+    policy["labelType"] = labelTypeToString(getType());
+    policy["tagType"] = tagTypeToString(mType);
+    mDatabase.updateGlobalRoot(getLiteral(), getVersion(), policy);
 }
 
 
@@ -224,17 +204,18 @@ void LabelImp::commit(const Column &column,
                   const std::map<ChunkRow, Garbage::Entry> &writtenLeaves,
                   const cor::TimeRange &extent) {
     requireBranch("commit");
-    ColumnId columnId = column.getId();
-    DEBUG_LOCAL("LabelImp::Commit %s %s\n", columnId.string().c_str(), extent.print().c_str());
+    ColumnName columnName = column.getName();
+    DEBUG_LOCAL("LabelImp::Commit %s %s\n", columnName.getLiteral().c_str(), extent.print().c_str());
     cor::ObjectLocker ol(mMutex, "DB " + mDatabase.getLiteral() + " Commit");
 
     Context ctx("LabelImp::Commit column %s %s",
-                columnId.string().c_str(),
+                columnName.getLiteral().c_str(),
                 extent.print().c_str());
 
     // avoid using getHead here due to recursion being prohibited by RWLock
-    TableAddress ta(ColumnId(), ChunkRow(), mVersion);
+    NodeAddress ta(ChunkRow(), mVersion);
     ta.setLayer(AddressResolver::columnChainDepth());
+    ta.setKind(AddressKind::eGeneric);
     MetaDataTable head = Cache::get().find(mDatabase, ta);
 
     MetaDataTableImp *newHead = head->replicate();
@@ -249,11 +230,11 @@ void LabelImp::commit(const Column &column,
     Cache::get().put(MetaDataTable(newHead));
 
     // update info about label, and persist
-    mVersion = newHead->getTableAddress().getVersion();
+    mVersion = newHead->getNodeAddress().getVersion();
     persist();
 
     // put old version of this root in garbage
-    mDatabase.getGarbage().insert(Garbage::Entry(head->getTableAddress(), FileType::eMetaData));
+    mDatabase.getGarbage().insert(Garbage::Entry(head->getNodeAddress(), FileType::eMetaData));
 }
 
 
@@ -290,7 +271,7 @@ void LabelImp::commit(const Column &column,
 // -- see io_op_imp_write.cpp), and that invariant holds for every writer, so
 // two callers can never hold-and-wait on each other's leaves in opposite
 // order; no ABBA deadlock is possible.
-void LabelImp::lockLeaf(const ColumnId &column, const ChunkRow &leaf) {
+void LabelImp::lockLeaf(const ColumnName &column, const ChunkRow &leaf) {
     LeafKey key(column, leaf);
     cor::ObjectLocker ol(mLeafLockMutex, "DB " + mDatabase.getLiteral() + " lockLeaf");
     while (mLockedLeaves.find(key) != mLockedLeaves.end()) {
@@ -300,7 +281,7 @@ void LabelImp::lockLeaf(const ColumnId &column, const ChunkRow &leaf) {
 }
 
 
-void LabelImp::unlockLeaf(const ColumnId &column, const ChunkRow &leaf) {
+void LabelImp::unlockLeaf(const ColumnName &column, const ChunkRow &leaf) {
     LeafKey key(column, leaf);
     cor::ObjectLocker ol(mLeafLockMutex, "DB " + mDatabase.getLiteral() + " unlockLeaf");
     mLockedLeaves.erase(key);
@@ -339,7 +320,6 @@ void LabelImp::deleteColumn(const ColumnName &columnName) {
             }
         }
         mColumnTable.erase(columnName.getLiteral());
-        mColumnTable.persist(columnAliasGlob());
     } catch (cor::Exception &err) {
         err.setWhat("LabelImp::DeleteColumn() -- %s", err.what());
         throw err;
@@ -349,7 +329,7 @@ void LabelImp::deleteColumn(const ColumnName &columnName) {
 
 void LabelImp::deleteColumnImp(Column &column) {
     try {
-        printf("LabelImp::deleteColumnImp %s\n", column.getId().string().c_str());
+        printf("LabelImp::deleteColumnImp %s\n", column.getName().getLiteral().c_str());
 
         // delete the data for this column
 
@@ -370,40 +350,31 @@ void LabelImp::deleteColumnImp(Column &column) {
 }
 
 
-void LabelImp::copyColumnTable(std::shared_ptr<LabelImp> otherLabel) {
-    DEBUG_LOCAL("LabelImp::copyColumnTable %s\n", getLiteral().c_str());
-
-    // Make copy of other label's columns while holding its mutex, and avoid
-    // simultaneously holding our own to avoid deadlock hazards
-    ColumnTable snapshot(nullptr);
-    {
-        cor::ObjectLocker sourceLock(otherLabel->mMutex, "copyColumnTable (source)");
-        snapshot = otherLabel->mColumnTable;
-    }
-
-    cor::ObjectLocker ol(mMutex, "copyColumnTable");
-    mColumnTable = snapshot;
-    mColumnTable.persist(columnAliasGlob());
-}
-
-
 ColumnPtr LabelImp::openColumn(const ColumnName &columnName, const AddressResolver *templateResolver) {
     requireBranch("openColumn");
     DEBUG_LOCAL("LabelImp::openColumn %s\n", columnName.getLiteral().c_str());
     cor::ObjectLocker ol(mMutex, "openColumn");
 
     if (mColumnTable.find(columnName) == mColumnTable.end()) {
-        ColumnId newColumn = ColumnId::random();
         const AddressResolver &resolver = templateResolver ? *templateResolver : mDatabase.getAddressResolver();
-        mColumnTable[columnName] = std::make_shared<Column>(newColumn, resolver, this);
-        mColumnTable.persist(columnAliasGlob());
+        mColumnTable[columnName] = std::make_shared<Column>(columnName, resolver, this);
     }
     return mColumnTable[columnName];
 }
 
 
-std::string LabelImp::columnAliasGlob() const {
-    return getDatabaseImp().getFileNamer().getRoot() + "/" + getLabelDirectory() + "/" + getLiteral() + "_columns.*.json";
+void LabelImp::refreshColumnTable() {
+    cor::ObjectLocker ol(mMutex, "refreshColumnTable");
+
+    std::vector<DirectoryEntry> entries;
+    getHead()->rootEnumerateColumns(mDatabase, entries);
+
+    mColumnTable.clear();
+    for (const DirectoryEntry &entry : entries) {
+        AddressResolver scheme;
+        scheme.fromJson(entry.mPolicy);
+        mColumnTable[entry.mName] = std::make_shared<Column>(ColumnName(entry.mName), scheme, this);
+    }
 }
 
 
@@ -415,7 +386,7 @@ void LabelImp::getJournals(JournalMap &journals) {
 }
 
 
-Journal LabelImp::getJournal(const ColumnId &column) {
+Journal LabelImp::getJournal(const ColumnName &column) {
     cor::ObjectLocker ol(mJournalMutex, "DB " + mDatabase.getLiteral() + " getJournal");
 
     Journal r;
@@ -521,7 +492,7 @@ void LabelImp::flushJournals() {
             // sanity
             if (records.empty()) {
                 throw cor::Exception("Non-empty write timerange %s for journal at %s but no data to write",
-                                     tr.print().c_str(), jmi->first.string().c_str());
+                                     tr.print().c_str(), jmi->first.getLiteral().c_str());
             }
 
             IOOperationPtr op = ac.createIOOperation(tr, eIterateForwards);
@@ -529,18 +500,12 @@ void LabelImp::flushJournals() {
                 return; // label no longer exists!
 
             // find this column's own Column object (for its AddressResolver);
-            // mJournals is keyed by ColumnId, mColumnTable by ColumnName
-            ColumnPtr columnPtr;
-            for (auto ci = mColumnTable.begin(); ci != mColumnTable.end(); ++ci) {
-                if (ci->second->getId() == jmi->first) {
-                    columnPtr = ci->second;
-                    break;
-                }
-            }
+            // mJournals and mColumnTable are both keyed by ColumnName
+            ColumnPtr columnPtr = getColumn(jmi->first);
             // DEFENSIVE
             if (!columnPtr)
                 throw cor::Exception("LabelImp::flushJournals() -- column '%s' no longer exists",
-                                     jmi->first.string().c_str());
+                                     jmi->first.getLiteral().c_str());
 
             op->getImp().write(*columnPtr, records);
             op->commit();
@@ -561,7 +526,7 @@ void LabelImp::loadJournals() {
     // mColumnTable, the authoritative source of which columns exist --
     // the metadata tree itself no longer enumerates columns by name)
     for (auto ci = mColumnTable.begin(); ci != mColumnTable.end(); ++ci) {
-        ColumnId k = ci->second->getId();
+        const ColumnName &k = ci->first;
         Journal newJournal = Journal(new JournalImp(this, k));
 
         try {
@@ -570,7 +535,7 @@ void LabelImp::loadJournals() {
             cor::ObjectLocker ol(mJournalMutex, "DB " + mDatabase.getLiteral() + " LoadJournals");
             mJournals[k] = newJournal;
         } catch (const cor::Exception &err) {
-            printf("Error loading journal %s: %s\n", k.string().c_str(), err.what());
+            printf("Error loading journal %s: %s\n", k.getLiteral().c_str(), err.what());
         }
     }
 }
@@ -580,7 +545,7 @@ void LabelImp::initialize() {
     DEBUG_LOCAL("LabelImp::Initialize() %s at %s\n", getLiteral().c_str(), getVersion().getLiteral().c_str());
 
     try {
-        mColumnTable.load(columnAliasGlob());
+        refreshColumnTable();
         loadJournals(); // no-op for a tag
     } catch (cor::Exception &err) {
         err.setWhat("LabelImp::Initialize() -- %s", err.what());
@@ -594,8 +559,9 @@ void LabelImp::initialize() {
 MetaDataTable LabelImp::getHead() {
     cor::ObjectLocker ol(mMutex, "DB " + mDatabase.getLiteral() + " getHead");
 
-    TableAddress ta(ColumnId(), ChunkRow(), mVersion);
+    NodeAddress ta(ChunkRow(), mVersion);
     ta.setLayer(AddressResolver::columnChainDepth());
+    ta.setKind(AddressKind::eGeneric);
     return Cache::get().find(mDatabase, ta);
 }
 
@@ -636,8 +602,10 @@ LabelImpPtr LabelImp::tagHead(const std::string &tagName, bool temporary) {
                                                 tagVersion
     );
 
-    // create and persist column table for the new tag
-    r->setColumns(mColumnTable);
+    // the new tag's version is already the source branch's current head,
+    // so the same tree walk finds the identical, already-shared,
+    // content-addressed column directory -- no explicit copy needed
+    r->refreshColumnTable();
 
     // this registers the tag with the database and prevents garbage collection of
     // its data; this is done while holding mMutex, so the head will not change

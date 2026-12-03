@@ -16,7 +16,7 @@
 #include <mcor/mcondition.h>
 #include <mcor/timerange.h>
 
-#include "table_address.h"
+#include "node_address.h"
 #include "metadata_table.h"
 
 namespace nabu
@@ -45,11 +45,11 @@ public:
 
     // find the MetaDataTable at the given address; if it does not exist, the
     // shared pointer will be NULL
-    std::shared_ptr<MetaDataTableImp> at(const DatabaseImp& database, const TableAddress& ga);
+    std::shared_ptr<MetaDataTableImp> at(const DatabaseImp& database, const NodeAddress& ga);
 
     // find the MetaDataTable at the given address; if it does not exist, a
     // new empty table will be returned
-    std::shared_ptr<MetaDataTableImp> find(const Database& database, const TableAddress& ga);
+    std::shared_ptr<MetaDataTableImp> find(const Database& database, const NodeAddress& ga);
 
     // update the given table to be most recently used
     void put(std::shared_ptr<MetaDataTableImp> table);
@@ -59,8 +59,8 @@ public:
     void remove(std::shared_ptr<MetaDataTableImp> table);
 
     // sets the table at global address as locked
-    void lock(const TableAddress& TableAddress);
-    void unlock(const TableAddress& TableAddress);
+    void lock(const NodeAddress& NodeAddress);
+    void unlock(const NodeAddress& NodeAddress);
 
     // disable the culling of the oldest entries from the cache
     void disable();
@@ -82,7 +82,7 @@ private:
 
     void cullOldest();
 
-    std::shared_ptr<MetaDataTableImp> FindImp(const Database& database, const TableAddress& ga, bool enableCreate);
+    std::shared_ptr<MetaDataTableImp> FindImp(const Database& database, const NodeAddress& ga, bool enableCreate);
     
     size_t mLimit;
 
@@ -91,10 +91,10 @@ private:
 
     typedef std::list<std::shared_ptr<MetaDataTableImp>> List;
     List mList;
-    typedef std::map<TableAddress, List::iterator > Map;
+    typedef std::map<NodeAddress, List::iterator > Map;
     Map mMap;
 
-    std::set<TableAddress> mLocked;
+    std::set<NodeAddress> mLocked;
 };
 
 
@@ -107,12 +107,12 @@ class CacheLocker
 public:
     CacheLocker(const MetaDataTableImp* who) : mWho(who)
     {
-        Cache::get().lock(mWho->getTableAddress());
+        Cache::get().lock(mWho->getNodeAddress());
     }
 
     virtual ~CacheLocker()
     {
-        Cache::get().unlock(mWho->getTableAddress());
+        Cache::get().unlock(mWho->getNodeAddress());
     }
 private:
     const MetaDataTableImp* mWho;

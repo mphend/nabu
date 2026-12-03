@@ -373,7 +373,7 @@ void DatabaseTrimBranches::process(fcgi::Request &request,
 void DatabaseVersionInUse::process(fcgi::Request &request,
                               const fcgi::KeyedFieldMap &keyedFields,
                               const fcgi::ParameterMap &parameters) {
-    nabu::TableAddress ta;
+    nabu::NodeAddress ta;
     Json::Value v = parameters.getJson("tableAddress");
     ta.fromJson(v);
 
@@ -388,7 +388,7 @@ void DatabaseVersionInUse::process(fcgi::Request &request,
 void DatabaseGetUnusedVersions::process(fcgi::Request &request,
                                    const fcgi::KeyedFieldMap &keyedFields,
                                    const fcgi::ParameterMap &parameters) {
-    nabu::TableAddress ta;
+    nabu::NodeAddress ta;
 
     ta.fromJson(parameters.getJson("address"));
 
@@ -413,8 +413,7 @@ void DatabaseGetUnusedVersions::process(fcgi::Request &request,
 void DatabaseWriteFile::process(fcgi::Request &request,
                            const fcgi::KeyedFieldMap &keyedFields,
                            const fcgi::ParameterMap &parameters) {
-    ColumnId column;
-    column.set(parameters.getString("column"));
+    ColumnName column(parameters.getString("column"));
 
     ChunkRow path;
     path.parse(parameters.getString("path"), '_');
@@ -422,7 +421,8 @@ void DatabaseWriteFile::process(fcgi::Request &request,
     Version version;
     version.parse(parameters.getString("version"));
 
-    TableAddress ta(column, path, version);
+    NodeAddress ta(path, version);
+    ta.setColumn(column);
     FileType fileType = stringToFileType(parameters.getString("type"));
 
     size_t size = parameters.getInteger("size");
@@ -444,8 +444,7 @@ void DatabaseWriteFile::process(fcgi::Request &request,
 void DatabaseReadFile::process(fcgi::Request &request,
                           const fcgi::KeyedFieldMap &keyedFields,
                           const fcgi::ParameterMap &parameters) {
-    ColumnId column;
-    column.set(parameters.getString("column"));
+    ColumnName column(parameters.getString("column"));
 
     ChunkRow path;
     path.parse(parameters.getString("path"), ':');
@@ -453,7 +452,8 @@ void DatabaseReadFile::process(fcgi::Request &request,
     Version version;
     version.parse(parameters.getString("version"));
 
-    TableAddress ta(column, path, version);
+    NodeAddress ta(path, version);
+    ta.setColumn(column);
     FileType fileType = stringToFileType(parameters.getString("type"));
 
     std::vector<unsigned char> data;

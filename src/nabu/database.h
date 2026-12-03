@@ -18,7 +18,7 @@
 #include "exception.h"
 #include "metadata_map.h"
 #include "private_types.h"
-#include "table_address.h"
+#include "node_address.h"
 
 namespace nabu
 {
@@ -100,36 +100,38 @@ public:
     // remove all branches found in this that are not in source
     CopyStats trimBranches(Database& source);
 
-    virtual bool versionInUse(const TableAddress& nodeAddress) = 0;
+    virtual bool versionInUse(const NodeAddress& nodeAddress) = 0;
 
     // filter out the versions in 'diffs' that are in use in this database,
     // returning only those that are missing.
-    virtual void getUnusedVersions(const TableAddress& ta, MetaDataMap diffs) = 0;
+    virtual void getUnusedVersions(const NodeAddress& ta, MetaDataMap diffs) = 0;
 
     // print the tree of branches and labels; Debug only
     void printLabels(std::ostream& os);
 
     // internal synchronization use only! XXX move
     virtual void copyFileTo(Database& destination,
-                            const TableAddress& tableAddress,
+                            const NodeAddress& tableAddress,
                             FileType fileType) const;
     virtual void copyFileFrom(const Database& source,
-                              const TableAddress& tableAddress,
+                              const NodeAddress& tableAddress,
                               FileType fileType);
     virtual void writeFile(const std::vector<unsigned char>& data,
-                           const TableAddress& tableAddress,
+                           const NodeAddress& tableAddress,
                            FileType fileType) = 0;
     virtual void readFile(std::vector<unsigned char>& data,
-                          const TableAddress& tableAddress,
+                          const NodeAddress& tableAddress,
                           FileType fileType) const = 0;
 
     // loads metaDataMap
-    virtual bool getMetadata(MetaDataMap metaDataMap, const TableAddress& ta) const = 0;
-    virtual void persistMetadata(MetaDataMap metaDataMap, const TableAddress& ta) const = 0;
+    virtual bool getMetadata(MetaDataMap metaDataMap, const NodeAddress& ta) const = 0;
+    virtual void persistMetadata(MetaDataMap metaDataMap, const NodeAddress& ta) const = 0;
 
-    // loads/persists the ".clm" leaf of the column-hash chain
-    virtual bool getColumnMap(ColumnHashMap columnHashMap, const TableAddress& ta) const = 0;
-    virtual void persistColumnMap(ColumnHashMap columnHashMap, const TableAddress& ta) const = 0;
+    // loads/persists the hash-keyed leaf of either hash chain (see
+    // MetaDataTableImp::isDirectory()) -- one shared format for both
+    // chains now, so one method pair suffices
+    virtual bool getDirectory(Directory directory, const NodeAddress& ta) const = 0;
+    virtual void persistDirectory(Directory directory, const NodeAddress& ta) const = 0;
 
     virtual std::vector<unsigned int> getDefaultPeriods() const = 0;
     virtual muuid::uuid getFingerprint() const = 0;

@@ -102,7 +102,7 @@ void Database::printLabels(std::ostream &os) {
 
 
 void Database::copyFileTo(Database &destination,
-                     const TableAddress &tableAddress,
+                     const NodeAddress &tableAddress,
                      FileType fileType) const {
     DEBUG_LOCAL("Database::CopyFileTo : to %s from %s (%s)\n",
                 destination.getUrl().getLiteral().c_str(),
@@ -115,7 +115,7 @@ void Database::copyFileTo(Database &destination,
 
 
 void Database::copyFileFrom(const Database &source,
-                       const TableAddress &tableAddress,
+                       const NodeAddress &tableAddress,
                        FileType fileType) {
     DEBUG_LOCAL("Database::CopyFileFrom : from %s to %s (%s)\n",
                 source.getUrl().getLiteral().c_str(),

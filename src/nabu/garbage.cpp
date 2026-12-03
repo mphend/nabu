@@ -120,6 +120,41 @@ void Garbage::printHistory() const {
 }
 
 
+// Protects a specific address from reclamation independent of tree
+// reachability. This exists for the window between a write choosing a
+// new file's final, content-addressed name (which may already be in use
+// by someone else's unrelated, soon-to-be-unreferenced data -- the whole
+// point of content-addressed dedup) and that write's own metadata commit
+// publishing a tree reference to it. Until that commit lands,
+// versionInUse() alone cannot see the new reference, so without this,
+// a concurrent collection pass could reclaim the file out from under the
+// write. Refcounted (rather than a plain set) because two concurrent
+// writers producing identical content can both legitimately pin the same
+// address at once; the first to finish must not unprotect the second's
+// still-pending reference.
+void Garbage::pin(const NodeAddress &ta) {
+    cor::ObjectLocker ol(mMutex, "Pin");
+    mPinned[ta]++;
+}
+
+
+void Garbage::unpin(const NodeAddress &ta) {
+    cor::ObjectLocker ol(mMutex, "Unpin");
+    std::map<NodeAddress, size_t>::iterator i = mPinned.find(ta);
+    // DEFENSIVE
+    if (i == mPinned.end())
+        throw cor::Exception("Garbage::unpin() -- '%s' was not pinned", ta.getLiteral().c_str());
+    if (--(i->second) == 0)
+        mPinned.erase(i);
+}
+
+
+bool Garbage::isPinned(const NodeAddress &ta) const {
+    cor::ObjectLocker ol(mMutex, "IsPinned");
+    return mPinned.find(ta) != mPinned.end();
+}
+
+
 void Garbage::onLock() {
     //printf("Garbage collection disabled\n");
 }
@@ -145,7 +180,7 @@ Garbage::~Garbage() {
 
 
 std::string Garbage::Entry::print() const {
-    std::string s = mTableAddress.getLiteral();
+    std::string s = mNodeAddress.getLiteral();
     s += "(" + FileNamer::extension(mType) + ")";
     return s;
 }
@@ -186,10 +221,10 @@ size_t Garbage::deleteEntries(size_t maxDelete) {
         while (fsi != stop) {
             // top-down delete of roots
             if (fsi->mType == FileType::eRoot) {
-                Trace::printf("Deleting root (%s)\n", fsi->mTableAddress.getLiteral().c_str());
+                Trace::printf("Deleting root (%s)\n", fsi->mNodeAddress.getLiteral().c_str());
                 mHistory.push_back(fsi->print());
-                size_t n = mDataBase.deleteRoot(fsi->mTableAddress);
-                Trace::printf("Deleted %ld files from root '%s'\n", n, fsi->mTableAddress.getLiteral().c_str());
+                size_t n = mDataBase.deleteRoot(fsi->mNodeAddress);
+                Trace::printf("Deleted %ld files from root '%s'\n", n, fsi->mNodeAddress.getLiteral().c_str());
                 count += n;
             }
 
@@ -213,14 +248,14 @@ size_t Garbage::deleteEntries(size_t maxDelete) {
 
 bool Garbage::deleteSingleEntry(const Entry &entry) {
     // delete this file
-    Trace::printf("Checking %s (%s)\n", entry.mTableAddress.getLiteral().c_str(),
+    Trace::printf("Checking %s (%s)\n", entry.mNodeAddress.getLiteral().c_str(),
                   FileNamer::extension(entry.mType).c_str());
-    bool inUse = mDataBase.versionInUse(entry.mTableAddress);
+    bool inUse = mDataBase.versionInUse(entry.mNodeAddress) || isPinned(entry.mNodeAddress);
 
-    Trace::printf("%s is %s\n", entry.mTableAddress.getLiteral().c_str(), inUse ? "in use" : "not in use");
+    Trace::printf("%s is %s\n", entry.mNodeAddress.getLiteral().c_str(), inUse ? "in use" : "not in use");
     bool r = false;
     if (!inUse) {
-        std::string s = mDataBase.getFileNamer().nameOf(entry.mTableAddress, entry.mType);
+        std::string s = mDataBase.getFileNamer().nameOf(entry.mNodeAddress, entry.mType);
         Trace::printf("Garbage : deleting file '%s'\n", s.c_str());
         if (cor::filesystem::remove(s)) {
             r = true;
@@ -235,27 +270,27 @@ bool Garbage::deleteSingleEntry(const Entry &entry) {
 
 
 bool operator>(const Garbage::Entry &e1, const Garbage::Entry &e2) {
-    return e1.mTableAddress > e2.mTableAddress;
+    return e1.mNodeAddress > e2.mNodeAddress;
 }
 
 
 bool operator>=(const Garbage::Entry &e1, const Garbage::Entry &e2) {
-    return e1.mTableAddress >= e2.mTableAddress;
+    return e1.mNodeAddress >= e2.mNodeAddress;
 }
 
 
 bool operator<(const Garbage::Entry &e1, const Garbage::Entry &e2) {
-    return e1.mTableAddress < e2.mTableAddress;
+    return e1.mNodeAddress < e2.mNodeAddress;
 }
 
 
 bool operator<=(const Garbage::Entry &e1, const Garbage::Entry &e2) {
-    return e1.mTableAddress <= e2.mTableAddress;
+    return e1.mNodeAddress <= e2.mNodeAddress;
 }
 
 
 bool operator==(const Garbage::Entry &e1, const Garbage::Entry &e2) {
-    return e1.mTableAddress == e2.mTableAddress;
+    return e1.mNodeAddress == e2.mNodeAddress;
 }
 
 
@@ -265,7 +300,7 @@ bool operator!=(const Garbage::Entry &e1, const Garbage::Entry &e2) {
 
 
 std::ostream& operator<<(std::ostream &os, const Garbage::Entry &e) {
-    return os << e.mTableAddress << " (" << FileNamer::extension(e.mType) << ")";
+    return os << e.mNodeAddress << " (" << FileNamer::extension(e.mType) << ")";
 }
 
 

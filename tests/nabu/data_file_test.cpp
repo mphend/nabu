@@ -24,6 +24,7 @@
 
 using nabu::CompressionType;
 using nabu::DataFile;
+using nabu::NodeAddress;
 using nabu::eIterateBackwards;
 using nabu::eIterateForwards;
 using nabu::eNoCompression;
@@ -66,7 +67,7 @@ TEST_CASE("DataFile::write() / read() round-trips records through a file", "[dat
         RecordVector written = makeRecords(5);
 
         DataFile out(f.mPath);
-        out.write(written, eIterateForwards, eNoCompression);
+        out.write(written, eIterateForwards, NodeAddress(), eNoCompression);
 
         DataFile in(f.mPath);
         RecordVector readBack;
@@ -81,7 +82,7 @@ TEST_CASE("DataFile::write() / read() round-trips records through a file", "[dat
         RecordVector written = makeRecords(25, true);
 
         DataFile out(f.mPath);
-        out.write(written, eIterateForwards, eZlibCompression);
+        out.write(written, eIterateForwards, NodeAddress(), eZlibCompression);
 
         DataFile in(f.mPath);
         RecordVector readBack;
@@ -101,7 +102,7 @@ TEST_CASE("DataFile::write() / read() round-trips records through a file", "[dat
             reversed[i] = written[written.size() - 1 - i];
 
         DataFile out(f.mPath);
-        out.write(reversed, eIterateBackwards, eZlibCompression);
+        out.write(reversed, eIterateBackwards, NodeAddress(), eZlibCompression);
 
         DataFile in(f.mPath);
         RecordVector readBack;
@@ -117,7 +118,7 @@ TEST_CASE("DataFile::write() / read() round-trips records through a file", "[dat
         RecordVector written = makeRecords(1);
 
         DataFile out(f.mPath);
-        out.write(written, eIterateForwards, eZlibCompression);
+        out.write(written, eIterateForwards, NodeAddress(), eZlibCompression);
 
         DataFile in(f.mPath);
         RecordVector readBack;
@@ -135,7 +136,7 @@ TEST_CASE("DataFile persists header fields that readHeaderOnly() can recover wit
     RecordVector written = makeRecords(10);
 
     DataFile out(f.mPath);
-    out.write(written, eIterateForwards, eZlibCompression);
+    out.write(written, eIterateForwards, NodeAddress(), eZlibCompression);
 
     DataFile in(f.mPath);
     in.readHeaderOnly();
@@ -147,17 +148,17 @@ TEST_CASE("DataFile persists header fields that readHeaderOnly() can recover wit
 }
 
 
-TEST_CASE("DataFile::write() resets the stored format version to 1", "[data_file]") {
+TEST_CASE("DataFile::write() resets the stored format version to 2", "[data_file]") {
     TempFile f;
     RecordVector written = makeRecords(3);
 
     DataFile out(f.mPath);
-    out.write(written, eIterateForwards, eNoCompression);
-    CHECK(out.formatVersion() == 1);
+    out.write(written, eIterateForwards, NodeAddress(), eNoCompression);
+    CHECK(out.formatVersion() == 2);
 
     DataFile in(f.mPath);
     in.readHeaderOnly();
-    CHECK(in.formatVersion() == 1);
+    CHECK(in.formatVersion() == 2);
 }
 
 
@@ -167,7 +168,7 @@ TEST_CASE("DataFile::checkIntegrity() validates a freshly written file", "[data_
 
     SECTION("uncompressed") {
         DataFile out(f.mPath);
-        out.write(written, eIterateForwards, eNoCompression);
+        out.write(written, eIterateForwards, NodeAddress(), eNoCompression);
 
         DataFile in(f.mPath);
         std::string problem;
@@ -177,7 +178,7 @@ TEST_CASE("DataFile::checkIntegrity() validates a freshly written file", "[data_
 
     SECTION("compressed") {
         DataFile out(f.mPath);
-        out.write(written, eIterateForwards, eZlibCompression);
+        out.write(written, eIterateForwards, NodeAddress(), eZlibCompression);
 
         DataFile in(f.mPath);
         std::string problem;
@@ -192,8 +193,8 @@ TEST_CASE("DataFile rejects a file whose stored version is not the current one",
     RecordVector written = makeRecords(2);
 
     DataFile out(f.mPath);
-    out.write(written, eIterateForwards, eNoCompression);
-    REQUIRE(out.formatVersion() == 1);
+    out.write(written, eIterateForwards, NodeAddress(), eNoCompression);
+    REQUIRE(out.formatVersion() == 2);
 
     // corrupt just the 2-byte VERSION field (immediately after the 4-byte
     // MAGIC) to a value no longer supported now that old-format support has

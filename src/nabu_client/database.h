@@ -89,27 +89,27 @@ public:
     nabu::AccessPtr createTagAccess(const std::string& branchName,
                                    const cor::BigNumberRange& timeRange);
 
-    bool versionInUse(const TableAddress& nodeAddress);
+    bool versionInUse(const NodeAddress& nodeAddress);
 
     void waitForGarbageEmpty();
 
     // remove from diffs every entry that exists there but not in the
     // MetaDataMap addressed at ta; used for synchronizing two database
     // instances
-    void getUnusedVersions(const TableAddress& ta, MetaDataMap diffs);
+    void getUnusedVersions(const NodeAddress& ta, MetaDataMap diffs);
 
     void writeFile(const std::vector<unsigned char>& data,
-                           const TableAddress& tableAddress,
+                           const NodeAddress& tableAddress,
                            FileType fileType);
     void readFile(std::vector<unsigned char>& data,
-                          const TableAddress& tableAddress,
+                          const NodeAddress& tableAddress,
                           FileType fileType) const;
 
-    bool getMetadata(MetaDataMap metaDataMap, const TableAddress& ta) const;
-    void persistMetadata(MetaDataMap metaDataMap, const TableAddress& ta) const;
+    bool getMetadata(MetaDataMap metaDataMap, const NodeAddress& ta) const;
+    void persistMetadata(MetaDataMap metaDataMap, const NodeAddress& ta) const;
 
-    bool getColumnMap(ColumnHashMap columnHashMap, const TableAddress& ta) const;
-    void persistColumnMap(ColumnHashMap columnHashMap, const TableAddress& ta) const;
+    bool getDirectory(Directory directory, const NodeAddress& ta) const;
+    void persistDirectory(Directory directory, const NodeAddress& ta) const;
 
     std::vector<unsigned int> getDefaultPeriods() const;
     muuid::uuid getFingerprint() const;

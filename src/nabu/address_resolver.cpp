@@ -375,8 +375,8 @@ ChunkRow AddressResolver::resolveHashRow(const cor::HashValue &hash, size_t dept
 }
 
 
-ChunkRow AddressResolver::resolveColumnRow(const ColumnId &columnId) {
-    return resolveHashRow(columnId.hash(), columnChainDepth());
+ChunkRow AddressResolver::resolveColumnRow(const ColumnName &columnName) {
+    return resolveHashRow(cor::Hash::of(columnName.getLiteral()), columnChainDepth());
 }
 
 

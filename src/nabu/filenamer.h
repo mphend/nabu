@@ -12,7 +12,7 @@
 #include "chunk_path.h"
 #include "column.h"
 #include "private_types.h"
-#include "table_address.h"
+#include "node_address.h"
 #include "version.h"
 
 namespace nabu
@@ -21,9 +21,18 @@ namespace nabu
 
 /** class FileNamer : codifies the names of files
  *
- *  A resolved column's directory component on disk is its ColumnId's UUID
- *  string, not its (branch-local, renamable) ColumnName -- so a column's
- *  data never has to move when it is renamed.
+ *  Every data/metadata/directory file, for every column and every chain,
+ *  shares one flat, content-addressed namespace directly under root --
+ *  there is no per-column subdirectory, deliberately enabling
+ *  cross-column/cross-label deduplication of byte-identical content (see
+ *  NodeAddress::getColumn()'s comment for how a collision between
+ *  different columns' otherwise-identical content is still prevented).
+ *  A journal, which is not content-addressed and is explicitly out of
+ *  scope for this, is the one exception: it still lives under its own
+ *  per-column subdirectory, named by the column's own literal name (a
+ *  column has no identity beyond its name -- see column.h -- so unlike
+ *  the old ColumnId-named directory, there is no separate, rename-proof
+ *  identity to prefer here).
  */
 class FileNamer
 {
@@ -33,41 +42,18 @@ public:
 
     // produce name of given node; if path or version are not applicable for
     // the particular file type, they are ignored.
-    std::string nameOf(const TableAddress& ga, FileType type, int fileVersion = 2) const;
-    std::string nameOf(const ColumnId& column,
+    std::string nameOf(const NodeAddress& ga, FileType type, int fileVersion = 2) const;
+    std::string nameOf(const ColumnName& column,
                        const ChunkRow& timePath,
                        const Version& version,
                        FileType type,
                        int fileVersion = 2) const;
 
-    // return the name of a random datafile in the given column; returns empty
-    // string if no such file exists
-    // (this is used to deduce column information if the column file is missing)
-    std::string findADataFile(const ColumnId& column) const;
-
     // inverse of nameOf; parse filename into column, path, version, and type
-    bool parse(const std::string& fileName, TableAddress& ga, FileType& type) const;
-
-    // return name of JSON file that describes all branches and tags in the database
-    std::string branchDescriptor(const Version& version) const;
+    bool parse(const std::string& fileName, NodeAddress& ga, FileType& type) const;
 
     // produce the glob of the journal file for the given branch and column
-    std::string journalGlob(const std::string& branchPath, const ColumnId& column) const;
-
-    // produce the glob for all root files on the given branch
-    // should return "/opt/mag_nabu/root.BRANCH_A.*.met", etc.
-    std::string getBranchGlob(const std::string& branchPath) const;
-
-    // produce the glob for all the label description files
-    // should return "/opt/mag_nabu/.nabu/labels.*.json", etc.
-    std::string getLabelFileGlob() const;
-
-    // produce the glob for all column description files
-    // should return "/opt/mag_nabu/.nabu/columns.*.json", etc.
-    std::string getColumnInfoFileGlob() const;
-
-    // return name of JSON file that describes all columns in the database
-    std::string columnDescriptor(const Version& version) const;
+    std::string journalGlob(const std::string& branchPath, const ColumnName& column) const;
 
     // returns true if candidate is a valid tag or branch label, or false
     // if not and provides reason in 'problem'

@@ -84,7 +84,7 @@ TEST_CASE("PhysicalAddress construction", "[address][physicaladdress]") {
         CHECK(pa.mCoordinate.empty());
     }
     SECTION("from a column and a coordinate") {
-        nabu::ColumnId col = nabu::ColumnId::random();
+        nabu::ColumnName col("mycolumn");
         PhysicalAddress pa(col, Coordinate(BigNumber(42, 0)));
 
         CHECK(pa.mCoordinate.size() == 1);
@@ -94,11 +94,11 @@ TEST_CASE("PhysicalAddress construction", "[address][physicaladdress]") {
 
 
 TEST_CASE("PhysicalAddress printing", "[address][physicaladdress]") {
-    nabu::ColumnId col = nabu::ColumnId::random();
+    nabu::ColumnName col("mycolumn");
     PhysicalAddress pa(col, Coordinate(BigNumber(42, 0)));
 
     std::string s = pa.print();
-    CHECK(s.find(col.string()) != std::string::npos);
+    CHECK(s.find(col.getLiteral()) != std::string::npos);
     CHECK(s.find("42") != std::string::npos);
 }
 
@@ -302,14 +302,14 @@ TEST_CASE("AddressResolver::resolve", "[address][resolver]") {
 
 TEST_CASE("AddressResolver::resolveColumnRow", "[address][resolver]") {
     SECTION("resolves to a row of columnChainDepth() Chunks") {
-        nabu::ColumnId col = nabu::ColumnId::random();
+        nabu::ColumnName col("mycolumn");
         nabu::ChunkRow row = AddressResolver::resolveColumnRow(col);
 
         REQUIRE(row.size() == AddressResolver::columnChainDepth());
     }
 
     SECTION("is deterministic for the same column") {
-        nabu::ColumnId col = nabu::ColumnId::random();
+        nabu::ColumnName col("mycolumn");
         CHECK(AddressResolver::resolveColumnRow(col).getLiteral() ==
               AddressResolver::resolveColumnRow(col).getLiteral());
     }

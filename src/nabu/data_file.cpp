@@ -7,12 +7,15 @@
 
 #include <string.h>
 #include <stdio.h>
+#include <vector>
 
 #include <openssl/evp.h>
 
 #include <mcor/binary.h>
+#include <mcor/json_time.h>
 #include <mcor/strutil.h>
 #include <json/json.h>
+#include <json/reader.h>
 #include <json/writer.h>
 #include <zlib.h>
 
@@ -32,7 +35,7 @@
 #define CHUNK 26214
 
 namespace nabu {
-const uint16_t currentVersion = 1;
+const uint16_t currentVersion = 2;
 
 
 std::string
@@ -63,24 +66,33 @@ const unsigned char magic[] = {0xed, 0xae, 0xfd, 0xaf};
 /* File format
  *
  * MAGIC                         <4 bytes> 0xaeedaffd
- * VERSION                       <2 bytes> 0x0001
+ * VERSION                       <2 bytes> 0x0002
  *
- * earliest record : UTC SECONDS + ATTOSECONDS   <8 bytes + 8 bytes>
- * latest record   : UTC SECONDS + ATTOSECONDS   <8 bytes + 8 bytes>
+ * HEADER LENGTH                 <4 bytes> byte length of the JSON blob below
+ * HEADER (JSON, HEADER LENGTH bytes) -- see below
  *
- * NUMBER OF RECORDS IN FILE     <4 bytes>
- *
- * compression type : <2 bytes>
- *                    0 -- none
- *                    1 -- zlib
- * compressed bytes : <4 bytes>
- *    number of record bytes compressed (uncompressed size of records)
- *
- * MD5 of header (everything after VERSION up to here)
+ * MD5 of header (the HEADER LENGTH bytes above, i.e. everything after
+ * VERSION and HEADER LENGTH, up to here)
  *
  * RECORD x NUMBER OF RECORDS IN FILE, possibly compressed
  *
  * MD5 OF ALL UNCOMPRESSED RECORD BYTES (itself not compressed)    <16 bytes>
+ *
+ * Header JSON shape (a plain object, self-describing -- new fields may be
+ * added without breaking an older reader, which simply ignores them):
+ *    {
+ *      "timeRange": {"first": {"sec":.., "asec":..}, "final": {...}},
+ *      "numRecords": <integer>,
+ *      "compression": <integer>  (0 -- none, 1 -- zlib),
+ *      "uncompressedSize": <integer>,
+ *      "column": <string>,     -- the owning column's name, may be empty
+ *      "chunkPath": <string>   -- this file's chunk-bucket path
+ *    }
+ * 'column'/'chunkPath' are not used to interpret the file -- the caller
+ * already supplies both via the NodeAddress passed to write() -- but are
+ * folded into the content hash (see the comment on write()'s declaration)
+ * and kept here as a self-description, e.g. to identify an orphaned file
+ * with no other context.
  *
  * Record Format
  *    UTC SECONDS + ATTOSECONDS   <8 bytes + 8 bytes>
@@ -123,39 +135,40 @@ void DataFile::readHeaderOnly(cor::File &file, void *ctxPtr) {
     mFormatVersion = version;
     //printf("Version = %d\n", mVersion);
 
-    // first and final time in the header, for fast extent fetching
-    n = file.read((char *) buffer, 32);
-    if (n != 32)
-        throw cor::Exception("EOF encountered reading time range");
-
-    int64_t sec = cor::unpack64(buffer);
-    int64_t fsec = cor::unpack64(buffer + 8);
-    mTimeRange.first() = cor::Time(sec, fsec);
-    sec = cor::unpack64(buffer + 16);
-    fsec = cor::unpack64(buffer + 24);
-    mTimeRange.final() = cor::Time(sec, fsec);
-
-    //printf("mTimeRange = %s\n", mTimeRange.print().c_str());
-
-    EVP_DigestUpdate(ctx, buffer, 32);
-
     n = file.read((char *) buffer, 4);
     if (n != 4)
-        throw cor::Exception("EOF encountered reading NUM RECORDS");
-    size_t numRecords = cor::unpack32(buffer);
+        throw cor::Exception("EOF encountered reading HEADER LENGTH");
+    uint32_t headerLen = cor::unpack32(buffer);
+    if (headerLen > JSON_SIZE_LIMIT)
+        throw cor::Exception("Data file header length %u exceeds limit", headerLen);
+
+    std::vector<char> headerBuffer(headerLen);
+    if (headerLen > 0) {
+        n = file.read(headerBuffer.data(), headerLen);
+        if (n != headerLen)
+            throw cor::Exception("EOF encountered reading header");
+    }
+    EVP_DigestUpdate(ctx, headerBuffer.data(), headerLen);
+
+    Json::Value header;
+    Json::Reader reader;
+    if (!reader.parse(headerBuffer.data(), headerBuffer.data() + headerLen, header))
+        throw cor::Exception("Data file header is not valid JSON");
+
+    mTimeRange = Json::timeRangeFromJson(header["timeRange"]);
+    //printf("mTimeRange = %s\n", mTimeRange.print().c_str());
+
+    size_t numRecords = header["numRecords"].asUInt();
     //printf("numRecords = %ld\n", numRecords);
-    EVP_DigestUpdate(ctx, buffer, 4);
 
-    // compression information
-    n = file.read((char *) buffer, 6);
-    if (n != 6)
-        throw cor::Exception("EOF encountered reading compression information");
-    mCompressionType = (CompressionType) cor::unpack16(buffer);
-    mUncompressedSize = cor::unpack32(buffer + 2);
+    mCompressionType = (CompressionType) header["compression"].asUInt();
+    mUncompressedSize = header["uncompressedSize"].asUInt();
     //printf("compression = %d, uncompressed size = %ld\n", (int)mCompressionType, mUncompressedSize);
-    EVP_DigestUpdate(ctx, buffer, 6);
 
-    // checksum for the 'header', which is everything past version and up to here
+    mColumn = ColumnName(header["column"].asString());
+    mChunkPath.parse(header["chunkPath"].asString(), '_');
+
+    // checksum for the header (the HEADER LENGTH bytes read above)
     {
         n = file.read((char *) buffer, EVP_MAX_MD_SIZE);
         if (n != EVP_MAX_MD_SIZE)
@@ -828,6 +841,7 @@ size_t CompressStreamToFile(cor::File &file, z_stream &strm, unsigned char *out,
 
 Version DataFile::write(const RecordVector &records,
                 IterationDirection direction,
+                const NodeAddress &address,
                 CompressionType compress
 ) {
     DEBUG_LOCAL("DataFile::Write %s %zu records, %s\n",
@@ -848,6 +862,8 @@ Version DataFile::write(const RecordVector &records,
 
     try {
         mCompressionType = compress;
+        mColumn = address.getColumn();
+        mChunkPath = address.getTimePath();
 
         getProfiler().count("DataFile::Write");
         cor::filesystem::makePath(mName);
@@ -880,34 +896,32 @@ Version DataFile::write(const RecordVector &records,
             tr = cor::TimeRange(records.front().mTimeRange.first(), records.back().mTimeRange.final());
         }
 
-        cor::pack64(buffer, tr.first().secondPortion());
-        cor::pack64(buffer + 8, tr.first().attoSecondPortion());
-        cor::pack64(buffer + 16, tr.final().secondPortion());
-        cor::pack64(buffer + 24, tr.final().attoSecondPortion());
-        EVP_DigestUpdate(ctx, buffer, 32);
-        n = file.write((char *) buffer, 32);
-        if (n != 32)
-            throw cor::Exception("EOF writing header timerange");
-
-        cor::pack32(buffer, records.size());
-        n = file.write((char *) buffer, 4);
-        if (n != 4)
-            throw cor::Exception("EOF writing NUM RECORDS");
-        EVP_DigestUpdate(ctx, buffer, 4);
-
         const size_t recordHeaderSize = RecordHeaderSize();
-
-        // compression info
-        cor::pack16(buffer, mCompressionType);
         // total compressed size is:
         //   total data size
         //   recordHeaderSize per record
         mUncompressedSize = records.totalSize() + (recordHeaderSize * records.size());
-        cor::pack32(buffer + 2, mUncompressedSize);
-        n = file.write((char *) buffer, 6);
-        if (n != 6)
-            throw cor::Exception("EOF writing compression info");
-        EVP_DigestUpdate(ctx, buffer, 6);
+
+        Json::Value header;
+        Json::timeRangeToJson(tr, header["timeRange"]);
+        header["numRecords"] = (Json::UInt) records.size();
+        header["compression"] = (Json::UInt) mCompressionType;
+        header["uncompressedSize"] = (Json::UInt) mUncompressedSize;
+        header["column"] = mColumn.getLiteral();
+        header["chunkPath"] = mChunkPath.getLiteral('_');
+
+        Json::FastWriter jsonWriter;
+        std::string headerStr = jsonWriter.write(header);
+
+        cor::pack32(buffer, headerStr.size());
+        n = file.write((char *) buffer, 4);
+        if (n != 4)
+            throw cor::Exception("EOF writing HEADER LENGTH");
+
+        EVP_DigestUpdate(ctx, headerStr.data(), headerStr.size());
+        n = file.write(headerStr.data(), headerStr.size());
+        if (n != headerStr.size())
+            throw cor::Exception("EOF writing header");
 
         // md5 up to this point (the header); snapshotted via a duplicate
         // context so that 'ctx' itself keeps accumulating through the

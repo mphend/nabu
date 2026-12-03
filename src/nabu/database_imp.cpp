@@ -110,8 +110,9 @@ std::pair<bool, LabelPtr> DatabaseImp::createTagAtVersion(const std::string &tag
     }
 
     // create new tag
-    TableAddress ta(ColumnId(), ChunkRow(), version);
+    NodeAddress ta(ChunkRow(), version);
     ta.setLayer(AddressResolver::columnChainDepth());
+    ta.setKind(AddressKind::eGeneric);
     MetaDataTable tagHead = Cache::get().find(*this, ta);
 
     // corner case; empty database
@@ -171,7 +172,7 @@ std::pair<bool, LabelPtr> DatabaseImp::createTagAtVersion(const std::string &tag
 
     DEBUG_LOCAL("DatabaseImp::createTagAtVersion tag %s added at version %s\n",
                 tagName.c_str(),
-                r->getHead()->getTableAddress().getVersion().getLiteral().c_str());
+                r->getHead()->getNodeAddress().getVersion().getLiteral().c_str());
 
     return {true, r};
 }
@@ -215,8 +216,9 @@ std::pair<bool, LabelPtr> DatabaseImp::createTagFromTag(const std::string &tagNa
     }
 
     // create new tag
-    TableAddress ta(ColumnId(), ChunkRow(), sourceTag->getVersion());
+    NodeAddress ta(ChunkRow(), sourceTag->getVersion());
     ta.setLayer(AddressResolver::columnChainDepth());
+    ta.setKind(AddressKind::eGeneric);
     MetaDataTable tagHead = Cache::get().find(*this, ta);
 
     // corner case; empty database
@@ -231,7 +233,7 @@ std::pair<bool, LabelPtr> DatabaseImp::createTagFromTag(const std::string &tagNa
     if (!limits.isInfinite()) {
         const std::string tempBranchName = tagName + "_branch";
         nabu::LabelPtr tempBranch = createOrReturnBranch(tempBranchName);
-        tempBranch->moveHead(tagHead->getTableAddress().getVersion());
+        tempBranch->moveHead(tagHead->getNodeAddress().getVersion());
 
         if (limits.first() != cor::Time::negativeInf()) {
             cor::TimeRange deleteTr(cor::Time::negativeInf(), limits.first() - cor::Time::iota());
@@ -277,7 +279,7 @@ std::pair<bool, LabelPtr> DatabaseImp::createTagFromTag(const std::string &tagNa
 
     DEBUG_LOCAL("DatabaseImp::CreateTagFromTag tag %s added at version %s\n",
                 tagName.c_str(),
-                r->getHead()->getTableAddress().getVersion().getLiteral().c_str());
+                r->getHead()->getNodeAddress().getVersion().getLiteral().c_str());
 
     return {true, r};
 }
@@ -404,7 +406,7 @@ bool DatabaseImp::deleteTag(const std::string &tagName) {
 
     i->second->remove();
     mLabelImpTable.erase(i);
-    updateGlobalRoot(tagName, Version());
+    updateGlobalRoot(tagName, Version(), Json::Value());
 
     //printf("DatabaseImp::DeleteTag tag %s deleted\n", tagName.c_str());
     return true;
@@ -434,7 +436,7 @@ CopyStats DatabaseImp::trimTags(const std::set<std::string> &tags) {
             std::string erasedName = ic->first;
             ic->second->remove();
             mLabelImpTable.erase(ic);
-            updateGlobalRoot(erasedName, Version());
+            updateGlobalRoot(erasedName, Version(), Json::Value());
             r.mTagsRemoved++;
         } else {
             i++;
@@ -525,8 +527,10 @@ LabelPtr DatabaseImp::createOrReturnBranch(const std::string &newBranchName,
         throw cor::Exception("CreateBranch -- no such origin '%s'", originBranch.c_str());
 
     LabelImpPtr r = std::make_shared<LabelImp>(*this, newBranchName, eBranch, ePublic);
-    r->copyColumnTable(origin);
-    r->moveHead(origin->getHead()->getTableAddress().getVersion());
+    r->moveHead(origin->getHead()->getNodeAddress().getVersion());
+    // same local tree as origin, now at origin's own head version -- the
+    // same tree walk finds the identical, already-shared column directory
+    r->refreshColumnTable();
 
     addLabel(r);
     r->persist();
@@ -622,7 +626,7 @@ bool DatabaseImp::deleteBranch(const std::string &branchName) {
 
     i->second->remove();
     mLabelImpTable.erase(i);
-    updateGlobalRoot(branchName, Version());
+    updateGlobalRoot(branchName, Version(), Json::Value());
 
     //printf("DatabaseImp::DeleteBranch branch %s deleted\n", branchName.c_str());
     return true;
@@ -651,7 +655,7 @@ CopyStats DatabaseImp::trimBranches(const std::set<std::string> &branches) {
             std::string erasedName = ic->first;
             ic->second->remove();
             mLabelImpTable.erase(ic);
-            updateGlobalRoot(erasedName, Version());
+            updateGlobalRoot(erasedName, Version(), Json::Value());
             r.mBranchesRemoved++;
         } else {
             i++;
@@ -696,7 +700,7 @@ bool DatabaseImp::tryCreateNew(const nabu::AddressResolver &addressResolver, muu
         // The bootstrap Column's own resolver is never consulted (rootCommit()
         // returns immediately for an empty column), so the database default
         // is just a placeholder here.
-        Column bootstrapColumn(ColumnId(), getAddressResolver(), nullptr);
+        Column bootstrapColumn(ColumnName(), getAddressResolver(), nullptr);
         getMainBranch()->commit(bootstrapColumn, std::map<ChunkRow, Garbage::Entry>(), cor::TimeRange());
     } catch (cor::Exception &err) {
         err.setWhat("DatabaseImp::CreateNew -- %s", err.what());
@@ -748,8 +752,7 @@ void DatabaseImp::initialize() {
     cor::ObjectLocker ol(mLabelMutex, "Initialize");
 
     loadGlobalRoot();
-    initializeBranches();
-    initializeTags();
+    initializeLabels();
 }
 
 
@@ -853,7 +856,7 @@ AccessPtr DatabaseImp::createTagAccess(const std::string &tagName,
 
 
 void DatabaseImp::writeFile(const std::vector<unsigned char> &buffer,
-                       const TableAddress &tableAddress,
+                       const NodeAddress &tableAddress,
                        FileType fileType) {
     std::string destinationFile = getFileNamer().nameOf(tableAddress, fileType);
 
@@ -864,7 +867,7 @@ void DatabaseImp::writeFile(const std::vector<unsigned char> &buffer,
 
 
 void DatabaseImp::readFile(std::vector<unsigned char> &data,
-                      const TableAddress &tableAddress,
+                      const NodeAddress &tableAddress,
                       FileType fileType) const {
     DEBUG_LOCAL("DatabaseImp::ReadFile() -- reading %s (%s)\n",
                 tableAddress.getLiteral().c_str(),
@@ -877,7 +880,7 @@ void DatabaseImp::readFile(std::vector<unsigned char> &data,
 }
 
 
-bool DatabaseImp::getMetadata(MetaDataMap metaDataMap, const TableAddress &ta) const {
+bool DatabaseImp::getMetadata(MetaDataMap metaDataMap, const NodeAddress &ta) const {
     std::string fn = getFileNamer().nameOf(ta, FileType::eMetaData);
 
     if (!cor::filesystem::isOrdinaryFile(fn)) {
@@ -886,33 +889,33 @@ bool DatabaseImp::getMetadata(MetaDataMap metaDataMap, const TableAddress &ta) c
         return false;
     }
 
-    metaDataMap->load(fn);
+    metaDataMap->load(fn, ta.getLayer(), (size_t) ta.getKind(), ta.getColumn().getLiteral());
     return true;
 }
 
 
-void DatabaseImp::persistMetadata(MetaDataMap metaDataMap, const TableAddress &ta) const {
+void DatabaseImp::persistMetadata(MetaDataMap metaDataMap, const NodeAddress &ta) const {
     std::string fn = getFileNamer().nameOf(ta, FileType::eMetaData);
 
-    metaDataMap->persist(fn);
+    metaDataMap->persist(fn, ta.getLayer(), (size_t) ta.getKind(), ta.getColumn().getLiteral());
 }
 
 
-bool DatabaseImp::getColumnMap(ColumnHashMap columnHashMap, const TableAddress &ta) const {
+bool DatabaseImp::getDirectory(Directory directory, const NodeAddress &ta) const {
     std::string fn = getFileNamer().nameOf(ta, FileType::eColumnMap);
 
     if (!cor::filesystem::isOrdinaryFile(fn))
         return false;
 
-    columnHashMap->load(fn);
+    directory->load(fn, ta.getLayer(), (size_t) ta.getKind());
     return true;
 }
 
 
-void DatabaseImp::persistColumnMap(ColumnHashMap columnHashMap, const TableAddress &ta) const {
+void DatabaseImp::persistDirectory(Directory directory, const NodeAddress &ta) const {
     std::string fn = getFileNamer().nameOf(ta, FileType::eColumnMap);
 
-    columnHashMap->persist(fn);
+    directory->persist(fn, ta.getLayer(), (size_t) ta.getKind());
 }
 
 
@@ -946,10 +949,36 @@ int handleFileNode(const char *fp, const struct stat *info,
 
     if (typeflag == FTW_F) {
         // turn filename into a node address
-        TableAddress ta;
+        NodeAddress ta;
         FileType type;
 
         if (nftwDataBase->getFileNamer().parse(filePath, ta, type) && (type != FileType::eJournal)) {
+            // parse() cannot recover which column this file belongs to --
+            // the flat namespace no longer encodes it in the path (see
+            // FileNamer's class comment) -- so peek it from the file's
+            // own self-described header before asking versionInUse(),
+            // which needs it to resolve the one column whose tree to
+            // check (see NodeAddress::getColumn()).
+            if (type == FileType::eMetaData) {
+                try {
+                    MetaDataMapImp peek;
+                    size_t peekDepth = 0, peekKind = 0;
+                    std::string peekColumn;
+                    peek.loadPermissive(filePath, peekDepth, peekKind, peekColumn);
+                    ta.setColumn(ColumnName(peekColumn));
+                } catch (const cor::Exception &) {
+                    // leave column empty; versionInUse() may then miss
+                    // this file, no worse than before this fold existed
+                }
+            } else if (type == FileType::eData) {
+                try {
+                    DataFile peek(filePath);
+                    peek.readHeaderOnly();
+                    ta.setColumn(peek.getColumn());
+                } catch (const cor::Exception &) {
+                }
+            }
+
             //printf(" %s = %s (%s)\n", filePath.c_str(), ta.getLiteral().c_str(), FileNamer::Extension(type).c_str());
             if (!nftwDataBase->versionInUse(ta)) {
                 bool b = cor::filesystem::exists(filePath);
@@ -987,7 +1016,7 @@ int updateFileNode(const char *fp, const struct stat *info,
 
     if (typeflag == FTW_F) {
         // turn filename into a node address
-        TableAddress ta;
+        NodeAddress ta;
         FileType type;
         printf("%s\n", filePath.c_str());
 
@@ -1006,8 +1035,15 @@ int updateFileNode(const char *fp, const struct stat *info,
                     {
                         const nabu::MetaDataMap meta(new nabu::MetaDataMapImp());
                         try {
-                            meta->loadPermissive(s);
-                            meta->persist(s);
+                            // repair doesn't know the correct depth/kind/
+                            // column in advance -- loadPermissive() recovers
+                            // whatever the file itself says, and those same
+                            // values are written straight back out
+                            size_t depth = 0;
+                            size_t kind = 0;
+                            std::string column;
+                            meta->loadPermissive(s, depth, kind, column);
+                            meta->persist(s, depth, kind, column);
                         } catch (const cor::Exception &err) {
                             printf("Could not update %s: %s\n", filePath.c_str(), err.what());
                         }
@@ -1327,7 +1363,7 @@ void DatabaseImp::flushJournals() {
 }
 
 
-size_t DatabaseImp::deleteRoot(const TableAddress &rootAddress) {
+size_t DatabaseImp::deleteRoot(const NodeAddress &rootAddress) {
     DEBUG_LOCAL("DatabaseImp::DeleteRoot() %s\n", rootAddress.getLiteral().c_str());
 
     verifyInitialized();
@@ -1340,7 +1376,7 @@ size_t DatabaseImp::deleteRoot(const TableAddress &rootAddress) {
     if (versionInUse(rootAddress))
         return 0;
 
-    TableAddress ta = rootAddress;
+    NodeAddress ta = rootAddress;
     ta.setLayer(AddressResolver::columnChainDepth());
     MetaDataTable root = Cache::get().at(*this, ta);
 
@@ -1355,7 +1391,7 @@ size_t DatabaseImp::deleteRoot(const TableAddress &rootAddress) {
             r += root->rootDeleteUnused(*this, columnTable);
         }
 
-        std::string s = mFileNamer.nameOf(root->getTableAddress(), FileType::eMetaData);
+        std::string s = mFileNamer.nameOf(root->getNodeAddress(), FileType::eMetaData);
         //printf("deleting '%s'\n", s.c_str());
         r += cor::filesystem::remove(s);
         Cache::get().remove(root);
@@ -1733,114 +1769,45 @@ LabelImpPtr DatabaseImp::getMainBranch() {
 }
 
 
-void DatabaseImp::initializeBranches() {
-    DEBUG_LOCAL("DatabaseImp::InitializeBranches()%s\n", "");
+void DatabaseImp::initializeLabels() {
+    DEBUG_LOCAL("DatabaseImp::InitializeLabels()%s\n", "");
+
+    // not yet bootstrapped (loadGlobalRoot() left mGlobalRootVersion
+    // invalid) -- nothing to enumerate yet; tryCreateNew() calls
+    // initialize() before bootstrapGlobalRoot()
+    if (!mGlobalRootVersion.valid())
+        return;
 
     try {
-        std::string glob = mFileNamer.getRoot() + "/branches/*.head";
-        std::vector<std::string> candidateFiles;
+        NodeAddress ta(ChunkRow(), mGlobalRootVersion);
+        ta.setLayer(AddressResolver::globalRootLayer());
+        ta.setKind(AddressKind::eGeneric);
+        MetaDataTable root = Cache::get().find(*this, ta);
 
-        cor::filesystem::findFilenames(glob, candidateFiles);
-        DEBUG_LOCAL("LabelFile::Load() -- Found %zu candidates from search '%s'\n",
-                    candidateFiles.size(),
-                    glob.c_str());
+        std::vector<DirectoryEntry> entries;
+        root->rootEnumerateLabels(*this, entries);
 
-        cor::ObjectLocker ol(mLabelMutex, "InitializeBranches");
+        DEBUG_LOCAL("DatabaseImp::InitializeLabels() -- found %zu labels\n", entries.size());
 
-        // get version of each branch
-        std::vector<std::string>::iterator ri = candidateFiles.begin();
-        while (ri != candidateFiles.end()) {
+        cor::ObjectLocker ol(mLabelMutex, "InitializeLabels");
+
+        for (const DirectoryEntry &entry : entries) {
             try {
-                std::string actualFile = cor::filesystem::followSymlink(*ri);
+                LabelType labelType = stringToLabelType(entry.mPolicy["labelType"].asString());
+                TagType tagType = stringToTagType(entry.mPolicy["tagType"].asString());
 
-                // parse branch name from symlink
-                std::string::size_type lastSlash = ri->find_last_of('/');
-                if (lastSlash == std::string::npos) {
-                    printf("Malformed branch symlink: %s\n", ri->c_str());
-                    continue;
-                }
-                std::string::size_type lastDot = ri->find_last_of('.');
-                if ((lastDot == std::string::npos) || (lastDot < lastSlash)) {
-                    printf("Malformed branch symlink: %s\n", ri->c_str());
-                    continue;
-                }
-                std::string branchName = ri->substr(lastSlash + 1, lastDot - lastSlash - 1);
-                Version version = FileNamer::extractVersion(actualFile);
-                //printf("Found branch '%s' at version '%s'\n", branchName.c_str(), version.getLiteral().c_str());
-
-                LabelImpPtr r = std::make_shared<LabelImp>(*this, branchName, eBranch, ePublic, version);
+                LabelImpPtr r = std::make_shared<LabelImp>(*this, entry.mName, labelType, tagType, entry.mVersion);
                 addLabel(r);
                 r->initialize();
             } catch (const cor::Exception &err) {
-                printf("Database::InitializeBranches() -- error initializing branch '%s' : %s\n", ri->c_str(),
-                       err.what());
-                ri = candidateFiles.erase(ri);
-                continue;
+                printf("Database::InitializeLabels() -- error initializing label '%s' : %s\n",
+                       entry.mName.c_str(), err.what());
             }
-
-            ri++;
         }
 
-        DEBUG_LOCAL("DatabaseImp::InitializeBranches() -- All branches are initialized%s\n", "");
+        DEBUG_LOCAL("DatabaseImp::InitializeLabels() -- All labels are initialized%s\n", "");
     } catch (cor::Exception &err) {
-        err.setWhat("Error initializing branches: %s\n", err.what());
-        throw err;
-    }
-}
-
-
-void DatabaseImp::initializeTags() {
-    DEBUG_LOCAL("DatabaseImp::InitializeTags()%s\n", "");
-
-    try {
-        std::string glob = mFileNamer.getRoot() + "/snapshots/*.head";
-        std::vector<std::string> candidateFiles;
-
-        cor::filesystem::findFilenames(glob, candidateFiles);
-        DEBUG_LOCAL("InitializeTags() -- Found %zu candidates from search '%s'\n",
-                    candidateFiles.size(),
-                    glob.c_str());
-
-        cor::ObjectLocker ol(mLabelMutex, "InitializeTags");
-
-        // get version of each branch
-        std::vector<std::string>::iterator ri = candidateFiles.begin();
-        while (ri != candidateFiles.end()) {
-            try {
-                std::string actualFile = cor::filesystem::followSymlink(*ri);
-
-                // parse branch name from symlink
-                std::string::size_type lastSlash = ri->find_last_of('/');
-                if (lastSlash == std::string::npos) {
-                    printf("Malformed tag symlink: %s\n", ri->c_str());
-                    continue;
-                }
-                std::string::size_type lastDot = ri->find_last_of('.');
-                if ((lastDot == std::string::npos) || (lastDot < lastSlash)) {
-                    printf("Malformed tag symlink: %s\n", ri->c_str());
-                    continue;
-                }
-                std::string tagName = ri->substr(lastSlash + 1, lastDot - lastSlash - 1);
-                Version version = FileNamer::extractVersion(actualFile);
-                //printf("Found tag '%s' at version '%s'\n", tagName.c_str(), version.getLiteral().c_str());
-
-                LabelImpPtr r = std::make_shared<LabelImp>(*this, tagName, eTag, ePublic, version);
-                if (r->getHead()->empty())
-                    printf("WARNING: empty tag '%s' found\n", tagName.c_str());
-                addLabel(r);
-                r->initialize();
-            } catch (const cor::Exception &err) {
-                printf("Database::InitializeTags() -- error initializing tag '%s' : %s\n", ri->c_str(), err.what());
-                ri = candidateFiles.erase(ri);
-                continue;
-            }
-
-            ri++;
-        }
-
-        DEBUG_LOCAL("DatabaseImp::InitializeTags() -- All tags are initialized%s\n", "");
-    } catch (cor::Exception &err) {
-        err.setWhat("Error initializing tags: %s\n", err.what());
+        err.setWhat("Error initializing labels: %s\n", err.what());
         throw err;
     }
 }
@@ -1903,15 +1870,16 @@ void DatabaseImp::bootstrapGlobalRoot() {
     DEBUG_LOCAL("DatabaseImp::BootstrapGlobalRoot%s\n", "");
 
     Version bootstrapVersion;
-    TableAddress ta(ColumnId(), ChunkRow(), bootstrapVersion);
+    NodeAddress ta(ChunkRow(), bootstrapVersion);
     ta.setLayer(AddressResolver::globalRootLayer());
+    ta.setKind(AddressKind::eGeneric);
     MetaDataTableImp *root = new MetaDataTableImp(ta);
 
     root->hashVersion();
     root->persist(*this);
     Cache::get().put(MetaDataTable(root));
 
-    mGlobalRootVersion = root->getTableAddress().getVersion();
+    mGlobalRootVersion = root->getNodeAddress().getVersion();
     persistGlobalRoot();
 }
 
@@ -1930,32 +1898,33 @@ void DatabaseImp::loadGlobalRoot() {
 
 void DatabaseImp::persistGlobalRoot() {
     std::string symlinkName = mFileNamer.getRoot() + "/root.head";
-    std::string tempSymlinkName = mFileNamer.getRoot() + "/" + ColumnId::random().string() + ".head";
+    std::string tempSymlinkName = mFileNamer.getRoot() + "/" + muuid::uuid::random().string() + ".head";
     std::string newRootPath = "root." + mGlobalRootVersion.getLiteral() + ".met";
     cor::filesystem::createSymlink(tempSymlinkName, newRootPath);
     cor::filesystem::rename(tempSymlinkName, symlinkName);
 }
 
 
-void DatabaseImp::updateGlobalRoot(const std::string &labelName, const Version &newLabelVersion) {
+void DatabaseImp::updateGlobalRoot(const std::string &labelName, const Version &newLabelVersion, const Json::Value &policy) {
     DEBUG_LOCAL("DatabaseImp::UpdateGlobalRoot %s -> %s\n", labelName.c_str(), newLabelVersion.getLiteral().c_str());
 
     cor::ObjectLocker ol(mGlobalRootMutex, "DB " + getLiteral() + " UpdateGlobalRoot");
 
-    TableAddress ta(ColumnId(), ChunkRow(), mGlobalRootVersion);
+    NodeAddress ta(ChunkRow(), mGlobalRootVersion);
     ta.setLayer(AddressResolver::globalRootLayer());
+    ta.setKind(AddressKind::eGeneric);
     MetaDataTable root = Cache::get().find(*this, ta);
 
     MetaDataTableImp *newRoot = root->replicate();
     Cache::get().remove(root);
 
-    newRoot->rootCommitLabel(*this, labelName, newLabelVersion);
+    newRoot->rootCommitLabel(*this, labelName, newLabelVersion, policy);
     newRoot->hashVersion();
     newRoot->persist(*this);
 
     Cache::get().put(MetaDataTable(newRoot));
 
-    mGlobalRootVersion = newRoot->getTableAddress().getVersion();
+    mGlobalRootVersion = newRoot->getNodeAddress().getVersion();
     persistGlobalRoot();
 
     // FileType::eRoot (not used here) tells Garbage::deleteSingleEntry()
@@ -1964,15 +1933,16 @@ void DatabaseImp::updateGlobalRoot(const std::string &labelName, const Version &
     // misinterpret the global root as one, corrupting/crashing. The
     // global root's old version is just a stale ordinary metadata node --
     // nothing descends from it the way a label's own data does.
-    mGarbageCollector.insert(Garbage::Entry(root->getTableAddress(), FileType::eMetaData));
+    mGarbageCollector.insert(Garbage::Entry(root->getNodeAddress(), FileType::eMetaData));
 }
 
 
 Version DatabaseImp::lookupGlobalLabel(const std::string &labelName) {
     cor::ObjectLocker ol(mGlobalRootMutex, "DB " + getLiteral() + " lookupGlobalLabel");
 
-    TableAddress ta(ColumnId(), ChunkRow(), mGlobalRootVersion);
+    NodeAddress ta(ChunkRow(), mGlobalRootVersion);
     ta.setLayer(AddressResolver::globalRootLayer());
+    ta.setKind(AddressKind::eGeneric);
     MetaDataTable root = Cache::get().find(*this, ta);
 
     return root->lookupLabel(*this, labelName);
@@ -1993,23 +1963,24 @@ std::pair<bool, LabelPtr> DatabaseImp::getBranch(const std::string &branchName, 
 }
 
 
-AddressResolver DatabaseImp::findColumnAddressResolver(const ColumnId &columnId) const {
-    if (columnId.empty())
+AddressResolver DatabaseImp::findColumnAddressResolver(const ColumnName &columnName) const {
+    if (columnName.empty())
         return getAddressResolver();
 
     // check every live label (both the internal set of currently-open
     // LabelImps and the canonical name-keyed table -- a column could be
     // known to either without necessarily being in both at any given
-    // moment)
+    // moment). ColumnTable is itself keyed by name, so a direct lookup
+    // suffices -- no linear scan needed now that a column's identity is
+    // just its name (see column.h).
     {
         LabelImpSet::const_iterator i = mLabelImpInternalTable.begin();
         for (; i != mLabelImpInternalTable.end(); i++) {
             ColumnTable columnTable(nullptr);
             (*i)->getColumns(columnTable);
-            for (auto ci = columnTable.begin(); ci != columnTable.end(); ++ci) {
-                if (ci->second->getId() == columnId)
-                    return ci->second->getAddressResolver();
-            }
+            ColumnTable::const_iterator ci = columnTable.find(columnName);
+            if (ci != columnTable.end())
+                return ci->second->getAddressResolver();
         }
     }
     {
@@ -2017,10 +1988,9 @@ AddressResolver DatabaseImp::findColumnAddressResolver(const ColumnId &columnId)
         for (; i != mLabelImpTable.end(); i++) {
             ColumnTable columnTable(nullptr);
             i->second->getColumns(columnTable);
-            for (auto ci = columnTable.begin(); ci != columnTable.end(); ++ci) {
-                if (ci->second->getId() == columnId)
-                    return ci->second->getAddressResolver();
-            }
+            ColumnTable::const_iterator ci = columnTable.find(columnName);
+            if (ci != columnTable.end())
+                return ci->second->getAddressResolver();
         }
     }
 
@@ -2030,7 +2000,7 @@ AddressResolver DatabaseImp::findColumnAddressResolver(const ColumnId &columnId)
 }
 
 
-bool DatabaseImp::versionInUse(const TableAddress &nodeAddress) {
+bool DatabaseImp::versionInUse(const NodeAddress &nodeAddress) {
     //printf("DatabaseImp::VersionInUse -- %s\n", nodeAddress.getLiteral().c_str());
     Trace::printf("%s DatabaseImp::VersionInUse -- %s\n", getLiteral().c_str(), nodeAddress.getLiteral().c_str());
 
@@ -2051,17 +2021,21 @@ bool DatabaseImp::versionInUse(const TableAddress &nodeAddress) {
     // reachability walk through every label into it) -- see M7 for that.
     {
         cor::ObjectLocker gl(mGlobalRootMutex, "DB " + getLiteral() + " VersionInUse (global root)");
-        TableAddress ta(ColumnId(), ChunkRow(), mGlobalRootVersion);
+        NodeAddress ta(ChunkRow(), mGlobalRootVersion);
         ta.setLayer(AddressResolver::globalRootLayer());
+        ta.setKind(AddressKind::eGeneric);
         MetaDataTable globalRoot = Cache::get().find(*this, ta);
         if (globalRoot->globalRootReaches(*this, nodeAddress))
             return true;
     }
 
-    // no live Column exists for a bare TableAddress walked during garbage
-    // collection -- reconstruct one (label-less; only its id and resolver
-    // are used by lookupVersion()) so it can be passed the same way a real
-    // Column is everywhere else
+    // no live Column exists for a bare NodeAddress walked during garbage
+    // collection -- reconstruct one (label-less; only its name and
+    // resolver are used by lookupVersion()) so it can be passed the same
+    // way a real Column is everywhere else. Safe to resolve to a single
+    // column this way because nodeAddress.getColumn() is folded into this
+    // node's own content hash (see NodeAddress::getColumn()'s comment) --
+    // a version can only have come from the one column named here.
     Column nodeColumn(nodeAddress.getColumn(), findColumnAddressResolver(nodeAddress.getColumn()), nullptr);
 
     // check every currently-open label
@@ -2099,20 +2073,21 @@ bool DatabaseImp::versionInUse(const TableAddress &nodeAddress) {
 }
 
 
-void DatabaseImp::getUnusedVersions(const TableAddress &ta, MetaDataMap diffs) {
+void DatabaseImp::getUnusedVersions(const NodeAddress &ta, MetaDataMap diffs) {
     DEBUG_LOCAL("DatabaseImp::GetUnusedVersions -- %s\n", ta.getLiteral().c_str());
     Trace::printf("%s DatabaseImp::GetUnusedVersions\n", getLiteral().c_str());
 
     cor::ObjectLocker rl(mLabelMutex, "DB " + getLiteral() + " getUnusedVersions");
 
-    // no live Column exists for a bare TableAddress here either -- see the
+    // no live Column exists for a bare NodeAddress here either -- see the
     // identical reconstruction in versionInUse()
     Column nodeColumn(ta.getColumn(), findColumnAddressResolver(ta.getColumn()), nullptr);
 
     MetaDataMapImp::iterator j = diffs->begin();
 
     while (j != diffs->end()) {
-        TableAddress nodeAddress(ta.getColumn(), j->second.mPath, j->second.mVersion);
+        NodeAddress nodeAddress(j->second.mPath, j->second.mVersion);
+        nodeAddress.setColumn(ta.getColumn());
 
         // check every currently-open label
         LabelImpSet::const_iterator i = mLabelImpInternalTable.begin();

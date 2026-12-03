@@ -73,13 +73,13 @@ PhysicalAddress::PhysicalAddress() {
 }
 
 
-PhysicalAddress::PhysicalAddress(const ColumnId &column, const Coordinate &coordinate) : mColumn(column),
+PhysicalAddress::PhysicalAddress(const ColumnName &column, const Coordinate &coordinate) : mColumn(column),
     mCoordinate(coordinate) {
 }
 
 
 std::string PhysicalAddress::print() const {
-    std::string s = mColumn.string();
+    std::string s = mColumn.getLiteral();
     s += " " + mCoordinate.print();
     return s;
 }

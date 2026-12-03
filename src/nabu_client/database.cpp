@@ -474,7 +474,7 @@ nabu::AccessPtr Database::createTagAccess(const std::string &branchName,
 }
 
 
-bool Database::versionInUse(const TableAddress &nodeAddress) {
+bool Database::versionInUse(const NodeAddress &nodeAddress) {
     DEBUG_LOCAL("Database(client)::VersionInUse %s\n", nodeAddress.getLiteral().c_str());
     try {
         http::ParameterMap p;
@@ -498,7 +498,7 @@ bool Database::versionInUse(const TableAddress &nodeAddress) {
 }
 
 
-void Database::getUnusedVersions(const TableAddress &ta, MetaDataMap diffs) {
+void Database::getUnusedVersions(const NodeAddress &ta, MetaDataMap diffs) {
     DEBUG_LOCAL("Database(client)::GetUnusedVersions %s\n", ta.getLiteral().c_str());
     try {
         http::ParameterMap p;
@@ -536,12 +536,12 @@ void Database::getUnusedVersions(const TableAddress &ta, MetaDataMap diffs) {
 
 
 void Database::writeFile(const std::vector<unsigned char> &data,
-                         const TableAddress &tableAddress,
+                         const NodeAddress &tableAddress,
                          FileType fileType) {
     DEBUG_LOCAL("Database(client)::WriteFile %s\n", tableAddress.getLiteral().c_str());
     try {
         http::ParameterMap p;
-        p.setString("column", tableAddress.getColumn().string());
+        p.setString("column", tableAddress.getColumn().getLiteral());
         p.setString("path", tableAddress.getTimePath().getLiteral('_'));
         p.setString("version", tableAddress.getVersion().getLiteral());
         p.setString("type", fileTypeToString(fileType));
@@ -561,12 +561,12 @@ void Database::writeFile(const std::vector<unsigned char> &data,
 
 
 void Database::readFile(std::vector<unsigned char> &data,
-                        const TableAddress &tableAddress,
+                        const NodeAddress &tableAddress,
                         FileType fileType) const {
     DEBUG_LOCAL("Database(client)::ReadFile %s\n", tableAddress.getLiteral().c_str());
     try {
         http::ParameterMap p;
-        p.setString("column", tableAddress.getColumn().string());
+        p.setString("column", tableAddress.getColumn().getLiteral());
         p.setString("path", tableAddress.getTimePath().getLiteral(':'));
         p.setString("version", tableAddress.getVersion().getLiteral());
         p.setString("type", fileTypeToString(fileType));
@@ -584,7 +584,7 @@ void Database::readFile(std::vector<unsigned char> &data,
 }
 
 
-bool Database::getMetadata(MetaDataMap metaDataMap, const TableAddress &ta) const {
+bool Database::getMetadata(MetaDataMap metaDataMap, const NodeAddress &ta) const {
     DEBUG_LOCAL("Database(client)::GetMetadata %s\n", ta.getLiteral().c_str());
     try {
         http::BinaryPtr data(new http::Binary);
@@ -594,7 +594,7 @@ bool Database::getMetadata(MetaDataMap metaDataMap, const TableAddress &ta) cons
             return false;
 
         std::string doc(data->begin(), data->end());
-        metaDataMap->loadDocument(doc);
+        metaDataMap->loadDocument(doc, ta.getLayer(), (size_t) ta.getKind(), ta.getColumn().getLiteral());
 
         return true;
     } catch (const std::exception &err) {
@@ -603,8 +603,8 @@ bool Database::getMetadata(MetaDataMap metaDataMap, const TableAddress &ta) cons
 }
 
 
-bool Database::getColumnMap(ColumnHashMap columnHashMap, const TableAddress &ta) const {
-    DEBUG_LOCAL("Database(client)::GetColumnMap %s\n", ta.getLiteral().c_str());
+bool Database::getDirectory(Directory directory, const NodeAddress &ta) const {
+    DEBUG_LOCAL("Database(client)::GetDirectory %s\n", ta.getLiteral().c_str());
     try {
         http::BinaryPtr data(new http::Binary);
         readFile(*data, ta, eColumnMap);
@@ -613,50 +613,50 @@ bool Database::getColumnMap(ColumnHashMap columnHashMap, const TableAddress &ta)
             return false;
 
         std::string doc(data->begin(), data->end());
-        columnHashMap->loadDocument(doc);
+        directory->loadDocument(doc, ta.getLayer(), (size_t) ta.getKind());
 
         return true;
     } catch (const std::exception &err) {
-        throw cor::Exception("Database::GetColumnMap() -- %s", err.what());
+        throw cor::Exception("Database::GetDirectory() -- %s", err.what());
     }
 }
 
 
-void Database::persistColumnMap(ColumnHashMap columnHashMap, const TableAddress &ta) const {
-    DEBUG_LOCAL("Database(client)::PersistColumnMap %s\n", ta.getLiteral().c_str());
+void Database::persistDirectory(Directory directory, const NodeAddress &ta) const {
+    DEBUG_LOCAL("Database(client)::PersistDirectory %s\n", ta.getLiteral().c_str());
     try {
         http::ParameterMap p;
-        p.setString("column", ta.getColumn().string());
+        p.setString("column", ta.getColumn().getLiteral());
         p.setString("path", ta.getTimePath().getLiteral('_'));
         p.setString("version", ta.getVersion().getLiteral());
         p.setString("type", fileTypeToString(eColumnMap));
 
         http::Request rq;
         std::string s;
-        columnHashMap->persistDocument(s);
+        directory->persistDocument(s, ta.getLayer(), (size_t) ta.getKind());
         rq.setText(s);
         http::RequestPtr response = rq.post(mUrl +
                                             "/database/" + getInstanceName() +
                                             "/persistmetadata", p);
         response->assertNonErrorCode();
     } catch (const std::exception &err) {
-        throw cor::Exception("Database::PersistColumnMap() -- %s", err.what());
+        throw cor::Exception("Database::PersistDirectory() -- %s", err.what());
     }
 }
 
 
-void Database::persistMetadata(MetaDataMap metaDataMap, const TableAddress &ta) const {
+void Database::persistMetadata(MetaDataMap metaDataMap, const NodeAddress &ta) const {
     DEBUG_LOCAL("Database(client)::PersistMetadata %s\n", ta.getLiteral().c_str());
     try {
         http::ParameterMap p;
-        p.setString("column", ta.getColumn().string());
+        p.setString("column", ta.getColumn().getLiteral());
         p.setString("path", ta.getTimePath().getLiteral('_'));
         p.setString("version", ta.getVersion().getLiteral());
         p.setString("type", fileTypeToString(eMetaData));
 
         http::Request rq;
         std::string s;
-        metaDataMap->persistDocument(s);
+        metaDataMap->persistDocument(s, ta.getLayer(), (size_t) ta.getKind(), ta.getColumn().getLiteral());
         rq.setText(s);
 
         http::RequestPtr response = rq.post(mUrl +

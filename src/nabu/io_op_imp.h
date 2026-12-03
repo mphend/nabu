@@ -38,7 +38,7 @@ public:
     IOOperationImp(DatabaseImp& database,
                    const cor::TimeRange& timeRange,
                    IterationDirection direction,
-                   const ColumnId& handle,
+                   const muuid::uuid& handle,
                    AccessImp* accessImp);
 
     virtual ~IOOperationImp();
@@ -125,7 +125,7 @@ protected:
         // this column's own AddressResolver, refreshed from the Column
         // passed to readImpl() -- kept here (rather than re-looked-up)
         // since later calls (e.g. from commit()/abort()) only have a bare
-        // ColumnId to work from
+        // ColumnName to work from
         AddressResolver mAddressResolver;
 
         ChunkRow mReadTimePath; // for Read iteration
@@ -146,7 +146,7 @@ protected:
 
     // this must be held to access mReadImpMap
     mutable cor::MMutex mReadImpMutex;
-    typedef std::map<ColumnId, ReadImp> ReadImpMap;
+    typedef std::map<ColumnName, ReadImp> ReadImpMap;
     ReadImpMap mReadImpMap;
 
     // data for write state of each column
@@ -194,7 +194,7 @@ protected:
     // of its contents; it must be Unlocked immediately
     // after acquiring the node lock
     mutable cor::MMutex mWriteImpMutex;
-    typedef std::map<ColumnId, WriteImp> WriteImpMap;
+    typedef std::map<ColumnName, WriteImp> WriteImpMap;
     WriteImpMap mWriteImpMap;
 
     // this is used for Select, to keep track of what has been written;
@@ -238,10 +238,21 @@ protected:
     void commitColumn(const Column& column);
 
     // releases every leaf lock accumulated in imp.mLockedLeaves (by
-    // flushToFile()/writeAllToFile()) for columnId, and clears the set.
+    // flushToFile()/writeAllToFile()) for columnName, and clears the set.
     // Called once commitColumn() no longer needs them (commit succeeded or
     // threw) or on abort().
-    void unlockLeaves(const ColumnId& columnId, WriteImp& imp);
+    void unlockLeaves(const ColumnName& columnName, WriteImp& imp);
+
+    // records 'entry' as the new file for 'key' in imp.mNewFiles, pinning
+    // it against concurrent garbage collection and unpinning whatever
+    // entry previously held that key (if timePath was already flushed
+    // once earlier in this same operation) -- see Garbage::pin()'s comment
+    void setNewFile(WriteImp* imp, const ChunkRow& key, const Garbage::Entry& entry);
+
+    // unpins every entry in imp.mNewFiles -- called once they either
+    // become tree-reachable (commitColumn() succeeded) or are queued for
+    // deletion instead (commit failed, or abort())
+    void unpinNewFiles(WriteImp& imp);
 
     // if necessary, write the edges of the column if they have not been
     // already written with new data.

@@ -17,7 +17,7 @@
 #include <mcor/mthread.h>
 
 #include "private_types.h"
-#include "table_address.h"
+#include "node_address.h"
 
 namespace nabu
 {
@@ -35,17 +35,26 @@ public:
 
     struct Entry {
         Entry() : mType(FileType::eData) {}
-        Entry(const TableAddress& ga, FileType type ) : mTableAddress(ga), mType(type) {}
+        Entry(const NodeAddress& ga, FileType type ) : mNodeAddress(ga), mType(type) {}
 
-        TableAddress mTableAddress;
+        NodeAddress mNodeAddress;
         FileType mType;
 
         std::string print() const;
     };
-    typedef std::map<TableAddress, Garbage::Entry> EntryMap;
+    typedef std::map<NodeAddress, Garbage::Entry> EntryMap;
 
     void insert(const Entry& entry);
     void insert(const std::set<Entry>& entries);
+
+    // protects 'ta' from reclamation regardless of tree-reachability, for
+    // as long as any pin on it remains outstanding (refcounted -- see
+    // the comment above pin()'s definition for why). Used by an in-flight
+    // write to hold a newly-written, content-addressed file open against
+    // concurrent collection before its metadata commit has published a
+    // tree reference to it.
+    void pin(const NodeAddress& ta);
+    void unpin(const NodeAddress& ta);
 
     size_t size() const;
     bool isEmpty() const;
@@ -91,9 +100,14 @@ private:
     // deletes file for the given entry
     bool deleteSingleEntry(const Entry& entry);
 
+    bool isPinned(const NodeAddress& ta) const;
+
     // list of some recently deleted files, for debugging use only
     typedef std::list<std::string> HistoryList;
     HistoryList mHistory;
+
+    // refcount per pinned address -- see pin()'s comment
+    std::map<NodeAddress, size_t> mPinned;
 };
 
 bool operator>(const Garbage::Entry& e1, const Garbage::Entry& e2);

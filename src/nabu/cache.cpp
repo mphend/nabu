@@ -45,17 +45,17 @@ size_t Cache::getLimit() const {
 }
 
 
-void Cache::lock(const TableAddress &TableAddress) {
+void Cache::lock(const NodeAddress &NodeAddress) {
     cor::ObjectLocker ol(mMutex, "Cache::Lock");
-    //printf("Locking %s\n", TableAddress.getLiteral().c_str());
-    mLocked.insert(TableAddress);
+    //printf("Locking %s\n", NodeAddress.getLiteral().c_str());
+    mLocked.insert(NodeAddress);
 }
 
 
-void Cache::unlock(const TableAddress &TableAddress) {
+void Cache::unlock(const NodeAddress &NodeAddress) {
     cor::ObjectLocker ol(mMutex, "Cache::Unlock");
-    //printf("Unlocking %s\n", TableAddress.getLiteral().c_str());
-    mLocked.erase(TableAddress);
+    //printf("Unlocking %s\n", NodeAddress.getLiteral().c_str());
+    mLocked.erase(NodeAddress);
 }
 
 
@@ -83,12 +83,12 @@ bool Cache::isEnabled() const {
 }
 
 
-MetaDataTable Cache::find(const Database &database, const TableAddress &ta) {
+MetaDataTable Cache::find(const Database &database, const NodeAddress &ta) {
     return FindImp(database, ta, true);
 }
 
 
-MetaDataTable Cache::at(const DatabaseImp &database, const TableAddress &ta) {
+MetaDataTable Cache::at(const DatabaseImp &database, const NodeAddress &ta) {
     return FindImp(database, ta, false);
 }
 
@@ -127,7 +127,7 @@ void Cache::printLock() const {
     cor::ObjectLocker ol(mMutex, "Cache::PrintLock");
 
     std::cout << "Locked tables:" << std::endl;
-    std::set<TableAddress>::const_iterator i = mLocked.begin();
+    std::set<NodeAddress>::const_iterator i = mLocked.begin();
     for (; i != mLocked.end(); i++) {
         std::cout << i->getLiteral() << std::endl;
     }
@@ -135,34 +135,34 @@ void Cache::printLock() const {
 
 
 void Cache::put(MetaDataTable table) {
-    DEBUG_LOCAL("Cache::Put (%s)\n", table->getTableAddress().getLiteral().c_str());
+    DEBUG_LOCAL("Cache::Put (%s)\n", table->getNodeAddress().getLiteral().c_str());
     cor::ObjectLocker ol(mMutex, "Cache::Put");
 
-    Map::iterator mi = mMap.find(table->getTableAddress());
+    Map::iterator mi = mMap.find(table->getNodeAddress());
     if (mi == mMap.end()) {
         cullOldest();
     } else {
         // already in table; reorder to most recent
-        List::iterator li = mMap[table->getTableAddress()];
+        List::iterator li = mMap[table->getNodeAddress()];
         mList.erase(li);
     }
 
     mList.push_back(table);
     List::iterator i = mList.end();
-    mMap[table->getTableAddress()] = --i;
+    mMap[table->getNodeAddress()] = --i;
 
     // SANITY
-    if ((*mMap[table->getTableAddress()])->getTableAddress() != table->getTableAddress())
+    if ((*mMap[table->getNodeAddress()])->getNodeAddress() != table->getNodeAddress())
         throw FatalException(cor::Url(), // no specific database
                              "Sanity failure in cache Put()");
 }
 
 
 void Cache::remove(std::shared_ptr<MetaDataTableImp> table) {
-    DEBUG_LOCAL("Cache::Remove (%s)\n", table->getTableAddress().getLiteral().c_str());
+    DEBUG_LOCAL("Cache::Remove (%s)\n", table->getNodeAddress().getLiteral().c_str());
     cor::ObjectLocker ol(mMutex, "Cache::Remove");
 
-    Map::iterator mi = mMap.find(table->getTableAddress());
+    Map::iterator mi = mMap.find(table->getNodeAddress());
     if (mi == mMap.end()) {
         // miss
         return;
@@ -178,7 +178,7 @@ void Cache::cullOldest() {
     while (isEnabled() && mMap.size() >= mLimit) {
         // find oldest from List
         List::iterator oI = mList.begin();
-        TableAddress ta = (*oI)->getTableAddress();
+        NodeAddress ta = (*oI)->getNodeAddress();
         while (mLocked.find(ta) != mLocked.end()) {
             oI++; // item is locked, skip it
 
@@ -187,12 +187,12 @@ void Cache::cullOldest() {
                 throw FatalException(cor::Url(), // no specific database
                                      "All items locked in cache but limit is exceeded (need a bigger cache)");
 
-            ta = (*oI)->getTableAddress();
+            ta = (*oI)->getNodeAddress();
         }
 
         MetaDataTable oldest = *oI;
         // SANITY -- exception will be thrown below, but print() would fault, so do it here
-        if (mMap.find(oldest->getTableAddress()) == mMap.end()) {
+        if (mMap.find(oldest->getNodeAddress()) == mMap.end()) {
             printf("\n##### Cache error ####\n\n");
             printf("oldest in list not found in map\n");
             printf("Cache dump:\n");
@@ -201,21 +201,21 @@ void Cache::cullOldest() {
         mList.erase(oI);
 
         getProfiler().count("Unload Table");
-        DEBUG_LOCAL("Unloaded %s\n", oldest->getTableAddress().getLiteral().c_str());
+        DEBUG_LOCAL("Unloaded %s\n", oldest->getNodeAddress().getLiteral().c_str());
 
         // DEFENSIVE
-        if (mMap.erase(oldest->getTableAddress()) != 1) {
+        if (mMap.erase(oldest->getNodeAddress()) != 1) {
             printf("\n##### Cache error ####\n\n");
             printf("erase failed\n");
             throw FatalException(cor::Url(), // no specific database
                                  "Cache::Put() -- erase of oldest element '%s' from List not found in Map",
-                                 oldest->getTableAddress().getLiteral().c_str());
+                                 oldest->getNodeAddress().getLiteral().c_str());
         }
     }
 }
 
 
-MetaDataTable Cache::FindImp(const Database &database, const TableAddress &ta, bool enableCreate) {
+MetaDataTable Cache::FindImp(const Database &database, const NodeAddress &ta, bool enableCreate) {
     DEBUG_LOCAL("Cache::Find (%s)\n", ta.getLiteral().c_str());
     cor::ObjectLocker ol(mMutex, "Cache::FindImp");
 
@@ -225,7 +225,7 @@ MetaDataTable Cache::FindImp(const Database &database, const TableAddress &ta, b
 
         //return MetaDataTable(NULL);
         // DEFENSIVE
-        if (ta.getLayer() == TableAddress::kInvalidLayer)
+        if (ta.getLayer() == NodeAddress::kInvalidLayer)
             throw cor::Exception("Cache::FindImp() -- table address '%s' has no layer set", ta.getLiteral().c_str());
         MetaDataTable table = MetaDataTable(new MetaDataTableImp(ta));
         //printf("Cache miss for %s\n", ta.getLiteral().c_str());

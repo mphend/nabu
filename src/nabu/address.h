@@ -46,9 +46,9 @@ struct Coordinate : public std::vector<BigNumber>
 struct PhysicalAddress
 {
     PhysicalAddress();
-    PhysicalAddress(const ColumnId& column, const Coordinate& coordinate);
+    PhysicalAddress(const ColumnName& column, const Coordinate& coordinate);
 
-    ColumnId mColumn;
+    ColumnName mColumn;
     Coordinate mCoordinate;
 
     std::string print() const;

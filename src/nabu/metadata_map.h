@@ -42,30 +42,47 @@ public:
     MetaDataMapImp();
     virtual ~MetaDataMapImp();
 
+    // 'depth' is this node's own layer and 'kind' its AddressKind
+    // (MetaDataTableImp::getNodeAddress().getLayer()/getKind()); 'column' is
+    // the owning column's name, empty for any chain-level node (see
+    // NodeAddress::getColumn()) -- all three passed as plain types so this
+    // header need not depend on node_address.h. See the comment above
+    // persistDocument()'s definition for why a node's content is no longer
+    // sufficient on its own.
+
     // used for persisting on local filesystem
-    void persist(const std::string& filename) const;
-    void persistDocument(std::string& document) const;
-    void load(const std::string& filename) { loadImp(filename, false); }
-    void loadDocument(const std::string& document);
+    void persist(const std::string& filename, size_t depth, size_t kind, const std::string& column) const;
+    void persistDocument(std::string& document, size_t depth, size_t kind, const std::string& column) const;
+    void load(const std::string& filename, size_t depth, size_t kind, const std::string& column) {
+        size_t d = depth; size_t k = kind; std::string c = column; loadImp(filename, d, k, c, false);
+    }
+    void loadDocument(const std::string& document, size_t depth, size_t kind, const std::string& column);
 
     // compute the hash of the contents
-    void hash(unsigned char (*hash)[EVP_MAX_MD_SIZE]) const;
+    void hash(unsigned char (*hash)[EVP_MAX_MD_SIZE], size_t depth, size_t kind, const std::string& column) const;
 
     // serialization over network
     void toJson(Json::Value& json) const;
     void fromJson(const Json::Value& json);
 
-    // used for metadata file repair; ignores the MD5
-    void loadPermissive(const std::string& filename)  { loadImp(filename, true); }
+    // used for metadata file repair; ignores the MD5 and does not validate
+    // depth/kind/column (a corrupted/misnamed file's real values may not be
+    // known in advance) -- all are overwritten with whatever the file
+    // actually contains, so a caller without them in hand yet (e.g. repair
+    // tooling) can recover and reuse them
+    void loadPermissive(const std::string& filename, size_t& depth, size_t& kind, std::string& column) {
+        loadImp(filename, depth, kind, column, true);
+    }
 
     std::string print() const;
 
 protected:
     typedef std::map<int32_t, MetaData> Base;
 
-    void persistDocument(std::ostream& os) const;
-    void loadDocument(std::istream& is, bool permissive);
-    void loadImp(const std::string& filename, bool permissive);
+    void persistDocument(std::ostream& os, size_t depth, size_t kind, const std::string& column) const;
+    // see loadPermissive() above re: depth/kind/column's dual in/out role
+    void loadDocument(std::istream& is, size_t& depth, size_t& kind, std::string& column, bool permissive);
+    void loadImp(const std::string& filename, size_t& depth, size_t& kind, std::string& column, bool permissive);
 };
 
 typedef std::shared_ptr<MetaDataMapImp> MetaDataMap;

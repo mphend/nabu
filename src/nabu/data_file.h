@@ -12,7 +12,10 @@
 #include <mcor/mfile.h>
 #include <mcor/timerange.h>
 
+#include "chunk_path.h"
+#include "column_name.h"
 #include "interface_types.h"
+#include "node_address.h"
 #include "record.h"
 #include "version.h"
 
@@ -44,7 +47,19 @@ public:
     void readHeaderOnly();
     bool checkIntegrity(std::string& problem);
     void read(RecordVector& records, IterationDirection direction);
-    Version write(const RecordVector& records, IterationDirection direction, CompressionType compress = eZlibCompression);
+    // 'address' identifies the column and chunk path this file belongs to
+    // (its version is irrelevant -- that is this call's own return value)
+    // and is written into the header, both as a diagnostic (a self-
+    // description an orphaned file can be identified by) and folded into
+    // the returned content hash, since FileNamer no longer segregates
+    // files by column (see NodeAddress::getColumn()'s comment)
+    Version write(const RecordVector& records, IterationDirection direction, const NodeAddress& address,
+                  CompressionType compress = eZlibCompression);
+
+    // the column/chunk path this file was written for, recovered from its
+    // own header -- diagnostic only (e.g. identifying an orphaned file)
+    const ColumnName& getColumn() const { return mColumn; }
+    const ChunkRow& getChunkPath() const { return mChunkPath; }
 
     // does this file exist
     bool exists() const;
@@ -103,6 +118,10 @@ protected:
     CompressionType mCompressionType;
     // number of bytes compressed (the uncompressed size)
     size_t mUncompressedSize; // XXX valid, but not actually used
+
+    // diagnostic only -- see getColumn()/getChunkPath()
+    ColumnName mColumn;
+    ChunkRow mChunkPath;
 };
 
 

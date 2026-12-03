@@ -23,55 +23,29 @@ class AddressResolver;
 /** class Column
  *
  *  This class controls the lifetime of a column. The version and data
- *  access is handled by metadata.
- *
+ *  access is handled by metadata. A column has no identity beyond its
+ *  name -- exactly like a Label, it is resolved into the tree by
+ *  hash-of-name (see AddressResolver::resolveColumnRow()), not by any
+ *  separately-minted id.
  */
-
-/** class ColumnId : the formal name of a column as used to store
- *  data, implemented as a thin wrapper around a UUID
- *
- */
-class ColumnId {
-public:
-    ColumnId() = default;
-    ColumnId(const muuid::uuid& id) : mId(id) {}
-
-    static ColumnId random() { return ColumnId(muuid::uuid::random()); }
-
-    operator const muuid::uuid&() const { return mId; }
-
-    std::string string() const { return mId.string(); }
-    void set(const std::string& s) { mId.set(s); }
-    bool empty() const { return mId.is_nil(); }
-
-    // hash of the uuid's string representation
-    cor::HashValue hash() const;
-
-    bool operator<(const ColumnId& other) const { return mId.less_than(other.mId); }
-    bool operator==(const ColumnId& other) const { return mId.equal(other.mId); }
-
-private:
-    muuid::uuid mId;
-};
-
 class Column {
 public:
     // 'addressResolver' becomes this column's own, independent copy (used
     // to resolve this column's data into ChunkRows/DataFiles), letting
     // different columns use different radix schemes
-    Column(const ColumnId& id, const AddressResolver& addressResolver, LabelImp* label);
+    Column(const ColumnName& name, const AddressResolver& addressResolver, LabelImp* label);
     virtual ~Column();
 
     // delete the column in the database when this object is destroyed
     void deleteOnDestruction();
 
-    ColumnId getId() const { return mId; }
+    const ColumnName& getName() const { return mName; }
 
     // return the AddressResolver for this column
     const AddressResolver& getAddressResolver() const { return *mAddressResolver; }
 
 protected:
-    ColumnId mId;
+    ColumnName mName;
     std::shared_ptr<AddressResolver> mAddressResolver;
     bool mDelete = false;
     LabelImp* mLabelImp = nullptr;
@@ -81,18 +55,18 @@ protected:
 typedef std::shared_ptr<Column> ColumnPtr;
 
 /* class ColumnTable : association of human-readable column name to
- * the actual Column entity. Because different branches might have
- * collision of column names, the human name is associated with a
- * UUID which is how the column is known when used as an address.
+ * the actual Column entity.
+ *
+ * This is an in-memory index only -- rebuilt from the column-hash chain's
+ * own stored entries (see LabelImp::refreshColumnTable()), not persisted
+ * independently. fromJson()/toJson() remain for the unrelated remote-API
+ * wire format (see server's uri_branch.cpp/nabu_client::Label::getColumns()).
  */
 class ColumnTable : public std::map<ColumnName, ColumnPtr>
 {
 public:
     ColumnTable(LabelImp* label);
     virtual ~ColumnTable();
-
-    void load(const std::string& fileGlob);
-    void persist(const std::string& fileGlob);
 
     void fromJson(const Json::Value& root);
     void toJson(Json::Value& root) const;

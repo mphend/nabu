@@ -31,7 +31,7 @@ namespace nabu {
 IOOperationImp::IOOperationImp(DatabaseImp &database,
                                const cor::TimeRange &timeRange,
                                IterationDirection direction,
-                               const ColumnId &handle,
+                               const muuid::uuid &handle,
                                AccessImp *accessImp) : IOOperation(timeRange, direction, handle),
                                                        mDataBase(database),
                                                        mAccessImp(accessImp),
@@ -98,7 +98,7 @@ void IOOperationImp::read(const ColumnName &columnName,
         return;
 
     cor::ObjectLocker ol(mReadImpMutex, "Read");
-    ReadImp *imp = &mReadImpMap[columnPtr->getId()];
+    ReadImp *imp = &mReadImpMap[columnPtr->getName()];
     imp->mAddressResolver = columnPtr->getAddressResolver();
     cor::ObjectLocker iol(imp->mMutex);
     ol.unlock();
@@ -147,17 +147,17 @@ void IOOperationImp::readImpl(const Column &column,
                          RecordVector &records,
                          size_t count,
                          cor::Time until) {
-    const ColumnId columnId = column.getId();
+    const ColumnName columnName = column.getName();
     const AddressResolver& ar = column.getAddressResolver();
 
     DEBUG_LOCAL("IOOperationImp::ReadImpl() -- reading up to %zu from '%s' until %s\n",
                 count,
-                columnId.string().c_str(),
+                columnName.getLiteral().c_str(),
                 until.print().c_str());
 
     // imp mutex must be held during this function
 
-    ReadImp *imp = &mReadImpMap[columnId];
+    ReadImp *imp = &mReadImpMap[columnName];
     imp->mAddressResolver = ar;
 
     // Initialize path to point to beginning (or end, if iterating backwards) of time range,
@@ -259,11 +259,10 @@ bool IOOperationImp::readSeek(const ColumnName &columnName,
     ColumnPtr columnPtr = mAccessImp->getColumn(columnName);
     if (!columnPtr)
         return false;
-    ColumnId columnId = columnPtr->getId();
     const AddressResolver& ar = columnPtr->getAddressResolver();
 
     cor::ObjectLocker ol(mReadImpMutex, "ReadSeek");
-    ReadImp *imp = &mReadImpMap[columnId];
+    ReadImp *imp = &mReadImpMap[columnName];
     imp->mAddressResolver = ar;
     cor::ObjectLocker iol(imp->mMutex);
     ol.unlock();
@@ -335,9 +334,9 @@ std::string IOOperationImp::print() const {
             s += "  no reads\n";
         else
             s += "reads:\n";
-        std::map<ColumnId, ReadImp>::const_iterator i = mReadImpMap.begin();
+        std::map<ColumnName, ReadImp>::const_iterator i = mReadImpMap.begin();
         for (; i != mReadImpMap.end(); i++) {
-            s += "   " + i->first.string() + "\n";
+            s += "   " + i->first.getLiteral() + "\n";
         }
     }
 
@@ -347,9 +346,9 @@ std::string IOOperationImp::print() const {
             s += "  no writes\n";
         else
             s += "writes:\n";
-        std::map<ColumnId, WriteImp>::const_iterator i = mWriteImpMap.begin();
+        std::map<ColumnName, WriteImp>::const_iterator i = mWriteImpMap.begin();
         for (; i != mWriteImpMap.end(); i++) {
-            s += "   " + i->first.string() + "\n";
+            s += "   " + i->first.getLiteral() + "\n";
         }
     }
 
@@ -358,11 +357,11 @@ std::string IOOperationImp::print() const {
 
 
 bool IOOperationImp::fetchFromFile(const Column &column, ReadImp *imp) {
-    const ColumnId columnId = column.getId();
+    const ColumnName columnName = column.getName();
     const AddressResolver& ar = column.getAddressResolver();
 
-    DEBUG_LOCAL("IOOperationImp::FetchFromFile() -- reading '%s'\n", columnId.string().c_str());
-    Context ctx("FetchFromFile %s", columnId.string().c_str());
+    DEBUG_LOCAL("IOOperationImp::FetchFromFile() -- reading '%s'\n", columnName.getLiteral().c_str());
+    Context ctx("FetchFromFile %s", columnName.getLiteral().c_str());
     // end of data
     if (imp->mReadTimePath.empty()) {
         return false;
@@ -392,11 +391,11 @@ bool IOOperationImp::fetchFromFile(const Column &column, ReadImp *imp) {
         throw FatalException(mAccessImp->getDatabase().getUrl(),
                              "IOOperationImp::FetchFromFile() -- %s tried to read non-existent data at %s:%s",
                              mHandle.string().c_str(),
-                             columnId.string().c_str(),
+                             columnName.getLiteral().c_str(),
                              fetchTimePath.getLiteral().c_str());
     }
 
-    std::string fileName = mDataBase.getFileNamer().nameOf(columnId, fetchTimePath, version, FileType::eData);
+    std::string fileName = mDataBase.getFileNamer().nameOf(NodeAddress(fetchTimePath, version), FileType::eData);
 
     DEBUG_LOCAL("IOOperationImp::FetchFromFile() -- reading from file '%s'\n", fileName.c_str());
 
@@ -431,11 +430,10 @@ bool IOOperationImp::fetchFromFile(const Column &column, ReadImp *imp) {
 void IOOperationImp::fetchAllInFile(const Column &column,
                                const ChunkRow &timePath,
                                RecordVector &records) {
-    const ColumnId columnId = column.getId();
-    const AddressResolver& ar = column.getAddressResolver();
+    const ColumnName columnName = column.getName();
 
     DEBUG_LOCAL("IOOperationImp::FetchAllInFile() -- '%s' %s\n",
-                columnId.string().c_str(),
+                columnName.getLiteral().c_str(),
                 timePath.getLiteral().c_str());
 
     records.clear();
@@ -447,7 +445,7 @@ void IOOperationImp::fetchAllInFile(const Column &column,
         return; // no data file
     }
 
-    std::string fileName = mDataBase.getFileNamer().nameOf(columnId, timePath, version, FileType::eData);
+    std::string fileName = mDataBase.getFileNamer().nameOf(NodeAddress(timePath, version), FileType::eData);
     //printf("Reading all data from file %s\n", fileName.c_str());
     DataFile dataFile(fileName);
     dataFile.read(records, mDirection);
@@ -458,11 +456,11 @@ bool IOOperationImp::fetchLastRecord(const Column &column,
                                 const cor::Time &mark,
                                 nabu::Record &record,
                                 Inclusivity inclusivity) {
-    const ColumnId columnId = column.getId();
+    const ColumnName columnName = column.getName();
     const AddressResolver& ar = column.getAddressResolver();
 
     DEBUG_LOCAL("IOOperationImp::FetchLastRecord -- column %s, before or at %s\n",
-                columnId.string().c_str(),
+                columnName.getLiteral().c_str(),
                 mark.print().c_str());
     MetaDataTable root = getHead();
 
@@ -488,7 +486,7 @@ bool IOOperationImp::fetchLastRecord(const Column &column,
     if (records.empty()) {
         throw FatalException(mAccessImp->getDatabase().getUrl(),
                              "IOOperationImp::FetchLastRecord -- records are empty at %s:%s",
-                             columnId.string().c_str(),
+                             columnName.getLiteral().c_str(),
                              timePath.getLiteral().c_str());
     }
 
@@ -552,15 +550,15 @@ bool IOOperationImp::fetchLastRecord(const Column &column,
 
 
 bool IOOperationImp::fetchFromJournal(const Column &column, ReadImp *imp) {
-    const ColumnId columnId = column.getId();
+    const ColumnName columnName = column.getName();
 
-    DEBUG_LOCAL("IOOperationImp::FetchFromJournal() -- reading '%s'\n", columnId.string().c_str());
+    DEBUG_LOCAL("IOOperationImp::FetchFromJournal() -- reading '%s'\n", columnName.getLiteral().c_str());
 
     // DEFENSIVE!  No journals on a tag
     if (!getLabelImp())
         return false;
 
-    Journal j = getLabelImp()->getJournal(columnId);
+    Journal j = getLabelImp()->getJournal(columnName);
     if (!j)
         return false;
 
