@@ -118,6 +118,9 @@ MetaDataTableImp::MetaDataTableImp(const NodeAddress &address) : mNodeAddress(ad
     if (mNodeAddress.getLayer() == NodeAddress::kInvalidLayer)
         throw cor::Exception("MetaDataTableImp() -- table address '%s' has no layer set",
                              mNodeAddress.getLiteral().c_str());
+    if (mNodeAddress.getKind() == AddressKind::eInvalid)
+        throw cor::Exception("MetaDataTableImp() -- table address '%s' has no kind set",
+                             mNodeAddress.getLiteral().c_str());
 
     if (isDirectory())
         mDirectory.reset(new DirectoryImp());

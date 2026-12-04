@@ -33,11 +33,8 @@ public:
     // 'addressResolver' becomes this column's own, independent copy (used
     // to resolve this column's data into ChunkRows/DataFiles), letting
     // different columns use different radix schemes
-    Column(const ColumnName& name, const AddressResolver& addressResolver, LabelImp* label);
+    Column(const ColumnName& name, const AddressResolver& addressResolver);
     virtual ~Column();
-
-    // delete the column in the database when this object is destroyed
-    void deleteOnDestruction();
 
     const ColumnName& getName() const { return mName; }
 
@@ -47,8 +44,6 @@ public:
 protected:
     ColumnName mName;
     std::shared_ptr<AddressResolver> mAddressResolver;
-    bool mDelete = false;
-    LabelImp* mLabelImp = nullptr;
 };
 
 

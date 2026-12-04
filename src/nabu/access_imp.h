@@ -120,6 +120,10 @@ protected:
     //    does not hold copies of Column lifetime objects
     bool mIsInternal;
 
+    // true once this Access holds mLabelImp's existence read-lock
+    // (regular, non-internal Accesses only -- see the constructors)
+    bool mHoldsExistenceLock = false;
+
     // column names and lifetime objects
     ColumnTable mColumnTable;
 

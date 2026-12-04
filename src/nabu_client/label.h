@@ -48,7 +48,7 @@ public:
     size_t append(const ColumnName& column, const RecordVector& newData) override;
 
     void moveHead(const Version& newHeadVersion) override;
-    void deleteColumn(const ColumnName& column) override;
+    void deleteColumn(const ColumnName& column, int timeout = 0) override;
 
     void setColumns(const ColumnTable& columns) override;
     void persist() override;

@@ -35,6 +35,26 @@ AccessImp::AccessImp(std::shared_ptr<LabelImp> labelImp,
     if (labelImp->isTag() && (type != eRead))
         throw cor::Exception("AccessImp::AccessImp() -- a tag access must be read-only");
 
+    // held for this Access's whole open lifetime (released in close()) --
+    // see the M5 writeup in the rearch plan. 0 == block indefinitely; in
+    // practice this only ever contends against a concurrent delete that
+    // is still draining other, earlier accesses, which clears quickly.
+    mLabelImp->getExistenceLock().readLock(0);
+    mHoldsExistenceLock = true;
+
+    // re-check after acquiring the lock: a delete that marked this label
+    // deleted and started draining *after* the caller's own by-name
+    // lookup (DatabaseImp::getBranchImp()/getTagImp()) found it, but
+    // *before* the readLock() above, could have been granted its
+    // writeLock() first (rwlock reader/writer ordering between two brand
+    // new, simultaneous requests is unspecified) and already completed --
+    // in which case this Access lost the race and must not proceed.
+    if (mLabelImp->isDeleted()) {
+        mLabelImp->getExistenceLock().unlock();
+        mHoldsExistenceLock = false;
+        throw cor::Exception("AccessImp::AccessImp() -- label '%s' was deleted", mLabelImp->getLiteral().c_str());
+    }
+
     if (labelImp->isBranch())
         mLabelImp->getAccessTable().addAccess(this);
     mLabelImp->getColumns(mColumnTable);
@@ -189,6 +209,13 @@ void AccessImp::close() {
 
     if (mLabelImp->isBranch() && !mIsInternal) {
         mLabelImp->getAccessTable().removeAccess(this);
+    }
+
+    // idempotent: close() is called by both the explicit caller and the
+    // destructor
+    if (mHoldsExistenceLock) {
+        mLabelImp->getExistenceLock().unlock();
+        mHoldsExistenceLock = false;
     }
 
     mIsOpen = false;

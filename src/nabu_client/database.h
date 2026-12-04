@@ -65,9 +65,9 @@ public:
     // delete the tag of the given name; returns whether tag was found.
     // This puts the root of the tag in the garbage, which will result
     // in all files unique to the tag being deleted.
-    bool deleteTag(const std::string& tagName);
+    bool deleteTag(const std::string& tagName, int timeout = 0);
     // remove all tags from this that are not in tagSet
-    CopyStats trimTags(const std::set<std::string>& tagSet);
+    CopyStats trimTags(const std::set<std::string>& tagSet, int timeout = 0);
 
 
     // ---- Branches
@@ -78,9 +78,9 @@ public:
         const std::string& originBranch = mainBranchName());
     std::shared_ptr<nabu::Label> createBranchFromTag(const std::string& newBranchName,
         const std::string& tagName);
-    bool deleteBranch(const std::string& branchName);
+    bool deleteBranch(const std::string& branchName, int timeout = 0);
     // remove all branches from this that are not in branchSet
-    CopyStats trimBranches(const std::set<std::string>& branchSet);
+    CopyStats trimBranches(const std::set<std::string>& branchSet, int timeout = 0);
 
 
     nabu::AccessPtr createAccess(const std::string& branchName,

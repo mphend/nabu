@@ -61,8 +61,10 @@ public:
     // identical or later time). Returns number of items appended.
     virtual size_t append(const ColumnName& column, const RecordVector& newData) = 0;
     virtual void moveHead(const Version& newHeadVersion) = 0;
-    // remove the given column from the label
-    virtual void deleteColumn(const ColumnName& column) = 0;
+    // remove the given column from the label. 'timeout' (see
+    // cor::RWLock::writeLock(int)) bounds how long this waits for an
+    // already-open Access against this label to close
+    virtual void deleteColumn(const ColumnName& column, int timeout = 0) = 0;
 
     // ---- common to both types
 

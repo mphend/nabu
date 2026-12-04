@@ -34,6 +34,7 @@ LabelImp::LabelImp(DatabaseImp &database,
     mDatabase(database),
     mMutex(std::string("label_") + labelName + "_mutex"),
     mDeleted(false),
+    mExistenceLock(std::string("label_") + labelName + "_existence"),
     mColumnTable(this),
     mAccessTable(labelName),
     mType(type),
@@ -49,18 +50,13 @@ LabelImp::~LabelImp() {
     DEBUG_LOCAL("LabelImp destructor '%s'\n", getLiteral().c_str());
     LeakDetector::get().decrement("Label");
 
-    // this object will only be destroyed if the label has been deleted,
-    // and only when the last user of the label has stopped using it.
-    // During the period when "remove" was called and this moment, the
-    // label is no longer available to open new Accesses, but the data is
-    // still around.
+    // this object is only destroyed once isDeleted() and fully drained
+    // (see DatabaseImp::drainAndEraseLabel()) -- its structural removal
+    // from mLabelImpTable and the global root already happened
+    // synchronously there; all that's left is its version-keyed garbage,
+    // immune to this label's name having since been reused by a new
+    // incarnation (see the plan's M4/M5 writeups)
     if (isDeleted()) {
-        mDatabase.removeLabelInternal(this);
-        // version-keyed, so immune to this label's name having since been
-        // reused by a new incarnation (see the plan's M4 writeup) -- this
-        // label's structural removal from the global root already
-        // happened synchronously, in deleteBranch()/deleteTag()/
-        // trimBranches()/trimTags(); nothing name-keyed is done here
         NodeAddress ta(ChunkRow(), getVersion());
         mDatabase.getGarbage().insert(Garbage::Entry(ta, FileType::eRoot));
     }
@@ -303,23 +299,40 @@ void LabelImp::getColumns(ColumnTable &columns) {
 }
 
 
-void LabelImp::deleteColumn(const ColumnName &columnName) {
+void LabelImp::deleteColumn(const ColumnName &columnName, int timeout) {
     requireBranch("deleteColumn");
     try {
         DEBUG_LOCAL("LabelImp::DeleteColumn %s\n", columnName.getLiteral().c_str());
 
-        // remove the column lifetime object from the table; when the last instance
-        // is destroyed, the data is deleted by deleteColumnImp below
-        {
-            // don't allow destructor to call deleteColumnImp while holding this mutex, thus the
-            // scoping here
-            cor::ObjectLocker ol(mMutex, "DeleteColumn");
-            auto ii = mColumnTable.find(columnName);
-            if (ii != mColumnTable.end()) {
-                ii->second->deleteOnDestruction(); // arm deletion of data
+        // excludes any Access already open against this label (held for
+        // its whole open lifetime -- see AccessImp) for the duration of
+        // the actual delete below, replacing the old deferred,
+        // Column::deleteOnDestruction()/~Column()-triggered mechanism --
+        // see the M5 writeup in the rearch plan. getExistenceLock() is
+        // non-recursive, so deleteColumnImp()'s own internal Access must
+        // never try to take it (it doesn't -- see AccessImp's internal
+        // constructor).
+        if (!mExistenceLock.writeLock(timeout))
+            throw cor::Exception("LabelImp::DeleteColumn() -- timed out waiting for '%s' to be free of open Accesses",
+                                 columnName.getLiteral().c_str());
+
+        try {
+            bool exists;
+            {
+                cor::ObjectLocker ol(mMutex, "DeleteColumn");
+                exists = mColumnTable.find(columnName) != mColumnTable.end();
             }
+            if (exists)
+                deleteColumnImp(columnName);
+            {
+                cor::ObjectLocker ol(mMutex, "DeleteColumn (erase)");
+                mColumnTable.erase(columnName.getLiteral());
+            }
+        } catch (...) {
+            mExistenceLock.unlock();
+            throw;
         }
-        mColumnTable.erase(columnName.getLiteral());
+        mExistenceLock.unlock();
     } catch (cor::Exception &err) {
         err.setWhat("LabelImp::DeleteColumn() -- %s", err.what());
         throw err;
@@ -327,9 +340,9 @@ void LabelImp::deleteColumn(const ColumnName &columnName) {
 }
 
 
-void LabelImp::deleteColumnImp(Column &column) {
+void LabelImp::deleteColumnImp(const ColumnName &columnName) {
     try {
-        printf("LabelImp::deleteColumnImp %s\n", column.getName().getLiteral().c_str());
+        printf("LabelImp::deleteColumnImp %s\n", columnName.getLiteral().c_str());
 
         // delete the data for this column
 
@@ -341,7 +354,8 @@ void LabelImp::deleteColumnImp(Column &column) {
         if (!op)
             return; // should be impossible
 
-        op->getImp().write(column, RecordVector());
+        ColumnPtr column = getColumn(columnName);
+        op->getImp().write(*column, RecordVector());
         op->commit();
     } catch (cor::Exception &err) {
         err.setWhat("LabelImp::deleteColumn() -- %s", err.what());
@@ -357,7 +371,7 @@ ColumnPtr LabelImp::openColumn(const ColumnName &columnName, const AddressResolv
 
     if (mColumnTable.find(columnName) == mColumnTable.end()) {
         const AddressResolver &resolver = templateResolver ? *templateResolver : mDatabase.getAddressResolver();
-        mColumnTable[columnName] = std::make_shared<Column>(columnName, resolver, this);
+        mColumnTable[columnName] = std::make_shared<Column>(columnName, resolver);
     }
     return mColumnTable[columnName];
 }
@@ -373,7 +387,7 @@ void LabelImp::refreshColumnTable() {
     for (const DirectoryEntry &entry : entries) {
         AddressResolver scheme;
         scheme.fromJson(entry.mPolicy);
-        mColumnTable[entry.mName] = std::make_shared<Column>(ColumnName(entry.mName), scheme, this);
+        mColumnTable[entry.mName] = std::make_shared<Column>(ColumnName(entry.mName), scheme);
     }
 }
 
@@ -403,14 +417,17 @@ AccessTable& LabelImp::getAccessTable() {
 
 
 bool LabelImp::isDeleted() const {
-    cor::ObjectLocker ol(mMutex);
     return mDeleted;
 }
 
 
 void LabelImp::remove() {
-    cor::ObjectLocker ol(mMutex);
     mDeleted = true;
+}
+
+
+void LabelImp::cancelRemove() {
+    mDeleted = false;
 }
 
 

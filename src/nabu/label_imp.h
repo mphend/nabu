@@ -7,6 +7,7 @@
 
 #pragma once
 
+#include <atomic>
 #include <map>
 #include <memory>
 #include <set>
@@ -14,6 +15,7 @@
 
 #include <mcor/mcondition.h>
 #include <mcor/mmutex.h>
+#include <mcor/rwlock.h>
 
 #include "access_table.h"
 #include "async_status.h"
@@ -88,11 +90,14 @@ public:
 
     // return the columns
     void getColumns(ColumnTable& columns) override;
-    // remove the given column from this label; branch-only
-    void deleteColumn(const ColumnName& columnName);
+    // remove the given column from this label; branch-only. See
+    // cor::RWLock::writeLock(int) for the 'timeout' convention.
+    void deleteColumn(const ColumnName& columnName, int timeout = 0);
 
-    // XXX internal use
-    void deleteColumnImp(Column& column);
+    // XXX internal use -- actually deletes columnName's data; called only
+    // from deleteColumn(), which already holds getExistenceLock()'s
+    // write-side
+    void deleteColumnImp(const ColumnName& columnName);
     // if columnName does not already exist, the new Column's own
     // AddressResolver is a copy of templateResolver, or (if null) of this
     // database's default
@@ -113,6 +118,17 @@ public:
 
     bool isTemporary() const { return mType == eTemporary; }
     bool isDeleted() const;
+    // marks this label as no longer deleted; used only to roll back
+    // remove() when the caller failed to drain getExistenceLock() in time
+    // (see DatabaseImp::deleteBranch()/deleteTag())
+    void cancelRemove();
+
+    // guards this label's structural existence (write: this label or one
+    // of its columns is being deleted) against ongoing use (read: an
+    // Access is open against this label, held for that Access's whole
+    // lifetime -- see AccessImp). Replaces the old shared_ptr-refcount-
+    // as-safety-mechanism pattern; see the M5 writeup in the rearch plan.
+    cor::RWLock& getExistenceLock() { return mExistenceLock; }
 
     // send all data in journals to indexed storage; will block
     // until access is available to perform this action based on
@@ -156,7 +172,14 @@ private:
     DatabaseImp& mDatabase;
 
     mutable cor::MMutex mMutex;
-    bool mDeleted;
+    // deliberately lock-free: isDeleted() is called from many places that
+    // already hold DatabaseImp::mLabelTableMutex (e.g. getBranchImp()'s
+    // own isDeleted() filter), and taking mMutex there would risk an
+    // AB-BA deadlock against anything that holds mMutex while wanting
+    // mLabelTableMutex (e.g. tagHead()'s own addLabel() call) -- see the
+    // M5 writeup in the rearch plan.
+    std::atomic<bool> mDeleted;
+    cor::RWLock mExistenceLock;
     ColumnTable mColumnTable;
     // return column of given name, or empty pointer if no such column
     ColumnPtr getColumn(const ColumnName& columnName);

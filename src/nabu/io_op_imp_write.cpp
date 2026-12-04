@@ -369,7 +369,7 @@ IOOperationImp::commit()
             // temporary Column with the same name+resolver behaves
             // identically for every purpose downstream, including
             // rootCommit()'s column-directory write for a brand-new column
-            Column column(i->first, imp.mAddressResolver, getLabelImp().get());
+            Column column(i->first, imp.mAddressResolver);
             commitColumn(column);
         }
         // use post-increment because pre-C++11 no iterator is returned

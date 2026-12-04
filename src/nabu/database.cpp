@@ -38,8 +38,8 @@ std::string Database::getLiteral() const {
 }
 
 
-bool Database::deleteTag(std::shared_ptr<Label> tag) {
-    return deleteTag(tag->getLiteral());
+bool Database::deleteTag(std::shared_ptr<Label> tag, int timeout) {
+    return deleteTag(tag->getLiteral(), timeout);
 }
 
 
@@ -52,8 +52,8 @@ CopyStats Database::trimTags(Database &source) {
 }
 
 
-bool Database::deleteBranch(std::shared_ptr<Label> branch) {
-    return deleteBranch(branch->getLiteral());
+bool Database::deleteBranch(std::shared_ptr<Label> branch, int timeout) {
+    return deleteBranch(branch->getLiteral(), timeout);
 }
 
 

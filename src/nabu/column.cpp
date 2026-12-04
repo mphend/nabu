@@ -15,24 +15,14 @@
 do { if (DEBUG) fprintf(stderr, fmt, __VA_ARGS__); } while (0)
 
 namespace nabu {
-Column::Column(const ColumnName &name, const AddressResolver &addressResolver, LabelImp *label) :
+Column::Column(const ColumnName &name, const AddressResolver &addressResolver) :
     mName(name),
-    mAddressResolver(std::make_shared<AddressResolver>(addressResolver)),
-    mLabelImp(label) {
+    mAddressResolver(std::make_shared<AddressResolver>(addressResolver)) {
 }
 
 
 Column::~Column() {
     DEBUG_LOCAL("Column::~Column() %s\n", mName.getLiteral().c_str());
-    if (mDelete && (mLabelImp != nullptr)) {
-        mLabelImp->deleteColumnImp(*this);
-    }
-}
-
-
-void Column::deleteOnDestruction() {
-    DEBUG_LOCAL("Column::deleteOnDestruction() %s\n", mName.getLiteral().c_str());
-    mDelete = true;
 }
 
 
@@ -53,7 +43,7 @@ void ColumnTable::fromJson(const Json::Value &root) {
         ColumnName key = it.key().asString();
         AddressResolver addressResolver;
         addressResolver.fromJson((*it)["periods"]);
-        ColumnPtr column(new Column(key, addressResolver, mLabelImp));
+        ColumnPtr column(new Column(key, addressResolver));
         insert(std::make_pair(key, column));
     }
 }

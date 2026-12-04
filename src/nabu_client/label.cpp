@@ -124,7 +124,9 @@ void Label::moveHead(const Version &newHeadVersion) {
 }
 
 
-void Label::deleteColumn(const ColumnName &column) {
+// 'timeout' is accepted only to satisfy Label's interface -- not yet
+// forwarded over the wire (see nabu_client::Database::deleteTag())
+void Label::deleteColumn(const ColumnName &column, int /*timeout*/) {
     DEBUG_LOCAL("Label(client)::DeleteColumn %s\n", column.getLiteral().c_str());
     if (!isBranch())
         throw cor::Exception("Label::DeleteColumn() -- '%s' is a tag, not a branch", getLiteral().c_str());

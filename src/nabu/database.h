@@ -72,13 +72,16 @@ public:
        const cor::TimeRange& limits = cor::TimeRange(cor::Time::negativeInf(), cor::Time::positiveInf())) = 0;
     // return the given Tag; if no such tag exists, object will be false
     virtual std::shared_ptr<Label> getTag(const std::string& tagName) = 0;
-    // delete the tag of the given name; returns whether tag was found.
-    // This puts the root of the tag in the garbage, which will result
-    // in all files unique to the tag being deleted.
-    virtual bool deleteTag(const std::string& tagName) = 0;
-    bool deleteTag(std::shared_ptr<Label> tag);
+    // delete the tag of the given name; returns whether tag was found and
+    // successfully deleted (false if 'timeout' expired while waiting for
+    // an already-open Access against it to close -- see
+    // cor::RWLock::writeLock(int) for the 'timeout' convention). This
+    // puts the root of the tag in the garbage, which will result in all
+    // files unique to the tag being deleted.
+    virtual bool deleteTag(const std::string& tagName, int timeout = 0) = 0;
+    bool deleteTag(std::shared_ptr<Label> tag, int timeout = 0);
     // remove all tags from this that are not in tagSet
-    virtual CopyStats trimTags(const std::set<std::string>& tagSet) = 0;
+    virtual CopyStats trimTags(const std::set<std::string>& tagSet, int timeout = 0) = 0;
     // remove all tags found in this that are not in source
     CopyStats trimTags(Database& source);
 
@@ -93,10 +96,11 @@ public:
     // create a new branch from a tag; if a branch already exists by this name, it is returned
     virtual std::shared_ptr<Label> createBranchFromTag(const std::string& newBranchName,
         const std::string& tagName) = 0;
-    virtual bool deleteBranch(const std::string& branchName) = 0;
-    bool deleteBranch(std::shared_ptr<Label> branch);
+    // see deleteTag() above for the 'timeout' convention
+    virtual bool deleteBranch(const std::string& branchName, int timeout = 0) = 0;
+    bool deleteBranch(std::shared_ptr<Label> branch, int timeout = 0);
     // remove all branches from this that are not in branchSet
-    virtual CopyStats trimBranches(const std::set<std::string>& branchSet) = 0;
+    virtual CopyStats trimBranches(const std::set<std::string>& branchSet, int timeout = 0) = 0;
     // remove all branches found in this that are not in source
     CopyStats trimBranches(Database& source);
 

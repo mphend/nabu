@@ -215,7 +215,12 @@ std::shared_ptr<nabu::Label> Database::getTag(const std::string &tagName) {
 }
 
 
-bool Database::deleteTag(const std::string &tagName) {
+// 'timeout' is accepted only to satisfy Database's interface -- the
+// actual drain/timeout semantics (see cor::RWLock::writeLock(int))
+// happen server-side, inside the server's own local DatabaseImp; it is
+// not yet forwarded over the wire (left for later work, e.g. M6's
+// server-side ResourceCache<Label>).
+bool Database::deleteTag(const std::string &tagName, int /*timeout*/) {
     DEBUG_LOCAL("Database(client)::DeleteTag %s\n", tagName.c_str());
     try {
         http::Request rq;
@@ -234,7 +239,7 @@ bool Database::deleteTag(const std::string &tagName) {
 }
 
 
-CopyStats Database::trimTags(const std::set<std::string> &tagSet) {
+CopyStats Database::trimTags(const std::set<std::string> &tagSet, int /*timeout*/) {
     DEBUG_LOCAL("Database(client)::trimTags%s\n", "");
     try {
         http::Request rq;
@@ -364,7 +369,7 @@ nabu::LabelPtr Database::createBranchFromTag(const std::string &newBranchName,
 }
 
 
-bool Database::deleteBranch(const std::string &branchName) {
+bool Database::deleteBranch(const std::string &branchName, int /*timeout*/) {
     DEBUG_LOCAL("Database(client)::DeleteBranch %s\n", branchName.c_str());
     try {
         http::Request rq;
@@ -381,7 +386,7 @@ bool Database::deleteBranch(const std::string &branchName) {
 }
 
 
-CopyStats Database::trimBranches(const std::set<std::string> &branchSet) {
+CopyStats Database::trimBranches(const std::set<std::string> &branchSet, int /*timeout*/) {
     DEBUG_LOCAL("Database(client)::trimBranches%s\n", "");
     try {
         http::Request rq;

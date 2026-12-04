@@ -54,14 +54,13 @@ public:
        const std::string& branchName,
        bool internal,
        const cor::TimeRange& limits = cor::TimeRange(cor::Time::negativeInf(), cor::Time::positiveInf()));
-    // delete the tag of the given name; returns whether tag was found.
-    // This puts the root of the tag in the garbage, which will result
-    // in all files unique to the tag being deleted.
-    bool deleteTag(const std::string& tagName);
-    bool deleteTag(LabelPtr tag) { return deleteTag(tag->getLiteral()); }
+    // see Database::deleteTag()/cor::RWLock::writeLock(int) for the
+    // 'timeout' convention
+    bool deleteTag(const std::string& tagName, int timeout = 0);
+    bool deleteTag(LabelPtr tag, int timeout = 0) { return deleteTag(tag->getLiteral(), timeout); }
     // remove all labels (recursively) found in this that are not in source
     CopyStats trimLabels(Database& source);
-    CopyStats trimTags(const std::set<std::string>& tagSet);
+    CopyStats trimTags(const std::set<std::string>& tagSet, int timeout = 0);
     LabelImpPtr getTagImp(LabelPtr tag);
     LabelImpPtr getTagImp(const std::string& tagName);
 
@@ -75,8 +74,10 @@ public:
         const Version& version);
     LabelPtr createBranchFromTag(const std::string& newBranchName,
         const std::string& tagName);
-    bool deleteBranch(const std::string& branchName);
-    CopyStats trimBranches(const std::set<std::string> &branchSet);
+    // see Database::deleteTag()/cor::RWLock::writeLock(int) for the
+    // 'timeout' convention
+    bool deleteBranch(const std::string& branchName, int timeout = 0);
+    CopyStats trimBranches(const std::set<std::string> &branchSet, int timeout = 0);
 
     // ---- Synchronization
     static CopyStats syncBranch(const std::string& branchName,
@@ -222,7 +223,6 @@ public:
     // adds a new label (branch or tag); throws if a label of this name
     // already exists (either kind -- branches and tags share one namespace)
     void addLabel(LabelImpPtr newLabel);
-    void removeLabelInternal(LabelImp* erasedLabel);
 
     // propagates a single label's version change into the single,
     // database-wide global root (the label-hash chain), persisting the
@@ -248,14 +248,15 @@ protected:
     // top of the label-hash chain); see updateGlobalRoot()
     Version mGlobalRootVersion;
     // guards mGlobalRootVersion and the global root's commit. Deliberately
-    // separate from mLabelMutex: updateGlobalRoot() is called from
+    // separate from mLabelTableMutex: updateGlobalRoot() is called from
     // LabelImp::persist(), itself called while a label's own per-label
-    // mMutex is held (see LabelImp::commit()), and mLabelMutex is already
-    // taken in the opposite order elsewhere (e.g. versionInUse(), which
-    // holds mLabelMutex while calling a label's own getHead(), which takes
-    // that label's mMutex) -- sharing mLabelMutex here would deadlock.
-    // This mutex is never acquired together with mLabelMutex or any
-    // per-label mutex in any order, so no such cycle is possible.
+    // mMutex is held (see LabelImp::commit()), and mLabelTableMutex is
+    // already taken in the opposite order elsewhere (e.g. versionInUse(),
+    // which holds mLabelTableMutex while calling a label's own getHead(),
+    // which takes that label's mMutex) -- sharing mLabelTableMutex here
+    // would deadlock. This mutex is never acquired together with
+    // mLabelTableMutex, a label's own mMutex, or a label's
+    // getExistenceLock() in any order, so no such cycle is possible.
     mutable cor::MMutex mGlobalRootMutex;
     // creates the brand-new, empty global root and its "root.head"
     // pointer; called once, from tryCreateNew()
@@ -270,17 +271,22 @@ protected:
 
     Garbage mGarbageCollector;
 
-    // must hold to access labels (branches and tags share this one table
-    // and one namespace)
-    mutable cor::MMutex mLabelMutex;
+    // guards only mLabelImpTable's own container operations (find/
+    // insert/erase) -- brief critical sections. Does NOT provide any
+    // "safe to keep using what I found" guarantee once released; that is
+    // LabelImp::getExistenceLock()'s job (see the M5 writeup in the
+    // rearch plan). A label marked isDeleted() stays in this table,
+    // visible to GC-facing scans, until its existence lock's write-side
+    // has finished draining every Access that was already open against
+    // it; only then is it actually erased (see deleteBranch()/deleteTag()).
+    mutable cor::MMutex mLabelTableMutex;
 
     typedef std::map<std::string, LabelImpPtr> LabelImpTable;
     LabelImpTable mLabelImpTable;
-    // this is the non-public set of labels used to determine data
-    // lifetime, manipulated by the LabelImp destructor so that the
-    // LabelImp's lifetime equates to the data lifetime
-    typedef std::set<LabelImp*> LabelImpSet;
-    LabelImpSet mLabelImpInternalTable;
+
+    // shared by deleteBranch()/deleteTag()/trimBranches()/trimTags(); see
+    // its definition for the full sequence
+    bool drainAndEraseLabel(const std::string& labelName, LabelImpPtr label, int timeout);
 
     LabelImpPtr getMainBranch();
 
