@@ -6,6 +6,7 @@
 //
 
 #include <errno.h>
+#include <sys/time.h>
 
 #include "rwlock.h"
 #include "mexception.h"
@@ -56,6 +57,69 @@ RWLock::writeLock() {
 void
 RWLock::unlock() {
     pthread_rwlock_unlock(&mRWLock);
+}
+
+
+// shared by writeLock(int)/readLock(int): computes the absolute deadline
+// 'timeout' seconds from now, matching MCondition::wait(int)'s own
+// gettimeofday()-based approach for consistency
+static void absoluteDeadline(int timeout, struct timespec &ts) {
+    struct timeval tv;
+    gettimeofday(&tv, NULL);
+    ts.tv_sec = tv.tv_sec + timeout;
+    ts.tv_nsec = tv.tv_usec * 1000;
+}
+
+
+bool
+RWLock::writeLock(int timeoutSeconds) {
+    int r;
+    if (timeoutSeconds < 0) {
+        r = pthread_rwlock_trywrlock(&mRWLock);
+    } else if (timeoutSeconds == 0) {
+        writeLock();
+        return true;
+    } else {
+        struct timespec ts;
+        absoluteDeadline(timeoutSeconds, ts);
+        r = pthread_rwlock_timedwrlock(&mRWLock, &ts);
+    }
+
+    if ((r == EBUSY) || (r == ETIMEDOUT))
+        return false;
+    if (r == EDEADLK) {
+        cor::ThreadAnalysis::get().dump();
+        throw Exception("Deadlock in WriteLock '%s'", mName.c_str());
+    }
+    if (r == EINVAL)
+        throw Exception("Invalid pthread object in RWLock"); // defensive!
+    return true;
+}
+
+
+bool
+RWLock::readLock(int timeoutSeconds) {
+    int r;
+    if (timeoutSeconds < 0) {
+        r = pthread_rwlock_tryrdlock(&mRWLock);
+    } else if (timeoutSeconds == 0) {
+        readLock();
+        return true;
+    } else {
+        struct timespec ts;
+        absoluteDeadline(timeoutSeconds, ts);
+        r = pthread_rwlock_timedrdlock(&mRWLock, &ts);
+    }
+
+    if ((r == EBUSY) || (r == ETIMEDOUT))
+        return false;
+    if (r == EDEADLK) {
+        cor::ThreadAnalysis::get().dump();
+        throw Exception("Deadlock in ReadLock '%s'", mName.c_str());
+    }
+    if (r == EINVAL)
+        throw Exception("Invalid pthread object in RWLock"); // defensive!
+    return true;
 }
 
 

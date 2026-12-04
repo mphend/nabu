@@ -30,6 +30,10 @@ public:
     // take out the read lock
     void readLock();
 
+    // timed variants: 0 is indefinite timeout, negative is non-blocking return immediately
+    bool writeLock(int timeoutSeconds);
+    bool readLock(int timeoutSeconds);
+
     // unlock (either write or read)
     void unlock();
 
