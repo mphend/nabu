@@ -601,7 +601,8 @@ void LabelState::countMissing(AsyncStatus &stats) {
 }
 
 
-LabelImpPtr LabelState::tagHead(const std::string &tagName, bool temporary) {
+LabelImpPtr LabelState::tagHead(const std::string &tagName, bool temporary, LabelStatePtr &existing) {
+    existing.reset();
     requireBranch("tagHead");
     DEBUG_LOCAL("LabelState::TagHead -- %s, tag %s\n", getLiteral().c_str(), tagName.c_str());
 
@@ -632,6 +633,9 @@ LabelImpPtr LabelState::tagHead(const std::string &tagName, bool temporary) {
     // and data can not be garbage collected until the end of this function, so it
     // is data safe. The tag is registered already write-opened by its creator,
     // so nobody else can open it until the caller has finished building it.
-    return mDatabase.claimLabel(r);
+    // If another creator already holds the name, nothing is registered and
+    // 'existing' is that label instead, for the caller to open once it has
+    // released this branch's mMutex (opening blocks).
+    return mDatabase.claimLabel(r, existing);
 }
 }

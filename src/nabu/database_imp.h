@@ -232,8 +232,9 @@ public:
     void addLabel(LabelStatePtr newLabel);
 
     // write-opens 'newLabel' and registers it, returning the creator's
-    // open; throws if a label of this name already exists
-    LabelImpPtr claimLabel(LabelStatePtr newLabel);
+    // open; null if a label of this name already exists, which is then
+    // returned in 'existing'
+    LabelImpPtr claimLabel(LabelStatePtr newLabel, LabelStatePtr& existing);
 
     // propagates a single label's version change into the single,
     // database-wide global root (the label-hash chain), persisting the
@@ -290,6 +291,19 @@ protected:
 
     typedef std::map<std::string, LabelStatePtr> LabelStateTable;
     LabelStateTable mLabelStateTable;
+
+    // the label of this name, unopened; null if there is none
+    LabelStatePtr findLabelState(const std::string& labelName);
+
+    // opens 'existing' for read; null if it is null or was erased. Throws
+    // if it is a branch, or (requiredVersion given) a tag at a different
+    // version
+    static LabelPtr openExistingTag(LabelStatePtr existing, const Version* requiredVersion,
+                                    const char* caller);
+
+    // opens 'existing' for read; null if it is null or was erased. Throws
+    // if it is a tag
+    static LabelPtr openExistingBranch(LabelStatePtr existing, const char* caller);
 
     // shared by deleteBranch()/deleteTag(); see the definition
     bool deleteLabel(const std::string& labelName, LabelType type, int timeout);

@@ -367,3 +367,112 @@ TEST_CASE("evicting a cached open removes its Accesses and releases its lock", "
     CHECK(cachedAccesses.empty());
     CHECK(db.openLabel("b", eWrite, kNoWait));
 }
+
+
+// Each round has several threads create the same tag at once, through all
+// three tag creators. The losers of the race to claim the name must open
+// the winner's tag rather than throw.
+TEST_CASE("concurrent creators of the same tag all get the one tag", "[label_open]") {
+    TempDatabaseRoot root;
+    DatabaseImp db(root.mPath);
+    createDatabase(db);
+    writeRecord(db, nabu::mainBranchName(), "c");
+
+    LabelPtr source = db.createTagOfBranchHead("source", nabu::mainBranchName(), false).second;
+    REQUIRE(source);
+    const nabu::Version version = source->getVersion();
+
+    const int kThreads = 8;
+    const int kRounds = 20;
+    for (int round = 0; round < kRounds; round++) {
+        for (int creator = 0; creator < 3; creator++) {
+            const std::string tagName = "t" + std::to_string(round) + "_" + std::to_string(creator);
+
+            std::atomic<int> created{0};
+            std::atomic<int> failures{0};
+            std::vector<LabelPtr> results(kThreads);
+            std::vector<std::thread> threads;
+            for (int t = 0; t < kThreads; t++) {
+                threads.emplace_back([&, t]() {
+                    try {
+                        std::pair<bool, LabelPtr> r;
+                        if (creator == 0)
+                            r = db.createTagOfBranchHead(tagName, nabu::mainBranchName(), false);
+                        else if (creator == 1)
+                            r = db.createTagAtVersion(tagName, version, false);
+                        else
+                            r = db.createTagFromTag(tagName, "source", false);
+                        if (r.first)
+                            created++;
+                        results[t] = r.second;
+                    } catch (const std::exception& err) {
+                        printf("creator %d of '%s' threw: %s\n", t, tagName.c_str(), err.what());
+                        failures++;
+                    }
+                });
+            }
+            for (std::thread& t : threads)
+                t.join();
+
+            INFO("tag " << tagName);
+            REQUIRE(failures == 0);
+            REQUIRE(created == 1);
+            for (const LabelPtr& r : results) {
+                REQUIRE(r);
+                REQUIRE(r->isTag());
+                REQUIRE(r->getVersion() == version);
+            }
+        }
+    }
+}
+
+
+// The branch counterpart of the test above: losers of the race to claim
+// the name open the winner's branch, once it is built.
+TEST_CASE("concurrent creators of the same branch all get the one branch", "[label_open]") {
+    TempDatabaseRoot root;
+    DatabaseImp db(root.mPath);
+    createDatabase(db);
+    writeRecord(db, nabu::mainBranchName(), "c");
+
+    LabelPtr source = db.createTagOfBranchHead("source", nabu::mainBranchName(), false).second;
+    REQUIRE(source);
+    const nabu::Version version = source->getVersion();
+
+    const int kThreads = 8;
+    const int kRounds = 20;
+    for (int round = 0; round < kRounds; round++) {
+        for (int creator = 0; creator < 3; creator++) {
+            const std::string branchName = "b" + std::to_string(round) + "_" + std::to_string(creator);
+
+            std::atomic<int> failures{0};
+            std::vector<LabelPtr> results(kThreads);
+            std::vector<std::thread> threads;
+            for (int t = 0; t < kThreads; t++) {
+                threads.emplace_back([&, t]() {
+                    try {
+                        if (creator == 0)
+                            results[t] = db.createOrReturnBranch(branchName);
+                        else if (creator == 1)
+                            results[t] = db.createBranchAtVersion(branchName, version);
+                        else
+                            results[t] = db.createBranchFromTag(branchName, "source");
+                    } catch (const std::exception& err) {
+                        printf("creator %d of '%s' threw: %s\n", t, branchName.c_str(), err.what());
+                        failures++;
+                    }
+                });
+            }
+            for (std::thread& t : threads)
+                t.join();
+
+            INFO("branch " << branchName);
+            REQUIRE(failures == 0);
+            for (const LabelPtr& r : results) {
+                REQUIRE(r);
+                REQUIRE(r->isBranch());
+                REQUIRE(r->getVersion() == version);
+            }
+        }
+    }
+}

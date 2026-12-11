@@ -68,6 +68,50 @@ void DatabaseImp::getTags(std::set<std::string> &tags) {
 }
 
 
+// The live label of this name, or null. eraseLabel() removes a deleted
+// label from the table under the same mutex, so any entry found is live.
+LabelStatePtr DatabaseImp::findLabelState(const std::string &labelName) {
+    cor::ObjectLocker ol(mLabelTableMutex, "DB " + getLiteral() + " findLabelState");
+    LabelStateTable::const_iterator i = mLabelStateTable.find(labelName);
+    return (i == mLabelStateTable.end()) ? LabelStatePtr() : i->second;
+}
+
+
+// Used by the tag creators both before building a new tag and after
+// losing the race to claim its name (claimLabel()). A tag still being
+// built by its creator is write-locked, so the open blocks until it is
+// finished, and then returns that tag. Null if 'existing' is null, or was
+// erased before the open got it (its creation failed, or it was deleted
+// straight after) -- a creator that lost the race then reports that, just
+// as the winner would.
+LabelPtr DatabaseImp::openExistingTag(LabelStatePtr existing,
+                                      const Version *requiredVersion,
+                                      const char *caller) {
+    if (!existing)
+        return LabelPtr();
+    if (existing->isBranch())
+        throw cor::Exception("DatabaseImp::%s -- '%s' is already in use by a branch",
+                             caller, existing->getLiteral().c_str());
+    if (requiredVersion && (existing->getVersion() != *requiredVersion))
+        throw cor::Exception("DatabaseImp::%s -- tag '%s' already exists at different version",
+                             caller, existing->getLiteral().c_str());
+    return openForRead(existing);
+}
+
+
+// The branch counterpart of openExistingTag(): a branch still being built
+// by its creator is write-locked, so the open blocks until it is
+// finished. Null if 'existing' is null or was erased before the open got
+// it (its creation failed, or it was deleted straight after).
+LabelPtr DatabaseImp::openExistingBranch(LabelStatePtr existing, const char *caller) {
+    if (!existing)
+        return LabelPtr();
+    if (!existing->isBranch())
+        throw cor::Exception("%s -- '%s' is already in use by a tag", caller, existing->getLiteral().c_str());
+    return openForRead(existing);
+}
+
+
 std::pair<bool, LabelPtr> DatabaseImp::createTagAtVersion(const std::string &tagName,
                                 const Version &version,
                                 bool internal,
@@ -91,30 +135,9 @@ std::pair<bool, LabelPtr> DatabaseImp::createTagAtVersion(const std::string &tag
     if (version.invalid())
         throw cor::Exception("DatabaseImp::createTagAtVersion (%s) -- version is invalid", tagName.c_str());
 
-    // check for existing label of this name (branches and tags share one
-    // namespace). The existing tag is opened only after releasing
-    // mLabelTableMutex -- see openForRead() -- and if it was erased in
-    // between (e.g. its own creation failed), the lookup is retried.
-    for (;;) {
-        LabelStatePtr existing;
-        {
-            cor::ObjectLocker rl(mLabelTableMutex, "DB " + getLiteral() + " createTagAtVersion");
-            LabelStateTable::const_iterator i = mLabelStateTable.find(tagName);
-            if ((i != mLabelStateTable.end()) && !i->second->isDeleted()) {
-                if (i->second->isBranch())
-                    throw cor::Exception("DatabaseImp::createTagAtVersion -- '%s' is already in use by a branch",
-                                         tagName.c_str());
-                if (i->second->getVersion() != version)
-                    throw cor::Exception("DatabaseImp:::createTagAtVersion -- tag '%s' already exists at different version\n",
-                                         tagName.c_str());
-                existing = i->second; //  tag exists already
-            }
-        }
-        if (!existing)
-            break;
-        if (LabelPtr open = openForRead(existing))
-            return {false, open};
-    }
+    // an existing tag of this name is returned as is
+    if (LabelPtr open = openExistingTag(findLabelState(tagName), &version, "createTagAtVersion"))
+        return {false, open};
 
     // create new tag
     NodeAddress ta(ChunkRow(), version);
@@ -130,11 +153,16 @@ std::pair<bool, LabelPtr> DatabaseImp::createTagAtVersion(const std::string &tag
 
     // the new tag's creator write open -- see openToCreate()
     LabelImpPtr creator;
+    // set instead, if a concurrent creator claimed the name first
+    LabelStatePtr existing;
 
     // if this tag is limited in time, remove out-of-bound data
     if (!limits.isInfinite()) {
         const std::string tempBranchName = tagName + "_branch";
         nabu::LabelPtr tempBranch = createOrReturnBranch(tempBranchName);
+        if (!tempBranch)
+            throw cor::Exception("DatabaseImp -- temporary branch '%s' for tag '%s' was deleted during creation",
+                                 tempBranchName.c_str(), tagName.c_str());
 
         if (limits.first() != cor::Time::negativeInf()) {
             cor::TimeRange deleteTr(cor::Time::negativeInf(), limits.first());
@@ -167,16 +195,21 @@ std::pair<bool, LabelPtr> DatabaseImp::createTagAtVersion(const std::string &tag
 
         // tagHead() registers the tag itself, under its own branch's
         // mMutex (see its comment), returning its creator open
-        creator = tempBranch->getImp().getState().tagHead(tagName, internal);
-        if (!creator)
+        creator = tempBranch->getImp().getState().tagHead(tagName, internal, existing);
+        if (!creator && !existing)
             return {false, LabelPtr()};
     } else {
         creator = claimLabel(std::make_shared<LabelState>(*this,
                                                           tagName,
                                                           eTag,
                                                           internal ? eTemporary : ePublic,
-                                                          version));
+                                                          version),
+                             existing);
     }
+
+    // lost the race to claim the name: the winner's tag is returned
+    if (!creator)
+        return {false, openExistingTag(existing, &version, "createTagAtVersion")};
 
     try {
         creator->persist();
@@ -218,24 +251,9 @@ std::pair<bool, LabelPtr> DatabaseImp::createTagFromTag(const std::string &tagNa
     if (!sourceTag)
         throw cor::Exception("CreateTagFromTag() -- no source tag '%s'", sourceTagName.c_str());
 
-    // check for existing label of this name; see createTagAtVersion()
-    for (;;) {
-        LabelStatePtr existing;
-        {
-            cor::ObjectLocker rl(mLabelTableMutex, "DB " + getLiteral() + " CreateTagFromTag");
-            LabelStateTable::const_iterator i = mLabelStateTable.find(tagName);
-            if ((i != mLabelStateTable.end()) && !i->second->isDeleted()) {
-                if (i->second->isBranch())
-                    throw cor::Exception("DatabaseImp::createTagFromTag -- '%s' is already in use by a branch",
-                                         tagName.c_str());
-                existing = i->second;
-            }
-        }
-        if (!existing)
-            break;
-        if (LabelPtr open = openForRead(existing))
-            return {false, open};
-    }
+    // an existing tag of this name is returned as is
+    if (LabelPtr open = openExistingTag(findLabelState(tagName), nullptr, "createTagFromTag"))
+        return {false, open};
 
     // create new tag
     NodeAddress ta(ChunkRow(), sourceTag->getVersion());
@@ -251,11 +269,16 @@ std::pair<bool, LabelPtr> DatabaseImp::createTagFromTag(const std::string &tagNa
 
     // the new tag's creator write open -- see openToCreate()
     LabelImpPtr creator;
+    // set instead, if a concurrent creator claimed the name first
+    LabelStatePtr existing;
 
     // if this tag is limited in time, remove out-of-bound data
     if (!limits.isInfinite()) {
         const std::string tempBranchName = tagName + "_branch";
         nabu::LabelPtr tempBranch = createOrReturnBranch(tempBranchName);
+        if (!tempBranch)
+            throw cor::Exception("DatabaseImp -- temporary branch '%s' for tag '%s' was deleted during creation",
+                                 tempBranchName.c_str(), tagName.c_str());
         tempBranch->moveHead(tagHead->getNodeAddress().getVersion());
 
         if (limits.first() != cor::Time::negativeInf()) {
@@ -288,16 +311,21 @@ std::pair<bool, LabelPtr> DatabaseImp::createTagFromTag(const std::string &tagNa
         }
 
         // tagHead() registers the tag itself -- see createTagAtVersion()
-        creator = tempBranch->getImp().getState().tagHead(tagName, internal);
-        if (!creator)
+        creator = tempBranch->getImp().getState().tagHead(tagName, internal, existing);
+        if (!creator && !existing)
             return {false, LabelPtr()};
     } else {
         creator = claimLabel(std::make_shared<LabelState>(*this,
                                                           tagName,
                                                           eTag,
                                                           internal ? eTemporary : ePublic,
-                                                          sourceTag->getVersion()));
+                                                          sourceTag->getVersion()),
+                             existing);
     }
+
+    // lost the race to claim the name: the winner's tag is returned
+    if (!creator)
+        return {false, openExistingTag(existing, nullptr, "createTagFromTag")};
 
     try {
         creator->persist();
@@ -335,24 +363,9 @@ std::pair<bool, LabelPtr> DatabaseImp::createTagOfBranchHead(const std::string &
     }
 
 
-    // check for existing label of this name; see createTagAtVersion()
-    for (;;) {
-        LabelStatePtr existing;
-        {
-            cor::ObjectLocker rl(mLabelTableMutex, "DB " + getLiteral() + " createTagOfBranchHead");
-            LabelStateTable::const_iterator i = mLabelStateTable.find(tagName);
-            if ((i != mLabelStateTable.end()) && !i->second->isDeleted()) {
-                if (i->second->isBranch())
-                    throw cor::Exception("DatabaseImp::createTagOfBranchHead -- '%s' is already in use by a branch",
-                                         tagName.c_str());
-                existing = i->second;
-            }
-        }
-        if (!existing)
-            break;
-        if (LabelPtr open = openForRead(existing))
-            return {false, open};
-    }
+    // an existing tag of this name is returned as is
+    if (LabelPtr open = openExistingTag(findLabelState(tagName), nullptr, "createTagOfBranchHead"))
+        return {false, open};
 
     // held open for the rest of this call, so the source branch can't be
     // deleted out from under the tag being made of it
@@ -365,11 +378,16 @@ std::pair<bool, LabelPtr> DatabaseImp::createTagOfBranchHead(const std::string &
 
     // the new tag's creator write open -- see openToCreate()
     LabelImpPtr creator;
+    // set instead, if a concurrent creator claimed the name first
+    LabelStatePtr existing;
 
     // if this tag is limited in time, remove out-of-bound data
     if (!limits.isInfinite()) {
         const std::string tempBranchName = tagName + "_branch";
         nabu::LabelPtr tempBranch = createOrReturnBranch(tempBranchName);
+        if (!tempBranch)
+            throw cor::Exception("DatabaseImp -- temporary branch '%s' for tag '%s' was deleted during creation",
+                                 tempBranchName.c_str(), tagName.c_str());
 
         if (limits.first() != cor::Time::negativeInf()) {
             cor::TimeRange deleteTr(cor::Time::negativeInf(), limits.first());
@@ -400,11 +418,13 @@ std::pair<bool, LabelPtr> DatabaseImp::createTagOfBranchHead(const std::string &
             }
         }
 
-        creator = tempBranch->getImp().getState().tagHead(tagName, internal);
+        creator = tempBranch->getImp().getState().tagHead(tagName, internal, existing);
     } else {
-        creator = branch->tagHead(tagName, internal);
+        creator = branch->tagHead(tagName, internal, existing);
     }
 
+    if (existing)
+        return {false, openExistingTag(existing, nullptr, "createTagOfBranchHead")};
     if (!creator) {
         DEBUG_LOCAL("DatabaseImp::CreateTagOfBranchHead() -- branch %s is empty; ignoring\n", branchName.c_str());
         return {false, LabelPtr()};
@@ -534,36 +554,14 @@ LabelPtr DatabaseImp::createOrReturnBranch(const std::string &newBranchName,
         }
     }
 
-    // Check for an existing label of this name and, if none, atomically
-    // claim the name by inserting a brand-new LabelState -- already
-    // write-opened by this creator, see openToCreate() -- right there in
-    // the same critical section as the check; otherwise two concurrent
-    // callers could both pass the check and both try to create one.
-    // Only the slow work (moveHead()/persist()
-    // below) happens outside the mutex, and an existing branch is opened
-    // only after releasing it -- see openForRead() -- retrying the lookup
-    // if it was erased in between (e.g. its own creation failed).
-    LabelImpPtr creator;
-    for (;;) {
-        LabelStatePtr existing;
-        {
-            cor::ObjectLocker ol(mLabelTableMutex, "DB " + getLiteral() + " CreateBranch");
-            LabelStateTable::iterator i = mLabelStateTable.find(newBranchName);
-            if (i != mLabelStateTable.end()) {
-                if (!i->second->isBranch())
-                    throw cor::Exception("CreateBranch -- '%s' is already in use by a tag", newBranchName.c_str());
-                existing = i->second;
-            } else {
-                LabelStatePtr r = std::make_shared<LabelState>(*this, newBranchName, eBranch, ePublic);
-                creator = openToCreate(r);
-                mLabelStateTable[newBranchName] = r;
-            }
-        }
-        if (!existing)
-            break;
-        if (LabelPtr open = openForRead(existing))
-            return open;
-    }
+    // Claim the name, or else open the label that already has it -- see
+    // openExistingBranch(). Only the slow work (moveHead()/persist() below)
+    // happens after the claim.
+    LabelStatePtr existing;
+    LabelImpPtr creator = claimLabel(std::make_shared<LabelState>(*this, newBranchName, eBranch, ePublic),
+                                     existing);
+    if (!creator)
+        return openExistingBranch(existing, "CreateBranch");
 
     try {
         // (opening the new branch itself as its own origin would wait on
@@ -594,43 +592,34 @@ LabelPtr DatabaseImp::createBranchAtVersion(const std::string &newBranchName,
     DEBUG_LOCAL("DatabaseImp::CreateBranchAtVersion() -- %s at %s\n", newBranchName.c_str(),
                 version.getLiteral().c_str());
 
-    // atomically check-or-claim -- see createOrReturnBranch()'s identical
-    // comment
+    // Only a new branch's name is validated: an existing branch may have a
+    // reserved name (e.g. main) and is moved below like any other.
+    LabelStatePtr existing = findLabelState(newBranchName);
     LabelImpPtr creator;
-    for (;;) {
-        LabelStatePtr existing;
-        {
-            cor::ObjectLocker ol(mLabelTableMutex, "DB " + getLiteral() + " CreateBranch");
-            LabelStateTable::iterator i = mLabelStateTable.find(newBranchName);
-            if ((i != mLabelStateTable.end()) && !i->second->isDeleted()) {
-                if (!i->second->isBranch())
-                    throw cor::Exception("CreateBranchAtVersion -- '%s' is already in use by a tag", newBranchName.c_str());
-                existing = i->second;
-            } else {
-                // make sure user is not asking for an illegal name (like "main" or ".mike")
-                std::string nameViolation;
-                if (!FileNamer::validateLabelName(newBranchName, nameViolation)) {
-                    throw cor::Exception("CreateBranchAtVersion -- branch name '%s' is invalid: %s",
-                                         newBranchName.c_str(), nameViolation.c_str());
-                }
-
-                LabelStatePtr r = std::make_shared<LabelState>(*this, newBranchName, eBranch, ePublic);
-                creator = openToCreate(r);
-                mLabelStateTable[newBranchName] = r;
-            }
+    if (!existing) {
+        // make sure user is not asking for an illegal name (like "main" or ".mike")
+        std::string nameViolation;
+        if (!FileNamer::validateLabelName(newBranchName, nameViolation)) {
+            throw cor::Exception("CreateBranchAtVersion -- branch name '%s' is invalid: %s",
+                                 newBranchName.c_str(), nameViolation.c_str());
         }
-        if (!existing)
-            break;
 
+        // claim the name -- see createOrReturnBranch()
+        creator = claimLabel(std::make_shared<LabelState>(*this, newBranchName, eBranch, ePublic),
+                             existing);
+    }
+
+    if (!creator) {
         // An existing branch is moved to 'version' too. Moving a head
         // changes the branch's data, not its structure, so a read open is
         // all it takes -- but it does take one, so that the branch can't
         // be deleted while its head is being moved.
-        if (LabelPtr open = openForRead(existing)) {
+        LabelPtr open = openExistingBranch(existing, "CreateBranchAtVersion");
+        if (open) {
             open->moveHead(version);
             open->persist();
-            return open;
         }
+        return open;
     }
 
     try {
@@ -656,28 +645,12 @@ LabelPtr DatabaseImp::createBranchFromTag(const std::string &newBranchName,
         }
     }
 
-    // atomically check-or-claim -- see createOrReturnBranch()'s identical comment
-    LabelImpPtr creator;
-    for (;;) {
-        LabelStatePtr existing;
-        {
-            cor::ObjectLocker ol(mLabelTableMutex, "DB " + getLiteral() + " CreateBranchFromTag");
-            LabelStateTable::iterator i = mLabelStateTable.find(newBranchName);
-            if (i != mLabelStateTable.end()) {
-                if (!i->second->isBranch())
-                    throw cor::Exception("CreateBranch -- '%s' is already in use by a tag", newBranchName.c_str());
-                existing = i->second;
-            } else {
-                LabelStatePtr r = std::make_shared<LabelState>(*this, newBranchName, eBranch, ePublic);
-                creator = openToCreate(r);
-                mLabelStateTable[newBranchName] = r;
-            }
-        }
-        if (!existing)
-            break;
-        if (LabelPtr open = openForRead(existing))
-            return open;
-    }
+    // claim the name -- see createOrReturnBranch()
+    LabelStatePtr existing;
+    LabelImpPtr creator = claimLabel(std::make_shared<LabelState>(*this, newBranchName, eBranch, ePublic),
+                                     existing);
+    if (!creator)
+        return openExistingBranch(existing, "CreateBranch");
 
     try {
         // (opening the new branch itself as the tag would wait on the
@@ -805,12 +778,25 @@ LabelImpPtr DatabaseImp::openToCreate(LabelStatePtr newLabel) {
 }
 
 
-// The open is taken before registering, so the label is never visible
-// unlocked. If registering throws, the open is simply dropped: the label
-// was never visible, and mRemoved is unset, so nothing is erased.
-LabelImpPtr DatabaseImp::claimLabel(LabelStatePtr newLabel) {
+// The check for an existing name and the insert happen in one critical
+// section of mLabelTableMutex, so of two concurrent creators of the same
+// name exactly one claims it; the other is handed the winner's state to
+// open instead. The open is taken before inserting, so the label is never
+// visible unlocked; openToCreate() never waits, so it is safe under the
+// mutex. eraseLabel() removes a deleted label from the table under the
+// same mutex, so any entry found here is live.
+LabelImpPtr DatabaseImp::claimLabel(LabelStatePtr newLabel, LabelStatePtr &existing) {
+    DEBUG_LOCAL("DatabaseImp::claimLabel %s\n", newLabel->getLiteral().c_str());
+
+    cor::ObjectLocker ol(mLabelTableMutex, "DB " + getLiteral() + " claimLabel");
+    LabelStateTable::const_iterator i = mLabelStateTable.find(newLabel->getLiteral());
+    if (i != mLabelStateTable.end()) {
+        existing = i->second;
+        return LabelImpPtr();
+    }
+    existing.reset();
     LabelImpPtr creator = openToCreate(newLabel);
-    addLabel(newLabel);
+    mLabelStateTable[newLabel->getLiteral()] = newLabel;
     return creator;
 }
 
@@ -841,26 +827,15 @@ void DatabaseImp::abandonCreate(LabelImpPtr &creator) {
 
 
 // A label found by name may be erased between the lookup and the open
-// (LabelImp::open() then returns null, the state marked deleted); in
-// that case the lookup is retried, since the name may have been
-// recreated in the meantime. A null from a timeout is returned as is.
+// (LabelImp::open() then returns null): the open then simply comes after
+// the delete, and finds nothing, just as if it had looked the name up a
+// moment later. A label recreated under the same name in between is a
+// later label than the one this open was after, so it is not chased.
+// Null also on a timeout.
 LabelPtr DatabaseImp::openLabel(const std::string &labelName, AccessType mode, int timeout) {
     verifyInitialized();
 
-    for (;;) {
-        LabelStatePtr state;
-        {
-            cor::ObjectLocker ol(mLabelTableMutex, "DB " + getLiteral() + " openLabel");
-            LabelStateTable::iterator i = mLabelStateTable.find(labelName);
-            if ((i == mLabelStateTable.end()) || i->second->isDeleted())
-                return LabelPtr();
-            state = i->second;
-        }
-
-        LabelImpPtr label = LabelImp::open(state, mode, timeout);
-        if (label || !state->isDeleted())
-            return label;
-    }
+    return LabelImp::open(findLabelState(labelName), mode, timeout);
 }
 
 

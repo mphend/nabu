@@ -159,8 +159,10 @@ public:
 
     // create a new tag on the head of this label; branch-only. Returns
     // the new tag's creator write open (see DatabaseImp::claimLabel()),
-    // or null if this branch is empty
-    std::shared_ptr<LabelImp> tagHead(const std::string& tagName, bool temporary);
+    // or null if this branch is empty or a label of that name already
+    // exists (then set in 'existing')
+    std::shared_ptr<LabelImp> tagHead(const std::string& tagName, bool temporary,
+                                      std::shared_ptr<LabelState>& existing);
 
 private:
     DatabaseImp& mDatabase;
