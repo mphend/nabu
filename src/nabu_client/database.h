@@ -83,6 +83,10 @@ public:
     CopyStats trimBranches(const std::set<std::string>& branchSet, int timeout = 0);
 
 
+    nabu::LabelPtr openLabel(const std::string& labelName,
+                             AccessType mode = eRead,
+                             int timeout = 0) override;
+
     nabu::AccessPtr createAccess(const std::string& branchName,
                                    const cor::BigNumberRange& timeRange,
                                    AccessType type);

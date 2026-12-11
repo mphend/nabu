@@ -12,7 +12,7 @@
 #include <mcor/binary.h>
 #include <nabu/record.h>
 
-#include "label_imp.h"
+#include "label_state.h"
 #include "data_file.h"
 #include "database_imp.h"
 #include "filenamer.h"
@@ -32,7 +32,7 @@ namespace nabu {
 const unsigned char magic[] = {0x4d, 0x49, 0x4e, 0x41};
 
 
-JournalImp::JournalImp(LabelImp *label, const ColumnName &column) : mColumnAddress(column),
+JournalImp::JournalImp(LabelState *label, const ColumnName &column) : mColumnAddress(column),
                                                                    mLabel(label),
                                                                    mMutex("JournalImp") {
     LeakDetector::get().increment("JournalImp");

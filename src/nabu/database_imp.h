@@ -7,6 +7,7 @@
 #pragma once
 
 #include "label_imp.h"
+#include "label_state.h"
 #include <mcor/muuid.h>
 
 #include "async_status.h"
@@ -57,12 +58,11 @@ public:
     // see Database::deleteTag()/cor::RWLock::writeLock(int) for the
     // 'timeout' convention
     bool deleteTag(const std::string& tagName, int timeout = 0);
-    bool deleteTag(LabelPtr tag, int timeout = 0) { return deleteTag(tag->getLiteral(), timeout); }
     // remove all labels (recursively) found in this that are not in source
     CopyStats trimLabels(Database& source);
     CopyStats trimTags(const std::set<std::string>& tagSet, int timeout = 0);
-    LabelImpPtr getTagImp(LabelPtr tag);
-    LabelImpPtr getTagImp(const std::string& tagName);
+    LabelStatePtr getTagState(LabelPtr tag);
+    LabelStatePtr getTagState(const std::string& tagName);
 
     // ---- Branches
     std::pair<bool, LabelPtr> getBranch(const std::string& branchName, BranchFlag flag = eExists);
@@ -84,12 +84,12 @@ public:
         Database* source,
         Database* destination,
         SyncDirection direction);
-    static CopyStats syncTag(LabelImpPtr tag,
+    static CopyStats syncTag(LabelStatePtr tag,
         Database* source,
         Database* destination,
         SyncDirection direction);
 
-    LabelImpPtr getBranchImp(const std::string& branchName);
+    LabelStatePtr getBranchState(const std::string& branchName);
 
     // create a brand-new database
     // throws if one already exists
@@ -116,18 +116,31 @@ public:
                                    const cor::BigNumberRange& timeRange,
                                    AccessType type);
 
-    // creates an access by use of the database internals
-    AccessPtr createInternalAccess(const std::string& branchName);
-
     // Create read access of a tag
     virtual AccessPtr createTagAccess(const std::string& tagName,
                                const cor::BigNumberRange& timeRange);
+
+    LabelPtr openLabel(const std::string& labelName, AccessType mode = eRead, int timeout = 0);
+
+    // constructs the Access for Label::createAccess(); overridden by the
+    // server, which uses its own AccessImp subclass
+    virtual AccessPtr makeAccess(std::shared_ptr<LabelImp> label,
+                                 const muuid::uuid& handle,
+                                 AccessType type,
+                                 const cor::BigNumberRange& timeRange);
+
+    // erases a label: removes it from mLabelStateTable and the global
+    // root, marks it deleted, and puts its head in the garbage. Called
+    // only by the destructor of a removed, write-opened LabelImp
+    void eraseLabel(LabelStatePtr label);
 
     // returns whether the given node (data or metadata) is in use by any
     // branch or tag
     bool versionInUse(const NodeAddress& nodeAddress);
 
     void getUnusedVersions(const NodeAddress& ta, MetaDataMap diffs);
+    // the version of the node at 'nodeAddress' in 'head'; invalid if none
+    Version lookupInHead(MetaDataTable head, const NodeAddress& nodeAddress);
 
     virtual void writeFile(const std::vector<unsigned char>& data,
                            const NodeAddress& tableAddress,
@@ -168,14 +181,6 @@ public:
     cor::TimeRange getTime(const ChunkRow& in);
 
     const AddressResolver& getAddressResolver() const { return mAddressResolver; }
-
-    // finds columnName's own AddressResolver by scanning every branch's and
-    // tag's ColumnTable (a column's identity is just its name, not scoped
-    // to one branch/tag). Returns this database's default if columnName is
-    // empty, or if it is not found in any live ColumnTable (e.g. a deleted
-    // column whose data is only now being garbage-collected -- its
-    // resolver can no longer matter).
-    AddressResolver findColumnAddressResolver(const ColumnName& columnName) const;
 
     // send all data in journals to indexed storage; will block
     // until access is available to perform this action based on
@@ -220,21 +225,27 @@ public:
     DatabaseImp& getImp() { return *this; }
     const DatabaseImp& getImp() const { return *this; }
 
-    // adds a new label (branch or tag); throws if a label of this name
-    // already exists (either kind -- branches and tags share one namespace)
-    void addLabel(LabelImpPtr newLabel);
+    // adds a label (branch or tag) to the table, unlocked; throws if a
+    // label of this name already exists (either kind -- branches and tags
+    // share one namespace). For bootstrap and load only -- creation goes
+    // through claimLabel()
+    void addLabel(LabelStatePtr newLabel);
+
+    // write-opens 'newLabel' and registers it, returning the creator's
+    // open; throws if a label of this name already exists
+    LabelImpPtr claimLabel(LabelStatePtr newLabel);
 
     // propagates a single label's version change into the single,
     // database-wide global root (the label-hash chain), persisting the
     // new root's "root.head" pointer. newLabelVersion invalid means the
     // label was deleted -- its leaf entry is cleared, and 'policy' is
-    // ignored. Called from LabelImp::persist() (every version-changing
+    // ignored. Called from LabelState::persist() (every version-changing
     // path already must call persist() for the change to become durable)
-    // and from the 4 places a label is erased from mLabelImpTable.
+    // and from the 4 places a label is erased from mLabelStateTable.
     void updateGlobalRoot(const std::string& labelName, const Version& newLabelVersion, const Json::Value& policy);
 
     // resolves labelName through the single global root; returns that
-    // label's current head Version (matching its LabelImp::getVersion()),
+    // label's current head Version (matching its LabelState::getVersion()),
     // or an invalid Version if no such label exists in the global root.
     Version lookupGlobalLabel(const std::string& labelName);
 
@@ -249,8 +260,8 @@ protected:
     Version mGlobalRootVersion;
     // guards mGlobalRootVersion and the global root's commit. Deliberately
     // separate from mLabelTableMutex: updateGlobalRoot() is called from
-    // LabelImp::persist(), itself called while a label's own per-label
-    // mMutex is held (see LabelImp::commit()), and mLabelTableMutex is
+    // LabelState::persist(), itself called while a label's own per-label
+    // mMutex is held (see LabelState::commit()), and mLabelTableMutex is
     // already taken in the opposite order elsewhere (e.g. versionInUse(),
     // which holds mLabelTableMutex while calling a label's own getHead(),
     // which takes that label's mMutex) -- sharing mLabelTableMutex here
@@ -266,31 +277,41 @@ protected:
     void loadGlobalRoot();
     // (re)writes the top-level "root.head" pointer to mGlobalRootVersion's
     // file, via the same random-temp-symlink-then-rename approach
-    // LabelImp::persist() uses for a label's own ".head" pointer
+    // LabelState::persist() uses for a label's own ".head" pointer
     void persistGlobalRoot();
 
     Garbage mGarbageCollector;
 
-    // guards only mLabelImpTable's own container operations (find/
+    // guards only mLabelStateTable's own container operations (find/
     // insert/erase) -- brief critical sections. Does NOT provide any
     // "safe to keep using what I found" guarantee once released; that is
-    // LabelImp::getExistenceLock()'s job (see the M5 writeup in the
-    // rearch plan). A label marked isDeleted() stays in this table,
-    // visible to GC-facing scans, until its existence lock's write-side
-    // has finished draining every Access that was already open against
-    // it; only then is it actually erased (see deleteBranch()/deleteTag()).
+    // what opening the label (LabelImp) is for.
     mutable cor::MMutex mLabelTableMutex;
 
-    typedef std::map<std::string, LabelImpPtr> LabelImpTable;
-    LabelImpTable mLabelImpTable;
+    typedef std::map<std::string, LabelStatePtr> LabelStateTable;
+    LabelStateTable mLabelStateTable;
 
-    // shared by deleteBranch()/deleteTag()/trimBranches()/trimTags(); see
-    // its definition for the full sequence
-    bool drainAndEraseLabel(const std::string& labelName, LabelImpPtr label, int timeout);
+    // shared by deleteBranch()/deleteTag(); see the definition
+    bool deleteLabel(const std::string& labelName, LabelType type, int timeout);
 
-    LabelImpPtr getMainBranch();
+    // opens 'state' for read, waiting indefinitely; null if 'state' is
+    // null or was deleted
+    static LabelPtr openForRead(LabelStatePtr state);
 
-    // populates mLabelImpTable by walking the global root's label-hash
+    // write-opens a brand-new, not-yet-registered label; never waits
+    static LabelImpPtr openToCreate(LabelStatePtr newLabel);
+
+    // releases a creator's write open and returns a read open of the
+    // same label in its place; null if it was deleted in between
+    static LabelPtr finishCreate(LabelImpPtr& creator);
+
+    // discards a label whose creation failed, erasing it through its
+    // creator's write open
+    static void abandonCreate(LabelImpPtr& creator);
+
+    LabelStatePtr getMainBranch();
+
+    // populates mLabelStateTable by walking the global root's label-hash
     // chain (MetaDataTableImp::rootEnumerateLabels()), reading each
     // entry's policy to decide branch-vs-tag -- replaces the old
     // per-label ".head" symlink glob-scan now that there is only the one

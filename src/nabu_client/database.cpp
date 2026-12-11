@@ -106,7 +106,7 @@ std::pair<bool, nabu::LabelPtr> Database::createTagAtVersion(const std::string &
 
         bool isNew = response->getJson()["isNew"].asBool();
 
-        return {isNew, LabelPtr(new nabu::client::Label(*this, tagName, eTag, version))};
+        return {isNew, nabu::client::Label::open(*this, tagName, eRead, 0)};
     } catch (const std::exception &err) {
         throw cor::Exception("Database::createTagAtVersion() -- %s", err.what());
         throw err;
@@ -142,7 +142,7 @@ std::pair<bool, nabu::LabelPtr> Database::createTagFromTag(const std::string &ta
         if (!v.valid())
             return {false, LabelPtr()}; // no such tag
 
-        return {isNew, LabelPtr(new nabu::client::Label(*this, tagName, eTag, v))};
+        return {isNew, nabu::client::Label::open(*this, tagName, eRead, 0)};
     } catch (const std::exception &err) {
         throw cor::Exception("Database::createTagFromTag() -- %s", err.what());
         throw err;
@@ -179,7 +179,7 @@ std::pair<bool, nabu::LabelPtr> Database::createTagOfBranchHead(const std::strin
         if (!v.valid())
             return {false, LabelPtr()}; // no such branch
 
-        return {isNew, LabelPtr(new nabu::client::Label(*this, tagName, eTag, v))};
+        return {isNew, nabu::client::Label::open(*this, tagName, eRead, 0)};
     } catch (const std::exception &err) {
         throw cor::Exception("Database::createTagOfBranchHead() -- %s", err.what());
         throw err;
@@ -207,7 +207,7 @@ std::shared_ptr<nabu::Label> Database::getTag(const std::string &tagName) {
         if (!v.valid())
             return LabelPtr(); // no such tag
 
-        return LabelPtr(new nabu::client::Label(*this, tagName, eTag, v));
+        return nabu::client::Label::open(*this, tagName, eRead, 0);
     } catch (const std::exception &err) {
         throw cor::Exception("Database::GetTag() -- %s", err.what());
         throw err;
@@ -220,11 +220,12 @@ std::shared_ptr<nabu::Label> Database::getTag(const std::string &tagName) {
 // happen server-side, inside the server's own local DatabaseImp; it is
 // not yet forwarded over the wire (left for later work, e.g. M6's
 // server-side ResourceCache<Label>).
-bool Database::deleteTag(const std::string &tagName, int /*timeout*/) {
+bool Database::deleteTag(const std::string &tagName, int timeout) {
     DEBUG_LOCAL("Database(client)::DeleteTag %s\n", tagName.c_str());
     try {
         http::Request rq;
         http::ParameterMap p;
+        p.setInteger("timeout", timeout);
 
         http::RequestPtr response = rq.Delete(mUrl +
                                               "/database/" + getInstanceName() +
@@ -281,7 +282,7 @@ std::pair<bool, nabu::LabelPtr> Database::getBranch(const std::string &branchNam
 
         bool isNew = response->getJson()["isNew"].asBool();
         if (response->getJson()["exists"].asBool())
-            return {isNew, LabelPtr(new nabu::client::Label(*this, branchName, eBranch))};
+            return {isNew, nabu::client::Label::open(*this, branchName, eRead, 0)};
         return {false, LabelPtr()}; // no such branch
     } catch (const std::exception &err) {
         throw cor::Exception("Database::getBranch() -- %s", err.what());
@@ -338,7 +339,7 @@ nabu::LabelPtr Database::createOrReturnBranch(const std::string &branchName, con
                                             "/branch/" + branchName, p);
         response->assertNonErrorCode();
 
-        return LabelPtr(new nabu::client::Label(*this, branchName, eBranch));
+        return nabu::client::Label::open(*this, branchName, eRead, 0);
     } catch (const std::exception &err) {
         throw cor::Exception("Database::CreateBranch() -- %s", err.what());
     }
@@ -362,19 +363,20 @@ nabu::LabelPtr Database::createBranchFromTag(const std::string &newBranchName,
                                             "/branch_tag/" + newBranchName, p);
         response->assertNonErrorCode();
 
-        return LabelPtr(new nabu::client::Label(*this, newBranchName, eBranch));
+        return nabu::client::Label::open(*this, newBranchName, eRead, 0);
     } catch (const std::exception &err) {
         throw cor::Exception("Database::CreateBranchFromTag() -- %s", err.what());
     }
 }
 
 
-bool Database::deleteBranch(const std::string &branchName, int /*timeout*/) {
+bool Database::deleteBranch(const std::string &branchName, int timeout) {
     DEBUG_LOCAL("Database(client)::DeleteBranch %s\n", branchName.c_str());
     try {
         http::Request rq;
 
         http::ParameterMap p;
+        p.setInteger("timeout", timeout);
         http::RequestPtr response = rq.Delete(mUrl +
                                               "/database/" + getInstanceName() +
                                               "/branch/" + branchName, p);
@@ -414,68 +416,29 @@ CopyStats Database::trimBranches(const std::set<std::string> &branchSet, int /*t
 }
 
 
+nabu::LabelPtr Database::openLabel(const std::string &labelName, AccessType mode, int timeout) {
+    return nabu::client::Label::open(*this, labelName, mode, timeout);
+}
+
+
 nabu::AccessPtr Database::createAccess(const std::string &branchName,
                                        const cor::BigNumberRange &timeRange,
                                        AccessType type) {
     DEBUG_LOCAL("Database(client)::CreateAccess %s\n", branchName.c_str());
-    try {
-        http::ParameterMap p;
-
-        p.setTimeRange("timerange", timeRange);
-        p.setString("type", accessTypeToString(type));
-
-        http::Request rq;
-
-        http::RequestPtr response = rq.post(mUrl +
-                                            "/database/" + getInstanceName() +
-                                            "/branch/" + branchName +
-                                            "/access", p);
-        muuid::uuid handle;
-
-        if (response->code() < 300) {
-            handle.set(response->getJson().asString());
-        }
-
-        response->assertNonErrorCode();
-
-        auto [isNew, branch] = getBranch(branchName);
-        nabu::AccessPtr r = nabu::AccessPtr(new Access(branch, handle, type, timeRange));
-        return r;
-    } catch (const std::exception &err) {
-        throw cor::Exception("Database::CreateAccess() -- %s", err.what());
-    }
+    nabu::LabelPtr branch = openLabel(branchName);
+    if (!branch || !branch->isBranch())
+        throw cor::Exception("Database::CreateAccess() -- no such branch '%s'", branchName.c_str());
+    return branch->createAccess(timeRange, type);
 }
 
 
-nabu::AccessPtr Database::createTagAccess(const std::string &branchName,
+nabu::AccessPtr Database::createTagAccess(const std::string &tagName,
                                           const cor::BigNumberRange &timeRange) {
-    DEBUG_LOCAL("Database(client)::CreateTagAccess %s\n", branchName.c_str());
-    try {
-        http::ParameterMap p;
-        if (timeRange.first().isOrdinary())
-            p.setTime("start", timeRange.first());
-        if (timeRange.final().isOrdinary())
-            p.setTime("end", timeRange.final());
-
-        http::Request rq;
-        http::RequestPtr response = rq.post(mUrl +
-                                            "/database/" + getInstanceName() +
-                                            "/branch/" + branchName +
-                                            "/access_tag", p);
-        muuid::uuid handle;
-
-        if (response->code() < 300) {
-            handle.set(response->getJson().asString());
-        }
-
-        response->assertNonErrorCode();
-
-        auto [isNew, branch] = getBranch(branchName);
-        nabu::AccessPtr r = nabu::AccessPtr(new Access(branch, handle, eRead, timeRange));
-        return r;
-    } catch (const std::exception &err) {
-        throw cor::Exception("Database::CreateTagAccess() -- %s", err.what());
-    }
+    DEBUG_LOCAL("Database(client)::CreateTagAccess %s\n", tagName.c_str());
+    nabu::LabelPtr tag = openLabel(tagName);
+    if (!tag || !tag->isTag())
+        throw cor::Exception("Database::CreateTagAccess() -- no such tag '%s'", tagName.c_str());
+    return tag->createAccess(timeRange, eRead);
 }
 
 

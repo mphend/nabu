@@ -23,9 +23,10 @@ public:
 
     ~Database();
 
-    AccessPtr createAccess(const std::string& branchName,
-                                   const cor::BigNumberRange& timeRange,
-                                   AccessType type);
+    AccessPtr makeAccess(std::shared_ptr<LabelImp> label,
+                         const muuid::uuid& handle,
+                         AccessType type,
+                         const cor::BigNumberRange& timeRange) override;
 protected:
     int mAccessTimeoutSeconds;
 };

@@ -17,6 +17,9 @@
 #include <catch2/catch_tostring.hpp>
 
 #include <mcor/big_number.h>
+#include <mcor/json_time.h>
+#include <mcor/mtime.h>
+#include <mcor/timerange.h>
 #include <mcor/mexception.h>
 
 using Catch::Approx;
@@ -243,4 +246,35 @@ TEST_CASE("BigNumber hex formatting", "[bignumber]") {
         BigNumber n;
         CHECK_THROWS_AS(n.fromUnifiedHex("deadbeef"), cor::Exception);
     }
+}
+
+
+// a BigNumber is invalid until given a value; setting it through any
+// path must make it valid, including when it is the base of a Time read
+// back from JSON (e.g. a data file header) and then used as a BigNumber
+TEST_CASE("setting a BigNumber's parts, or parsing it, makes it valid", "[big_number]") {
+    BigNumber byParts;
+    CHECK_FALSE(byParts.valid());
+    byParts.integerPart(5);
+    byParts.fractionalPart(0);
+    CHECK(byParts.valid());
+
+    BigNumber byFraction;
+    byFraction.fractionalPart(7);
+    CHECK(byFraction.valid());
+
+    BigNumber byHex;
+    byHex.fromUnifiedHex(BigNumber(3, 0).printUnifiedHex());
+    CHECK(byHex.valid());
+    CHECK(byHex == BigNumber(3, 0));
+
+    Json::Value v;
+    Json::timeToJson(cor::Time(12, 0), v);
+    BigNumber fromJson = Json::timeFromJson(v);
+    CHECK(fromJson.valid());
+
+    Json::Value rv;
+    Json::timeRangeToJson(cor::TimeRange(cor::Time(1), cor::Time(2)), rv);
+    cor::BigNumberRange range = Json::timeRangeFromJson(rv);
+    CHECK(range.valid());
 }

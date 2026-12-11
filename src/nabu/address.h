@@ -15,7 +15,7 @@
 #include <mcor/big_number.h>
 
 #include "chunk_path.h"
-#include "column.h"
+#include "column_name.h"
 
 namespace nabu
 {

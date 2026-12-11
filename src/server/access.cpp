@@ -97,13 +97,13 @@ void SelectProxyThread::threadFunction() {
 }
 
 
-Access::Access(std::shared_ptr<LabelImp> labelImp,
+Access::Access(std::shared_ptr<LabelImp> label,
                const muuid::uuid &handle,
                AccessType type,
                const cor::BigNumberRange &timeRange,
-               int selectTimeoutSec) : AccessImp(labelImp, handle, type, timeRange),
+               int selectTimeoutSec) : AccessImp(label, handle, type, timeRange),
                                        mSelectTimeoutSeconds(selectTimeoutSec) {
-    DEBUG_LOCAL("Creating server Access on label %s\n", labelImp->getLiteral().c_str());
+    DEBUG_LOCAL("Creating server Access on label %s\n", label->getLiteral().c_str());
 }
 
 

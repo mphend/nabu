@@ -6,6 +6,7 @@
 //
 #pragma once
 
+#include <functional>
 #include <string>
 #include <map>
 #include <memory>
@@ -63,7 +64,7 @@ public:
     // entry point mirroring the above, but starting at root (see
     // metadata_table.cpp); column's own AddressResolver is unused when
     // column's name is empty
-    Version lookupVersion(const DatabaseImp& database, const Column& column, const nabu::ChunkRow& fullPath);
+    Version lookupVersion(const DatabaseImp& database, const ColumnName& columnName, const AddressResolver& resolver, const nabu::ChunkRow& fullPath);
 
     // returns columnName's own topmost time-tree version, or an invalid
     // Version if the column has never been written (see metadata_table.cpp)
@@ -92,14 +93,22 @@ public:
 
     // return the extents of writable data for given column. If there
     // is no data, TimeRange will be Invalid
-    cor::TimeRange rootWriteExtents(DatabaseImp& database, const Column& column);
+    cor::TimeRange rootWriteExtents(DatabaseImp& database, const ColumnName& columnName, const AddressResolver& resolver);
 
     // commit the given changes (from an IOOperation) to metadata and
     // persist; see metadata_table.cpp
     void rootCommit(DatabaseImp& database,
-                    const Column& column,
+                    const ColumnName& columnName, const AddressResolver& resolver,
                     const std::map<ChunkRow, Garbage::Entry>& writtenLeaves,
                     const cor::TimeRange& extent);
+
+    // creates a column, with no data, in this freshly replicated root;
+    // throws if it already exists
+    void rootCreateColumn(DatabaseImp& database, const ColumnName& columnName, const AddressResolver& resolver);
+
+    // removes an empty column's directory entry from this freshly
+    // replicated root; throws if it has no entry, or still has data
+    void rootRemoveColumn(DatabaseImp& database, const ColumnName& columnName);
 
     // commits a single label's version change into the label-hash chain.
     // Valid only on the single global root (must already be a freshly
@@ -115,21 +124,21 @@ public:
     // returns true if any data exists, false otherwise
     bool rootFind(const DatabaseImp& database,
                   ChunkRow& timePath,
-                  const Column& column,
+                  const ColumnName& columnName, const AddressResolver& resolver,
                   IterationDirection direction,
                   const cor::Time& mark);
     // advance timePath in the positive direction in the given column
-    bool rootNext(const DatabaseImp& database, ChunkRow& timePath, const Column& column)
+    bool rootNext(const DatabaseImp& database, ChunkRow& timePath, const ColumnName& columnName, const AddressResolver& resolver)
     {
-        return rootAdvance(database, timePath, column, eIterateForwards);
+        return rootAdvance(database, timePath, columnName, resolver, eIterateForwards);
     }
     // advance timePath in the negative direction in the given column
-    bool rootPrevious(const DatabaseImp& database, ChunkRow& timePath, const Column& column)
+    bool rootPrevious(const DatabaseImp& database, ChunkRow& timePath, const ColumnName& columnName, const AddressResolver& resolver)
     {
-        return rootAdvance(database, timePath, column, eIterateBackwards);
+        return rootAdvance(database, timePath, columnName, resolver, eIterateBackwards);
     }
     // advance timePath in the direction of iteration in the given column
-    bool rootAdvance(const DatabaseImp& database, ChunkRow& timePath, const Column& column, IterationDirection direction);
+    bool rootAdvance(const DatabaseImp& database, ChunkRow& timePath, const ColumnName& columnName, const AddressResolver& resolver, IterationDirection direction);
 
     // returns whether the column has ever had data committed
     bool hasColumn(const DatabaseImp& database, const ColumnName& columnName);
@@ -144,7 +153,7 @@ public:
     // directory entry, where the depth is that column's own layerCount(0)
     // rather than one layer below an already-held table
     MetaDataTable getTable(const Database& database,
-                           const Column& column,
+                           const ColumnName& columnName, const AddressResolver& resolver,
                            const MetaData& metaData) const;
 
     struct VersionPair
@@ -193,7 +202,7 @@ public:
     // like totalSize(), but also walks each column in columnTable (resolved
     // via lookupColumn()) into its own time-tree -- the only way to reach
     // per-column data from root, since the .clm leaf alone cannot
-    size_t rootTotalSize(const DatabaseImp& database, const ColumnTable& columnTable);
+    size_t rootTotalSize(const DatabaseImp& database);
     size_t empty() const;
 
     // save this object to a file
@@ -224,17 +233,16 @@ public:
     // mDirectory (rather than mMetaDataMap) holds this node's contents
     bool isDirectory() const { return mNodeAddress.getKind() == AddressKind::eDirectory; }
 
-    // Walks each column in columnTable (resolved via lookupColumn()) into its own
+    // Walks each column in this root's own column directory into its
     // time-tree and deletes it too, if unused.
     // Valid only on root MetaDataTable
-    size_t rootDeleteUnused(DatabaseImp& database, const ColumnTable& columnTable);
+    size_t rootDeleteUnused(DatabaseImp& database);
 
-    // columnTable resolves (via lookupColumn()) each known column's own
-    // time-tree so it is synced too -- the column-hash chain's own sync
-    // (below) cannot reach per-column data on its own (see totalSize())
+    // each column in this root's own column directory has its time-tree
+    // synced too -- the column-hash chain's own sync (below) cannot reach
+    // per-column data on its own (see totalSize())
     CopyStats rootPullUniqueNodes(const Database& source,
-                                  DatabaseImp& destination,
-                                  const ColumnTable& columnTable);
+                                  DatabaseImp& destination);
     CopyStats pullUniqueNodes(const Database& source,
                               DatabaseImp& destination);
     // mirrors pullUniqueNodes(), but for walking a hash chain (see the
@@ -243,8 +251,7 @@ public:
                               DatabaseImp& destination);
 
     CopyStats rootPushUniqueNodes(const DatabaseImp& source,
-                              Database& destination,
-                              const ColumnTable& columnTable);
+                              Database& destination);
     CopyStats pushUniqueNodes(const DatabaseImp& source,
                               Database& destination);
     // mirrors pushUniqueNodes(), but for walking a hash chain
@@ -253,9 +260,9 @@ public:
 
     // count the number of missing files referenced by this table and its
     // children; the number could be higher, since once metadata is corrupted,
-    // all bets are off. columnTable resolves each known column's own
-    // time-tree so it is checked too (see totalSize())
-    void rootCountMissing(const DatabaseImp& database, AsyncStatus& stats, const ColumnTable& columnTable);
+    // all bets are off. Each column in this root's own column directory
+    // has its time-tree checked too (see totalSize())
+    void rootCountMissing(const DatabaseImp& database, AsyncStatus& stats);
     void countMissing(const DatabaseImp& database, AsyncStatus& stats);
     // mirrors countMissing(), but for walking a hash chain
     void chainCountMissing(const DatabaseImp& database, AsyncStatus& stats);
@@ -281,6 +288,13 @@ protected:
     size_t deleteUnused(DatabaseImp& database);
     // mirrors deleteUnused(), but for walking a hash chain
     size_t chainDeleteUnused(DatabaseImp& database);
+
+    // walks the column-hash chain to 'columnName''s directory leaf,
+    // applies 'edit' to it, and re-persists the chain up to root
+    void updateColumnEntry(DatabaseImp& database,
+                           const ColumnName& columnName,
+                           std::set<Garbage::Entry>& garbage,
+                           const std::function<void(DirectoryImp&, const cor::HashValue&)>& edit);
 
     // recursive worker for rootEnumerateColumns(); no isRoot() check, so
     // it can be called on any node of the column-hash chain

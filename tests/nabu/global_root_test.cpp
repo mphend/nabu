@@ -59,10 +59,13 @@ TEST_CASE("DatabaseImp's global root resolves every label to its current head Ve
     REQUIRE(main);
     CHECK(db.lookupGlobalLabel(nabu::mainBranchName()) == main->getVersion());
 
-    nabu::LabelPtr branchA = db.createOrReturnBranch("branchA");
     nabu::LabelPtr branchB = db.createOrReturnBranch("branchB");
-
-    CHECK(db.lookupGlobalLabel("branchA") == branchA->getVersion());
+    {
+        // released before deleteBranch() below, which waits for every
+        // open of the branch to close
+        nabu::LabelPtr branchA = db.createOrReturnBranch("branchA");
+        CHECK(db.lookupGlobalLabel("branchA") == branchA->getVersion());
+    }
     CHECK(db.lookupGlobalLabel("branchB") == branchB->getVersion());
 
     // a name that was never created resolves to an invalid Version
@@ -99,10 +102,13 @@ TEST_CASE("DatabaseImp's global root resolves a tag to its current head Version"
         iop->commit();
     }
 
-    auto [isNewTag, tag] = db.createTagAtVersion("snap1", main->getVersion(), false);
-    REQUIRE(tag);
-
-    CHECK(db.lookupGlobalLabel("snap1") == tag->getVersion());
+    {
+        // released before deleteTag() below, which waits for every open
+        // of the tag to close
+        auto [isNewTag, tag] = db.createTagAtVersion("snap1", main->getVersion(), false);
+        REQUIRE(tag);
+        CHECK(db.lookupGlobalLabel("snap1") == tag->getVersion());
+    }
 
     REQUIRE(db.deleteTag("snap1"));
     CHECK_FALSE(db.lookupGlobalLabel("snap1").valid());

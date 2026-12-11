@@ -17,7 +17,7 @@
 #include <mcor/mtime.h>
 #include <mcor/strutil.h>
 
-#include <nabu/label_imp.h>
+#include <nabu/label_state.h>
 #include <nabu/config.h>
 #include <nabu/database_imp.h>
 
@@ -99,51 +99,51 @@ int main(int argc, char *argv[]) {
         database->initialize();
 
         // resolve the requested branch or snapshot down to its head
-        // MetaDataTable and its own ColumnTable (the human name -> Column
-        // mapping), uniformly for either case
+        // MetaDataTable, uniformly for either case
         MetaDataTable root;
-        ColumnTable columnTable(nullptr);
         if (!tagName.empty()) {
             LabelPtr tag = database->getTag(tagName);
             if (!tag)
                 throw cor::Exception("No such snapshot '%s'", tagName.c_str());
             root = tag->getHead();
-            tag->getColumns(columnTable);
         } else {
             auto [isNew, branch] = database->getBranch(branchName);
             if (!branch)
                 throw cor::Exception("No such branch '%s'", branchName.c_str());
             root = branch->getHead();
-            branch->getColumns(columnTable);
         }
 
-        ColumnTable::const_iterator ci = columnTable.find(ColumnName(columnName));
-        if (ci == columnTable.end()) {
+        // the column's entry in that head's column directory holds its
+        // own AddressResolver
+        ColumnName column(columnName);
+        DirectoryEntry entry = root->lookupColumnEntry(*database, column);
+        if (entry.mName.empty()) {
             // column was never created on this branch/snapshot at all, so
             // there is certainly no data for it at any moment
             std::cout << "no such file" << std::endl;
             return 0;
         }
-        ColumnPtr column = ci->second;
+        AddressResolver resolver;
+        resolver.fromJson(entry.mPolicy);
 
         // the column's own AddressResolver (not the database's default --
         // see address_resolver.h's class comment) resolves the requested
         // moment into the leaf bucket that would hold it
         BigNumber time = parseTime(timeArg);
-        ChunkRow fullPath = column->getAddressResolver().resolveRow(0, time);
+        ChunkRow fullPath = resolver.resolveRow(0, time);
 
         // same lookup garbage-collection/sync code uses to check
         // reachability of a bare address -- returns an invalid Version if
         // no leaf exists at this bucket, without requiring an actual
         // record at the requested moment
-        Version version = root->lookupVersion(*database, *column, fullPath);
+        Version version = root->lookupVersion(*database, column, resolver, fullPath);
         if (!version.valid()) {
             std::cout << "no such file" << std::endl;
             return 0;
         }
 
         NodeAddress ta(fullPath, version);
-        ta.setColumn(column->getName());
+        ta.setColumn(column);
         std::cout << database->getFileNamer().nameOf(ta, FileType::eData) << std::endl;
     } catch (const cor::Exception &err) {
         std::cerr << "Error: " << err.what() << std::endl;

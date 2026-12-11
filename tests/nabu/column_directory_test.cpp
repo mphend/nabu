@@ -27,7 +27,7 @@
 using nabu::AccessPtr;
 using nabu::AddressResolver;
 using nabu::ColumnName;
-using nabu::ColumnTable;
+using nabu::ColumnMap;
 using nabu::DatabaseImp;
 using nabu::eWrite;
 using nabu::IOOperationPtr;
@@ -84,7 +84,7 @@ TEST_CASE("a column's directory entry survives a process restart with no on-disk
     auto [isNew, main] = db2.getBranch(nabu::mainBranchName());
     REQUIRE(main);
 
-    ColumnTable columns(nullptr);
+    ColumnMap columns;
     main->getColumns(columns);
 
     CHECK(columns.find(ColumnName("alpha")) != columns.end());
@@ -105,7 +105,7 @@ TEST_CASE("a branch created locally from another inherits its column directory",
 
     nabu::LabelPtr branchA = db.createOrReturnBranch("branchA");
 
-    ColumnTable columns(nullptr);
+    ColumnMap columns;
     branchA->getColumns(columns);
     CHECK(columns.find(ColumnName("gamma")) != columns.end());
     REQUIRE(columns.size() == 1);

@@ -14,6 +14,7 @@
 #include "uri_branch.h"
 #include "uri_database.h"
 #include "uri_iop.h"
+#include "uri_label.h"
 #include "uri_simple.h"
 #include "uri_tag.h"
 
@@ -22,6 +23,12 @@
 namespace nabu {
 
 
+// mLabelCache is the parent of mAccessCache, as mAccessCache is of
+// mIOPCache: using an Access refreshes its open label's age too (see
+// cor::ResourceCache::get()), so a label's own timeout only matters while
+// it has no Accesses in use -- it just needs to be at least
+// mAccessCache's. It is declared last so it is destroyed first, while
+// the cache it cascades into still exists.
 Server::Server(DatabaseMap &databases,
                const std::string &prefix,
                const std::string &simplifiedPrefix,
@@ -32,7 +39,8 @@ Server::Server(DatabaseMap &databases,
                                     // add a few seconds to try to let IO accesses time out first;
                                     // if not, this is handled by the server, but it is less expected
                                     mAccessCache("Access", Options().IOAccessTimeoutSeconds() + 5),
-                                    mIOPCache("IOP", Options().IOAccessTimeoutSeconds())
+                                    mIOPCache("IOP", Options().IOAccessTimeoutSeconds()),
+                                    mLabelCache("Label", Options().IOAccessTimeoutSeconds() + 5)
                                     {
     createHandlers();
 }
@@ -46,11 +54,13 @@ void Server::start() {
     fcgi::Server::start();
     mIOPCache.start();
     mAccessCache.start();
+    mLabelCache.start();
 }
 
 
 void Server::stop() {
     fcgi::Server::stop();
+    mLabelCache.stop();
     mAccessCache.stop();
     mIOPCache.stop();
 }
@@ -179,12 +189,22 @@ void Server::createHandlers() {
                                                            "database/<database>/periods", "GET");
     registerHandler(*(new DatabaseGetFingerprint(mDatabases)), mPrefix +
                                                                "database/<database>/fingerprint", "GET");
-    registerHandler(*(new DatabaseCreateAccess(mDatabases, mAccessCache, mIOPCache)), mPrefix +
-                        "database/<database>/branch/<branch_name>/access", "POST");
-    registerHandler(*(new DatabaseCreateTagAccess(mDatabases, mAccessCache, mIOPCache)), mPrefix +
-                        "database/<database>/tag/<tag_name>/access", "POST");
+    registerHandler(*(new DatabaseOpenLabel(mDatabases, mLabelCache, mAccessCache)), mPrefix +
+                        "database/<database>/label/<label_name>/open", "POST");
     registerHandler(*new DatabaseWaitForGarbageEmpty(mDatabases), mPrefix +
                                                                   "database/<database>/wait_for_garbage_empty", "POST");
+
+    // ---- class Label handlers
+    registerHandler(*(new LabelClose(mLabelCache)), mPrefix +
+                                                    "label/<label_handle>", "DELETE");
+    registerHandler(*(new LabelTick(mLabelCache)), mPrefix +
+                                                   "label/<label_handle>/tick", "PUT");
+    registerHandler(*(new LabelRemove(mLabelCache)), mPrefix +
+                                                     "label/<label_handle>/remove", "PUT");
+    registerHandler(*(new LabelDeleteColumn(mLabelCache)), mPrefix +
+                                                           "label/<label_handle>/column/<column_name>", "DELETE");
+    registerHandler(*(new LabelCreateAccess(mLabelCache, mAccessCache, mIOPCache)), mPrefix +
+                                                                                    "label/<label_handle>/access", "POST");
 
     // ---- class Iop handlers
     registerHandler(*(new IopClose(mIOPCache)), mPrefix +

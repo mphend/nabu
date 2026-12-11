@@ -58,6 +58,9 @@ protected:
 
     IOPCache mIOPCache;
 
+    // remotely opened labels; parent of mAccessCache (see the .cpp)
+    LabelCache mLabelCache;
+
     // instantiate and attach handlers
     void createHandlers();
 };

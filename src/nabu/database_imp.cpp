@@ -17,7 +17,7 @@
 #include <mcor/thread_analysis.h>
 
 #include "access_imp.h"
-#include "label_imp.h"
+#include "label_state.h"
 #include "cache.h"
 #include "config.h"
 #include "exception.h"
@@ -55,8 +55,8 @@ void DatabaseImp::getTags(std::set<std::string> &tags) {
     tags.clear();
     cor::ObjectLocker rl(mLabelTableMutex, "DB " + getLiteral() + " getTags");
 
-    LabelImpTable::const_iterator i = mLabelImpTable.begin();
-    for (; i != mLabelImpTable.end(); ++i) {
+    LabelStateTable::const_iterator i = mLabelStateTable.begin();
+    for (; i != mLabelStateTable.end(); ++i) {
         if (i->second->isBranch())
             continue;
         // avoid local temporary tags
@@ -92,27 +92,28 @@ std::pair<bool, LabelPtr> DatabaseImp::createTagAtVersion(const std::string &tag
         throw cor::Exception("DatabaseImp::createTagAtVersion (%s) -- version is invalid", tagName.c_str());
 
     // check for existing label of this name (branches and tags share one
-    // namespace). Scoped briefly, rather than held for this whole
-    // function: addLabel() below may need to wait on a concurrently-
-    // draining same-named delete (see its own comment), which in turn
-    // needs this mutex to finish -- holding it here for the whole
-    // function (as before M5) would deadlock against that wait.
-    {
-        cor::ObjectLocker rl(mLabelTableMutex, "DB " + getLiteral() + " createTagAtVersion");
-        LabelImpTable::const_iterator i = mLabelImpTable.find(tagName);
-        if ((i != mLabelImpTable.end()) && !i->second->isDeleted()) {
-            if (i->second->isBranch())
-                throw cor::Exception("DatabaseImp::createTagAtVersion -- '%s' is already in use by a branch",
-                                     tagName.c_str());
-            if (i->second->getVersion() == version) {
-                return {false, i->second}; //  tag exists already
+    // namespace). The existing tag is opened only after releasing
+    // mLabelTableMutex -- see openForRead() -- and if it was erased in
+    // between (e.g. its own creation failed), the lookup is retried.
+    for (;;) {
+        LabelStatePtr existing;
+        {
+            cor::ObjectLocker rl(mLabelTableMutex, "DB " + getLiteral() + " createTagAtVersion");
+            LabelStateTable::const_iterator i = mLabelStateTable.find(tagName);
+            if ((i != mLabelStateTable.end()) && !i->second->isDeleted()) {
+                if (i->second->isBranch())
+                    throw cor::Exception("DatabaseImp::createTagAtVersion -- '%s' is already in use by a branch",
+                                         tagName.c_str());
+                if (i->second->getVersion() != version)
+                    throw cor::Exception("DatabaseImp:::createTagAtVersion -- tag '%s' already exists at different version\n",
+                                         tagName.c_str());
+                existing = i->second; //  tag exists already
             }
-            throw cor::Exception("DatabaseImp:::createTagAtVersion -- tag '%s' already exists at different version\n",
-                                 tagName.c_str());
         }
-        // else: either genuinely free, or a same-named delete is still
-        // draining -- either way, fall through and let addLabel() below
-        // sort it out (it waits for a draining entry, then retries)
+        if (!existing)
+            break;
+        if (LabelPtr open = openForRead(existing))
+            return {false, open};
     }
 
     // create new tag
@@ -127,7 +128,8 @@ std::pair<bool, LabelPtr> DatabaseImp::createTagAtVersion(const std::string &tag
         return {false, LabelPtr()};
     }
 
-    LabelImpPtr r;
+    // the new tag's creator write open -- see openToCreate()
+    LabelImpPtr creator;
 
     // if this tag is limited in time, remove out-of-bound data
     if (!limits.isInfinite()) {
@@ -163,27 +165,31 @@ std::pair<bool, LabelPtr> DatabaseImp::createTagAtVersion(const std::string &tag
             }
         }
 
-        r = tempBranch->getImp().tagHead(tagName, internal);
-        // tagHead() already called addLabel(r) itself, under its own
-        // branch's mMutex (see its comment) -- doing it again here would
-        // throw "already exists"
+        // tagHead() registers the tag itself, under its own branch's
+        // mMutex (see its comment), returning its creator open
+        creator = tempBranch->getImp().getState().tagHead(tagName, internal);
+        if (!creator)
+            return {false, LabelPtr()};
     } else {
-        r = std::make_shared<LabelImp>(*this,
-                                       tagName,
-                                       eTag,
-                                       internal ? eTemporary : ePublic,
-                                       version
-        );
-        addLabel(r);
+        creator = claimLabel(std::make_shared<LabelState>(*this,
+                                                          tagName,
+                                                          eTag,
+                                                          internal ? eTemporary : ePublic,
+                                                          version));
     }
 
-    r->persist();
+    try {
+        creator->persist();
+    } catch (...) {
+        abandonCreate(creator);
+        throw;
+    }
 
     DEBUG_LOCAL("DatabaseImp::createTagAtVersion tag %s added at version %s\n",
                 tagName.c_str(),
-                r->getHead()->getNodeAddress().getVersion().getLiteral().c_str());
+                creator->getHead()->getNodeAddress().getVersion().getLiteral().c_str());
 
-    return {true, r};
+    return {true, finishCreate(creator)};
 }
 
 
@@ -212,18 +218,23 @@ std::pair<bool, LabelPtr> DatabaseImp::createTagFromTag(const std::string &tagNa
     if (!sourceTag)
         throw cor::Exception("CreateTagFromTag() -- no source tag '%s'", sourceTagName.c_str());
 
-    // check for existing label of this name. Scoped briefly -- see
-    // createTagAtVersion()'s identical comment for why this must not be
-    // held for this whole function.
-    {
-        cor::ObjectLocker rl(mLabelTableMutex, "DB " + getLiteral() + " CreateTagFromTag");
-        LabelImpTable::const_iterator i = mLabelImpTable.find(tagName);
-        if ((i != mLabelImpTable.end()) && !i->second->isDeleted()) {
-            if (i->second->isBranch())
-                throw cor::Exception("DatabaseImp::createTagFromTag -- '%s' is already in use by a branch",
-                                     tagName.c_str());
-            return {false, i->second};
+    // check for existing label of this name; see createTagAtVersion()
+    for (;;) {
+        LabelStatePtr existing;
+        {
+            cor::ObjectLocker rl(mLabelTableMutex, "DB " + getLiteral() + " CreateTagFromTag");
+            LabelStateTable::const_iterator i = mLabelStateTable.find(tagName);
+            if ((i != mLabelStateTable.end()) && !i->second->isDeleted()) {
+                if (i->second->isBranch())
+                    throw cor::Exception("DatabaseImp::createTagFromTag -- '%s' is already in use by a branch",
+                                         tagName.c_str());
+                existing = i->second;
+            }
         }
+        if (!existing)
+            break;
+        if (LabelPtr open = openForRead(existing))
+            return {false, open};
     }
 
     // create new tag
@@ -238,7 +249,8 @@ std::pair<bool, LabelPtr> DatabaseImp::createTagFromTag(const std::string &tagNa
         return {false, LabelPtr()};
     }
 
-    LabelImpPtr r;
+    // the new tag's creator write open -- see openToCreate()
+    LabelImpPtr creator;
 
     // if this tag is limited in time, remove out-of-bound data
     if (!limits.isInfinite()) {
@@ -275,26 +287,30 @@ std::pair<bool, LabelPtr> DatabaseImp::createTagFromTag(const std::string &tagNa
             }
         }
 
-        r = tempBranch->getImp().tagHead(tagName, internal);
-        // tagHead() already called addLabel(r) itself -- see
-        // createTagAtVersion()'s identical comment above
+        // tagHead() registers the tag itself -- see createTagAtVersion()
+        creator = tempBranch->getImp().getState().tagHead(tagName, internal);
+        if (!creator)
+            return {false, LabelPtr()};
     } else {
-        r = std::make_shared<LabelImp>(*this,
-                                       tagName,
-                                       eTag,
-                                       internal ? eTemporary : ePublic,
-                                       sourceTag->getVersion()
-        );
-        addLabel(r);
+        creator = claimLabel(std::make_shared<LabelState>(*this,
+                                                          tagName,
+                                                          eTag,
+                                                          internal ? eTemporary : ePublic,
+                                                          sourceTag->getVersion()));
     }
 
-    r->persist();
+    try {
+        creator->persist();
+    } catch (...) {
+        abandonCreate(creator);
+        throw;
+    }
 
     DEBUG_LOCAL("DatabaseImp::CreateTagFromTag tag %s added at version %s\n",
                 tagName.c_str(),
-                r->getHead()->getNodeAddress().getVersion().getLiteral().c_str());
+                creator->getHead()->getNodeAddress().getVersion().getLiteral().c_str());
 
-    return {true, r};
+    return {true, finishCreate(creator)};
 }
 
 
@@ -319,27 +335,36 @@ std::pair<bool, LabelPtr> DatabaseImp::createTagOfBranchHead(const std::string &
     }
 
 
-    // check for existing label of this name. Scoped briefly -- see
-    // createTagAtVersion()'s identical comment for why this must not be
-    // held for this whole function.
-    {
-        cor::ObjectLocker rl(mLabelTableMutex, "DB " + getLiteral() + " createTagOfBranchHead");
-        LabelImpTable::const_iterator i = mLabelImpTable.find(tagName);
-        if ((i != mLabelImpTable.end()) && !i->second->isDeleted()) {
-            if (i->second->isBranch())
-                throw cor::Exception("DatabaseImp::createTagOfBranchHead -- '%s' is already in use by a branch",
-                                     tagName.c_str());
-            return {false, i->second};
+    // check for existing label of this name; see createTagAtVersion()
+    for (;;) {
+        LabelStatePtr existing;
+        {
+            cor::ObjectLocker rl(mLabelTableMutex, "DB " + getLiteral() + " createTagOfBranchHead");
+            LabelStateTable::const_iterator i = mLabelStateTable.find(tagName);
+            if ((i != mLabelStateTable.end()) && !i->second->isDeleted()) {
+                if (i->second->isBranch())
+                    throw cor::Exception("DatabaseImp::createTagOfBranchHead -- '%s' is already in use by a branch",
+                                         tagName.c_str());
+                existing = i->second;
+            }
         }
+        if (!existing)
+            break;
+        if (LabelPtr open = openForRead(existing))
+            return {false, open};
     }
 
-    LabelImpPtr branch = getBranchImp(branchName);
-    if (!branch) {
+    // held open for the rest of this call, so the source branch can't be
+    // deleted out from under the tag being made of it
+    LabelPtr branchOpen = openLabel(branchName);
+    if (!branchOpen || !branchOpen->isBranch()) {
         //printf("DatabaseImp::CreateTagOfBranchHead() -- branch '%s' does not exist\n", branchName.c_str());
         return {false, LabelPtr()};
     }
+    LabelStatePtr branch = branchOpen->getImp().getStatePtr();
 
-    LabelImpPtr r;
+    // the new tag's creator write open -- see openToCreate()
+    LabelImpPtr creator;
 
     // if this tag is limited in time, remove out-of-bound data
     if (!limits.isInfinite()) {
@@ -375,81 +400,71 @@ std::pair<bool, LabelPtr> DatabaseImp::createTagOfBranchHead(const std::string &
             }
         }
 
-        r = tempBranch->getImp().tagHead(tagName, internal);
+        creator = tempBranch->getImp().getState().tagHead(tagName, internal);
     } else {
-        r = branch->tagHead(tagName, internal);
+        creator = branch->tagHead(tagName, internal);
     }
 
-    if (!r) {
+    if (!creator) {
         DEBUG_LOCAL("DatabaseImp::CreateTagOfBranchHead() -- branch %s is empty; ignoring\n", branchName.c_str());
-        return {false, r};
+        return {false, LabelPtr()};
     }
-    // tagHead() (both branches above go through it) already called
-    // addLabel(r) itself -- see createTagAtVersion()'s identical comment
-    r->persist();
+    // tagHead() (both branches above go through it) registered the tag
+    // itself -- see createTagAtVersion()'s identical comment
+    try {
+        creator->persist();
+    } catch (...) {
+        abandonCreate(creator);
+        throw;
+    }
 
     DEBUG_LOCAL("DatabaseImp::CreateTagOfBranchHead tag %s added at version %s\n",
                 tagName.c_str(),
-                r->getVersion().getLiteral().c_str());
+                creator->getVersion().getLiteral().c_str());
 
-    return {true, r};
+    return {true, finishCreate(creator)};
 }
 
 
 LabelPtr DatabaseImp::getTag(const std::string &tagName) {
-    cor::ObjectLocker ol(mLabelTableMutex, "DB " + getLiteral() + " getTag");
-    LabelImpTable::iterator i = mLabelImpTable.find(tagName);
-    if ((i == mLabelImpTable.end()) || i->second->isBranch() || i->second->isDeleted())
-        return LabelPtr();
-
-    return i->second;
+    LabelStatePtr tag;
+    {
+        cor::ObjectLocker ol(mLabelTableMutex, "DB " + getLiteral() + " getTag");
+        LabelStateTable::iterator i = mLabelStateTable.find(tagName);
+        if ((i == mLabelStateTable.end()) || i->second->isBranch() || i->second->isDeleted())
+            return LabelPtr();
+        tag = i->second;
+    }
+    return openForRead(tag);
 }
 
 
 bool DatabaseImp::deleteTag(const std::string &tagName, int timeout) {
-    LabelImpPtr tag;
-    {
-        cor::ObjectLocker rl(mLabelTableMutex, "DB " + getLiteral() + " DeleteTag");
-
-        // check for existing tag
-        // (this can't be const_iterator for pre C++11)
-        LabelImpTable::iterator i = mLabelImpTable.find(tagName);
-        if ((i == mLabelImpTable.end()) || i->second->isBranch() || i->second->isDeleted()) {
-            DEBUG_LOCAL("DatabaseImp::DeleteTag branch %s -- tag %s not found\n",
-                        getLiteral().c_str(),
-                        tagName.c_str());
-            return false;
-        }
-        tag = i->second;
-    }
-
-    //printf("DatabaseImp::DeleteTag tag %s deleted\n", tagName.c_str());
-    return drainAndEraseLabel(tagName, tag, timeout);
+    return deleteLabel(tagName, eTag, timeout);
 }
 
 
 CopyStats DatabaseImp::trimTags(const std::set<std::string> &tags, int timeout) {
     DEBUG_LOCAL("DatabaseImp::TrimTags database %s\n", getLiteral().c_str());
 
-    // collect the names to remove first, under a brief lock, then drain
-    // and erase each one individually (drainAndEraseLabel() takes its own
-    // table lock per call, and must not be called while this function's
-    // own iteration still holds it -- draining can block)
-    std::vector<std::pair<std::string, LabelImpPtr>> toRemove;
+    // collect the names to remove first, under a brief lock, then delete
+    // each one individually -- deleteLabel() can block, and needs
+    // mLabelTableMutex itself to erase
+    std::vector<std::string> toRemove;
     {
         cor::ObjectLocker rl(mLabelTableMutex, "DB " + getLiteral() + " TrimTags");
-        for (LabelImpTable::iterator i = mLabelImpTable.begin(); i != mLabelImpTable.end(); i++) {
+        for (LabelStateTable::iterator i = mLabelStateTable.begin(); i != mLabelStateTable.end(); i++) {
             if (i->second->isBranch() || i->second->isDeleted())
                 continue;
             // if non-temporary tag does not exist in other branch
             if (!i->second->isTemporary() && (tags.find(i->first) == tags.end()))
-                toRemove.push_back(*i);
+                toRemove.push_back(i->first);
         }
     }
 
     CopyStats r;
-    for (auto &entry : toRemove) {
-        if (drainAndEraseLabel(entry.first, entry.second, timeout))
+    for (const std::string &name : toRemove) {
+        if (deleteLabel(name, eTag, timeout))
             r.mTagsRemoved++;
     }
 
@@ -457,41 +472,37 @@ CopyStats DatabaseImp::trimTags(const std::set<std::string> &tags, int timeout) 
 }
 
 
-LabelImpPtr DatabaseImp::getTagImp(LabelPtr tag) {
-    return getTagImp(tag->getLiteral());
+LabelStatePtr DatabaseImp::getTagState(LabelPtr tag) {
+    return getTagState(tag->getLiteral());
 }
 
 
-LabelImpPtr DatabaseImp::getTagImp(const std::string &tagName) {
-    cor::ObjectLocker rl(mLabelTableMutex, "DB " + getLiteral() + " getTagImp");
-    LabelImpTable::iterator i = mLabelImpTable.find(tagName);
+LabelStatePtr DatabaseImp::getTagState(const std::string &tagName) {
+    cor::ObjectLocker rl(mLabelTableMutex, "DB " + getLiteral() + " getTagState");
+    LabelStateTable::iterator i = mLabelStateTable.find(tagName);
 
-    // SANITY -- a tag mid-deletion (isDeleted()) is treated the same as
-    // not found at all: it stays in mLabelImpTable only so GC-facing
-    // scans still see it while draining (see mLabelTableMutex's comment),
-    // never as something a new caller should be able to attach to
-    if ((i == mLabelImpTable.end()) || i->second->isDeleted())
+    if ((i == mLabelStateTable.end()) || i->second->isDeleted())
         throw cor::Exception("DatabaseImp::GetTagImp -- tag implementation for '%s' not found", tagName.c_str());
 
     return i->second;
 }
 
 
-LabelImpPtr DatabaseImp::getBranchImp(const std::string &branchName) {
+LabelStatePtr DatabaseImp::getBranchState(const std::string &branchName) {
     DEBUG_LOCAL("DatabaseImp::GetBranchImp() -- %s\n", branchName.c_str());
 
     verifyInitialized();
 
-    cor::ObjectLocker rl(mLabelTableMutex, "DB " + getLiteral() + " getBranchImp");
-    LabelImpTable::iterator i = mLabelImpTable.find(branchName);
-    if ((i != mLabelImpTable.end()) && i->second->isBranch() && !i->second->isDeleted())
+    cor::ObjectLocker rl(mLabelTableMutex, "DB " + getLiteral() + " getBranchState");
+    LabelStateTable::iterator i = mLabelStateTable.find(branchName);
+    if ((i != mLabelStateTable.end()) && i->second->isBranch() && !i->second->isDeleted())
         return i->second;
-    return LabelImpPtr();
+    return LabelStatePtr();
 }
 
 
 LabelPtr DatabaseImp::getMain() {
-    return getBranchImp(mainBranchName());
+    return openForRead(getBranchState(mainBranchName()));
 }
 
 
@@ -499,8 +510,8 @@ void DatabaseImp::getBranches(std::set<std::string> &branches) {
     branches.clear();
     cor::ObjectLocker rl(mLabelTableMutex, "DB " + getLiteral() + " getBranches");
 
-    LabelImpTable::const_iterator i = mLabelImpTable.begin();
-    for (; i != mLabelImpTable.end(); ++i) {
+    LabelStateTable::const_iterator i = mLabelStateTable.begin();
+    for (; i != mLabelStateTable.end(); ++i) {
         if (!i->second->isBranch())
             continue;
         // avoid local temporary labels
@@ -524,54 +535,57 @@ LabelPtr DatabaseImp::createOrReturnBranch(const std::string &newBranchName,
     }
 
     // Check for an existing label of this name and, if none, atomically
-    // claim the name by inserting a brand-new LabelImp right there in
-    // the same critical section as the check -- otherwise two concurrent
-    // callers could both pass the check and both try to create one,
-    // with the second losing a race inside addLabel() (a real, if
-    // harmless, regression this fix avoids). Only the slow work
-    // (moveHead()/refreshColumnTable()/persist() below) happens outside
-    // the lock -- holding it across that, as across addLabel() itself,
-    // risks deadlocking against a concurrently-draining same-named
-    // delete (see addLabel()'s own comment); a draining collision here
-    // is handled the same way addLabel() does, by waiting then retrying.
-    LabelImpPtr r;
+    // claim the name by inserting a brand-new LabelState -- already
+    // write-opened by this creator, see openToCreate() -- right there in
+    // the same critical section as the check; otherwise two concurrent
+    // callers could both pass the check and both try to create one.
+    // Only the slow work (moveHead()/persist()
+    // below) happens outside the mutex, and an existing branch is opened
+    // only after releasing it -- see openForRead() -- retrying the lookup
+    // if it was erased in between (e.g. its own creation failed).
+    LabelImpPtr creator;
     for (;;) {
-        LabelImpPtr draining;
+        LabelStatePtr existing;
         {
             cor::ObjectLocker ol(mLabelTableMutex, "DB " + getLiteral() + " CreateBranch");
-            LabelImpTable::iterator i = mLabelImpTable.find(newBranchName);
-            if (i != mLabelImpTable.end()) {
-                if (!i->second->isDeleted()) {
-                    if (!i->second->isBranch())
-                        throw cor::Exception("CreateBranch -- '%s' is already in use by a tag", newBranchName.c_str());
-                    return i->second;
-                }
-                draining = i->second;
+            LabelStateTable::iterator i = mLabelStateTable.find(newBranchName);
+            if (i != mLabelStateTable.end()) {
+                if (!i->second->isBranch())
+                    throw cor::Exception("CreateBranch -- '%s' is already in use by a tag", newBranchName.c_str());
+                existing = i->second;
             } else {
-                r = std::make_shared<LabelImp>(*this, newBranchName, eBranch, ePublic);
-                mLabelImpTable[newBranchName] = r;
-                break;
+                LabelStatePtr r = std::make_shared<LabelState>(*this, newBranchName, eBranch, ePublic);
+                creator = openToCreate(r);
+                mLabelStateTable[newBranchName] = r;
             }
         }
-        draining->getExistenceLock().writeLock(0);
-        draining->getExistenceLock().unlock();
+        if (!existing)
+            break;
+        if (LabelPtr open = openForRead(existing))
+            return open;
     }
 
-    LabelImpPtr origin = getBranchImp(originBranch);
-    if (!origin) {
-        // roll back the claim above
-        cor::ObjectLocker ol(mLabelTableMutex, "DB " + getLiteral() + " CreateBranch (rollback)");
-        mLabelImpTable.erase(newBranchName);
-        throw cor::Exception("CreateBranch -- no such origin '%s'", originBranch.c_str());
+    try {
+        // (opening the new branch itself as its own origin would wait on
+        // the creator's own write lock)
+        if (originBranch == newBranchName)
+            throw cor::Exception("CreateBranch -- no such origin '%s'", originBranch.c_str());
+
+        // held open while its head is copied, so it can't be deleted meanwhile
+        LabelPtr origin = openLabel(originBranch);
+        if (!origin || !origin->isBranch())
+            throw cor::Exception("CreateBranch -- no such origin '%s'", originBranch.c_str());
+
+        // now at origin's own head version, so with origin's (identical,
+        // already-shared) column directory
+        creator->moveHead(origin->getHead()->getNodeAddress().getVersion());
+        creator->persist();
+    } catch (...) {
+        abandonCreate(creator);
+        throw;
     }
 
-    r->moveHead(origin->getHead()->getNodeAddress().getVersion());
-    // same local tree as origin, now at origin's own head version -- the
-    // same tree walk finds the identical, already-shared column directory
-    r->refreshColumnTable();
-    r->persist();
-
-    return r;
+    return finishCreate(creator);
 }
 
 
@@ -580,35 +594,54 @@ LabelPtr DatabaseImp::createBranchAtVersion(const std::string &newBranchName,
     DEBUG_LOCAL("DatabaseImp::CreateBranchAtVersion() -- %s at %s\n", newBranchName.c_str(),
                 version.getLiteral().c_str());
 
-    LabelImpPtr r;
-    // scoped briefly -- see createOrReturnBranch()'s identical comment
-    // for why addLabel() below must not be called while this is held
-    {
-        cor::ObjectLocker ol(mLabelTableMutex, "DB " + getLiteral() + " CreateBranch");
-        LabelImpTable::iterator i = mLabelImpTable.find(newBranchName);
-        if ((i != mLabelImpTable.end()) && !i->second->isDeleted()) {
-            if (!i->second->isBranch())
-                throw cor::Exception("CreateBranchAtVersion -- '%s' is already in use by a tag", newBranchName.c_str());
-            r = i->second;
+    // atomically check-or-claim -- see createOrReturnBranch()'s identical
+    // comment
+    LabelImpPtr creator;
+    for (;;) {
+        LabelStatePtr existing;
+        {
+            cor::ObjectLocker ol(mLabelTableMutex, "DB " + getLiteral() + " CreateBranch");
+            LabelStateTable::iterator i = mLabelStateTable.find(newBranchName);
+            if ((i != mLabelStateTable.end()) && !i->second->isDeleted()) {
+                if (!i->second->isBranch())
+                    throw cor::Exception("CreateBranchAtVersion -- '%s' is already in use by a tag", newBranchName.c_str());
+                existing = i->second;
+            } else {
+                // make sure user is not asking for an illegal name (like "main" or ".mike")
+                std::string nameViolation;
+                if (!FileNamer::validateLabelName(newBranchName, nameViolation)) {
+                    throw cor::Exception("CreateBranchAtVersion -- branch name '%s' is invalid: %s",
+                                         newBranchName.c_str(), nameViolation.c_str());
+                }
+
+                LabelStatePtr r = std::make_shared<LabelState>(*this, newBranchName, eBranch, ePublic);
+                creator = openToCreate(r);
+                mLabelStateTable[newBranchName] = r;
+            }
+        }
+        if (!existing)
+            break;
+
+        // An existing branch is moved to 'version' too. Moving a head
+        // changes the branch's data, not its structure, so a read open is
+        // all it takes -- but it does take one, so that the branch can't
+        // be deleted while its head is being moved.
+        if (LabelPtr open = openForRead(existing)) {
+            open->moveHead(version);
+            open->persist();
+            return open;
         }
     }
 
-    if (!r) {
-        // make sure user is not asking for an illegal name (like "main" or ".mike")
-        std::string nameViolation;
-        if (!FileNamer::validateLabelName(newBranchName, nameViolation)) {
-            throw cor::Exception("CreateBranchAtVersion -- branch name '%s' is invalid: %s", newBranchName.c_str(),
-                                 nameViolation.c_str());
-        }
-
-        r = std::make_shared<LabelImp>(*this, newBranchName, eBranch, ePublic);
-        addLabel(r);
+    try {
+        creator->moveHead(version);
+        creator->persist();
+    } catch (...) {
+        abandonCreate(creator);
+        throw;
     }
 
-    r->moveHead(version);
-    r->persist();
-
-    return r;
+    return finishCreate(creator);
 }
 
 
@@ -624,39 +657,46 @@ LabelPtr DatabaseImp::createBranchFromTag(const std::string &newBranchName,
     }
 
     // atomically check-or-claim -- see createOrReturnBranch()'s identical comment
-    LabelImpPtr r;
+    LabelImpPtr creator;
     for (;;) {
-        LabelImpPtr draining;
+        LabelStatePtr existing;
         {
             cor::ObjectLocker ol(mLabelTableMutex, "DB " + getLiteral() + " CreateBranchFromTag");
-            LabelImpTable::iterator i = mLabelImpTable.find(newBranchName);
-            if (i != mLabelImpTable.end()) {
-                if (!i->second->isDeleted()) {
-                    if (!i->second->isBranch())
-                        throw cor::Exception("CreateBranch -- '%s' is already in use by a tag", newBranchName.c_str());
-                    return i->second;
-                }
-                draining = i->second;
+            LabelStateTable::iterator i = mLabelStateTable.find(newBranchName);
+            if (i != mLabelStateTable.end()) {
+                if (!i->second->isBranch())
+                    throw cor::Exception("CreateBranch -- '%s' is already in use by a tag", newBranchName.c_str());
+                existing = i->second;
             } else {
-                r = std::make_shared<LabelImp>(*this, newBranchName, eBranch, ePublic);
-                mLabelImpTable[newBranchName] = r;
-                break;
+                LabelStatePtr r = std::make_shared<LabelState>(*this, newBranchName, eBranch, ePublic);
+                creator = openToCreate(r);
+                mLabelStateTable[newBranchName] = r;
             }
         }
-        draining->getExistenceLock().writeLock(0);
-        draining->getExistenceLock().unlock();
+        if (!existing)
+            break;
+        if (LabelPtr open = openForRead(existing))
+            return open;
     }
 
-    LabelImpPtr origin = getTagImp(tagName);
-    if (!origin) {
-        cor::ObjectLocker ol(mLabelTableMutex, "DB " + getLiteral() + " CreateBranchFromTag (rollback)");
-        mLabelImpTable.erase(newBranchName);
-        throw cor::Exception("CreateBranch -- no such tag '%s'", tagName.c_str());
+    try {
+        // (opening the new branch itself as the tag would wait on the
+        // creator's own write lock)
+        if (tagName == newBranchName)
+            throw cor::Exception("CreateBranch -- no such tag '%s'", tagName.c_str());
+
+        // held open while its version is copied, so it can't be deleted meanwhile
+        LabelPtr origin = openLabel(tagName);
+        if (!origin || !origin->isTag())
+            throw cor::Exception("CreateBranch -- no such tag '%s'", tagName.c_str());
+
+        creator->moveHead(origin->getVersion());
+    } catch (...) {
+        abandonCreate(creator);
+        throw;
     }
 
-    r->moveHead(origin->getVersion());
-
-    return r;
+    return finishCreate(creator);
 }
 
 
@@ -665,46 +705,30 @@ bool DatabaseImp::deleteBranch(const std::string &branchName, int timeout) {
     if (branchName == mainBranchName())
         throw cor::Exception("main branch cannot be deleted");
 
-    LabelImpPtr branch;
-    {
-        cor::ObjectLocker rl(mLabelTableMutex, "DB " + getLiteral() + " DeleteBranch");
-
-        // check for existing branch
-        LabelImpTable::iterator i = mLabelImpTable.find(branchName);
-        if ((i == mLabelImpTable.end()) || !i->second->isBranch() || i->second->isDeleted()) {
-            DEBUG_LOCAL("DatabaseImp::DeleteBranch database %s -- branch %s not found\n",
-                        getLiteral().c_str(),
-                        branchName.c_str());
-            return false;
-        }
-        branch = i->second;
-    }
-
-    //printf("DatabaseImp::DeleteBranch branch %s deleted\n", branchName.c_str());
-    return drainAndEraseLabel(branchName, branch, timeout);
+    return deleteLabel(branchName, eBranch, timeout);
 }
 
 
 CopyStats DatabaseImp::trimBranches(const std::set<std::string> &branches, int timeout) {
     DEBUG_LOCAL("DatabaseImp::trimBranches database %s\n", getLiteral().c_str());
 
-    // collect the names to remove first, under a brief lock, then drain
-    // and erase each one individually -- see trimTags() for why
-    std::vector<std::pair<std::string, LabelImpPtr>> toRemove;
+    // collect the names to remove first, under a brief lock, then delete
+    // each one individually -- see trimTags() for why
+    std::vector<std::string> toRemove;
     {
         cor::ObjectLocker rl(mLabelTableMutex, "DB " + getLiteral() + " trimBranches");
-        for (LabelImpTable::iterator i = mLabelImpTable.begin(); i != mLabelImpTable.end(); i++) {
+        for (LabelStateTable::iterator i = mLabelStateTable.begin(); i != mLabelStateTable.end(); i++) {
             if (!i->second->isBranch() || i->second->isDeleted())
                 continue;
             // if non-temporary branch does not exist in other database
             if (!i->second->isTemporary() && (branches.find(i->first) == branches.end()))
-                toRemove.push_back(*i);
+                toRemove.push_back(i->first);
         }
     }
 
     CopyStats r;
-    for (auto &entry : toRemove) {
-        if (drainAndEraseLabel(entry.first, entry.second, timeout))
+    for (const std::string &name : toRemove) {
+        if (deleteLabel(name, eBranch, timeout))
             r.mBranchesRemoved++;
     }
 
@@ -712,27 +736,139 @@ CopyStats DatabaseImp::trimBranches(const std::set<std::string> &branches, int t
 }
 
 
-// marks 'label' deleted, acquires its getExistenceLock() write-side
-// (waiting up to 'timeout' seconds -- see cor::RWLock::writeLock(int))
-// to drain any Access already open against it, then erases 'labelName'
-// from mLabelImpTable and the global root. On timeout, rolls back the
-// deleted-mark and returns false, leaving 'label' exactly as it was.
-bool DatabaseImp::drainAndEraseLabel(const std::string &labelName, LabelImpPtr label, int timeout) {
-    label->remove();
-
-    if (!label->getExistenceLock().writeLock(timeout)) {
-        label->cancelRemove();
+// Opens the label for write (exclusive: waits, per 'timeout', for every
+// other open of it to close), marks it removed, and releases it -- the
+// actual erase happens in that LabelImp's destructor (see eraseLabel()).
+// A timeout leaves the label exactly as it was. The caller must not hold
+// this label open itself, or this waits on its own open.
+bool DatabaseImp::deleteLabel(const std::string &labelName, LabelType type, int timeout) {
+    LabelPtr label = openLabel(labelName, eWrite, timeout);
+    if (!label || (label->getType() != type)) {
+        DEBUG_LOCAL("DatabaseImp::deleteLabel database %s -- %s %s not found (or timed out)\n",
+                    getLiteral().c_str(), labelTypeToString(type).c_str(), labelName.c_str());
         return false;
     }
 
+    label->remove();
+    return true;
+}
+
+
+// Runs while the removing LabelImp still holds the write lock, so no
+// other open of this label can exist. The deleted mark is set before
+// that lock is released, which is what an opener waiting behind it
+// re-checks (see LabelImp::open()). The table erase and the mark happen
+// under mLabelTableMutex together, so no by-name lookup ever finds a
+// deleted entry. Its head goes to the garbage, which deletes whatever
+// files are unique to it.
+void DatabaseImp::eraseLabel(LabelStatePtr label) {
+    const std::string labelName = label->getLiteral();
+    Version version = label->getVersion();
     {
-        cor::ObjectLocker ol(mLabelTableMutex, "DB " + getLiteral() + " drainAndEraseLabel");
-        size_t erased = mLabelImpTable.erase(labelName);
+        cor::ObjectLocker ol(mLabelTableMutex, "DB " + getLiteral() + " eraseLabel");
+        LabelStateTable::iterator i = mLabelStateTable.find(labelName);
+        if ((i != mLabelStateTable.end()) && (i->second == label))
+            mLabelStateTable.erase(i);
+        label->markDeleted();
     }
     updateGlobalRoot(labelName, Version(), Json::Value());
 
-    label->getExistenceLock().unlock();
-    return true;
+    if (version.valid()) {
+        NodeAddress ta(ChunkRow(), version);
+        mGarbageCollector.insert(Garbage::Entry(ta, FileType::eRoot));
+    }
+}
+
+
+// Opening blocks (the existence lock), so it must never happen while
+// holding mLabelTableMutex: a write open being released erases its label
+// under that mutex (eraseLabel()) while still holding the lock.
+LabelPtr DatabaseImp::openForRead(LabelStatePtr state) {
+    return LabelImp::open(state, eRead, 0);
+}
+
+
+// Creating a label is a structural change, so its creator holds the
+// write lock from before the label can be found by name until it is
+// fully built (head moved, columns refreshed, persisted into the global
+// root): anyone finding it in the meantime waits on the lock, exactly as
+// behind a delete, and never sees it half-built. Nothing else can reach
+// a not-yet-registered state, so the lock is free and this never waits
+// -- which is also why it is safe to call while holding
+// mLabelTableMutex, unlike any other open.
+LabelImpPtr DatabaseImp::openToCreate(LabelStatePtr newLabel) {
+    LabelImpPtr creator = LabelImp::open(newLabel, eWrite, -1);
+    if (!creator)
+        throw cor::Exception("DatabaseImp::openToCreate() -- could not lock new label '%s'",
+                             newLabel->getLiteral().c_str());
+    return creator;
+}
+
+
+// The open is taken before registering, so the label is never visible
+// unlocked. If registering throws, the open is simply dropped: the label
+// was never visible, and mRemoved is unset, so nothing is erased.
+LabelImpPtr DatabaseImp::claimLabel(LabelStatePtr newLabel) {
+    LabelImpPtr creator = openToCreate(newLabel);
+    addLabel(newLabel);
+    return creator;
+}
+
+
+// cor::RWLock can't downgrade write to read, so the write lock is
+// released before the read open is taken; a delete may get in between,
+// in which case the label was created and then deleted, and null is
+// returned.
+LabelPtr DatabaseImp::finishCreate(LabelImpPtr &creator) {
+    LabelStatePtr state = creator->getStatePtr();
+    creator.reset();
+    return openForRead(state);
+}
+
+
+// remove() then release, the same path as a delete: the erase in
+// ~LabelImp() takes the label out of the table and marks it deleted
+// before the write lock is released, so any opener that was waiting on
+// it gets null (and openLabel() re-looks up the name).
+void DatabaseImp::abandonCreate(LabelImpPtr &creator) {
+    try {
+        creator->remove();
+    } catch (const std::exception &err) {
+        printf("DatabaseImp::abandonCreate() -- '%s': %s\n", creator->getLiteral().c_str(), err.what());
+    }
+    creator.reset();
+}
+
+
+// A label found by name may be erased between the lookup and the open
+// (LabelImp::open() then returns null, the state marked deleted); in
+// that case the lookup is retried, since the name may have been
+// recreated in the meantime. A null from a timeout is returned as is.
+LabelPtr DatabaseImp::openLabel(const std::string &labelName, AccessType mode, int timeout) {
+    verifyInitialized();
+
+    for (;;) {
+        LabelStatePtr state;
+        {
+            cor::ObjectLocker ol(mLabelTableMutex, "DB " + getLiteral() + " openLabel");
+            LabelStateTable::iterator i = mLabelStateTable.find(labelName);
+            if ((i == mLabelStateTable.end()) || i->second->isDeleted())
+                return LabelPtr();
+            state = i->second;
+        }
+
+        LabelImpPtr label = LabelImp::open(state, mode, timeout);
+        if (label || !state->isDeleted())
+            return label;
+    }
+}
+
+
+AccessPtr DatabaseImp::makeAccess(LabelImpPtr label,
+                                  const muuid::uuid &handle,
+                                  AccessType type,
+                                  const cor::BigNumberRange &timeRange) {
+    return AccessPtr(new AccessImp(label, handle, type, timeRange));
 }
 
 
@@ -763,15 +899,15 @@ bool DatabaseImp::tryCreateNew(const nabu::AddressResolver &addressResolver, muu
         initialize();
         bootstrapGlobalRoot();
 
-        LabelImpPtr main = std::make_shared<LabelImp>(*this, mainBranchName(), eBranch, ePublic);
+        LabelStatePtr main = std::make_shared<LabelState>(*this, mainBranchName(), eBranch, ePublic);
         addLabel(main);
 
         // this creates an empty root table file, and the symlink to it.
-        // The bootstrap Column's own resolver is never consulted (rootCommit()
-        // returns immediately for an empty column), so the database default
+        // The bootstrap's resolver is never consulted (rootCommit() returns
+        // immediately for an empty column name), so the database default
         // is just a placeholder here.
-        Column bootstrapColumn(ColumnName(), getAddressResolver());
-        getMainBranch()->commit(bootstrapColumn, std::map<ChunkRow, Garbage::Entry>(), cor::TimeRange());
+        getMainBranch()->commit(ColumnName(), getAddressResolver(), std::map<ChunkRow, Garbage::Entry>(),
+                                cor::TimeRange());
     } catch (cor::Exception &err) {
         err.setWhat("DatabaseImp::CreateNew -- %s", err.what());
         throw err;
@@ -846,84 +982,29 @@ bool DatabaseImp::exists() {
 
 
 AccessPtr DatabaseImp::createAccess(const std::string &branchName,
-                          const cor::BigNumberRange &timeRangeIn,
+                          const cor::BigNumberRange &timeRange,
                           AccessType type) {
-    DEBUG_LOCAL("DatabaseImp::CreateAccess %s on branch %s\n", timeRangeIn.print().c_str(), branchName.c_str());
+    DEBUG_LOCAL("DatabaseImp::CreateAccess %s on branch %s\n", timeRange.print().c_str(), branchName.c_str());
 
-    verifyInitialized();
-
-    AccessPtr newAccess;
-
-    LabelImpPtr branch = getBranchImp(branchName);
-    if (branch) {
-        cor::BigNumberRange timeRange = timeRangeIn;
-
-        try {
-            newAccess.reset(new AccessImp(branch,
-                                          muuid::uuid::random(),
-                                          type,
-                                          timeRange));
-        } catch (const cor::Exception &err) {
-            // can happen if the branch was deleted concurrently, between
-            // getBranchImp() finding it above and AccessImp's constructor
-            // acquiring its existence lock -- see the M5 writeup in the
-            // rearch plan. Equivalent to "branch not found" for this call.
-            printf("Could not create access at branch '%s': %s\n", branchName.c_str(), err.what());
-        }
-    } else {
+    LabelPtr branch = openLabel(branchName);
+    if (!branch || !branch->isBranch()) {
         printf("Could not create access at branch '%s': branch not found\n", branchName.c_str());
+        return AccessPtr();
     }
-
-    return newAccess;
-}
-
-
-AccessPtr DatabaseImp::createInternalAccess(const std::string &branchName) {
-    DEBUG_LOCAL("DatabaseImp::CreateInternalAccess on branch %s\n", branchName.c_str());
-
-    verifyInitialized();
-
-    AccessPtr newAccess;
-
-    LabelImpPtr branch = getBranchImp(branchName);
-    if (branch) {
-        newAccess.reset(new AccessImp(branch,
-                                      muuid::uuid::random()));
-    } else {
-        printf("Could not create internal access of branch '%s': branch not found\n", branchName.c_str());
-    }
-
-    return newAccess;
+    return branch->createAccess(timeRange, type);
 }
 
 
 AccessPtr DatabaseImp::createTagAccess(const std::string &tagName,
-                             const cor::BigNumberRange &timeRangeIn) {
-    DEBUG_LOCAL("DatabaseImp::CreateTagAccess %s tag '%s'\n", timeRangeIn.print().c_str(), tagName.c_str());
+                             const cor::BigNumberRange &timeRange) {
+    DEBUG_LOCAL("DatabaseImp::CreateTagAccess %s tag '%s'\n", timeRange.print().c_str(), tagName.c_str());
 
-    verifyInitialized();
-
-    AccessPtr newAccess;
-    cor::BigNumberRange timeRange = timeRangeIn;
-
-    // getTagImp() throws if the tag doesn't exist, or (per the isDeleted()
-    // check added there for M5) is concurrently being deleted; both, plus
-    // a delete that lands between getTagImp() and AccessImp's own
-    // existence-lock acquisition (see the M5 writeup), are expected,
-    // non-atomic races here -- this whole call is effectively a trylock()
-    // on tags.
-    try {
-        LabelImpPtr tag = getTagImp(tagName);
-        newAccess.reset(new AccessImp(tag,
-                                      muuid::uuid::random(),
-                                      eRead,
-                                      timeRange));
-        //printf("DatabaseImp::CreateAccess %s on tag '%s'\n", newAccess->GetHandle().string().c_str(), tagName.c_str());
-    } catch (const cor::Exception &err) {
-        printf("Could not create access at tag '%s': %s\n", tagName.c_str(), err.what());
+    LabelPtr tag = openLabel(tagName);
+    if (!tag || !tag->isTag()) {
+        printf("Could not create access at tag '%s': tag not found\n", tagName.c_str());
+        return AccessPtr();
     }
-
-    return newAccess;
+    return tag->createAccess(timeRange, eRead);
 }
 
 
@@ -1293,23 +1374,21 @@ DatabaseImp::countMissing() {
     // zero out existing results
     mAsyncData = AsyncStatus();
 
-    // count the total nodes. Snapshot the LabelImpPtrs under the table
+    // count the total nodes. Snapshot the LabelStatePtrs under the table
     // lock, then release it before touching any label's own mMutex
     // (getColumns()/getHead() each take it) -- holding mLabelTableMutex
     // across that, as before M5, risks an AB-BA deadlock against
     // anything that takes a label's mMutex before wanting
-    // mLabelTableMutex (e.g. LabelImp::tagHead()'s own addLabel() call).
+    // mLabelTableMutex (e.g. LabelState::tagHead()'s own claimLabel() call).
     size_t total = 0;
-    std::vector<LabelImpPtr> labels;
+    std::vector<LabelStatePtr> labels;
     {
         cor::ObjectLocker ol(mLabelTableMutex, "countMissing");
-        for (auto &kv : mLabelImpTable)
+        for (auto &kv : mLabelStateTable)
             labels.push_back(kv.second);
     }
-    for (const LabelImpPtr &label : labels) {
-        ColumnTable columnTable(nullptr);
-        label->getColumns(columnTable);
-        total += label->getHead()->rootTotalSize(*this, columnTable);
+    for (const LabelStatePtr &label : labels) {
+        total += label->getHead()->rootTotalSize(*this);
     }
     mAsyncData.setTotal(total);
 
@@ -1346,13 +1425,13 @@ void DatabaseImp::doCountMissing() {
     try {
         // snapshot under the table lock, then release it before calling
         // into any label's own mMutex -- see countMissing()'s comment
-        std::vector<LabelImpPtr> labels;
+        std::vector<LabelStatePtr> labels;
         {
             cor::ObjectLocker rl(mLabelTableMutex, "DB " + getLiteral() + " countMissing");
-            for (auto &kv : mLabelImpTable)
+            for (auto &kv : mLabelStateTable)
                 labels.push_back(kv.second);
         }
-        for (const LabelImpPtr &label : labels)
+        for (const LabelStatePtr &label : labels)
             label->countMissing(mAsyncData);
         mAsyncData.setRunning(false);
     } catch (cor::Exception &err) {
@@ -1440,13 +1519,13 @@ void DatabaseImp::flushJournals() {
     // snapshot under the table lock, then release it before calling into
     // any label's own mMutex (flushJournals() commits, which takes it)
     // -- see countMissing()'s identical comment
-    std::vector<LabelImpPtr> labels;
+    std::vector<LabelStatePtr> labels;
     {
         cor::ObjectLocker rl(mLabelTableMutex, "DB " + getLiteral() + " FlushJournals");
-        for (auto &kv : mLabelImpTable)
+        for (auto &kv : mLabelStateTable)
             labels.push_back(kv.second);
     }
-    for (const LabelImpPtr &label : labels)
+    for (const LabelStatePtr &label : labels)
         label->flushJournals(); // no-op for a tag
 }
 
@@ -1471,21 +1550,11 @@ size_t DatabaseImp::deleteRoot(const NodeAddress &rootAddress) {
 
     size_t r = 0;
     if (root) {
-        // check each label (branch and tag) to delete anything
-        // dereferenced by this root. Snapshot under the table lock, then
-        // release it before calling getColumns() -- see countMissing()'s
-        // identical comment.
-        std::vector<LabelImpPtr> labels;
-        {
-            cor::ObjectLocker ol(mLabelTableMutex, "DB " + getLiteral() + " deleteRoot");
-            for (auto &kv : mLabelImpTable)
-                labels.push_back(kv.second);
-        }
-        for (const LabelImpPtr &label : labels) {
-            ColumnTable columnTable(nullptr);
-            label->getColumns(columnTable);
-            r += root->rootDeleteUnused(*this, columnTable);
-        }
+        // delete anything this root references that nothing else does --
+        // every column in the root's own column directory, then the
+        // column-hash chain itself (versionInUse() checks each node
+        // against every live label)
+        r += root->rootDeleteUnused(*this);
 
         std::string s = mFileNamer.nameOf(root->getNodeAddress(), FileType::eMetaData);
         r += cor::filesystem::remove(s);
@@ -1549,10 +1618,9 @@ CopyStats DatabaseImp::pull(const DatabasePtr remote, const std::string &label) 
 
         // no lock held across this block: getBranch()/getTag()/
         // deleteTag()/createTagAtVersion() each manage mLabelTableMutex
-        // themselves, briefly -- holding it here across all of them (as
-        // before M5) risks deadlocking against addLabel()'s wait for a
-        // concurrently-draining same name (see its own comment). The
-        // data-integrity concern described above is handled by
+        // themselves, briefly, and opening a label must never happen
+        // while holding it (see openForRead()). The data-integrity
+        // concern described above is handled by
         // disableGarbageCollection(), not by this lock.
 
         // get branch at given label
@@ -1568,22 +1636,23 @@ CopyStats DatabaseImp::pull(const DatabasePtr remote, const std::string &label) 
             LabelPtr remoteTag = remote->getTag(label);
             if (remoteTag) {
                 MetaDataTable rootOfSync = remoteTag->getHead();
-                ColumnTable columnTable(nullptr);
-                remoteTag->getColumns(columnTable);
-                n += rootOfSync->rootPullUniqueNodes(*remote, *this, columnTable);
+                n += rootOfSync->rootPullUniqueNodes(*remote, *this);
 
                 // see the matching comment in pullAll()'s own tag loop
                 {
-                    LabelPtr existing = getTag(label);
-                    if (existing && existing->getVersion() != remoteTag->getVersion())
+                    // the open must be released before deleting -- deleteTag() waits
+                    // for every open of the tag to close, including this one
+                    bool stale = false;
+                    {
+                        LabelPtr existing = getTag(label);
+                        stale = existing && (existing->getVersion() != remoteTag->getVersion());
+                    }
+                    if (stale)
                         deleteTag(label);
                 }
 
                 auto [isNew, newTag] = createTagAtVersion(label, remoteTag->getVersion(), false); // not internal
                 n.mTagsAdded += isNew;
-
-                if (newTag)
-                    newTag->getImp().setColumns(columnTable);
             }
         }
     }
@@ -1676,9 +1745,7 @@ CopyStats DatabaseImp::pullAll(const DatabasePtr remote, bool trim) {
                 }
 
                 MetaDataTable rootOfSync = localTag->getHead();
-                ColumnTable columnTable(nullptr);
-                localTag->getColumns(columnTable);
-                n += rootOfSync->rootPullUniqueNodes(*remote, *this, columnTable);
+                n += rootOfSync->rootPullUniqueNodes(*remote, *this);
 
                 // if a tag of this name already exists here at a
                 // DIFFERENT version, the source's tag of that name was
@@ -1687,16 +1754,20 @@ CopyStats DatabaseImp::pullAll(const DatabasePtr remote, bool trim) {
                 // than letting createTagAtVersion() throw, since the
                 // whole point of pull is to make this look like remote
                 {
-                    LabelPtr existing = getTag(tagName);
-                    if (existing && existing->getVersion() != localTag->getVersion())
+                    // the open must be released before deleting -- deleteTag() waits
+                    // for every open of the tag to close, including this one
+                    bool stale = false;
+                    {
+                        LabelPtr existing = getTag(tagName);
+                        stale = existing && (existing->getVersion() != localTag->getVersion());
+                    }
+                    if (stale)
                         deleteTag(tagName);
                 }
 
+                // the new tag's columns follow its head
                 auto [isNew, newTag] = createTagAtVersion(tagName, localTag->getVersion(), false); // not internal
                 n.mTagsAdded += isNew;
-
-                if (newTag)
-                    newTag->getImp().setColumns(columnTable);
             }
             if (trim) {
                 // remove all tags at destination (here) that are not at source (remote)
@@ -1769,8 +1840,8 @@ CopyStats DatabaseImp::push(const DatabasePtr remote, const std::string &label) 
 
     // tag at given label
     {
-        LabelImpTable::const_iterator i = mLabelImpTable.find(label);
-        if ((i != mLabelImpTable.end()) && i->second->isTag())
+        LabelStateTable::const_iterator i = mLabelStateTable.find(label);
+        if ((i != mLabelStateTable.end()) && i->second->isTag())
             n += syncTag(i->second, this, remote.get(), ePush);
     }
 
@@ -1837,10 +1908,10 @@ CopyStats DatabaseImp::pushAll(const DatabasePtr remote, bool trim) {
         // themselves; holding it here across all of them (as before M5)
         // risks the same deadlock pull()'s identical comment describes.
         // Snapshot under the table lock, then release it.
-        std::vector<LabelImpPtr> branchLabels, tagLabels;
+        std::vector<LabelStatePtr> branchLabels, tagLabels;
         {
             cor::ObjectLocker ol(mLabelTableMutex, "BranchPush");
-            for (auto &kv : mLabelImpTable) {
+            for (auto &kv : mLabelStateTable) {
                 if (kv.second->isBranch())
                     branchLabels.push_back(kv.second);
                 else
@@ -1848,7 +1919,7 @@ CopyStats DatabaseImp::pushAll(const DatabasePtr remote, bool trim) {
             }
         }
 
-        for (const LabelImpPtr &label : branchLabels)
+        for (const LabelStatePtr &label : branchLabels)
             n += syncBranch(label->getLiteral(), this, remote.get(), ePush);
         // remove all branches at destination (remote) that are not at source (here)
         std::set<std::string> branches;
@@ -1857,7 +1928,7 @@ CopyStats DatabaseImp::pushAll(const DatabasePtr remote, bool trim) {
             n += remote->trimBranches(branches);
         }
 
-        for (const LabelImpPtr &label : tagLabels)
+        for (const LabelStatePtr &label : tagLabels)
             n += syncTag(label, this, remote.get(), ePush);
         if (trim) {
             // remove all tags at destination (remote) that are not at source (here)
@@ -1871,13 +1942,13 @@ CopyStats DatabaseImp::pushAll(const DatabasePtr remote, bool trim) {
 }
 
 
-LabelImpPtr DatabaseImp::getMainBranch() {
+LabelStatePtr DatabaseImp::getMainBranch() {
     cor::ObjectLocker ol(mLabelTableMutex, "GetMainBranch");
-    LabelImpTable::iterator it = mLabelImpTable.find(mainBranchName());
-    if ((it != mLabelImpTable.end()) && it->second->isBranch())
+    LabelStateTable::iterator it = mLabelStateTable.find(mainBranchName());
+    if ((it != mLabelStateTable.end()) && it->second->isBranch())
         return it->second;
 
-    return LabelImpPtr(); // database is not initialized
+    return LabelStatePtr(); // database is not initialized
 }
 
 
@@ -1908,7 +1979,7 @@ void DatabaseImp::initializeLabels() {
                 LabelType labelType = stringToLabelType(entry.mPolicy["labelType"].asString());
                 TagType tagType = stringToTagType(entry.mPolicy["tagType"].asString());
 
-                LabelImpPtr r = std::make_shared<LabelImp>(*this, entry.mName, labelType, tagType, entry.mVersion);
+                LabelStatePtr r = std::make_shared<LabelState>(*this, entry.mName, labelType, tagType, entry.mVersion);
                 addLabel(r);
                 r->initialize();
             } catch (const cor::Exception &err) {
@@ -1928,11 +1999,11 @@ void DatabaseImp::initializeLabels() {
 MetaDataTable DatabaseImp::getTagMetaData(const std::string &tagName) {
     // release mLabelTableMutex before calling getHead() -- it takes the
     // label's own mMutex; see countMissing()'s identical comment
-    LabelImpPtr tag;
+    LabelStatePtr tag;
     {
         cor::ObjectLocker rl(mLabelTableMutex, "DB " + getLiteral() + " getTagMetaData");
-        LabelImpTable::const_iterator i = mLabelImpTable.find(tagName);
-        if ((i == mLabelImpTable.end()) || i->second->isBranch())
+        LabelStateTable::const_iterator i = mLabelStateTable.find(tagName);
+        if ((i == mLabelStateTable.end()) || i->second->isBranch())
             return MetaDataTable();
         tag = i->second;
     }
@@ -1945,54 +2016,29 @@ size_t DatabaseImp::totalNodeCount() {
     // snapshot under the table lock, then release it before calling
     // totalSize() (which takes the label's own mMutex via getHead()) --
     // see countMissing()'s identical comment
-    std::vector<LabelImpPtr> labels;
+    std::vector<LabelStatePtr> labels;
     {
         cor::ObjectLocker rl(mLabelTableMutex, "DB " + getLiteral() + " TotalNodeCount");
-        for (auto &kv : mLabelImpTable)
+        for (auto &kv : mLabelStateTable)
             labels.push_back(kv.second);
     }
 
     size_t count = 0;
-    for (const LabelImpPtr &label : labels)
+    for (const LabelStatePtr &label : labels)
         count += label->totalSize();
 
     return count;
 }
 
 
-void DatabaseImp::addLabel(LabelImpPtr newLabel) {
+void DatabaseImp::addLabel(LabelStatePtr newLabel) {
     DEBUG_LOCAL("DatabaseImp::AddLabel %s\n", newLabel->getLiteral().c_str());
 
-    // a name collision with an isDeleted() entry means a concurrent
-    // delete of this exact name is still draining (it stays in
-    // mLabelImpTable, visible to GC, until drainAndEraseLabel() finishes
-    // -- see mLabelTableMutex's comment and the M5 writeup in the rearch
-    // plan). Rather than fail this create outright, wait for that drain
-    // to actually finish (its own getExistenceLock() is the fence: once
-    // acquirable, drainAndEraseLabel() has already erased the table
-    // entry, by construction of its own lock ordering) and retry -- this
-    // must release mLabelTableMutex while waiting, since the drain can
-    // take a while and nothing else should stall on it.
-    for (;;) {
-        LabelImpPtr draining;
-        {
-            cor::ObjectLocker ol(mLabelTableMutex, "AddLabel");
-            LabelImpTable::iterator i = mLabelImpTable.find(newLabel->getLiteral());
-            if (i == mLabelImpTable.end()) {
-                // still holding mLabelTableMutex: insert right here, so
-                // nothing else can claim this name between the check and
-                // the insert
-                mLabelImpTable[newLabel->getLiteral()] = newLabel;
-                return;
-            }
-            if (!i->second->isDeleted())
-                throw nabu::FatalException(mUrl, "DatabaseImp::AddLabel() -- label %s already exists",
-                                           newLabel->getLiteral().c_str());
-            draining = i->second;
-        }
-        draining->getExistenceLock().writeLock(0);
-        draining->getExistenceLock().unlock();
-    }
+    cor::ObjectLocker ol(mLabelTableMutex, "AddLabel");
+    if (mLabelStateTable.find(newLabel->getLiteral()) != mLabelStateTable.end())
+        throw nabu::FatalException(mUrl, "DatabaseImp::AddLabel() -- label %s already exists",
+                                   newLabel->getLiteral().c_str());
+    mLabelStateTable[newLabel->getLiteral()] = newLabel;
 }
 
 
@@ -2084,11 +2130,11 @@ std::pair<bool, LabelPtr> DatabaseImp::getBranch(const std::string &branchName, 
                 branchName.c_str(),
                 flag == eExists ? "" : " (create)");
 
-    // no lock needed here: getBranchImp()/createOrReturnBranch() each
-    // manage mLabelTableMutex themselves, briefly -- holding it across
-    // both (as before M5) would deadlock against addLabel()'s wait for
-    // a concurrently-draining same name (see its own comment)
-    LabelPtr r = getBranchImp(branchName);
+    // no lock needed here: openLabel()/createOrReturnBranch() each
+    // manage mLabelTableMutex themselves, briefly
+    LabelPtr r = openLabel(branchName);
+    if (r && !r->isBranch())
+        r.reset();
     if (!r && (flag == eCreate)) {
         return {true, createOrReturnBranch(branchName)};
     }
@@ -2096,36 +2142,29 @@ std::pair<bool, LabelPtr> DatabaseImp::getBranch(const std::string &branchName, 
 }
 
 
-AddressResolver DatabaseImp::findColumnAddressResolver(const ColumnName &columnName) const {
+// The version of the node at 'nodeAddress' in 'head', or an invalid
+// version if 'head' has no such node. A bare NodeAddress carries only
+// its column's name, so the column's resolver is taken from that
+// column's entry in 'head' itself -- the right one even when another
+// label has a column of the same name created with a different resolver.
+// A head without that column has no such node. Safe to resolve to a
+// single column by name because nodeAddress.getColumn() is folded into
+// the node's own content hash (see NodeAddress::getColumn()'s comment):
+// a version can only have come from the one column named there.
+Version DatabaseImp::lookupInHead(MetaDataTable head, const NodeAddress &nodeAddress) {
+    const ColumnName &columnName = nodeAddress.getColumn();
+
+    // a node of the column-hash chain itself: any resolver will do (see
+    // MetaDataTableImp::chainDepth())
     if (columnName.empty())
-        return getAddressResolver();
+        return head->lookupVersion(*this, columnName, getAddressResolver(), nodeAddress.getTimePath());
 
-    // check every live label. ColumnTable is itself keyed by name, so a
-    // direct lookup suffices -- no linear scan needed now that a
-    // column's identity is just its name (see column.h). Snapshot under
-    // the table lock, then release it before calling getColumns() -- it
-    // takes the label's own mMutex; see countMissing()'s identical
-    // comment (this used to implicitly rely on its two callers already
-    // holding mLabelTableMutex across this whole call -- now
-    // self-contained).
-    std::vector<LabelImpPtr> labels;
-    {
-        cor::ObjectLocker ol(mLabelTableMutex, "DB " + getLiteral() + " findColumnAddressResolver");
-        for (auto &kv : mLabelImpTable)
-            labels.push_back(kv.second);
-    }
-
-    for (const LabelImpPtr &label : labels) {
-        ColumnTable columnTable(nullptr);
-        label->getColumns(columnTable);
-        ColumnTable::const_iterator ci = columnTable.find(columnName);
-        if (ci != columnTable.end())
-            return ci->second->getAddressResolver();
-    }
-
-    // not found in any live ColumnTable (e.g. a deleted column); nothing
-    // else can determine its resolver, so fall back to the default
-    return getAddressResolver();
+    DirectoryEntry entry = head->lookupColumnEntry(*this, columnName);
+    if (entry.mName.empty())
+        return Version();
+    AddressResolver resolver;
+    resolver.fromJson(entry.mPolicy);
+    return head->lookupVersion(*this, columnName, resolver, nodeAddress.getTimePath());
 }
 
 
@@ -2156,26 +2195,17 @@ bool DatabaseImp::versionInUse(const NodeAddress &nodeAddress) {
             return true;
     }
 
-    // no live Column exists for a bare NodeAddress walked during garbage
-    // collection -- reconstruct one (label-less; only its name and
-    // resolver are used by lookupVersion()) so it can be passed the same
-    // way a real Column is everywhere else. Safe to resolve to a single
-    // column this way because nodeAddress.getColumn() is folded into this
-    // node's own content hash (see NodeAddress::getColumn()'s comment) --
-    // a version can only have come from the one column named here.
-    Column nodeColumn(nodeAddress.getColumn(), findColumnAddressResolver(nodeAddress.getColumn()));
-
     // check every label. Snapshot under the table lock, then release it
     // before calling getHead() -- it takes the label's own mMutex; see
     // countMissing()'s identical comment.
-    std::vector<LabelImpPtr> labels;
+    std::vector<LabelStatePtr> labels;
     {
         cor::ObjectLocker rl(mLabelTableMutex, "DB " + getLiteral() + " VersionInUse");
-        for (auto &kv : mLabelImpTable)
+        for (auto &kv : mLabelStateTable)
             labels.push_back(kv.second);
     }
-    for (const LabelImpPtr &label : labels) {
-        Version v = label->getHead()->lookupVersion(*this, nodeColumn, nodeAddress.getTimePath());
+    for (const LabelStatePtr &label : labels) {
+        Version v = lookupInHead(label->getHead(), nodeAddress);
         if (v == nodeAddress.getVersion()) {
             Trace::printf("VersionInUse -- address '%s' is used by %s\n",
                           nodeAddress.getLiteral().c_str(),
@@ -2196,16 +2226,12 @@ void DatabaseImp::getUnusedVersions(const NodeAddress &ta, MetaDataMap diffs) {
     DEBUG_LOCAL("DatabaseImp::GetUnusedVersions -- %s\n", ta.getLiteral().c_str());
     Trace::printf("%s DatabaseImp::GetUnusedVersions\n", getLiteral().c_str());
 
-    // no live Column exists for a bare NodeAddress here either -- see the
-    // identical reconstruction in versionInUse()
-    Column nodeColumn(ta.getColumn(), findColumnAddressResolver(ta.getColumn()));
-
     // snapshot under the table lock, then release it before calling
     // getHead() -- see versionInUse()'s identical comment
-    std::vector<LabelImpPtr> labels;
+    std::vector<LabelStatePtr> labels;
     {
         cor::ObjectLocker rl(mLabelTableMutex, "DB " + getLiteral() + " getUnusedVersions");
-        for (auto &kv : mLabelImpTable)
+        for (auto &kv : mLabelStateTable)
             labels.push_back(kv.second);
     }
 
@@ -2216,9 +2242,8 @@ void DatabaseImp::getUnusedVersions(const NodeAddress &ta, MetaDataMap diffs) {
         nodeAddress.setColumn(ta.getColumn());
 
         bool found = false;
-        for (const LabelImpPtr &label : labels) {
-            MetaDataTable head = label->getHead();
-            Version v = head->lookupVersion(*this, nodeColumn, nodeAddress.getTimePath());
+        for (const LabelStatePtr &label : labels) {
+            Version v = lookupInHead(label->getHead(), nodeAddress);
             if (v == nodeAddress.getVersion()) {
                 Trace::printf("GetUnusedVersions -- address '%s' is used by %s\n",
                               nodeAddress.getLiteral().c_str(), label->getLiteral().c_str());
@@ -2265,17 +2290,15 @@ CopyStats DatabaseImp::syncBranch(const std::string &branchName,
     // find head metadata table of the tag, and have it copy all
     // unique nodes from this
     MetaDataTable rootOfSync = sourceTemporaryTag->getHead();
-    ColumnTable columnTable(nullptr);
-    sourceTemporaryTag->getColumns(columnTable);
     if (syncDirection == ePush) {
         try {
-            copied += rootOfSync->rootPushUniqueNodes(source->getImp(), *destination, columnTable);
+            copied += rootOfSync->rootPushUniqueNodes(source->getImp(), *destination);
         } catch (const cor::Exception &err) {
             throw cor::Exception("Error pushing main: %s", err.what());
         }
     } else {
         try {
-            copied += rootOfSync->rootPullUniqueNodes(*source, destination->getImp(), columnTable);
+            copied += rootOfSync->rootPullUniqueNodes(*source, destination->getImp());
         } catch (const cor::Exception &err) {
             throw cor::Exception("Error pulling main: %s", err.what());
         }
@@ -2284,17 +2307,20 @@ CopyStats DatabaseImp::syncBranch(const std::string &branchName,
     // get the branch, or create it if it does not exist
     auto [isNew, destBranch] = destination->getBranch(branchName, eCreate);
     copied.mBranchesAdded += isNew;
-    destBranch->setColumns(columnTable);
     destBranch->moveHead(sourceTemporaryTag->getVersion());
     destBranch->persist();
 
-    source->deleteTag(sourceTemporaryTag->getLiteral());
+    // release the open before deleting -- deleteTag() waits for every
+    // open of the tag to close, including this one
+    const std::string temporaryTagName = sourceTemporaryTag->getLiteral();
+    sourceTemporaryTag.reset();
+    source->deleteTag(temporaryTagName);
 
     return copied;
 }
 
 
-CopyStats DatabaseImp::syncTag(LabelImpPtr tag,
+CopyStats DatabaseImp::syncTag(LabelStatePtr tag,
                      Database *source,
                      Database *destination,
                      SyncDirection syncDirection) {
@@ -2322,18 +2348,16 @@ CopyStats DatabaseImp::syncTag(LabelImpPtr tag,
         destination->getLiteral().c_str());*/
 
     MetaDataTable rootOfSync = localTag->getHead();
-    ColumnTable columnTable(nullptr);
-    localTag->getColumns(columnTable);
 
     if (syncDirection == ePush) {
         try {
-            copied += rootOfSync->rootPushUniqueNodes(source->getImp(), *destination, columnTable);
+            copied += rootOfSync->rootPushUniqueNodes(source->getImp(), *destination);
         } catch (const cor::Exception &err) {
             throw cor::Exception("0x%x: Error pushing tag %s: %s", cor::Thread::self(), tagName.c_str(), err.what());
         }
     } else {
         try {
-            copied += rootOfSync->rootPullUniqueNodes(*source, destination->getImp(), columnTable);
+            copied += rootOfSync->rootPullUniqueNodes(*source, destination->getImp());
         } catch (const cor::Exception &err) {
             throw cor::Exception("0x%lx: Error pulling tag %s: %s", cor::Thread::self(), tagName.c_str(), err.what());
         }
@@ -2345,8 +2369,14 @@ CopyStats DatabaseImp::syncTag(LabelImpPtr tag,
     // replace the stale destination tag rather than letting
     // createTagAtVersion() throw
     {
-        LabelPtr existing = destination->getTag(tagName);
-        if (existing && existing->getVersion() != localTag->getVersion())
+        // the open must be released before deleting -- deleteTag() waits
+        // for every open of the tag to close, including this one
+        bool stale = false;
+        {
+            LabelPtr existing = destination->getTag(tagName);
+            stale = existing && (existing->getVersion() != localTag->getVersion());
+        }
+        if (stale)
             destination->deleteTag(tagName);
     }
 
@@ -2354,18 +2384,13 @@ CopyStats DatabaseImp::syncTag(LabelImpPtr tag,
     copied.mTagsAdded += isNew;
     //printf("tag %s synced to %s\n", tagName.c_str(), destination->getLiteral().c_str());
 
-    // see the matching comment in pullAll()'s own tag loop: createTagAtVersion()
-    // never sets a column table of its own
-    if (newTag)
-        newTag->getImp().setColumns(columnTable);
-
     return copied;
 }
 
 
 bool DatabaseImp::isInitialized() const {
     cor::ObjectLocker ol(mLabelTableMutex, "IsInitialized");
-    return mLabelImpTable.find(mainBranchName()) != mLabelImpTable.end();
+    return mLabelStateTable.find(mainBranchName()) != mLabelStateTable.end();
 }
 
 

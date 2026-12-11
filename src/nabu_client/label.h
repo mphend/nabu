@@ -13,6 +13,7 @@
 #include <nabu/io_op.h>
 #include <nabu/column_name.h>
 
+#include <mcor/mthread.h>
 #include <mcor/url.h>
 
 
@@ -33,11 +34,14 @@ class IOOperation;
 class Label : public nabu::Label
 {
 public:
+    // opens labelName on the far end in 'mode' (see nabu::Label); returns
+    // null if there is no such label or 'timeout' expired
+    static nabu::LabelPtr open(nabu::Database& database,
+                               const std::string& labelName,
+                               AccessType mode,
+                               int timeout);
 
-    Label(nabu::Database& database,
-          const std::string& labelName,
-          LabelType type,
-          const Version& version = Version());
+    // closes the far end's open
     virtual ~Label();
 
     cor::BigNumberRange extents(const ColumnName& column, ExtentsType extentsType) override;
@@ -48,11 +52,10 @@ public:
     size_t append(const ColumnName& column, const RecordVector& newData) override;
 
     void moveHead(const Version& newHeadVersion) override;
-    void deleteColumn(const ColumnName& column, int timeout = 0) override;
+    void deleteColumn(const ColumnName& column) override;
 
-    void setColumns(const ColumnTable& columns) override;
     void persist() override;
-    void getColumns(ColumnTable& columns) override;
+    void getColumns(ColumnMap& columns) override;
 
     MetaDataTable getHead() override;
 
@@ -60,9 +63,29 @@ public:
     // count
     size_t totalSize() override;
 
+    // the head version as of when this was opened (or last moved by it)
+    Version getVersion() const override { return mVersion; }
+
+    void remove() override;
+    nabu::AccessPtr createAccess(const cor::BigNumberRange& timeRange, AccessType type) override;
+    void tick() override;
+    void getChildKeys(std::set<std::string>& keys) override {}
+
 protected:
+    Label(nabu::Database& database,
+          const std::string& labelName,
+          LabelType type,
+          AccessType mode,
+          const muuid::uuid& handle,
+          const Version& version);
+
+    Version mVersion;
+    cor::Thread* mTickThread;
+
     // the "/branch/" or "/tag/" URI path segment, per getType()
     std::string urlSegment() const;
+    // this open's own URI, under the far end's "/label/" handles
+    cor::Url labelUrl() const;
 };
 
 typedef std::shared_ptr<Label> LabelPtr;

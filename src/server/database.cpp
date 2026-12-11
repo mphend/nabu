@@ -26,31 +26,13 @@ Database::~Database() {
 }
 
 
-AccessPtr Database::createAccess(const std::string &branchName,
-                       const cor::BigNumberRange &timeRange,
-                       AccessType type) {
-    // XXX this is mostly a copy of pkg/nabu/database_imp.cpp; not sure if
-    // there is a way to factor this out
-
-    DEBUG_LOCAL("Database(server)::CreateAccess %s\n", timeRange.print().c_str());
-
-    // DEFENSIVE
-    verifyInitialized();
-
-    AccessPtr newAccess;
-
-    LabelImpPtr branch = getBranchImp(branchName);
-    if (branch) {
-        newAccess.reset(new nabu::server::Access(branch, // XXX this is the only change
-                                                 muuid::uuid::random(),
-                                                 type,
-                                                 timeRange,
-                                                 mAccessTimeoutSeconds));
-    } else {
-        printf("Could not create access at branch '%s': branch not found\n", branchName.c_str());
-    }
-
-    return newAccess;
+// uses the server's own AccessImp subclass, which can proxy a remote
+// client's blocking Select
+AccessPtr Database::makeAccess(std::shared_ptr<LabelImp> label,
+                               const muuid::uuid &handle,
+                               AccessType type,
+                               const cor::BigNumberRange &timeRange) {
+    return AccessPtr(new nabu::server::Access(label, handle, type, timeRange, mAccessTimeoutSeconds));
 }
 
 } // end namespace

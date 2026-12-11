@@ -194,7 +194,7 @@ void DatabaseDeleteTag::process(fcgi::Request &request,
         throw fcgi::Exception(400, "missing tag name");
     }
 
-    bool b = getDatabase(keyedFields)->deleteTag(tagName);
+    bool b = getDatabase(keyedFields)->deleteTag(tagName, parameters.getInteger("timeout", 0));
 
     fcgi::Header responseHeader;
     request.reply(200, responseHeader, b);
@@ -338,7 +338,7 @@ void DatabaseDeleteBranch::process(fcgi::Request &request,
         throw fcgi::Exception(400, "missing branch name");
     }
 
-    bool b = getDatabase(keyedFields)->deleteBranch(branchName);
+    bool b = getDatabase(keyedFields)->deleteBranch(branchName, parameters.getInteger("timeout", 0));
 
     fcgi::Header responseHeader;
     request.reply(200, responseHeader, b);
@@ -496,59 +496,6 @@ void DatabaseGetFingerprint::process(fcgi::Request &request,
 
     fcgi::Header responseHeader;
     request.reply(200, responseHeader, v);
-}
-
-
-void DatabaseCreateAccess::process(fcgi::Request &request,
-                              const fcgi::KeyedFieldMap &keyedFields,
-                              const fcgi::ParameterMap &parameters) {
-    std::string branchName;
-    try {
-        branchName = keyedFields.at("branch_name");
-    } catch (const cor::Exception &) {
-        throw fcgi::Exception(400, "missing branch name");
-    }
-
-    cor::TimeRange tr = parameters.getTimeRange("timerange");
-    AccessType accessType = stringToAccessType(parameters.getString("type"));
-
-    AccessPtr newAccess = getDatabase(keyedFields)->createAccess(branchName, tr, accessType);
-    if (!newAccess)
-        throw fcgi::Exception(404, "no such branch or tag");
-
-    mAccessCache.put(newAccess->getHandle().string(), newAccess, "", NULL, &mIopCache);
-    Json::Value newUuid = newAccess->getHandle().string();
-
-    bool ready = newAccess->open(0);
-
-    fcgi::Header responseHeader;
-    request.reply(ready ? 200 : 202, responseHeader, newUuid);
-}
-
-
-void DatabaseCreateTagAccess::process(fcgi::Request &request,
-                                 const fcgi::KeyedFieldMap &keyedFields,
-                                 const fcgi::ParameterMap &parameters) {
-    std::string tagName;
-    try {
-        tagName = keyedFields.at("tag_name");
-    } catch (const cor::Exception &) {
-        throw fcgi::Exception(400, "missing tag name");
-    }
-
-    cor::TimeRange tr = parameters.getTimeRange("limits");
-
-    AccessPtr newAccess = getDatabase(keyedFields)->createTagAccess(tagName, tr);
-    if (!newAccess)
-        throw fcgi::Exception(404, "no such tag '%s'", tagName.c_str());
-
-    mAccessCache.put(newAccess->getHandle().string(), newAccess, "", NULL, &mIopCache);
-    Json::Value newUuid = newAccess->getHandle().string();
-
-    bool ready = newAccess->open(0);
-
-    fcgi::Header responseHeader;
-    request.reply(ready ? 200 : 202, responseHeader, newUuid);
 }
 
 

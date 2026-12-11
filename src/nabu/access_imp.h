@@ -29,6 +29,7 @@ namespace nabu
 
 class AccessTable;
 class LabelImp;
+class LabelState;
 class DatabaseImp;
 class IOOperationImp;
 
@@ -59,7 +60,7 @@ public:
 
     std::string print() const;
 
-    std::shared_ptr<LabelImp> getLabelImp() { return mLabelImp; }
+    std::shared_ptr<LabelState> getLabelState() { return mLabelState; }
 
     const WrittenColumnsMap& getWrittenColumns(cor::TimeRange& extents) const;
 
@@ -82,50 +83,40 @@ public:
 
     MetaDataTable getHead() const;
 
-    bool hasColumn(const ColumnName& column) const;
     DatabaseImp& getDatabase() const;
 
     virtual AccessImp& getImp() { return *this;}
     virtual const AccessImp& getImp() const {return *this;}
-    ColumnPtr getColumn(const ColumnName& columnName);
-    ColumnPtr openColumn(const ColumnName& columnName, const AddressResolver* templateResolver = nullptr);
 
     // this needs to be defined for template in proc/nabu_server/resource_cache.h
     void getChildKeys(std::set<std::string>& keys);
 
-protected:
-    friend class AccessTable;
-    friend class DatabaseImp;
-
-    // 'type' is only meaningful for a branch-kind label; throws if label is
-    // a tag and type is not eRead
-    AccessImp(std::shared_ptr<LabelImp> labelImp,
+    // 'type' is only meaningful for a branch; throws if label is
+    // a tag and type is not eRead. Created through Label::createAccess()
+    // (see DatabaseImp::makeAccess()).
+    AccessImp(std::shared_ptr<LabelImp> label,
               const muuid::uuid& handle,
               AccessType type,
               const cor::BigNumberRange& timeRange);
 
-    // form for internal database use (branch-only); infinite TimeRange
-    // XXX this is motivated for column deletion, specifically  to avoid taking
-    // out new smart pointers for columns while handling the deletion of a column
-    // itself; this causes a feedback which results in infinite recursion.
-    // Using an Access like this is useful for engage the deletion of data through
-    // the normal code paths, but it otherwise is not a user Access. --MPH July 2026
-    AccessImp(std::shared_ptr<LabelImp> labelImp,
+protected:
+    friend class AccessTable;
+    friend class DatabaseImp;
+    friend class LabelImp;
+
+    // form for internal database use (branch-only); infinite TimeRange.
+    // See LabelState::deleteColumn().
+    AccessImp(std::shared_ptr<LabelImp> label,
               const muuid::uuid& handle);
 
-    std::shared_ptr<LabelImp> mLabelImp;
+    // the open this Access was created from; keeps it (and so its
+    // existence lock) alive for this Access's lifetime
+    std::shared_ptr<LabelImp> mOpenLabel;
+    std::shared_ptr<LabelState> mLabelState;
     // internal access, which:
     //    does not participate in AccessTable R/W scheme
     //    is of infinite TimeRange
-    //    does not hold copies of Column lifetime objects
     bool mIsInternal;
-
-    // true once this Access holds mLabelImp's existence read-lock
-    // (regular, non-internal Accesses only -- see the constructors)
-    bool mHoldsExistenceLock = false;
-
-    // column names and lifetime objects
-    ColumnTable mColumnTable;
 
     // the IOOperations that are using this access
     typedef std::map<muuid::uuid, IOOperationImp* > IOOperationMap;

@@ -168,11 +168,11 @@ void BranchgetColumns::process(fcgi::Request &request,
     if (!branch)
         throw fcgi::Exception(404, "no such branch '%s'", branchName.c_str());
 
-    nabu::ColumnTable columns(nullptr);
+    nabu::ColumnMap columns;
     branch->getColumns(columns);
 
     Json::Value v;
-    columns.toJson(v);
+    nabu::columnMapToJson(columns, v);
 
     fcgi::Header responseHeader;
     request.reply(200, responseHeader, v);
@@ -196,9 +196,13 @@ void BranchDeleteColumn::process(fcgi::Request &request,
         throw fcgi::Exception(400, "missing branch path");
     }
 
-    auto [isNew, branch] = getDatabase(keyedFields)->getBranch(branchName);
-    if (!branch)
-        throw fcgi::Exception(404, "no such branch '%s'", branchName.c_str());
+    // a column delete needs the branch opened for write: it waits, per
+    // 'timeout' (cor::RWLock::writeLock(int) convention), for every other
+    // open of the branch to close
+    int timeout = parameters.getInteger("timeout", 0);
+    LabelPtr branch = getDatabase(keyedFields)->openLabel(branchName, eWrite, timeout);
+    if (!branch || !branch->isBranch())
+        throw fcgi::Exception(404, "no such branch '%s', or timed out opening it", branchName.c_str());
 
     nabu::ColumnName column(columnString, ':');
     branch->deleteColumn(column);

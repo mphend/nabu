@@ -315,43 +315,6 @@ public:
 };
 
 
-class DatabaseCreateAccess : public fcgi::DatabaseHandler
-{
-public:
-    DatabaseCreateAccess(DatabaseMap& databases, AccessCache& accessCache, IOPCache& iopCache) :
-        DatabaseHandler(databases,"DatabaseCreateAccess"),
-        mAccessCache(accessCache),
-        mIopCache(iopCache)
-    {}
-
-    void process(fcgi::Request& request,
-                 const fcgi::KeyedFieldMap& keyedFields,
-                 const fcgi::ParameterMap& parameters);
-protected:
-    AccessCache& mAccessCache;
-    IOPCache& mIopCache;
-};
-
-
-class DatabaseCreateTagAccess : public fcgi::DatabaseHandler
-{
-public:
-    DatabaseCreateTagAccess(DatabaseMap& databases, AccessCache& accessCache, IOPCache& iopCache) :
-        DatabaseHandler(databases,"DatabaseCreateTagAccess"),
-        mAccessCache(accessCache),
-        mIopCache(iopCache)
-    {}
-
-    void process(fcgi::Request& request,
-                 const fcgi::KeyedFieldMap& keyedFields,
-                 const fcgi::ParameterMap& parameters);
-
-protected:
-    AccessCache& mAccessCache;
-    IOPCache& mIopCache;
-};
-
-
 class DatabaseWaitForGarbageEmpty : public fcgi::DatabaseHandler
 {
 public:

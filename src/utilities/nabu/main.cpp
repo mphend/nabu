@@ -501,7 +501,7 @@ void syncPush() {
 void dataExtents() {
     DatabasePtr database = getEitherDatabase();
 
-    nabu::ColumnTable allColumns(nullptr);
+    nabu::ColumnMap allColumns;
     auto [isNew, branch] = database->getBranch(branchName);
 
     if (!branch) {
@@ -520,7 +520,7 @@ void dataExtents() {
 void deleteColumns() {
     DatabasePtr database = getEitherDatabase();
 
-    nabu::ColumnTable allColumns(nullptr);
+    nabu::ColumnMap allColumns;
     auto [isNew, branch] = database->getBranch(branchName);
 
     if (!branch) {

@@ -9,11 +9,16 @@
 
 namespace nabu {
 
-Label::Label(Database &database, const std::string &labelName, LabelType type, const Version &version) :
+Label::Label(Database &database,
+             const std::string &labelName,
+             LabelType type,
+             AccessType mode,
+             const muuid::uuid &handle) :
     mDatabase(database),
     mLabelName(labelName),
     mLabelType(type),
-    mVersion(version) {
+    mMode(mode),
+    mHandle(handle) {
 }
 
 
@@ -22,7 +27,7 @@ Label::~Label() {
 
 
 bool Label::hasColumn(const ColumnName &column) {
-    ColumnTable columns(nullptr);
+    ColumnMap columns;
     getColumns(columns);
     return columns.find(column) != columns.end();
 }

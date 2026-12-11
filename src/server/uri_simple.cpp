@@ -11,7 +11,7 @@
 #include <mfcgi/exception.h>
 #include <mfcgi/header.h>
 
-#include <nabu/label_imp.h>
+#include <nabu/label_state.h>
 
 #include "uri_simple.h"
 
@@ -31,7 +31,7 @@ void SimpleAPIExtents::process(Request &request,
     }
 
     auto [isNew, branch] = getDatabase(keyedFields)->getBranch(branchName);
-    ColumnTable columns(nullptr);
+    ColumnMap columns;
     branch->getColumns(columns);
     Json::Value reply;
     for (auto ii = columns.begin(); ii != columns.end(); ++ii) {

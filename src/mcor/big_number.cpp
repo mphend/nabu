@@ -194,6 +194,7 @@ void BigNumber::fromUnifiedHex(const std::string &hex) {
     sscanf(hex.c_str() + 16, "%16" SCNx64, &attoSeconds);
     mIntegerPart = (int64_t) seconds;
     mFractionalPart = (int64_t) attoSeconds;
+    mValid = true;
 }
 
 

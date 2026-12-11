@@ -14,10 +14,11 @@
 
 #include <mcor/big_number.h>
 #include <mcor/big_number_range.h>
+#include <mcor/hash_md5.h>
 
 #include "address.h"
 #include "chunk_path.h"
-#include "column.h"
+#include "column_name.h"
 
 namespace nabu
 {

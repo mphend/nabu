@@ -38,11 +38,11 @@ public:
     // return the integer part
     int64_t integerPart() const { return mIntegerPart; }
     // set the integer part
-    void integerPart(int64_t integerPart) { mIntegerPart = integerPart; }
+    void integerPart(int64_t integerPart) { mIntegerPart = integerPart; mValid = true; }
     // return the fractional part
     int64_t fractionalPart() const { return mFractionalPart; }
     // set the fractional part
-    void fractionalPart(int64_t fractionalPart) { mFractionalPart = fractionalPart; normalize();}
+    void fractionalPart(int64_t fractionalPart) { mFractionalPart = fractionalPart; mValid = true; normalize();}
 
     BigNumber& operator +=(BigNumber other);
     BigNumber& operator -=(BigNumber other);

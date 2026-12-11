@@ -11,6 +11,7 @@
 #include <signal.h>
 
 #include <mcor/mmutex.h>
+#include <mcor/mtime.h>
 #include "mexception.h"
 
 namespace cor {

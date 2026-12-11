@@ -256,7 +256,9 @@ add_library(nabulib STATIC
         src/nabu/label.cpp
         src/nabu/label.h
         src/nabu/label_imp.cpp
+        src/nabu/label_state.cpp
         src/nabu/label_imp.h
+        src/nabu/label_state.h
         src/nabu/cache.cpp
         src/nabu/cache.h
         src/nabu/chunk_path.cpp
@@ -379,6 +381,7 @@ add_executable(nabu_server
         src/server/uri_access.cpp
         src/server/uri_branch.cpp
         src/server/uri_iop.cpp
+        src/server/uri_label.cpp
         src/server/uri_tag.cpp
 )
 target_include_directories(nabu_server PRIVATE ${FCGI_INCLUDE_DIR})

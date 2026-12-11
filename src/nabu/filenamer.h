@@ -10,7 +10,7 @@
 #include <string>
 
 #include "chunk_path.h"
-#include "column.h"
+#include "column_name.h"
 #include "private_types.h"
 #include "node_address.h"
 #include "version.h"

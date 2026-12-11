@@ -72,14 +72,11 @@ public:
        const cor::TimeRange& limits = cor::TimeRange(cor::Time::negativeInf(), cor::Time::positiveInf())) = 0;
     // return the given Tag; if no such tag exists, object will be false
     virtual std::shared_ptr<Label> getTag(const std::string& tagName) = 0;
-    // delete the tag of the given name; returns whether tag was found and
-    // successfully deleted (false if 'timeout' expired while waiting for
-    // an already-open Access against it to close -- see
-    // cor::RWLock::writeLock(int) for the 'timeout' convention). This
-    // puts the root of the tag in the garbage, which will result in all
-    // files unique to the tag being deleted.
+    // delete the tag of the given name; returns whether the tag was found
+    // and deleted (false if 'timeout' expired waiting for other opens of
+    // it to close -- see cor::RWLock::writeLock(int) for the 'timeout'
+    // convention). The caller must not itself hold the tag open.
     virtual bool deleteTag(const std::string& tagName, int timeout = 0) = 0;
-    bool deleteTag(std::shared_ptr<Label> tag, int timeout = 0);
     // remove all tags from this that are not in tagSet
     virtual CopyStats trimTags(const std::set<std::string>& tagSet, int timeout = 0) = 0;
     // remove all tags found in this that are not in source
@@ -96,9 +93,8 @@ public:
     // create a new branch from a tag; if a branch already exists by this name, it is returned
     virtual std::shared_ptr<Label> createBranchFromTag(const std::string& newBranchName,
         const std::string& tagName) = 0;
-    // see deleteTag() above for the 'timeout' convention
+    // see deleteTag() above
     virtual bool deleteBranch(const std::string& branchName, int timeout = 0) = 0;
-    bool deleteBranch(std::shared_ptr<Label> branch, int timeout = 0);
     // remove all branches from this that are not in branchSet
     virtual CopyStats trimBranches(const std::set<std::string>& branchSet, int timeout = 0) = 0;
     // remove all branches found in this that are not in source
@@ -143,7 +139,16 @@ public:
     // remove any labels that exist in this but not in source
     CopyStats trimLabels(Database& source);
 
-    // Create an access of the given type on the branch; XXX move to Branch
+    // ---- Labels
+    // open the branch or tag of the given name in 'mode' (see Label);
+    // returns null if no such label exists or 'timeout' expired (see
+    // cor::RWLock::writeLock(int) for the 'timeout' convention)
+    virtual std::shared_ptr<Label> openLabel(const std::string& labelName,
+                                             AccessType mode = eRead,
+                                             int timeout = 0) = 0;
+
+    // Create an access of the given type on the branch; a convenience for
+    // openLabel(branchName)->createAccess(); the Access keeps its Label open
     virtual AccessPtr createAccess(const std::string& branchName,
                                    const cor::BigNumberRange& timeRange,
                                    AccessType type) = 0;

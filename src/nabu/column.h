@@ -6,68 +6,26 @@
 #pragma once
 
 #include <map>
-#include <memory>
 
-#include <mcor/hash_md5.h>
-#include <mcor/muuid.h>
+#include <json/json.h>
 
+#include "address_resolver.h"
 #include "column_name.h"
 
 namespace nabu {
 
-class LabelImp;
-
-class AddressResolver;
-
-
-/** class Column
+/* ColumnMap : a label's columns, each by name with the AddressResolver
+ * fixed at its creation.
  *
- *  This class controls the lifetime of a column. The version and data
- *  access is handled by metadata. A column has no identity beyond its
- *  name -- exactly like a Label, it is resolved into the tree by
- *  hash-of-name (see AddressResolver::resolveColumnRow()), not by any
- *  separately-minted id.
+ * Not a store of its own: a label's columns are recorded only in its
+ * head's column directory, and a ColumnMap is a snapshot of that
+ * directory (see LabelState::getColumns()). columnMapToJson() and
+ * columnMapFromJson() are the remote API's wire format for it (see the
+ * server's BranchgetColumns and nabu_client::Label::getColumns()).
  */
-class Column {
-public:
-    // 'addressResolver' becomes this column's own, independent copy (used
-    // to resolve this column's data into ChunkRows/DataFiles), letting
-    // different columns use different radix schemes
-    Column(const ColumnName& name, const AddressResolver& addressResolver);
-    virtual ~Column();
+typedef std::map<ColumnName, AddressResolver> ColumnMap;
 
-    const ColumnName& getName() const { return mName; }
-
-    // return the AddressResolver for this column
-    const AddressResolver& getAddressResolver() const { return *mAddressResolver; }
-
-protected:
-    ColumnName mName;
-    std::shared_ptr<AddressResolver> mAddressResolver;
-};
-
-
-typedef std::shared_ptr<Column> ColumnPtr;
-
-/* class ColumnTable : association of human-readable column name to
- * the actual Column entity.
- *
- * This is an in-memory index only -- rebuilt from the column-hash chain's
- * own stored entries (see LabelImp::refreshColumnTable()), not persisted
- * independently. fromJson()/toJson() remain for the unrelated remote-API
- * wire format (see server's uri_branch.cpp/nabu_client::Label::getColumns()).
- */
-class ColumnTable : public std::map<ColumnName, ColumnPtr>
-{
-public:
-    ColumnTable(LabelImp* label);
-    virtual ~ColumnTable();
-
-    void fromJson(const Json::Value& root);
-    void toJson(Json::Value& root) const;
-    std::string print() const;
-private:
-    LabelImp* mLabelImp = nullptr;
-};
+void columnMapToJson(const ColumnMap& columns, Json::Value& root);
+void columnMapFromJson(const Json::Value& root, ColumnMap& columns);
 
 }

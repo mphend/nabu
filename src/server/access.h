@@ -55,7 +55,7 @@ protected:
 class Access : public AccessImp
 {
 public:
-    Access(std::shared_ptr<LabelImp> labelImp,
+    Access(std::shared_ptr<LabelImp> label,
             const muuid::uuid& handle,
             AccessType type,
             const cor::BigNumberRange& timeRange,

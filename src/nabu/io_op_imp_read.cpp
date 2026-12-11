@@ -5,7 +5,7 @@
 // https://www.opensource.org/licenses/MIT
 //
 
-#include "label_imp.h"
+#include "label_state.h"
 #include "cache.h"
 #include "context.h"
 #include "database_imp.h"
@@ -93,13 +93,13 @@ void IOOperationImp::read(const ColumnName &columnName,
     size_t count = countIn;
 
     // see if there is any such column
-    ColumnPtr columnPtr = mAccessImp->getColumn(columnName);
-    if (!columnPtr)
+    AddressResolver resolver;
+    if (!resolveColumn(columnName, resolver))
         return;
 
     cor::ObjectLocker ol(mReadImpMutex, "Read");
-    ReadImp *imp = &mReadImpMap[columnPtr->getName()];
-    imp->mAddressResolver = columnPtr->getAddressResolver();
+    ReadImp *imp = &mReadImpMap[columnName];
+    imp->mAddressResolver = resolver;
     cor::ObjectLocker iol(imp->mMutex);
     ol.unlock();
 
@@ -109,7 +109,7 @@ void IOOperationImp::read(const ColumnName &columnName,
     // FetchLastRecord is iteration-direction aware, so 'last' is really
     // 'next' for a backwards-iterating IOP
     if (imp->mReadBuffer.empty() &&
-        fetchLastRecord(*columnPtr, mCalendarRange.first(), r, eExclusive)) {
+        fetchLastRecord(columnName, resolver, mCalendarRange.first(), r, eExclusive)) {
         if (mDirection == eIterateForwards) {
             if ((r.mTimeRange.first() < BigNumber(mCalendarRange.first())) &&
                 (r.mTimeRange.intersects(mCalendarRange))) {
@@ -139,16 +139,32 @@ void IOOperationImp::read(const ColumnName &columnName,
             }
         }
     }
-    readImpl(*columnPtr, records, count, cor::Time(until));
+    readImpl(columnName, resolver, records, count, cor::Time(until));
 }
 
 
-void IOOperationImp::readImpl(const Column &column,
+// A column's resolver can't change while its label is open -- deleting
+// the column needs the label's write lock, which excludes every open --
+// so it is looked up in the head only on this IOOperation's first read
+// of the column, and taken from that column's ReadImp after that. The
+// head lookup is made without holding mReadImpMutex.
+bool IOOperationImp::resolveColumn(const ColumnName &columnName, AddressResolver &resolver) {
+    {
+        cor::ObjectLocker ol(mReadImpMutex, "resolveColumn");
+        ReadImpMap::const_iterator i = mReadImpMap.find(columnName);
+        if (i != mReadImpMap.end()) {
+            resolver = i->second.mAddressResolver;
+            return true;
+        }
+    }
+    return getLabelState()->resolveColumn(columnName, resolver, nullptr, false);
+}
+
+
+void IOOperationImp::readImpl(const ColumnName &columnName, const AddressResolver &resolver,
                          RecordVector &records,
                          size_t count,
                          cor::Time until) {
-    const ColumnName columnName = column.getName();
-    const AddressResolver& ar = column.getAddressResolver();
 
     DEBUG_LOCAL("IOOperationImp::ReadImpl() -- reading up to %zu from '%s' until %s\n",
                 count,
@@ -158,14 +174,14 @@ void IOOperationImp::readImpl(const Column &column,
     // imp mutex must be held during this function
 
     ReadImp *imp = &mReadImpMap[columnName];
-    imp->mAddressResolver = ar;
+    imp->mAddressResolver = resolver;
 
     // Initialize path to point to beginning (or end, if iterating backwards) of time range,
     // first time only
     if (!imp->mReadPathValid) {
         MetaDataTable root = getHead();
         ChunkRow begin;
-        if (!root->rootFind(mDataBase, begin, column, mDirection,
+        if (!root->rootFind(mDataBase, begin, columnName, resolver, mDirection,
                             mDirection == eIterateForwards ? mCalendarRange.first() : mCalendarRange.final())) {
             if (mDirection == eIterateForwards) {
                 DEBUG_LOCAL("IOOperationImp::ReadImpl() -- Could find no data at or before %s\n",
@@ -181,17 +197,17 @@ void IOOperationImp::readImpl(const Column &column,
         // if this is past the access range, it is not readable for this IOP
         // XXX exclusive
         if (isForward()) {
-            if (cor::TimeRange(ar.reconstruct(0, begin)).first() > mCalendarRange.final()) {
+            if (cor::TimeRange(resolver.reconstruct(0, begin)).first() > mCalendarRange.final()) {
                 DEBUG_LOCAL("IOOperationImp::ReadImpl() -- First data at %s is after IOP, beginning at %s\n",
-                            cor::TimeRange(ar.reconstruct(0, begin)).first().print().c_str(),
+                            cor::TimeRange(resolver.reconstruct(0, begin)).first().print().c_str(),
                             mCalendarRange.final().print().c_str());
                 return;
             }
         } else {
-            if (cor::TimeRange(ar.reconstruct(0, begin)).final() <= mCalendarRange.first()) {
+            if (cor::TimeRange(resolver.reconstruct(0, begin)).final() <= mCalendarRange.first()) {
                 DEBUG_LOCAL(
                     "IOOperationImp::ReadImpl() -- First data at %s is before backwards-iterating IOP, beginning at %s\n",
-                    cor::TimeRange(ar.reconstruct(0, begin)).first().print().c_str(),
+                    cor::TimeRange(resolver.reconstruct(0, begin)).first().print().c_str(),
                     mCalendarRange.first().print().c_str());
                 return;
             }
@@ -204,8 +220,8 @@ void IOOperationImp::readImpl(const Column &column,
     while ((count == 0) || n < count) {
         Record r;
         if (imp->dataRemaining() == 0) {
-            if (!fetchFromFile(column, imp)) {
-                if (isBackward() || !fetchFromJournal(column, imp)) {
+            if (!fetchFromFile(columnName, resolver, imp)) {
+                if (isBackward() || !fetchFromJournal(columnName, resolver, imp)) {
                     break; // no more data
                 }
             }
@@ -256,35 +272,34 @@ bool IOOperationImp::readSeek(const ColumnName &columnName,
     }
 
     // see if there is any such column
-    ColumnPtr columnPtr = mAccessImp->getColumn(columnName);
-    if (!columnPtr)
+    AddressResolver resolver;
+    if (!resolveColumn(columnName, resolver))
         return false;
-    const AddressResolver& ar = columnPtr->getAddressResolver();
 
     cor::ObjectLocker ol(mReadImpMutex, "ReadSeek");
     ReadImp *imp = &mReadImpMap[columnName];
-    imp->mAddressResolver = ar;
+    imp->mAddressResolver = resolver;
     cor::ObjectLocker iol(imp->mMutex);
     ol.unlock();
 
     imp->mReadBuffer.clear();
     imp->mReadIndex = 0;
-    imp->mReadTimePath = ar.resolveRow(0, whence);
+    imp->mReadTimePath = resolver.resolveRow(0, whence);
 
     MetaDataTable root = getHead();
-    Version version = root->lookupVersion(mDataBase, *columnPtr, imp->mReadTimePath);
+    Version version = root->lookupVersion(mDataBase, columnName, resolver, imp->mReadTimePath);
     bool b = false;
     if (version.invalid()) {
         // no data at whence; look for next data
-        if (root->rootAdvance(mDataBase, imp->mReadTimePath, *columnPtr, mDirection)) {
-            b = fetchFromFile(*columnPtr, imp);
+        if (root->rootAdvance(mDataBase, imp->mReadTimePath, columnName, resolver, mDirection)) {
+            b = fetchFromFile(columnName, resolver, imp);
         } else {
             // out of data, will return false below, and should clear the
             // read path to indicate no more data can be read subsequently
             imp->mReadTimePath.clear();
         }
     } else {
-        b = fetchFromFile(*columnPtr, imp);
+        b = fetchFromFile(columnName, resolver, imp);
     }
 
     // depending on direction, either drop all data up to or after whence
@@ -356,9 +371,7 @@ std::string IOOperationImp::print() const {
 }
 
 
-bool IOOperationImp::fetchFromFile(const Column &column, ReadImp *imp) {
-    const ColumnName columnName = column.getName();
-    const AddressResolver& ar = column.getAddressResolver();
+bool IOOperationImp::fetchFromFile(const ColumnName &columnName, const AddressResolver &resolver, ReadImp *imp) {
 
     DEBUG_LOCAL("IOOperationImp::FetchFromFile() -- reading '%s'\n", columnName.getLiteral().c_str());
     Context ctx("FetchFromFile %s", columnName.getLiteral().c_str());
@@ -368,7 +381,7 @@ bool IOOperationImp::fetchFromFile(const Column &column, ReadImp *imp) {
     }
 
     const ChunkRow fetchTimePath = imp->mReadTimePath;
-    const cor::TimeRange fetchTr = cor::TimeRange(ar.reconstruct(0, fetchTimePath));
+    const cor::TimeRange fetchTr = cor::TimeRange(resolver.reconstruct(0, fetchTimePath));
     //printf("FetchFromFile: %s fetchTimePath = %s\n", column.getLiteral().c_str(), fetchTr.print().c_str());
 
     // do not read anything at all if this is already out of range; this will be
@@ -380,11 +393,11 @@ bool IOOperationImp::fetchFromFile(const Column &column, ReadImp *imp) {
         return false;
     }
 
-    //ColumnInfo columnInfo = mDataBase.getColumnInfo(column);
+    //ColumnInfo columnInfo = mDataBase.getColumnInfo(columnName, resolver);
 
     MetaDataTable root = getHead();
 
-    Version version = root->lookupVersion(mDataBase, column, fetchTimePath);
+    Version version = root->lookupVersion(mDataBase, columnName, resolver, fetchTimePath);
 
     // DEFENSIVE
     if (version.invalid()) {
@@ -419,7 +432,7 @@ bool IOOperationImp::fetchFromFile(const Column &column, ReadImp *imp) {
     }
 
     //printf("\n\nCalling Next...\n");
-    root->rootAdvance(mDataBase, imp->mReadTimePath, column, mDirection);
+    root->rootAdvance(mDataBase, imp->mReadTimePath, columnName, resolver, mDirection);
 
     //printf("Timepath after advancing: %s\n", imp->mReadTimePath.getLiteral().c_str());
 
@@ -427,10 +440,9 @@ bool IOOperationImp::fetchFromFile(const Column &column, ReadImp *imp) {
 }
 
 
-void IOOperationImp::fetchAllInFile(const Column &column,
+void IOOperationImp::fetchAllInFile(const ColumnName &columnName, const AddressResolver &resolver,
                                const ChunkRow &timePath,
                                RecordVector &records) {
-    const ColumnName columnName = column.getName();
 
     DEBUG_LOCAL("IOOperationImp::FetchAllInFile() -- '%s' %s\n",
                 columnName.getLiteral().c_str(),
@@ -439,7 +451,7 @@ void IOOperationImp::fetchAllInFile(const Column &column,
     records.clear();
 
     MetaDataTable root = getHead();
-    Version version = root->lookupVersion(mDataBase, column, timePath);
+    Version version = root->lookupVersion(mDataBase, columnName, resolver, timePath);
     if (!version.valid()) {
         //printf("No data file for %s:%s\n", column.getLiteral().c_str(), timePath.getLiteral().c_str());
         return; // no data file
@@ -452,12 +464,10 @@ void IOOperationImp::fetchAllInFile(const Column &column,
 }
 
 
-bool IOOperationImp::fetchLastRecord(const Column &column,
+bool IOOperationImp::fetchLastRecord(const ColumnName &columnName, const AddressResolver &resolver,
                                 const cor::Time &mark,
                                 nabu::Record &record,
                                 Inclusivity inclusivity) {
-    const ColumnName columnName = column.getName();
-    const AddressResolver& ar = column.getAddressResolver();
 
     DEBUG_LOCAL("IOOperationImp::FetchLastRecord -- column %s, before or at %s\n",
                 columnName.getLiteral().c_str(),
@@ -465,22 +475,22 @@ bool IOOperationImp::fetchLastRecord(const Column &column,
     MetaDataTable root = getHead();
 
     ChunkRow timePath;
-    if (!root->rootFind(mDataBase, timePath, column, OppositeIteration(), mark)) {
+    if (!root->rootFind(mDataBase, timePath, columnName, resolver, OppositeIteration(), mark)) {
         //printf("No TRRs in %s at %s\n", column.getLiteral().c_str(), mark.print().c_str());
         return false; // no TRRs within this time range
     }
 
     // if exclusive, then if this is not 'before' then advance (backwards) one
     if (inclusivity == eExclusive) {
-        if (cor::TimeRange(ar.reconstruct(0, timePath)).first() == mark) {
-            if (!root->rootAdvance(mDataBase, timePath, column, OppositeIteration()))
+        if (cor::TimeRange(resolver.reconstruct(0, timePath)).first() == mark) {
+            if (!root->rootAdvance(mDataBase, timePath, columnName, resolver, OppositeIteration()))
                 return false;
         }
     }
 
     // timePath points to final block of records in this time range
     RecordVector records;
-    fetchAllInFile(column, timePath, records);
+    fetchAllInFile(columnName, resolver, timePath, records);
 
     // SANITY
     if (records.empty()) {
@@ -549,16 +559,15 @@ bool IOOperationImp::fetchLastRecord(const Column &column,
 }
 
 
-bool IOOperationImp::fetchFromJournal(const Column &column, ReadImp *imp) {
-    const ColumnName columnName = column.getName();
+bool IOOperationImp::fetchFromJournal(const ColumnName &columnName, const AddressResolver &resolver, ReadImp *imp) {
 
     DEBUG_LOCAL("IOOperationImp::FetchFromJournal() -- reading '%s'\n", columnName.getLiteral().c_str());
 
     // DEFENSIVE!  No journals on a tag
-    if (!getLabelImp())
+    if (!getLabelState())
         return false;
 
-    Journal j = getLabelImp()->getJournal(columnName);
+    Journal j = getLabelState()->getJournal(columnName);
     if (!j)
         return false;
 
