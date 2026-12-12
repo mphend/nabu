@@ -305,6 +305,18 @@ protected:
     // if it is a tag
     static LabelPtr openExistingBranch(LabelStatePtr existing, const char* caller);
 
+    // builds tag 'tagName' as 'version' with the data outside 'limits'
+    // removed; returns its creator open, or null if the name was claimed
+    // first (then in 'existing') or the result is empty
+    LabelImpPtr createLimitedTag(const std::string& tagName, const Version& version, bool internal,
+                                 const cor::TimeRange& limits, LabelStatePtr& existing);
+
+    // deletes every record within 'range' in every column of a branch
+    void eraseRange(const std::string& branchName, const cor::TimeRange& range);
+
+    // releases and deletes a branch made by createLimitedTag()
+    void deleteTemporaryBranch(LabelPtr& tempBranch);
+
     // shared by deleteBranch()/deleteTag(); see the definition
     bool deleteLabel(const std::string& labelName, LabelType type, int timeout);
 

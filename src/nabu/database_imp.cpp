@@ -112,6 +112,92 @@ LabelPtr DatabaseImp::openExistingBranch(LabelStatePtr existing, const char *cal
 }
 
 
+// Builds the tag 'tagName' as 'version' with all data outside 'limits'
+// removed. 'limits' is closed, so records exactly at either end stay.
+// The data is removed on a temporary branch of this creator's own:
+// uniquely named, so concurrent creators never share one, and of type
+// eTemporary, so it is never listed or synced. It is tagged, then
+// deleted whether or not that succeeded. The tag shares the branch's
+// head, but is already registered (by tagHead()) when the branch is
+// deleted, so the garbage collector still finds that head in use.
+// Returns the tag's creator open, or null if the name was claimed first
+// (then in 'existing') or the limited branch is empty.
+LabelImpPtr DatabaseImp::createLimitedTag(const std::string &tagName,
+                                          const Version &version,
+                                          bool internal,
+                                          const cor::TimeRange &limits,
+                                          LabelStatePtr &existing) {
+    const std::string tempBranchName = tagName + "_" + FileNamer::uniqueLabelName();
+
+    LabelStatePtr taken;
+    LabelImpPtr tempCreator = claimLabel(std::make_shared<LabelState>(*this,
+                                                                      tempBranchName,
+                                                                      eBranch,
+                                                                      eTemporary),
+                                         taken);
+    if (!tempCreator)
+        throw cor::Exception("DatabaseImp::createLimitedTag -- temporary branch name '%s' is in use",
+                             tempBranchName.c_str());
+    try {
+        tempCreator->moveHead(version);
+        tempCreator->persist();
+    } catch (...) {
+        abandonCreate(tempCreator);
+        throw;
+    }
+    LabelPtr tempBranch = finishCreate(tempCreator);
+    if (!tempBranch)
+        throw cor::Exception("DatabaseImp::createLimitedTag -- temporary branch '%s' was deleted during creation",
+                             tempBranchName.c_str());
+
+    LabelImpPtr creator;
+    try {
+        if (!limits.goesToNegativeInfinity())
+            eraseRange(tempBranchName, cor::TimeRange(cor::Time::negativeInf(), limits.first() - cor::Time::iota()));
+        if (!limits.goesToPositiveInfinity())
+            eraseRange(tempBranchName, cor::TimeRange(limits.final() + cor::Time::iota(), cor::Time::positiveInf()));
+
+        creator = tempBranch->getImp().getState().tagHead(tagName, internal, existing);
+    } catch (...) {
+        deleteTemporaryBranch(tempBranch);
+        throw;
+    }
+    deleteTemporaryBranch(tempBranch);
+    return creator;
+}
+
+
+// Writing nothing over a range deletes everything in it, in every column.
+void DatabaseImp::eraseRange(const std::string &branchName, const cor::TimeRange &range) {
+    AccessPtr access = createAccess(branchName, range, eWrite);
+    access->open();
+    IOOperationPtr op = access.createIOOperation(range, eIterateForwards);
+    if (!op)
+        return;
+    std::vector<ColumnName> columns;
+    access->getColumns(ColumnName(), columns);
+    for (const ColumnName &column : columns)
+        op->write(column, RecordVector());
+    op->commit();
+}
+
+
+// Our own open is released first, since the delete waits for every open
+// to close. Nothing else ever opens this branch, so the wait is only for
+// accesses of ours that are still closing. A failure is reported but
+// not thrown: the tag it was made for is unaffected.
+void DatabaseImp::deleteTemporaryBranch(LabelPtr &tempBranch) {
+    const std::string name = tempBranch->getLiteral();
+    tempBranch.reset();
+    try {
+        if (!deleteLabel(name, eBranch, 0))
+            printf("DatabaseImp::deleteTemporaryBranch -- '%s' not found\n", name.c_str());
+    } catch (const std::exception &err) {
+        printf("DatabaseImp::deleteTemporaryBranch -- '%s': %s\n", name.c_str(), err.what());
+    }
+}
+
+
 std::pair<bool, LabelPtr> DatabaseImp::createTagAtVersion(const std::string &tagName,
                                 const Version &version,
                                 bool internal,
@@ -156,46 +242,10 @@ std::pair<bool, LabelPtr> DatabaseImp::createTagAtVersion(const std::string &tag
     // set instead, if a concurrent creator claimed the name first
     LabelStatePtr existing;
 
-    // if this tag is limited in time, remove out-of-bound data
-    if (!limits.isInfinite()) {
-        const std::string tempBranchName = tagName + "_branch";
-        nabu::LabelPtr tempBranch = createOrReturnBranch(tempBranchName);
-        if (!tempBranch)
-            throw cor::Exception("DatabaseImp -- temporary branch '%s' for tag '%s' was deleted during creation",
-                                 tempBranchName.c_str(), tagName.c_str());
-
-        if (limits.first() != cor::Time::negativeInf()) {
-            cor::TimeRange deleteTr(cor::Time::negativeInf(), limits.first());
-            AccessPtr access = createAccess(tempBranchName, deleteTr, eWrite);
-            access->open();
-            IOOperationPtr op = access.createIOOperation(deleteTr, eIterateForwards);
-            if (op) {
-                std::vector<ColumnName> columns;
-                access->getColumns(ColumnName(), columns);
-                for (const ColumnName &column : columns) {
-                    op->write(column, RecordVector());
-                }
-                op->commit();
-            }
-        }
-        if (limits.final() != cor::Time::positiveInf()) {
-            cor::TimeRange deleteTr(limits.final(), cor::Time::positiveInf());
-            AccessPtr access = createAccess(tempBranchName, deleteTr, eWrite);
-            access->open();
-            IOOperationPtr op = access.createIOOperation(deleteTr, eIterateForwards);
-            if (op) {
-                std::vector<ColumnName> columns;
-                access->getColumns(ColumnName(), columns);
-                for (const ColumnName &column : columns) {
-                    op->write(column, RecordVector());
-                }
-                op->commit();
-            }
-        }
-
-        // tagHead() registers the tag itself, under its own branch's
-        // mMutex (see its comment), returning its creator open
-        creator = tempBranch->getImp().getState().tagHead(tagName, internal, existing);
+    // if this tag is limited in time, remove out-of-bound data -- see
+    // createLimitedTag()
+    if (!limits.goesToNegativeInfinity() || !limits.goesToPositiveInfinity()) {
+        creator = createLimitedTag(tagName, version, internal, limits, existing);
         if (!creator && !existing)
             return {false, LabelPtr()};
     } else {
@@ -272,46 +322,10 @@ std::pair<bool, LabelPtr> DatabaseImp::createTagFromTag(const std::string &tagNa
     // set instead, if a concurrent creator claimed the name first
     LabelStatePtr existing;
 
-    // if this tag is limited in time, remove out-of-bound data
-    if (!limits.isInfinite()) {
-        const std::string tempBranchName = tagName + "_branch";
-        nabu::LabelPtr tempBranch = createOrReturnBranch(tempBranchName);
-        if (!tempBranch)
-            throw cor::Exception("DatabaseImp -- temporary branch '%s' for tag '%s' was deleted during creation",
-                                 tempBranchName.c_str(), tagName.c_str());
-        tempBranch->moveHead(tagHead->getNodeAddress().getVersion());
-
-        if (limits.first() != cor::Time::negativeInf()) {
-            cor::TimeRange deleteTr(cor::Time::negativeInf(), limits.first() - cor::Time::iota());
-            AccessPtr access = createAccess(tempBranchName, deleteTr, eWrite);
-            access->open();
-            IOOperationPtr op = access.createIOOperation(deleteTr, eIterateForwards);
-            if (op) {
-                std::vector<ColumnName> columns;
-                access->getColumns(ColumnName(), columns);
-                for (const ColumnName &column : columns) {
-                    op->write(column, RecordVector());
-                }
-                op->commit();
-            }
-        }
-        if (limits.final() != cor::Time::positiveInf()) {
-            cor::TimeRange deleteTr(limits.final() + cor::Time::iota(), cor::Time::positiveInf());
-            AccessPtr access = createAccess(tempBranchName, deleteTr, eWrite);
-            access->open();
-            IOOperationPtr op = access.createIOOperation(deleteTr, eIterateForwards);
-            if (op) {
-                std::vector<ColumnName> columns;
-                access->getColumns(ColumnName(), columns);
-                for (const ColumnName &column : columns) {
-                    op->write(column, RecordVector());
-                }
-                op->commit();
-            }
-        }
-
-        // tagHead() registers the tag itself -- see createTagAtVersion()
-        creator = tempBranch->getImp().getState().tagHead(tagName, internal, existing);
+    // if this tag is limited in time, remove out-of-bound data -- see
+    // createLimitedTag()
+    if (!limits.goesToNegativeInfinity() || !limits.goesToPositiveInfinity()) {
+        creator = createLimitedTag(tagName, sourceTag->getVersion(), internal, limits, existing);
         if (!creator && !existing)
             return {false, LabelPtr()};
     } else {
@@ -381,44 +395,13 @@ std::pair<bool, LabelPtr> DatabaseImp::createTagOfBranchHead(const std::string &
     // set instead, if a concurrent creator claimed the name first
     LabelStatePtr existing;
 
-    // if this tag is limited in time, remove out-of-bound data
-    if (!limits.isInfinite()) {
-        const std::string tempBranchName = tagName + "_branch";
-        nabu::LabelPtr tempBranch = createOrReturnBranch(tempBranchName);
-        if (!tempBranch)
-            throw cor::Exception("DatabaseImp -- temporary branch '%s' for tag '%s' was deleted during creation",
-                                 tempBranchName.c_str(), tagName.c_str());
-
-        if (limits.first() != cor::Time::negativeInf()) {
-            cor::TimeRange deleteTr(cor::Time::negativeInf(), limits.first());
-            AccessPtr access = createAccess(tempBranchName, deleteTr, eWrite);
-            access->open();
-            IOOperationPtr op = access.createIOOperation(deleteTr, eIterateForwards);
-            if (op) {
-                std::vector<ColumnName> columns;
-                access->getColumns(ColumnName(), columns);
-                for (const ColumnName &column : columns) {
-                    op->write(column, RecordVector());
-                }
-                op->commit();
-            }
-        }
-        if (limits.final() != cor::Time::positiveInf()) {
-            cor::TimeRange deleteTr(limits.final(), cor::Time::positiveInf());
-            AccessPtr access = createAccess(tempBranchName, deleteTr, eWrite);
-            access->open();
-            IOOperationPtr op = access.createIOOperation(deleteTr, eIterateForwards);
-            if (op) {
-                std::vector<ColumnName> columns;
-                access->getColumns(ColumnName(), columns);
-                for (const ColumnName &column : columns) {
-                    op->write(column, RecordVector());
-                }
-                op->commit();
-            }
-        }
-
-        creator = tempBranch->getImp().getState().tagHead(tagName, internal, existing);
+    // if this tag is limited in time, remove out-of-bound data -- see
+    // createLimitedTag(). (An empty branch's version is invalid, and
+    // gives null, as tagHead() does.)
+    if (!limits.goesToNegativeInfinity() || !limits.goesToPositiveInfinity()) {
+        Version branchVersion = branch->getVersion();
+        if (branchVersion.valid())
+            creator = createLimitedTag(tagName, branchVersion, internal, limits, existing);
     } else {
         creator = branch->tagHead(tagName, internal, existing);
     }
@@ -429,8 +412,8 @@ std::pair<bool, LabelPtr> DatabaseImp::createTagOfBranchHead(const std::string &
         DEBUG_LOCAL("DatabaseImp::CreateTagOfBranchHead() -- branch %s is empty; ignoring\n", branchName.c_str());
         return {false, LabelPtr()};
     }
-    // tagHead() (both branches above go through it) registered the tag
-    // itself -- see createTagAtVersion()'s identical comment
+    // tagHead() (directly, or within createLimitedTag()) registered the
+    // tag itself
     try {
         creator->persist();
     } catch (...) {
