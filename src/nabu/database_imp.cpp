@@ -913,10 +913,47 @@ void DatabaseImp::initialize() {
     mAddressResolver = cfg.getAddressResolver();
     mFingerprint = cfg.getFingerprint();
 
-    cor::ObjectLocker ol(mLabelTableMutex, "Initialize");
+    {
+        cor::ObjectLocker ol(mLabelTableMutex, "Initialize");
 
-    loadGlobalRoot();
-    initializeLabels();
+        loadGlobalRoot();
+        initializeLabels();
+    }
+
+    removeTemporaryLabels();
+}
+
+
+// A temporary label (sync's temporary tags, createLimitedTag()'s
+// temporary branches) lives only as long as the process that made it,
+// and only one process ever uses a database, so any found at startup was
+// left by a process that died while using it. Each is deleted the usual
+// way, through a write open, which never waits here: nothing else can
+// have it open yet. This runs only once every label is loaded, so the
+// garbage collector sees every permanent label that shares files with a
+// deleted one.
+void DatabaseImp::removeTemporaryLabels() {
+    std::vector<LabelStatePtr> temporaries;
+    {
+        cor::ObjectLocker ol(mLabelTableMutex, "DB " + getLiteral() + " removeTemporaryLabels");
+        for (auto &kv : mLabelStateTable) {
+            if (kv.second->isTemporary())
+                temporaries.push_back(kv.second);
+        }
+    }
+
+    for (const LabelStatePtr &label : temporaries) {
+        printf("DatabaseImp::removeTemporaryLabels() -- removing leftover temporary %s '%s'\n",
+               labelTypeToString(label->getType()).c_str(), label->getLiteral().c_str());
+        try {
+            LabelImpPtr open = LabelImp::open(label, eWrite, -1);
+            if (!open)
+                throw cor::Exception("could not open it for write");
+            open->remove();
+        } catch (const std::exception &err) {
+            printf("DatabaseImp::removeTemporaryLabels() -- '%s': %s\n", label->getLiteral().c_str(), err.what());
+        }
+    }
 }
 
 

@@ -317,6 +317,9 @@ protected:
     // releases and deletes a branch made by createLimitedTag()
     void deleteTemporaryBranch(LabelPtr& tempBranch);
 
+    // deletes every temporary label; called at startup
+    void removeTemporaryLabels();
+
     // shared by deleteBranch()/deleteTag(); see the definition
     bool deleteLabel(const std::string& labelName, LabelType type, int timeout);
 
