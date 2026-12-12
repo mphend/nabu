@@ -38,24 +38,6 @@ std::string Database::getLiteral() const {
 }
 
 
-CopyStats Database::trimTags(Database &source) {
-    // contents can change after call and before Trim, but this does not matter
-    std::set<std::string> tags;
-    source.getTags(tags);
-
-    return trimTags(tags);
-}
-
-
-CopyStats Database::trimBranches(Database &source) {
-    // contents can change after call and before Trim, but this does not matter
-    std::set<std::string> branches;
-    source.getBranches(branches);
-
-    return trimBranches(branches);
-}
-
-
 void Database::printLabels(std::ostream &os) {
     const size_t tabSpaces = 0;
     std::string sindent(tabSpaces, ' ');
@@ -117,10 +99,4 @@ void Database::copyFileFrom(const Database &source,
 }
 
 
-CopyStats Database::trimLabels(Database &source) {
-    DEBUG_LOCAL("Database::TrimLabels : this = %s, source = %s\n",
-                getDescriptiveLiteral().c_str(),
-                source.getDescriptiveLiteral().c_str());
-    return trimLabels(source);
-}
 } //  end namespace

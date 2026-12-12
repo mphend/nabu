@@ -79,8 +79,6 @@ public:
     virtual bool deleteTag(const std::string& tagName, int timeout = 0) = 0;
     // remove all tags from this that are not in tagSet
     virtual CopyStats trimTags(const std::set<std::string>& tagSet, int timeout = 0) = 0;
-    // remove all tags found in this that are not in source
-    CopyStats trimTags(Database& source);
 
     // ---- Branches
     // returns null pointer if no such branch exists, unless flag is eCreate; returns true if new branch was created
@@ -97,8 +95,6 @@ public:
     virtual bool deleteBranch(const std::string& branchName, int timeout = 0) = 0;
     // remove all branches from this that are not in branchSet
     virtual CopyStats trimBranches(const std::set<std::string>& branchSet, int timeout = 0) = 0;
-    // remove all branches found in this that are not in source
-    CopyStats trimBranches(Database& source);
 
     virtual bool versionInUse(const NodeAddress& nodeAddress) = 0;
 
@@ -135,9 +131,6 @@ public:
 
     virtual std::vector<unsigned int> getDefaultPeriods() const = 0;
     virtual muuid::uuid getFingerprint() const = 0;
-
-    // remove any labels that exist in this but not in source
-    CopyStats trimLabels(Database& source);
 
     // ---- Labels
     // open the branch or tag of the given name in 'mode' (see Label);

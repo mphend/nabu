@@ -58,8 +58,6 @@ public:
     // see Database::deleteTag()/cor::RWLock::writeLock(int) for the
     // 'timeout' convention
     bool deleteTag(const std::string& tagName, int timeout = 0);
-    // remove all labels (recursively) found in this that are not in source
-    CopyStats trimLabels(Database& source);
     CopyStats trimTags(const std::set<std::string>& tagSet, int timeout = 0);
     LabelStatePtr getTagState(LabelPtr tag);
     LabelStatePtr getTagState(const std::string& tagName);
