@@ -30,7 +30,7 @@ namespace nabu {
 LabelState::LabelState(DatabaseImp &database,
                     const std::string &labelName,
                     LabelType labelType,
-                    TagType type,
+                    LabelLifetime lifetime,
                     const Version &version) :
     mDatabase(database),
     mLabelName(labelName),
@@ -40,7 +40,7 @@ LabelState::LabelState(DatabaseImp &database,
     mDeleted(false),
     mExistenceLock(std::string("label_") + labelName + "_existence"),
     mAccessTable(labelName),
-    mType(type),
+    mLifetime(lifetime),
     mJournalMutex("LabelJournalMutex"),
     mLeafLockMutex("LabelLeafLockMutex", false),
     mLeafLockCondition("LabelLeafLockCondition", mLeafLockMutex) {
@@ -178,13 +178,15 @@ void LabelState::persist() {
     // root; every version-changing path (commit(), and whoever calls
     // moveHead()/tagHead()) already must call persist() for the change
     // to become durable, so this is the one choke point that needs it.
-    // 'policy' (branch-vs-tag type) is only actually written on this
-    // label's first commit -- see rootCommitLabel()'s comment -- but
-    // costs nothing to pass every time, so there is no separate
-    // create-vs-update entry point to maintain.
+    // 'policy' (branch-vs-tag type and lifetime) is only actually
+    // written on this label's first commit -- see rootCommitLabel()'s
+    // comment -- but costs nothing to pass every time, so there is no
+    // separate create-vs-update entry point to maintain.
     Json::Value policy;
     policy["labelType"] = labelTypeToString(getType());
-    policy["tagType"] = tagTypeToString(mType);
+    // the lifetime's key is still "tagType", as written by existing
+    // databases -- a label's policy is fixed at its first commit
+    policy["tagType"] = labelLifetimeToString(mLifetime);
     mDatabase.updateGlobalRoot(getLiteral(), getVersion(), policy);
 }
 

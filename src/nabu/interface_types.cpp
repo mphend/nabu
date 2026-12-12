@@ -15,21 +15,21 @@
 
 namespace nabu {
 
-TagType stringToTagType(const std::string &s) {
+LabelLifetime stringToLabelLifetime(const std::string &s) {
     if (cor::iEquals(s, "public"))
         return ePublic;
     if (cor::iEquals(s, "temporary"))
         return eTemporary;
-    throw cor::Exception("StringToTagType -- '%s' not valid", s.c_str());
+    throw cor::Exception("stringToLabelLifetime -- '%s' not valid", s.c_str());
 }
 
 
-std::string tagTypeToString(TagType policy) {
+std::string labelLifetimeToString(LabelLifetime policy) {
     if (policy == eTemporary)
         return "temporary";
     if (policy == ePublic)
         return "public";
-    throw cor::Exception("TagTypeToString -- '%d' not valid", (int) policy);
+    throw cor::Exception("labelLifetimeToString -- '%d' not valid", (int) policy);
 }
 
 

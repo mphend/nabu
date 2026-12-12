@@ -52,7 +52,7 @@ public:
     LabelState(DatabaseImp& database,
              const std::string& labelName,
              LabelType labelType,
-             TagType type,
+             LabelLifetime lifetime,
              const Version& version = Version());
     virtual ~LabelState();
 
@@ -115,7 +115,7 @@ public:
 
     AccessTable& getAccessTable();
 
-    bool isTemporary() const { return mType == eTemporary; }
+    bool isTemporary() const { return mLifetime == eTemporary; }
     bool isDeleted() const;
     // marks this label deleted; see DatabaseImp::eraseLabel()
     void markDeleted();
@@ -186,7 +186,7 @@ private:
     void commitHead(const std::function<void(MetaDataTableImp*)>& change);
 
     AccessTable mAccessTable;
-    TagType mType;
+    LabelLifetime mLifetime;
 
     // throws if this instance's type is not eBranch; call at the top of
     // every branch-only method

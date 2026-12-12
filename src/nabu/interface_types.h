@@ -13,16 +13,17 @@
 namespace nabu
 {
 
-// type of tag; a normal, public tag, or a temporary one for database internals
-enum TagType { ePublic, eTemporary };
-TagType stringToTagType(const std::string& s);
-std::string tagTypeToString(TagType type);
+// lifetime of a label (branch or tag): a normal, public one, or a
+// temporary one for database internals, which lasts only as long as the
+// process that made it
+enum LabelLifetime { ePublic, eTemporary };
+LabelLifetime stringToLabelLifetime(const std::string& s);
+std::string labelLifetimeToString(LabelLifetime lifetime);
 
 // what type of entity a Label represents: a branch (mutable head) or a tag
 // (an immutable snapshot of some branch's head at a point in time). This is
-// identity, fixed for the Label's lifetime -- orthogonal to TagType above,
-// which is a visibility flag (public vs. temporary/internal) applicable to
-// either type.
+// identity, fixed for the Label's lifetime -- orthogonal to LabelLifetime
+// above (public vs. temporary/internal), which applies to either type.
 enum LabelType { eBranch, eTag };
 LabelType stringToLabelType(const std::string& s);
 std::string labelTypeToString(LabelType type);

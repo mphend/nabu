@@ -1972,9 +1972,10 @@ void DatabaseImp::initializeLabels() {
         for (const DirectoryEntry &entry : entries) {
             try {
                 LabelType labelType = stringToLabelType(entry.mPolicy["labelType"].asString());
-                TagType tagType = stringToTagType(entry.mPolicy["tagType"].asString());
+                // (key name: see LabelState::persist())
+                LabelLifetime lifetime = stringToLabelLifetime(entry.mPolicy["tagType"].asString());
 
-                LabelStatePtr r = std::make_shared<LabelState>(*this, entry.mName, labelType, tagType, entry.mVersion);
+                LabelStatePtr r = std::make_shared<LabelState>(*this, entry.mName, labelType, lifetime, entry.mVersion);
                 addLabel(r);
                 r->initialize();
             } catch (const cor::Exception &err) {
