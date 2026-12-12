@@ -13,10 +13,10 @@
 namespace nabu
 {
 
-// lifetime of a label (branch or tag): a normal, public one, or a
+// lifetime of a label (branch or tag): a normal, permanent one, or a
 // temporary one for database internals, which lasts only as long as the
 // process that made it
-enum LabelLifetime { ePublic, eTemporary };
+enum LabelLifetime { ePermanent, eTemporary };
 LabelLifetime stringToLabelLifetime(const std::string& s);
 std::string labelLifetimeToString(LabelLifetime lifetime);
 

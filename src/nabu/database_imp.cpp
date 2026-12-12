@@ -252,7 +252,7 @@ std::pair<bool, LabelPtr> DatabaseImp::createTagAtVersion(const std::string &tag
         creator = claimLabel(std::make_shared<LabelState>(*this,
                                                           tagName,
                                                           eTag,
-                                                          internal ? eTemporary : ePublic,
+                                                          internal ? eTemporary : ePermanent,
                                                           version),
                              existing);
     }
@@ -332,7 +332,7 @@ std::pair<bool, LabelPtr> DatabaseImp::createTagFromTag(const std::string &tagNa
         creator = claimLabel(std::make_shared<LabelState>(*this,
                                                           tagName,
                                                           eTag,
-                                                          internal ? eTemporary : ePublic,
+                                                          internal ? eTemporary : ePermanent,
                                                           sourceTag->getVersion()),
                              existing);
     }
@@ -541,7 +541,7 @@ LabelPtr DatabaseImp::createOrReturnBranch(const std::string &newBranchName,
     // openExistingBranch(). Only the slow work (moveHead()/persist() below)
     // happens after the claim.
     LabelStatePtr existing;
-    LabelImpPtr creator = claimLabel(std::make_shared<LabelState>(*this, newBranchName, eBranch, ePublic),
+    LabelImpPtr creator = claimLabel(std::make_shared<LabelState>(*this, newBranchName, eBranch, ePermanent),
                                      existing);
     if (!creator)
         return openExistingBranch(existing, "CreateBranch");
@@ -588,7 +588,7 @@ LabelPtr DatabaseImp::createBranchAtVersion(const std::string &newBranchName,
         }
 
         // claim the name -- see createOrReturnBranch()
-        creator = claimLabel(std::make_shared<LabelState>(*this, newBranchName, eBranch, ePublic),
+        creator = claimLabel(std::make_shared<LabelState>(*this, newBranchName, eBranch, ePermanent),
                              existing);
     }
 
@@ -630,7 +630,7 @@ LabelPtr DatabaseImp::createBranchFromTag(const std::string &newBranchName,
 
     // claim the name -- see createOrReturnBranch()
     LabelStatePtr existing;
-    LabelImpPtr creator = claimLabel(std::make_shared<LabelState>(*this, newBranchName, eBranch, ePublic),
+    LabelImpPtr creator = claimLabel(std::make_shared<LabelState>(*this, newBranchName, eBranch, ePermanent),
                                      existing);
     if (!creator)
         return openExistingBranch(existing, "CreateBranch");
@@ -857,7 +857,7 @@ bool DatabaseImp::tryCreateNew(const nabu::AddressResolver &addressResolver, muu
         initialize();
         bootstrapGlobalRoot();
 
-        LabelStatePtr main = std::make_shared<LabelState>(*this, mainBranchName(), eBranch, ePublic);
+        LabelStatePtr main = std::make_shared<LabelState>(*this, mainBranchName(), eBranch, ePermanent);
         addLabel(main);
 
         // this creates an empty root table file, and the symlink to it.

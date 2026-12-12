@@ -622,7 +622,7 @@ LabelImpPtr LabelState::tagHead(const std::string &tagName, bool temporary, Labe
     LabelStatePtr r = std::make_shared<LabelState>(mDatabase,
                                                 tagName,
                                                 eTag,
-                                                temporary ? eTemporary : ePublic,
+                                                temporary ? eTemporary : ePermanent,
                                                 tagVersion
     );
 

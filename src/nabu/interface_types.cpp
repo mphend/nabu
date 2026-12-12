@@ -15,9 +15,12 @@
 
 namespace nabu {
 
+// ePermanent is stored as "public", its name before it was renamed, so
+// that existing databases still load: a label's policy is fixed at its
+// first commit.
 LabelLifetime stringToLabelLifetime(const std::string &s) {
     if (cor::iEquals(s, "public"))
-        return ePublic;
+        return ePermanent;
     if (cor::iEquals(s, "temporary"))
         return eTemporary;
     throw cor::Exception("stringToLabelLifetime -- '%s' not valid", s.c_str());
@@ -27,7 +30,7 @@ LabelLifetime stringToLabelLifetime(const std::string &s) {
 std::string labelLifetimeToString(LabelLifetime policy) {
     if (policy == eTemporary)
         return "temporary";
-    if (policy == ePublic)
+    if (policy == ePermanent)
         return "public";
     throw cor::Exception("labelLifetimeToString -- '%d' not valid", (int) policy);
 }
