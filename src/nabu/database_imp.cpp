@@ -5,6 +5,7 @@
 // https://www.opensource.org/licenses/MIT
 //
 #include <algorithm>
+#include <filesystem>
 #include <errno.h>
 #include <ftw.h>
 #include <unistd.h>
@@ -23,6 +24,8 @@
 #include "exception.h"
 #include "filenamer.h"
 #include "garbage.h"
+#include "garbage_intent.h"
+#include "crash_point.h"
 #include "database_imp.h"
 #include "leak_detector.h"
 #include "trace.h"
@@ -38,6 +41,8 @@ DatabaseImp::DatabaseImp(const std::string &rootDirectory) : Database("file://" 
                                                              mFileNamer(rootDirectory),
                                                              mGlobalRootMutex("global_root_mutex"),
                                                              mGarbageCollector(*this),
+                                                             mCopyIntentMutex("copy_intent_mutex"),
+                                                             mCopies(0),
                                                              mLabelTableMutex("label_mutex") {
     DEBUG_LOCAL("DatabaseImp::DatabaseImp() -- root %s\n", rootDirectory.c_str());
     LeakDetector::get().increment("DatabaseImp");
@@ -121,9 +126,13 @@ LabelPtr DatabaseImp::openExistingBranch(LabelStatePtr existing, const char *cal
 // head, but is already registered (by tagHead()) when the branch is
 // deleted, so the garbage collector still finds that head in use.
 // Returns the tag's creator open, or null if the name was claimed first
-// (then in 'existing') or the limited branch is empty.
+// (then in 'existing') or the limited branch is empty. A branch 'origin'
+// may move on at any time, so its head is read and copied in one step
+// (moveHeadToHeadOf()): a version read from it earlier could be
+// collected before the temporary branch's reference to it is durable.
 LabelImpPtr DatabaseImp::createLimitedTag(const std::string &tagName,
                                           const Version &version,
+                                          LabelState *origin,
                                           bool internal,
                                           const cor::TimeRange &limits,
                                           LabelStatePtr &existing) {
@@ -139,8 +148,10 @@ LabelImpPtr DatabaseImp::createLimitedTag(const std::string &tagName,
         throw cor::Exception("DatabaseImp::createLimitedTag -- temporary branch name '%s' is in use",
                              tempBranchName.c_str());
     try {
-        tempCreator->moveHead(version);
-        tempCreator->persist();
+        if (origin)
+            tempCreator->getState().moveHeadToHeadOf(*origin);
+        else
+            tempCreator->getState().moveHead(version);
     } catch (...) {
         abandonCreate(tempCreator);
         throw;
@@ -198,10 +209,18 @@ void DatabaseImp::deleteTemporaryBranch(LabelPtr &tempBranch) {
 }
 
 
+// Only a sync may tag a version given by number: nothing else ensures
+// the version is still in use, rather than partly deleted already or
+// being deleted now. The sync holds the collector's lockout from copying
+// the version's files in until the tag is made (see writeFile()).
 std::pair<bool, LabelPtr> DatabaseImp::createTagAtVersion(const std::string &tagName,
                                 const Version &version,
                                 bool internal,
                                 const cor::TimeRange &limits) {
+    if (!mGarbageCollector.isLocked())
+        throw cor::Exception("DatabaseImp::createTagAtVersion() -- '%s' tagged while garbage collection is enabled",
+                             tagName.c_str());
+
     DEBUG_LOCAL("DatabaseImp::createTagAtVersion database %s, branch %s adding %s tag %s (%s)\n",
                 getFileNamer().getRoot().c_str(),
                 getLiteral().c_str(),
@@ -245,7 +264,7 @@ std::pair<bool, LabelPtr> DatabaseImp::createTagAtVersion(const std::string &tag
     // if this tag is limited in time, remove out-of-bound data -- see
     // createLimitedTag()
     if (!limits.goesToNegativeInfinity() || !limits.goesToPositiveInfinity()) {
-        creator = createLimitedTag(tagName, version, internal, limits, existing);
+        creator = createLimitedTag(tagName, version, nullptr, internal, limits, existing);
         if (!creator && !existing)
             return {false, LabelPtr()};
     } else {
@@ -255,18 +274,12 @@ std::pair<bool, LabelPtr> DatabaseImp::createTagAtVersion(const std::string &tag
                                                           internal ? eTemporary : ePermanent,
                                                           version),
                              existing);
+        persistCreated(creator);
     }
 
     // lost the race to claim the name: the winner's tag is returned
     if (!creator)
         return {false, openExistingTag(existing, &version, "createTagAtVersion")};
-
-    try {
-        creator->persist();
-    } catch (...) {
-        abandonCreate(creator);
-        throw;
-    }
 
     DEBUG_LOCAL("DatabaseImp::createTagAtVersion tag %s added at version %s\n",
                 tagName.c_str(),
@@ -325,7 +338,7 @@ std::pair<bool, LabelPtr> DatabaseImp::createTagFromTag(const std::string &tagNa
     // if this tag is limited in time, remove out-of-bound data -- see
     // createLimitedTag()
     if (!limits.goesToNegativeInfinity() || !limits.goesToPositiveInfinity()) {
-        creator = createLimitedTag(tagName, sourceTag->getVersion(), internal, limits, existing);
+        creator = createLimitedTag(tagName, sourceTag->getVersion(), nullptr, internal, limits, existing);
         if (!creator && !existing)
             return {false, LabelPtr()};
     } else {
@@ -335,18 +348,12 @@ std::pair<bool, LabelPtr> DatabaseImp::createTagFromTag(const std::string &tagNa
                                                           internal ? eTemporary : ePermanent,
                                                           sourceTag->getVersion()),
                              existing);
+        persistCreated(creator);
     }
 
     // lost the race to claim the name: the winner's tag is returned
     if (!creator)
         return {false, openExistingTag(existing, nullptr, "createTagFromTag")};
-
-    try {
-        creator->persist();
-    } catch (...) {
-        abandonCreate(creator);
-        throw;
-    }
 
     DEBUG_LOCAL("DatabaseImp::CreateTagFromTag tag %s added at version %s\n",
                 tagName.c_str(),
@@ -399,9 +406,8 @@ std::pair<bool, LabelPtr> DatabaseImp::createTagOfBranchHead(const std::string &
     // createLimitedTag(). (An empty branch's version is invalid, and
     // gives null, as tagHead() does.)
     if (!limits.goesToNegativeInfinity() || !limits.goesToPositiveInfinity()) {
-        Version branchVersion = branch->getVersion();
-        if (branchVersion.valid())
-            creator = createLimitedTag(tagName, branchVersion, internal, limits, existing);
+        if (branch->getVersion().valid())
+            creator = createLimitedTag(tagName, Version(), branch.get(), internal, limits, existing);
     } else {
         creator = branch->tagHead(tagName, internal, existing);
     }
@@ -412,14 +418,8 @@ std::pair<bool, LabelPtr> DatabaseImp::createTagOfBranchHead(const std::string &
         DEBUG_LOCAL("DatabaseImp::CreateTagOfBranchHead() -- branch %s is empty; ignoring\n", branchName.c_str());
         return {false, LabelPtr()};
     }
-    // tagHead() (directly, or within createLimitedTag()) registered the
-    // tag itself
-    try {
-        creator->persist();
-    } catch (...) {
-        abandonCreate(creator);
-        throw;
-    }
+    // tagHead() (directly, or within createLimitedTag()) registered and
+    // persisted the tag itself
 
     DEBUG_LOCAL("DatabaseImp::CreateTagOfBranchHead tag %s added at version %s\n",
                 tagName.c_str(),
@@ -538,7 +538,7 @@ LabelPtr DatabaseImp::createOrReturnBranch(const std::string &newBranchName,
     }
 
     // Claim the name, or else open the label that already has it -- see
-    // openExistingBranch(). Only the slow work (moveHead()/persist() below)
+    // openExistingBranch(). Only the slow work (moveHeadToHeadOf() below)
     // happens after the claim.
     LabelStatePtr existing;
     LabelImpPtr creator = claimLabel(std::make_shared<LabelState>(*this, newBranchName, eBranch, ePermanent),
@@ -559,55 +559,7 @@ LabelPtr DatabaseImp::createOrReturnBranch(const std::string &newBranchName,
 
         // now at origin's own head version, so with origin's (identical,
         // already-shared) column directory
-        creator->moveHead(origin->getHead()->getNodeAddress().getVersion());
-        creator->persist();
-    } catch (...) {
-        abandonCreate(creator);
-        throw;
-    }
-
-    return finishCreate(creator);
-}
-
-
-LabelPtr DatabaseImp::createBranchAtVersion(const std::string &newBranchName,
-                                   const Version &version) {
-    DEBUG_LOCAL("DatabaseImp::CreateBranchAtVersion() -- %s at %s\n", newBranchName.c_str(),
-                version.getLiteral().c_str());
-
-    // Only a new branch's name is validated: an existing branch may have a
-    // reserved name (e.g. main) and is moved below like any other.
-    LabelStatePtr existing = findLabelState(newBranchName);
-    LabelImpPtr creator;
-    if (!existing) {
-        // make sure user is not asking for an illegal name (like "main" or ".mike")
-        std::string nameViolation;
-        if (!FileNamer::validateLabelName(newBranchName, nameViolation)) {
-            throw cor::Exception("CreateBranchAtVersion -- branch name '%s' is invalid: %s",
-                                 newBranchName.c_str(), nameViolation.c_str());
-        }
-
-        // claim the name -- see createOrReturnBranch()
-        creator = claimLabel(std::make_shared<LabelState>(*this, newBranchName, eBranch, ePermanent),
-                             existing);
-    }
-
-    if (!creator) {
-        // An existing branch is moved to 'version' too. Moving a head
-        // changes the branch's data, not its structure, so a read open is
-        // all it takes -- but it does take one, so that the branch can't
-        // be deleted while its head is being moved.
-        LabelPtr open = openExistingBranch(existing, "CreateBranchAtVersion");
-        if (open) {
-            open->moveHead(version);
-            open->persist();
-        }
-        return open;
-    }
-
-    try {
-        creator->moveHead(version);
-        creator->persist();
+        creator->getState().moveHeadToHeadOf(origin->getImp().getState());
     } catch (...) {
         abandonCreate(creator);
         throw;
@@ -646,7 +598,7 @@ LabelPtr DatabaseImp::createBranchFromTag(const std::string &newBranchName,
         if (!origin || !origin->isTag())
             throw cor::Exception("CreateBranch -- no such tag '%s'", tagName.c_str());
 
-        creator->moveHead(origin->getVersion());
+        creator->getState().moveHead(origin->getVersion());
     } catch (...) {
         abandonCreate(creator);
         throw;
@@ -717,9 +669,21 @@ bool DatabaseImp::deleteLabel(const std::string &labelName, LabelType type, int 
 // under mLabelTableMutex together, so no by-name lookup ever finds a
 // deleted entry. Its head goes to the garbage, which deletes whatever
 // files are unique to it.
+//
+// The removal is made durable before the label leaves the table: the
+// collector treats everything the table's labels use as in use, so
+// until then it can't delete a file the saved database still needs.
+// The head is recorded before that, and queued after, so nothing the
+// collector passes over in between is lost.
 void DatabaseImp::eraseLabel(LabelStatePtr label) {
     const std::string labelName = label->getLiteral();
     Version version = label->getVersion();
+
+    GarbageIntentPtr intent = mGarbageCollector.newIntent();
+    if (version.valid())
+        intent->recordOld(Garbage::Entry(NodeAddress(ChunkRow(), version), FileType::eRoot));
+    updateGlobalRoot(labelName, Version(), Json::Value(), *intent);
+
     {
         cor::ObjectLocker ol(mLabelTableMutex, "DB " + getLiteral() + " eraseLabel");
         LabelStateTable::iterator i = mLabelStateTable.find(labelName);
@@ -727,12 +691,9 @@ void DatabaseImp::eraseLabel(LabelStatePtr label) {
             mLabelStateTable.erase(i);
         label->markDeleted();
     }
-    updateGlobalRoot(labelName, Version(), Json::Value());
 
-    if (version.valid()) {
-        NodeAddress ta(ChunkRow(), version);
-        mGarbageCollector.insert(Garbage::Entry(ta, FileType::eRoot));
-    }
+    intent->committed();
+    intent->finish();
 }
 
 
@@ -781,6 +742,20 @@ LabelImpPtr DatabaseImp::claimLabel(LabelStatePtr newLabel, LabelStatePtr &exist
     LabelImpPtr creator = openToCreate(newLabel);
     mLabelStateTable[newLabel->getLiteral()] = newLabel;
     return creator;
+}
+
+
+// Persists a just-claimed label (null: nothing to do), abandoning it if
+// that fails.
+void DatabaseImp::persistCreated(LabelImpPtr &creator) {
+    if (!creator)
+        return;
+    try {
+        creator->persist();
+    } catch (...) {
+        abandonCreate(creator);
+        throw;
+    }
 }
 
 
@@ -864,8 +839,10 @@ bool DatabaseImp::tryCreateNew(const nabu::AddressResolver &addressResolver, muu
         // The bootstrap's resolver is never consulted (rootCommit() returns
         // immediately for an empty column name), so the database default
         // is just a placeholder here.
+        GarbageIntentPtr intent = mGarbageCollector.newIntent();
         getMainBranch()->commit(ColumnName(), getAddressResolver(), std::map<ChunkRow, Garbage::Entry>(),
-                                cor::TimeRange());
+                                cor::TimeRange(), *intent);
+        intent->finish();
     } catch (cor::Exception &err) {
         err.setWhat("DatabaseImp::CreateNew -- %s", err.what());
         throw err;
@@ -913,12 +890,19 @@ void DatabaseImp::initialize() {
     mAddressResolver = cfg.getAddressResolver();
     mFingerprint = cfg.getFingerprint();
 
+    // anything here was left by a process that died while writing it
+    std::filesystem::remove_all(getFileNamer().temporaryDirectory());
+    std::filesystem::create_directories(getFileNamer().temporaryDirectory());
+
     {
         cor::ObjectLocker ol(mLabelTableMutex, "Initialize");
 
         loadGlobalRoot();
         initializeLabels();
     }
+
+    // before anything here can record intents of its own
+    mGarbageCollector.recover();
 
     removeTemporaryLabels();
 }
@@ -1003,14 +987,59 @@ AccessPtr DatabaseImp::createTagAccess(const std::string &tagName,
 }
 
 
+// Only a sync copies files in, and nothing uses them until the sync
+// moves a label onto them; it holds the collector's lockout until then
+// (see pull()). Each is queued as it arrives, so one the sync never uses
+// (it failed, say) is deleted once the lockout is released. The file is
+// written under a temporary name and renamed into place once recorded,
+// so it is never found under its own name partly written.
 void DatabaseImp::writeFile(const std::vector<unsigned char> &buffer,
                        const NodeAddress &tableAddress,
                        FileType fileType) {
-    std::string destinationFile = getFileNamer().nameOf(tableAddress, fileType);
+    if (!mGarbageCollector.isLocked())
+        throw cor::Exception("DatabaseImp::writeFile() -- '%s' copied in while garbage collection is enabled",
+                             tableAddress.getLiteral().c_str());
 
+    std::string destinationFile = getFileNamer().nameOf(tableAddress, fileType);
+    std::string tempName = getFileNamer().temporaryName();
+
+    cor::filesystem::makePath(tempName);
+    {
+        cor::File file(tempName, O_WRONLY | O_CREAT | O_TRUNC);
+        file.writeAll((const char *) buffer.data(), buffer.size());
+    }
+    crashPoint();
+
+    // a copied label root is queued as a root, so that it is walked --
+    // see Garbage::insert(). (A column's top table also has an empty
+    // path, but belongs to a column.)
+    bool labelRoot = tableAddress.isRoot() && tableAddress.getColumn().empty() && (fileType == FileType::eMetaData);
+    Garbage::Entry entry(tableAddress, labelRoot ? FileType::eRoot : fileType);
+    GarbageIntentPtr intent = copyIntent();
+    intent->recordNew(entry);
     cor::filesystem::makePath(destinationFile);
-    cor::File file(destinationFile, O_WRONLY | O_CREAT | O_TRUNC);
-    file.writeAll((const char *) buffer.data(), buffer.size());
+    cor::filesystem::rename(tempName, destinationFile);
+    crashPoint();
+    intent->queueNew(entry);
+}
+
+
+void DatabaseImp::releaseCopyIntent() {
+    cor::ObjectLocker ol(mCopyIntentMutex, "releaseCopyIntent");
+    mCopyIntent.reset();
+}
+
+
+// Copied files share an intent, a new one every kCopiesPerIntent files,
+// so that no one intent file grows without bound over a long run. Each
+// entry is queued as soon as it is recorded, so a replaced intent has
+// nothing left unresolved, and its file goes once they are dealt with.
+GarbageIntentPtr DatabaseImp::copyIntent() {
+    static const size_t kCopiesPerIntent = 1000;
+    cor::ObjectLocker ol(mCopyIntentMutex, "copyIntent");
+    if (!mCopyIntent || (++mCopies % kCopiesPerIntent == 0))
+        mCopyIntent = mGarbageCollector.newIntent();
+    return mCopyIntent;
 }
 
 
@@ -1045,7 +1074,8 @@ bool DatabaseImp::getMetadata(MetaDataMap metaDataMap, const NodeAddress &ta) co
 void DatabaseImp::persistMetadata(MetaDataMap metaDataMap, const NodeAddress &ta) const {
     std::string fn = getFileNamer().nameOf(ta, FileType::eMetaData);
 
-    metaDataMap->persist(fn, ta.getLayer(), (size_t) ta.getKind(), ta.getColumn().getLiteral());
+    metaDataMap->persist(fn, ta.getLayer(), (size_t) ta.getKind(), ta.getColumn().getLiteral(),
+                         getFileNamer().temporaryName());
 }
 
 
@@ -1063,7 +1093,7 @@ bool DatabaseImp::getDirectory(Directory directory, const NodeAddress &ta) const
 void DatabaseImp::persistDirectory(Directory directory, const NodeAddress &ta) const {
     std::string fn = getFileNamer().nameOf(ta, FileType::eColumnMap);
 
-    directory->persist(fn, ta.getLayer(), (size_t) ta.getKind());
+    directory->persist(fn, ta.getLayer(), (size_t) ta.getKind(), getFileNamer().temporaryName());
 }
 
 
@@ -1073,6 +1103,7 @@ void DatabaseImp::persistDirectory(Directory directory, const NodeAddress &ta) c
 // (reference: https://gcc.gnu.org/onlinedocs/gcc/Thread-Local.html)
 static __thread DatabaseImp *nftwDataBase = NULL;
 static __thread AsyncStatus *nftwData = NULL;
+static __thread GarbageCheck *nftwCheck = NULL;
 
 
 int countFileNode(const char *fp, const struct stat *info,
@@ -1129,10 +1160,8 @@ int handleFileNode(const char *fp, const struct stat *info,
 
             //printf(" %s = %s (%s)\n", filePath.c_str(), ta.getLiteral().c_str(), FileNamer::Extension(type).c_str());
             if (!nftwDataBase->versionInUse(ta)) {
-                bool b = cor::filesystem::exists(filePath);
-                if (b) {
+                if (nftwCheck->remove(ta, type)) {
                     printf("Orphan: %s\n", filePath.c_str());
-                    cor::filesystem::remove(filePath);
                     nftwData->countInc(1);
                 }
             }
@@ -1191,7 +1220,7 @@ int updateFileNode(const char *fp, const struct stat *info,
                             size_t kind = 0;
                             std::string column;
                             meta->loadPermissive(s, depth, kind, column);
-                            meta->persist(s, depth, kind, column);
+                            meta->persist(s, depth, kind, column, nftwDataBase->getFileNamer().temporaryName());
                         } catch (const cor::Exception &err) {
                             printf("Could not update %s: %s\n", filePath.c_str(), err.what());
                         }
@@ -1222,9 +1251,11 @@ const int maxNumberOpenFds = 15;
  */
 class cleanOrphansThread : public cor::Thread {
 public:
-    cleanOrphansThread(DatabaseImp &database, AsyncStatus &orphanData) : cor::Thread("cleanOrphansThread"),
-                                                                         mDataBase(database),
-                                                                         mAsyncData(orphanData) {
+    cleanOrphansThread(DatabaseImp &database, AsyncStatus &orphanData, std::unique_ptr<GarbageCheck> check) :
+        cor::Thread("cleanOrphansThread"),
+        mDataBase(database),
+        mAsyncData(orphanData),
+        mCheck(std::move(check)) {
     }
 
 
@@ -1232,27 +1263,34 @@ public:
     }
 
 
+    // One check covers the whole walk (begun by cleanOrphans()). Nothing
+    // should be written meanwhile (see cleanOrphans()); if something is,
+    // its files are claimed and kept (see Garbage::claim()).
     void threadFunction() {
         nftwDataBase = &mDataBase;
         nftwData = &mAsyncData;
 
         try {
+            nftwCheck = mCheck.get();
             // depth-first so that directories are emptied prior to trying to remove
             // the directory itself
             nftw(mDataBase.getFileNamer().getRoot().c_str(),
                  handleFileNode,
                  maxNumberOpenFds,
                  FTW_PHYS | FTW_DEPTH);
+            nftwCheck = NULL;
         } catch (const cor::Exception &err) {
             printf("\nError cleaning orphans: %s\n", err.what());
         }
 
+        mCheck.reset();
         mAsyncData.setRunning(false);
     }
 
 
     DatabaseImp &mDataBase;
     AsyncStatus &mAsyncData;
+    std::unique_ptr<GarbageCheck> mCheck;
 };
 
 
@@ -1282,9 +1320,23 @@ void DatabaseImp::cleanOrphans() {
         nftwData = &mAsyncData;
         nftw(getFileNamer().getRoot().c_str(), countFileNode, maxNumberOpenFds, FTW_PHYS);
 
+        // cleanOrphans() runs only when nothing else touches the database:
+        // at startup, before collection and I/O begin, or at the end, after
+        // collection has finished. The check and the lockout test below are
+        // guards against misuse, not part of that design: called while
+        // operations are in flight, the walk keeps their new files (which
+        // are claimed) rather than silently deleting them, and it refuses to
+        // run during a sync, whose copied files nothing uses yet. The check
+        // is begun before the lockout is looked at, so a sync that takes it
+        // after that has its copied files claimed, and the check sees the
+        // claims even once released.
+        std::unique_ptr<GarbageCheck> check = std::make_unique<GarbageCheck>(mGarbageCollector);
+        if (mGarbageCollector.isLocked())
+            throw cor::Exception("garbage collection is disabled (a sync is under way)");
+
         // now iterate all files and delete them
         mAsyncData.setCount(0);
-        cleanOrphansThread *coThread = new cleanOrphansThread(*this, mAsyncData);
+        cleanOrphansThread *coThread = new cleanOrphansThread(*this, mAsyncData, std::move(check));
         coThread->startDetached();
     } catch (cor::Exception &err) {
         err.setWhat("DatabaseImp::cleanOrphans() -- %s", err.what());
@@ -1525,7 +1577,7 @@ void DatabaseImp::flushJournals() {
 }
 
 
-size_t DatabaseImp::deleteRoot(const NodeAddress &rootAddress) {
+size_t DatabaseImp::deleteRoot(const NodeAddress &rootAddress, GarbageCheck &check) {
     DEBUG_LOCAL("DatabaseImp::DeleteRoot() %s\n", rootAddress.getLiteral().c_str());
 
     verifyInitialized();
@@ -1549,10 +1601,9 @@ size_t DatabaseImp::deleteRoot(const NodeAddress &rootAddress) {
         // every column in the root's own column directory, then the
         // column-hash chain itself (versionInUse() checks each node
         // against every live label)
-        r += root->rootDeleteUnused(*this);
+        r += root->rootDeleteUnused(*this, check);
 
-        std::string s = mFileNamer.nameOf(root->getNodeAddress(), FileType::eMetaData);
-        r += cor::filesystem::remove(s);
+        r += check.remove(root->getNodeAddress(), FileType::eMetaData);
         Cache::get().remove(root);
     }
     return r;
@@ -2047,12 +2098,14 @@ void DatabaseImp::bootstrapGlobalRoot() {
     ta.setKind(AddressKind::eGeneric);
     MetaDataTableImp *root = new MetaDataTableImp(ta);
 
+    GarbageIntentPtr intent = mGarbageCollector.newIntent();
     root->hashVersion();
-    root->persist(*this);
+    root->persist(*this, *intent);
     Cache::get().put(MetaDataTable(root));
 
     mGlobalRootVersion = root->getNodeAddress().getVersion();
     persistGlobalRoot();
+    intent->finish();
 }
 
 
@@ -2068,16 +2121,23 @@ void DatabaseImp::loadGlobalRoot() {
 }
 
 
+// The rename is the moment every change made since the last one becomes
+// durable. The new link is made in the temporary directory, so one left
+// by a process that died before the rename is cleared at startup.
 void DatabaseImp::persistGlobalRoot() {
     std::string symlinkName = mFileNamer.getRoot() + "/root.head";
-    std::string tempSymlinkName = mFileNamer.getRoot() + "/" + muuid::uuid::random().string() + ".head";
+    std::string tempSymlinkName = mFileNamer.temporaryName();
+    cor::filesystem::makePath(tempSymlinkName);
     std::string newRootPath = "root." + mGlobalRootVersion.getLiteral() + ".met";
     cor::filesystem::createSymlink(tempSymlinkName, newRootPath);
+    crashPoint();
     cor::filesystem::rename(tempSymlinkName, symlinkName);
+    crashPoint();
 }
 
 
-void DatabaseImp::updateGlobalRoot(const std::string &labelName, const Version &newLabelVersion, const Json::Value &policy) {
+void DatabaseImp::updateGlobalRoot(const std::string &labelName, const Version &newLabelVersion, const Json::Value &policy,
+                                   GarbageIntent &intent) {
     DEBUG_LOCAL("DatabaseImp::UpdateGlobalRoot %s -> %s\n", labelName.c_str(), newLabelVersion.getLiteral().c_str());
 
     cor::ObjectLocker ol(mGlobalRootMutex, "DB " + getLiteral() + " UpdateGlobalRoot");
@@ -2090,14 +2150,11 @@ void DatabaseImp::updateGlobalRoot(const std::string &labelName, const Version &
     MetaDataTableImp *newRoot = root->replicate();
     Cache::get().remove(root);
 
-    newRoot->rootCommitLabel(*this, labelName, newLabelVersion, policy);
+    newRoot->rootCommitLabel(*this, labelName, newLabelVersion, policy, intent);
     newRoot->hashVersion();
-    newRoot->persist(*this);
+    newRoot->persist(*this, intent);
 
     Cache::get().put(MetaDataTable(newRoot));
-
-    mGlobalRootVersion = newRoot->getNodeAddress().getVersion();
-    persistGlobalRoot();
 
     // FileType::eRoot (not used here) tells Garbage::deleteSingleEntry()
     // to run the full per-label deleteRoot()/rootDeleteUnused() treatment,
@@ -2105,7 +2162,16 @@ void DatabaseImp::updateGlobalRoot(const std::string &labelName, const Version &
     // misinterpret the global root as one, corrupting/crashing. The
     // global root's old version is just a stale ordinary metadata node --
     // nothing descends from it the way a label's own data does.
-    mGarbageCollector.insert(Garbage::Entry(root->getNodeAddress(), FileType::eMetaData));
+    intent.recordOld(Garbage::Entry(root->getNodeAddress(), FileType::eMetaData));
+
+    Version previous = mGlobalRootVersion;
+    mGlobalRootVersion = newRoot->getNodeAddress().getVersion();
+    try {
+        persistGlobalRoot();
+    } catch (...) {
+        mGlobalRootVersion = previous;
+        throw;
+    }
 }
 
 
@@ -2161,6 +2227,17 @@ Version DatabaseImp::lookupInHead(MetaDataTable head, const NodeAddress &nodeAdd
     AddressResolver resolver;
     resolver.fromJson(entry.mPolicy);
     return head->lookupVersion(*this, columnName, resolver, nodeAddress.getTimePath());
+}
+
+
+// The same lookup versionInUse() makes in each label's head.
+bool DatabaseImp::headUses(const Version &head, const NodeAddress &nodeAddress) {
+    if (!head.valid() || !nodeAddress.getVersion().valid())
+        return false;
+    NodeAddress ta(ChunkRow(), head);
+    ta.setLayer(AddressResolver::columnChainDepth());
+    ta.setKind(AddressKind::eGeneric);
+    return lookupInHead(Cache::get().find(*this, ta), nodeAddress) == nodeAddress.getVersion();
 }
 
 
@@ -2304,7 +2381,6 @@ CopyStats DatabaseImp::syncBranch(const std::string &branchName,
     auto [isNew, destBranch] = destination->getBranch(branchName, eCreate);
     copied.mBranchesAdded += isNew;
     destBranch->moveHead(sourceTemporaryTag->getVersion());
-    destBranch->persist();
 
     // release the open before deleting -- deleteTag() waits for every
     // open of the tag to close, including this one

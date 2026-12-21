@@ -65,7 +65,10 @@ public:
     // folded into the content hash and persisted checksum -- see the
     // comment above MetaDataMapImp::hash()'s definition for why.
 
-    void persist(const std::string& filename, size_t depth, size_t kind) const;
+    // written first to 'tempName' (next to 'filename' if empty), then
+    // renamed into place
+    void persist(const std::string& filename, size_t depth, size_t kind,
+                 const std::string& tempName = std::string()) const;
     void persistDocument(std::string& document, size_t depth, size_t kind) const;
     void load(const std::string& filename, size_t depth, size_t kind) {
         size_t d = depth; size_t k = kind; loadImp(filename, d, k, false);

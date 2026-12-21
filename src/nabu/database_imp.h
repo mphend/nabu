@@ -68,8 +68,6 @@ public:
     void getBranches(std::set<std::string>& branches);
     LabelPtr createOrReturnBranch(const std::string& newBranchName,
         const std::string& originBranch = mainBranchName());
-    LabelPtr createBranchAtVersion(const std::string& newBranchName,
-        const Version& version);
     LabelPtr createBranchFromTag(const std::string& newBranchName,
         const std::string& tagName);
     // see Database::deleteTag()/cor::RWLock::writeLock(int) for the
@@ -136,9 +134,15 @@ public:
     // branch or tag
     bool versionInUse(const NodeAddress& nodeAddress);
 
+    // drops the intent shared by files copied in; called once no sync
+    // is under way
+    void releaseCopyIntent();
+
     void getUnusedVersions(const NodeAddress& ta, MetaDataMap diffs);
     // the version of the node at 'nodeAddress' in 'head'; invalid if none
     Version lookupInHead(MetaDataTable head, const NodeAddress& nodeAddress);
+    // whether the label head of version 'head' uses the node
+    bool headUses(const Version& head, const NodeAddress& nodeAddress);
 
     virtual void writeFile(const std::vector<unsigned char>& data,
                            const NodeAddress& tableAddress,
@@ -191,7 +195,7 @@ public:
 
     // delete a root of the given version (probably a tag) though top-down
     // iteration; returns number of files deleted
-    size_t deleteRoot(const NodeAddress& root);
+    size_t deleteRoot(const NodeAddress& root, GarbageCheck& check);
 
     const FileNamer& getFileNamer() const { return mFileNamer; }
 
@@ -234,14 +238,18 @@ public:
     // returned in 'existing'
     LabelImpPtr claimLabel(LabelStatePtr newLabel, LabelStatePtr& existing);
 
+    // discards a label whose creation failed, erasing it through its
+    // creator's write open
+    static void abandonCreate(LabelImpPtr& creator);
+
     // propagates a single label's version change into the single,
     // database-wide global root (the label-hash chain), persisting the
     // new root's "root.head" pointer. newLabelVersion invalid means the
     // label was deleted -- its leaf entry is cleared, and 'policy' is
-    // ignored. Called from LabelState::persist() (every version-changing
-    // path already must call persist() for the change to become durable)
-    // and from the 4 places a label is erased from mLabelStateTable.
-    void updateGlobalRoot(const std::string& labelName, const Version& newLabelVersion, const Json::Value& policy);
+    // ignored. The files written and replaced are recorded in 'intent',
+    // for the caller to queue once this returns (intent.committed()).
+    void updateGlobalRoot(const std::string& labelName, const Version& newLabelVersion, const Json::Value& policy,
+                          GarbageIntent& intent);
 
     // resolves labelName through the single global root; returns that
     // label's current head Version (matching its LabelState::getVersion()),
@@ -281,6 +289,12 @@ protected:
 
     Garbage mGarbageCollector;
 
+    // the intent that files copied in by writeFile() are recorded in
+    GarbageIntentPtr copyIntent();
+    cor::MMutex mCopyIntentMutex;
+    GarbageIntentPtr mCopyIntent;
+    size_t mCopies;
+
     // guards only mLabelStateTable's own container operations (find/
     // insert/erase) -- brief critical sections. Does NOT provide any
     // "safe to keep using what I found" guarantee once released; that is
@@ -303,11 +317,12 @@ protected:
     // if it is a tag
     static LabelPtr openExistingBranch(LabelStatePtr existing, const char* caller);
 
-    // builds tag 'tagName' as 'version' with the data outside 'limits'
-    // removed; returns its creator open, or null if the name was claimed
-    // first (then in 'existing') or the result is empty
-    LabelImpPtr createLimitedTag(const std::string& tagName, const Version& version, bool internal,
-                                 const cor::TimeRange& limits, LabelStatePtr& existing);
+    // builds tag 'tagName' as 'version' (or, if 'origin' is given, as that
+    // branch's head) with the data outside 'limits' removed; returns its
+    // creator open, or null if the name was claimed first (then in
+    // 'existing') or the result is empty
+    LabelImpPtr createLimitedTag(const std::string& tagName, const Version& version, LabelState* origin,
+                                 bool internal, const cor::TimeRange& limits, LabelStatePtr& existing);
 
     // deletes every record within 'range' in every column of a branch
     void eraseRange(const std::string& branchName, const cor::TimeRange& range);
@@ -332,9 +347,8 @@ protected:
     // same label in its place; null if it was deleted in between
     static LabelPtr finishCreate(LabelImpPtr& creator);
 
-    // discards a label whose creation failed, erasing it through its
-    // creator's write open
-    static void abandonCreate(LabelImpPtr& creator);
+    // persists a just-claimed label, if any, abandoning it on failure
+    static void persistCreated(LabelImpPtr& creator);
 
     LabelStatePtr getMainBranch();
 

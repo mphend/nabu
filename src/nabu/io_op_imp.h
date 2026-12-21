@@ -196,6 +196,10 @@ protected:
     typedef std::map<ColumnName, WriteImp> WriteImpMap;
     WriteImpMap mWriteImpMap;
 
+    // records the files this operation writes and replaces; write
+    // operations only
+    GarbageIntentPtr mIntent;
+
     // this is used for Select, to keep track of what has been written;
     // it is not used for data or metadata version tracking
     WrittenColumnsMap mSelectMap;
@@ -245,16 +249,14 @@ protected:
     // threw) or on abort().
     void unlockLeaves(const ColumnName& columnName, WriteImp& imp);
 
-    // records 'entry' as the new file for 'key' in imp.mNewFiles, pinning
-    // it against concurrent garbage collection and unpinning whatever
-    // entry previously held that key (if timePath was already flushed
-    // once earlier in this same operation) -- see Garbage::pin()'s comment
+    // records 'entry' as the new file for 'key' in imp.mNewFiles, replacing
+    // whatever entry previously held that key
     void setNewFile(WriteImp* imp, const ChunkRow& key, const Garbage::Entry& entry);
 
-    // unpins every entry in imp.mNewFiles -- called once they either
-    // become tree-reachable (commitColumn() succeeded) or are queued for
-    // deletion instead (commit failed, or abort())
-    void unpinNewFiles(WriteImp& imp);
+    // writes 'records' as timePath's new data file
+    void writeDataFile(WriteImp* imp, const ColumnName& columnName, const ChunkRow& timePath,
+                       const RecordVector& records, IterationDirection direction,
+                       const NodeAddress& placeholder);
 
     // if necessary, write the edges of the column if they have not been
     // already written with new data.

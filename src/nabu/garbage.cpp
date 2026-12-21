@@ -6,12 +6,17 @@
 //
 #include <unistd.h>
 
+#include <map>
+
 #include <mcor/mfile.h>
+#include <mcor/muuid.h>
 
 #include "context.h"
+#include "crash_point.h"
 #include "database_imp.h"
 #include "filenamer.h"
 #include "garbage.h"
+#include "garbage_intent.h"
 #include "trace.h"
 
 // number of recently deleted files to be kept in a history,
@@ -22,39 +27,67 @@ static size_t deletedHistorySize = 100;
 #define DEBUG_LOCAL(fmt, ...) \
             do { if (DEBUG) fprintf(stderr, fmt, __VA_ARGS__); } while (0)
 
-// uncomment to delete garbage in the context of the insert
-//#define DELETE_IMMEDIATELY
-
 namespace nabu {
 
-void Garbage::insert(const Entry &entry) {
+// Only GarbageIntent queues entries, having already counted them as
+// outstanding.
+//
+// A root goes to the front. Its walk (deleteRoot()) is the only way to
+// reach the nodes under it that were never queued themselves: once
+// queued, any of its own nodes deleted ahead of it -- the root itself
+// above all -- cut those off for good. Files copied in by a sync are
+// queued that way, root and all, as they arrive (see
+// DatabaseImp::writeFile()), and the copied tree can be in use, and then
+// passed over by a later sync, before the collector gets to them.
+void Garbage::insert(const Entry &entry, const GarbageIntentPtr &intent) {
     DEBUG_LOCAL("Garbage::insert %s\n", entry.print().c_str());
-#ifdef DELETE_IMMEDIATELY
-    bool b = deleteSingleEntry(entry);
-    DEBUG_LOCAL("   %s\n", b ? "deleted" : "file not found");
-#else
     cor::ObjectLocker ol(mMutex, "insert");
-    mCurrent.push_back(entry);
-#endif
+    if (entry.mType == FileType::eRoot)
+        mCurrent.push_front(Item{entry, intent});
+    else
+        mCurrent.push_back(Item{entry, intent});
+    mCondition.signal();
 }
 
 
-void Garbage::insert(const std::set<Entry> &entries) {
-    DEBUG_LOCAL("Garbage::insert (set)%s\n", "");
-#ifdef DELETE_IMMEDIATELY
-    std::set<Entry>::const_iterator i = entries.begin();
-    for (; i != entries.end(); i++) {
-        deleteSingleEntry(*i);
+GarbageIntentPtr Garbage::newIntent() {
+    return std::make_shared<GarbageIntent>(*this,
+                                           mDataBase.getFileNamer().intentDirectory() + "/" +
+                                           muuid::uuid::random().string() + ".intent");
+}
+
+
+// Only one process ever uses a database, so every intent file found at
+// startup belongs to a process that died, or that exited before the
+// collector had dealt with everything queued. Every entry is queued again,
+// new files and old alike, since which of them the operation's commit
+// made unused depends on whether it got that far: the collector's own
+// check decides. An address recorded both as a root and as a single
+// file is queued as a root, which covers both. (Roots go to the front of
+// the queue regardless of the order they are queued in -- see insert().)
+void Garbage::recover() {
+    std::vector<std::string> fileNames;
+    cor::filesystem::findFilenames(mDataBase.getFileNamer().intentDirectory() + "/*.intent", fileNames);
+
+    for (const std::string &fileName : fileNames) {
+        std::vector<Entry> entries;
+        GarbageIntent::load(fileName, entries);
+
+        std::map<NodeAddress, Entry> unique;
+        for (const Entry &entry : entries) {
+            auto [i, isNew] = unique.emplace(entry.mNodeAddress, entry);
+            if (!isNew && (entry.mType == FileType::eRoot))
+                i->second = entry;
+        }
+        std::set<Entry> all;
+        for (auto &kv : unique)
+            all.insert(kv.second);
+
+        // owns the file from here; removes it once everything is dealt with
+        GarbageIntentPtr intent = std::make_shared<GarbageIntent>(*this, fileName);
+        intent->mWritten = true;
+        intent->hand(all);
     }
-    DEBUG_LOCAL("Files deleted%s\n", "");
-#else
-    cor::ObjectLocker ol(mMutex, "insertSet");
-    std::set<Entry>::const_iterator i = entries.begin();
-    for (; i != entries.end(); i++) {
-        mCurrent.push_back(*i);
-    }
-    mCondition.signal();
-#endif
 }
 
 
@@ -106,7 +139,7 @@ void Garbage::print(std::ostream &os) {
     cor::ObjectLocker ol(mMutex, "Print");
     EntryList::const_iterator ci = mCurrent.begin();
     for (; ci != mCurrent.end(); ci++) {
-        os << *ci << std::endl;
+        os << ci->mEntry << std::endl;
     }
 }
 
@@ -120,38 +153,169 @@ void Garbage::printHistory() const {
 }
 
 
-// Protects a specific address from reclamation independent of tree
-// reachability. This exists for the window between a write choosing a
-// new file's final, content-addressed name (which may already be in use
-// by someone else's unrelated, soon-to-be-unreferenced data -- the whole
-// point of content-addressed dedup) and that write's own metadata commit
-// publishing a tree reference to it. Until that commit lands,
-// versionInUse() alone cannot see the new reference, so without this,
-// a concurrent collection pass could reclaim the file out from under the
-// write. Refcounted (rather than a plain set) because two concurrent
-// writers producing identical content can both legitimately pin the same
-// address at once; the first to finish must not unprotect the second's
-// still-pending reference.
-void Garbage::pin(const NodeAddress &ta) {
-    cor::ObjectLocker ol(mMutex, "Pin");
-    mPinned[ta]++;
+// A file an operation writes is named by its content, so it can have
+// the name of an old file that nothing uses, which the collector may be
+// deleting at that very moment. The collector would then delete the new
+// file. To prevent that, the operation claims the name before the file
+// appears under it (GarbageIntent::recordNew()), and releases the claim
+// once its commit is published, when a label's head references the file.
+//
+// The collector's check of a file is in two parts: whether any label's
+// head uses it (DatabaseImp::versionInUse(), under no lock of this
+// class), and then, under mClaimMutex, whether it is claimed, and if not,
+// its removal (removeUnclaimed()). Claiming also takes mClaimMutex, so
+// either the claim comes first, and the collector keeps the file, or the
+// removal does, and the operation's rename then puts an identical file
+// back.
+//
+// A claim released during a check is still seen by that check: the
+// head that now uses the file may have been published after the check
+// read it. A claim released before a check began is not, since the head
+// was published before the check read it. Checks are numbered as they
+// begin, and a claim records the last number given out when it is
+// released; it counts for checks with that number or less, and is
+// dropped once none of them is still under way.
+//
+// A label can also come to use a file without writing it, by taking a
+// branch's head (see addPendingHead()).
+void Garbage::claim(const std::string &fileName) {
+    cor::ObjectLocker ol(mClaimMutex, "claim");
+    mClaims[fileName].mCount++;
 }
 
 
-void Garbage::unpin(const NodeAddress &ta) {
-    cor::ObjectLocker ol(mMutex, "Unpin");
-    std::map<NodeAddress, size_t>::iterator i = mPinned.find(ta);
+void Garbage::release(const std::string &fileName) {
+    cor::ObjectLocker ol(mClaimMutex, "release");
+    std::map<std::string, Claim>::iterator i = mClaims.find(fileName);
     // DEFENSIVE
-    if (i == mPinned.end())
-        throw cor::Exception("Garbage::unpin() -- '%s' was not pinned", ta.getLiteral().c_str());
-    if (--(i->second) == 0)
-        mPinned.erase(i);
+    if ((i == mClaims.end()) || (i->second.mCount == 0))
+        throw cor::Exception("Garbage::release() -- '%s' was not claimed", fileName.c_str());
+    i->second.mCount--;
+    i->second.mReleased = mLastCheck;
+    if ((i->second.mCount == 0) && mChecks.empty())
+        mClaims.erase(i);
 }
 
 
-bool Garbage::isPinned(const NodeAddress &ta) const {
-    cor::ObjectLocker ol(mMutex, "IsPinned");
-    return mPinned.find(ta) != mPinned.end();
+// A check reads label heads one at a time, so a label created (or a tag
+// made) from a branch's head while the check runs can be missed: the
+// check may read the new label before it has the head, or not at all,
+// and the branch after it has moved on and stopped using a file the new
+// label now uses. So the head is added here first, by the operation
+// taking it, while it holds the branch's mutex (the branch can't move
+// on meanwhile), and the collector looks the file up in each pending
+// head along with the claims. Like a claim, a pending head is released
+// once the new label is in the label table with it, and still counts for
+// the checks that were under way then.
+//
+// A tag's version needs none of this, as a tag never moves on; nor does
+// a version given by number, which only a sync may adopt, with the
+// collector locked out.
+uint64_t Garbage::addPendingHead(const Version &head) {
+    cor::ObjectLocker ol(mClaimMutex, "addPendingHead");
+    uint64_t pending = ++mLastPendingHead;
+    mPendingHeads[pending].mHead = head;
+    return pending;
+}
+
+
+void Garbage::releasePendingHead(uint64_t pending) {
+    cor::ObjectLocker ol(mClaimMutex, "releasePendingHead");
+    std::map<uint64_t, Pending>::iterator i = mPendingHeads.find(pending);
+    // DEFENSIVE
+    if ((i == mPendingHeads.end()) || !i->second.mActive)
+        throw cor::Exception("Garbage::releasePendingHead() -- %llu is not pending", (unsigned long long) pending);
+    if (mChecks.empty()) {
+        mPendingHeads.erase(i);
+        return;
+    }
+    i->second.mActive = false;
+    i->second.mReleased = mLastCheck;
+}
+
+
+uint64_t Garbage::beginCheck() {
+    cor::ObjectLocker ol(mClaimMutex, "beginCheck");
+    uint64_t check = ++mLastCheck;
+    mChecks.insert(check);
+    return check;
+}
+
+
+void Garbage::endCheck(uint64_t check) {
+    cor::ObjectLocker ol(mClaimMutex, "endCheck");
+    mChecks.erase(mChecks.find(check));
+    dropReleased();
+}
+
+
+// mClaimMutex is held
+void Garbage::dropReleased() {
+    std::map<std::string, Claim>::iterator i = mClaims.begin();
+    while (i != mClaims.end()) {
+        if ((i->second.mCount == 0) && (mChecks.empty() || (*mChecks.begin() > i->second.mReleased)))
+            i = mClaims.erase(i);
+        else
+            i++;
+    }
+    std::map<uint64_t, Pending>::iterator j = mPendingHeads.begin();
+    while (j != mPendingHeads.end()) {
+        if (!j->second.mActive && (mChecks.empty() || (*mChecks.begin() > j->second.mReleased)))
+            j = mPendingHeads.erase(j);
+        else
+            j++;
+    }
+}
+
+
+// A pending head's lookup reads metadata (through the cache), under
+// mClaimMutex; nothing that holds the cache's mutex, or a label's, takes
+// mClaimMutex, so this can't deadlock. There is seldom any head pending.
+bool Garbage::removeUnclaimed(const NodeAddress &ta, FileType type, uint64_t check) {
+    const std::string fileName = mDataBase.getFileNamer().nameOf(ta, type);
+    cor::ObjectLocker ol(mClaimMutex, "removeUnclaimed");
+    std::map<std::string, Claim>::const_iterator i = mClaims.find(fileName);
+    if ((i != mClaims.end()) && ((i->second.mCount != 0) || (i->second.mReleased >= check)))
+        return false;
+    for (const auto &kv : mPendingHeads) {
+        if ((kv.second.mActive || (kv.second.mReleased >= check)) && mDataBase.headUses(kv.second.mHead, ta))
+            return false;
+    }
+    bool removed = cor::filesystem::remove(fileName);
+    if (removed)
+        crashPoint();
+    return removed;
+}
+
+
+GarbageCheck::GarbageCheck(Garbage &garbage) :
+    mGarbage(garbage),
+    mCheck(garbage.beginCheck()) {
+}
+
+
+GarbageCheck::~GarbageCheck() {
+    mGarbage.endCheck(mCheck);
+}
+
+
+bool GarbageCheck::remove(const NodeAddress &ta, FileType type) {
+    return mGarbage.removeUnclaimed(ta, type, mCheck);
+}
+
+
+PendingHead::PendingHead(Garbage &garbage, const Version &head) :
+    mGarbage(garbage),
+    mPending(garbage.addPendingHead(head)) {
+}
+
+
+PendingHead::~PendingHead() {
+    try {
+        mGarbage.releasePendingHead(mPending);
+    } catch (const std::exception &err) {
+        printf("PendingHead -- %s\n", err.what());
+    }
 }
 
 
@@ -160,8 +324,10 @@ void Garbage::onLock() {
 }
 
 
+// Every sync that copied files in is done, so the intent they shared
+// can go once the collector has dealt with them.
 void Garbage::onUnlock() {
-    //printf("Garbage collection enabled\n");
+    mDataBase.releaseCopyIntent();
 }
 
 
@@ -169,13 +335,23 @@ Garbage::Garbage(DatabaseImp &database) : cor::Thread("Garbage"),
                                           cor::lockout<std::string>("Garbage"),
                                           mDataBase(database),
                                           mMutex("Garbage", false),
-                                          mCondition("Garbage", mMutex) {
+                                          mCondition("Garbage", mMutex),
+                                          mClaimMutex("GarbageClaims"),
+                                          mLastPendingHead(0),
+                                          mLastCheck(0) {
 }
 
 
+// Entries still queued are left in their intents' files, for the next
+// startup to queue again.
 Garbage::~Garbage() {
     if (isRunning())
         stop();
+
+    for (Item &item : mCurrent) {
+        cor::ObjectLocker il(item.mIntent->mMutex, "Garbage destructor");
+        item.mIntent->mAbandoned = true;
+    }
 }
 
 
@@ -203,6 +379,13 @@ void Garbage::threadFunction() {
 }
 
 
+// Files copied in by a sync are queued as they arrive, and are only in
+// use once the sync references them; the sync holds this lockout
+// throughout, so the lockout is checked before each entry rather than
+// only before each pass. Each entry's intent is released outside
+// mMutex: the last release can remove its file, or queue entries again.
+// An entry that can't be dealt with is dropped rather than tried again
+// and again, and its intent's file is kept, for the next startup.
 size_t Garbage::deleteEntries(size_t maxDelete) {
     size_t count = 0; // number of files deleted
 
@@ -219,23 +402,42 @@ size_t Garbage::deleteEntries(size_t maxDelete) {
         ol.unlock();
 
         while (fsi != stop) {
-            // top-down delete of roots
-            if (fsi->mType == FileType::eRoot) {
-                Trace::printf("Deleting root (%s)\n", fsi->mNodeAddress.getLiteral().c_str());
-                mHistory.push_back(fsi->print());
-                size_t n = mDataBase.deleteRoot(fsi->mNodeAddress);
-                Trace::printf("Deleted %ld files from root '%s'\n", n, fsi->mNodeAddress.getLiteral().c_str());
-                count += n;
+            // begun before the lockout is looked at: a sync that takes it
+            // after that claims each file it copies in, and the check
+            // sees the claim even once released
+            GarbageCheck check(*this);
+            if (isLocked())
+                break;
+
+            const Entry &entry = fsi->mEntry;
+            bool failed = false;
+            try {
+
+                // top-down delete of roots
+                if (entry.mType == FileType::eRoot) {
+                    Trace::printf("Deleting root (%s)\n", entry.mNodeAddress.getLiteral().c_str());
+                    mHistory.push_back(entry.print());
+                    size_t n = mDataBase.deleteRoot(entry.mNodeAddress, check);
+                    Trace::printf("Deleted %ld files from root '%s'\n", n, entry.mNodeAddress.getLiteral().c_str());
+                    count += n;
+                }
+
+                // delete this file
+                if (deleteSingleEntry(entry, check))
+                    count++;
+            } catch (const std::exception &err) {
+                printf("Garbage -- %s is left for the next startup: %s\n", entry.print().c_str(), err.what());
+                failed = true;
             }
 
-            // delete this file
-            if (deleteSingleEntry(*fsi))
-                count++;
-
+            GarbageIntentPtr intent;
             {
                 cor::ObjectLocker ol2(mMutex, "Delete2");
+                intent = std::move(fsi->mIntent);
                 fsi = mCurrent.erase(fsi);
             }
+            intent->processed(failed);
+            intent.reset();
 
             if ((maxDelete != 0) && (count >= maxDelete)) {
                 return count; // enough for now
@@ -246,18 +448,18 @@ size_t Garbage::deleteEntries(size_t maxDelete) {
 }
 
 
-bool Garbage::deleteSingleEntry(const Entry &entry) {
+bool Garbage::deleteSingleEntry(const Entry &entry, GarbageCheck &check) {
     // delete this file
     Trace::printf("Checking %s (%s)\n", entry.mNodeAddress.getLiteral().c_str(),
                   FileNamer::extension(entry.mType).c_str());
-    bool inUse = mDataBase.versionInUse(entry.mNodeAddress) || isPinned(entry.mNodeAddress);
+    bool inUse = mDataBase.versionInUse(entry.mNodeAddress);
 
     Trace::printf("%s is %s\n", entry.mNodeAddress.getLiteral().c_str(), inUse ? "in use" : "not in use");
     bool r = false;
     if (!inUse) {
         std::string s = mDataBase.getFileNamer().nameOf(entry.mNodeAddress, entry.mType);
         Trace::printf("Garbage : deleting file '%s'\n", s.c_str());
-        if (cor::filesystem::remove(s)) {
+        if (check.remove(entry.mNodeAddress, entry.mType)) {
             r = true;
             mHistory.push_back(s);
             if (mHistory.size() > deletedHistorySize)

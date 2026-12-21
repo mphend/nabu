@@ -84,8 +84,7 @@ struct TestDatabase : public DatabaseImp {
                                                                                  nabu::eTemporary),
                                                existing);
         REQUIRE(creator);
-        creator->moveHead(version);
-        creator->persist();
+        creator->getState().moveHead(version);
         REQUIRE(finishCreate(creator));
     }
 };

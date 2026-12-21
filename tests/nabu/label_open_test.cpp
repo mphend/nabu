@@ -199,7 +199,10 @@ TEST_CASE("a failed creation leaves no trace of the label", "[label_open]") {
 }
 
 
-TEST_CASE("moving an existing branch with createBranchAtVersion() needs a read open", "[label_open]") {
+// Nothing but the collector's lockout, which a sync holds, keeps a
+// version given by number from being deleted while a label is moved or
+// tagged to it.
+TEST_CASE("moving a branch or tagging a version by number needs collection disabled", "[label_open]") {
     TempDatabaseRoot root;
     DatabaseImp db(root.mPath);
     createDatabase(db);
@@ -208,24 +211,25 @@ TEST_CASE("moving an existing branch with createBranchAtVersion() needs a read o
     REQUIRE(version.valid());
     db.createOrReturnBranch("b");
 
-    LabelPtr writer = db.openLabel("b", eWrite, kNoWait);
-    REQUIRE(writer);
+    {
+        LabelPtr b = db.openLabel("b", eRead, kNoWait);
+        REQUIRE(b);
+        CHECK_THROWS(b->moveHead(version));
+    }
+    CHECK_THROWS(db.createTagAtVersion("t", version, false));
+    CHECK_FALSE(db.openLabel("t"));
 
-    std::atomic<bool> done(false);
-    std::thread mover([&] {
-        db.createBranchAtVersion("b", version);
-        done = true;
-    });
+    db.getGarbage().lock("test");
+    {
+        LabelPtr b = db.openLabel("b", eRead, kNoWait);
+        REQUIRE(b);
+        b->moveHead(version);
+    }
+    CHECK(db.createTagAtVersion("t", version, false).first);
+    db.getGarbage().unlock("test");
 
-    // held off by the write open...
-    std::this_thread::sleep_for(std::chrono::milliseconds(200));
-    CHECK_FALSE(done);
-
-    // ...and proceeds once it is gone
-    writer.reset();
-    mover.join();
-    CHECK(done);
     CHECK(db.openLabel("b")->getVersion() == version);
+    CHECK(db.openLabel("t")->getVersion() == version);
 }
 
 
@@ -382,6 +386,9 @@ TEST_CASE("concurrent creators of the same tag all get the one tag", "[label_ope
     REQUIRE(source);
     const nabu::Version version = source->getVersion();
 
+    // createTagAtVersion() is for a sync, which holds collection off
+    db.getGarbage().lock("test");
+
     const int kThreads = 8;
     const int kRounds = 20;
     for (int round = 0; round < kRounds; round++) {
@@ -424,6 +431,7 @@ TEST_CASE("concurrent creators of the same tag all get the one tag", "[label_ope
             }
         }
     }
+    db.getGarbage().unlock("test");
 }
 
 
@@ -442,7 +450,7 @@ TEST_CASE("concurrent creators of the same branch all get the one branch", "[lab
     const int kThreads = 8;
     const int kRounds = 20;
     for (int round = 0; round < kRounds; round++) {
-        for (int creator = 0; creator < 3; creator++) {
+        for (int creator = 0; creator < 2; creator++) {
             const std::string branchName = "b" + std::to_string(round) + "_" + std::to_string(creator);
 
             std::atomic<int> failures{0};
@@ -453,8 +461,6 @@ TEST_CASE("concurrent creators of the same branch all get the one branch", "[lab
                     try {
                         if (creator == 0)
                             results[t] = db.createOrReturnBranch(branchName);
-                        else if (creator == 1)
-                            results[t] = db.createBranchAtVersion(branchName, version);
                         else
                             results[t] = db.createBranchFromTag(branchName, "source");
                     } catch (const std::exception& err) {
@@ -474,5 +480,36 @@ TEST_CASE("concurrent creators of the same branch all get the one branch", "[lab
                 REQUIRE(r->getVersion() == version);
             }
         }
+    }
+}
+
+
+// Each branch creator persists the new branch into the global root, so it
+// survives a restart at the version it was created at.
+TEST_CASE("a branch made by any creator survives a restart", "[label_open]") {
+    TempDatabaseRoot root;
+    nabu::Version version;
+    {
+        DatabaseImp db(root.mPath);
+        createDatabase(db);
+        writeRecord(db, nabu::mainBranchName(), "c");
+
+        LabelPtr tag = db.createTagOfBranchHead("t", nabu::mainBranchName(), false).second;
+        REQUIRE(tag);
+        version = tag->getVersion();
+
+        REQUIRE(db.createOrReturnBranch("fromMain"));
+        REQUIRE(db.createBranchFromTag("fromTag", "t"));
+    }
+
+    DatabaseImp db(root.mPath);
+    db.initialize();
+    for (const std::string name : {"fromMain", "fromTag"}) {
+        INFO("branch " << name);
+        CHECK(db.lookupGlobalLabel(name) == version);
+        LabelPtr branch = db.openLabel(name);
+        REQUIRE(branch);
+        CHECK(branch->isBranch());
+        CHECK(branch->getVersion() == version);
     }
 }

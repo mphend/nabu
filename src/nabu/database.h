@@ -53,7 +53,7 @@ public:
     // ---- Tags
     virtual void getTags(std::set<std::string>& tags) = 0;
     // create the tag at given version; returns tag, and if new tag was created or existing tag
-    // (with no change) if not
+    // (with no change) if not. Used for sync only, and requires garbage collection to be disabled
     virtual std::pair<bool, std::shared_ptr<Label>> createTagAtVersion(const std::string& tagName,
         const Version& version,
         bool internal,

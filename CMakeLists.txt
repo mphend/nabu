@@ -283,6 +283,8 @@ add_library(nabulib STATIC
         src/nabu/filenamer.h
         src/nabu/garbage.cpp
         src/nabu/garbage.h
+        src/nabu/garbage_intent.cpp
+        src/nabu/garbage_intent.h
         src/nabu/interface_types.h
         src/nabu/io_op.cpp
         src/nabu/io_op.h

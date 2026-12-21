@@ -14,6 +14,7 @@
 #include "context.h"
 #include "database_imp.h"
 #include "exception.h"
+#include "garbage_intent.h"
 #include "io_op_imp.h"
 #include "leak_detector.h"
 #include "metadata_table.h"
@@ -937,7 +938,8 @@ size_t MetaDataTableImp::remove(const DatabaseImp &database,
 void MetaDataTableImp::rootCommit(DatabaseImp &database,
                              const ColumnName &columnName, const AddressResolver &resolver,
                              const std::map<ChunkRow, Garbage::Entry> &writtenLeaves,
-                             const cor::TimeRange &extent) {
+                             const cor::TimeRange &extent,
+                             GarbageIntent &intent) {
     try {
         Context ctx("MetaDataTable::RootCommit %s %s",
                     columnName.getLiteral().c_str(),
@@ -1141,7 +1143,7 @@ void MetaDataTableImp::rootCommit(DatabaseImp &database,
                 Cache::get().put(table);
 
                 // persist the table
-                table->persist(database);
+                table->persist(database, intent);
 
                 // find portion of 'table's time path that will be the key for 'table' in its parent
                 NodeAddress addressOnly = table->getNodeAddress();
@@ -1244,7 +1246,7 @@ void MetaDataTableImp::rootCommit(DatabaseImp &database,
         // ---- commit only ever changes its version (invalid once emptied)
         // ---- -- its name/scheme, once set, never change (see
         // ---- DirectoryEntry).
-        updateColumnEntry(database, columnName, garbage,
+        updateColumnEntry(database, columnName, intent,
                           [&](DirectoryImp &directory, const cor::HashValue &hash) {
             if (!hasEntry) {
                 DirectoryEntry entry;
@@ -1257,8 +1259,8 @@ void MetaDataTableImp::rootCommit(DatabaseImp &database,
             }
         });
 
-        // safe to delete garbage created by this commit
-        database.getGarbage().insert(garbage);
+        // queued once the commit is durable -- see LabelState::commitHead()
+        intent.recordOld(garbage);
     } catch (cor::Exception &err) {
         err.setWhat("MetaDataTableImp::RootCommit() -- %s", err.what());
         throw err;
@@ -1271,12 +1273,12 @@ void MetaDataTableImp::rootCommit(DatabaseImp &database,
 // change the leaf's directory, then hashes/persists/renames the chain
 // back up to (but not including) root, whose own entries are updated as
 // it goes; root's own hash/persist is the caller's (LabelState's) job.
-// Old versions of the chain nodes go into 'garbage'. Shared by
+// New and old versions of the chain nodes are recorded in 'intent'. Shared by
 // rootCommit() (a column's version changes), rootCreateColumn() and
 // rootRemoveColumn().
 void MetaDataTableImp::updateColumnEntry(DatabaseImp &database,
                                          const ColumnName &columnName,
-                                         std::set<Garbage::Entry> &garbage,
+                                         GarbageIntent &intent,
                                          const std::function<void(DirectoryImp &, const cor::HashValue &)> &edit) {
     ChunkRow columnRow = AddressResolver::resolveColumnRow(columnName);
     size_t depth = AddressResolver::columnChainDepth();
@@ -1335,13 +1337,13 @@ void MetaDataTableImp::updateColumnEntry(DatabaseImp &database,
         if (oldVersions[idx].valid()) {
             NodeAddress oldTa = cur->getNodeAddress();
             oldTa.setVersion(oldVersions[idx]);
-            garbage.insert(Garbage::Entry(oldTa, cur->isDirectory() ? FileType::eColumnMap : FileType::eMetaData));
+            intent.recordOld(Garbage::Entry(oldTa, cur->isDirectory() ? FileType::eColumnMap : FileType::eMetaData));
         }
 
         Cache::get().remove(holders[idx]);
         cur->mNodeAddress.setVersion(freshVersion);
         Cache::get().put(holders[idx]);
-        cur->persist(database);
+        cur->persist(database, intent);
 
         // update the parent's entry (root if d == depth-1, else the
         // next intermediate layer we already hold) to point at this
@@ -1359,7 +1361,8 @@ void MetaDataTableImp::updateColumnEntry(DatabaseImp &database,
 // under the same lock as this commit, that the column does not exist.
 void MetaDataTableImp::rootCreateColumn(DatabaseImp &database,
                                         const ColumnName &columnName,
-                                        const AddressResolver &resolver) {
+                                        const AddressResolver &resolver,
+                                        GarbageIntent &intent) {
     try {
         Context ctx("MetaDataTable::RootCreateColumn %s", columnName.getLiteral().c_str());
 
@@ -1378,12 +1381,10 @@ void MetaDataTableImp::rootCreateColumn(DatabaseImp &database,
         entry.mName = columnName.getLiteral();
         resolver.toJson(entry.mPolicy);
 
-        std::set<Garbage::Entry> garbage;
-        updateColumnEntry(database, columnName, garbage,
+        updateColumnEntry(database, columnName, intent,
                           [&](DirectoryImp &directory, const cor::HashValue &hash) {
             directory[hash] = entry;
         });
-        database.getGarbage().insert(garbage);
     } catch (cor::Exception &err) {
         err.setWhat("MetaDataTableImp::RootCreateColumn() -- %s", err.what());
         throw err;
@@ -1397,7 +1398,8 @@ void MetaDataTableImp::rootCreateColumn(DatabaseImp &database,
 // garbage -- removing the entry of a column that still has data would
 // leave that data unreachable and never collected. Called on a freshly
 // replicated root, as rootCommit() is.
-void MetaDataTableImp::rootRemoveColumn(DatabaseImp &database, const ColumnName &columnName) {
+void MetaDataTableImp::rootRemoveColumn(DatabaseImp &database, const ColumnName &columnName,
+                                        GarbageIntent &intent) {
     try {
         Context ctx("MetaDataTable::RootRemoveColumn %s", columnName.getLiteral().c_str());
 
@@ -1416,12 +1418,10 @@ void MetaDataTableImp::rootRemoveColumn(DatabaseImp &database, const ColumnName 
         // placeholder version; the final (hashed) one is assigned by the caller
         mNodeAddress.newVersion();
 
-        std::set<Garbage::Entry> garbage;
-        updateColumnEntry(database, columnName, garbage,
+        updateColumnEntry(database, columnName, intent,
                           [&](DirectoryImp &directory, const cor::HashValue &hash) {
             directory.erase(hash);
         });
-        database.getGarbage().insert(garbage);
     } catch (cor::Exception &err) {
         err.setWhat("MetaDataTableImp::RootRemoveColumn() -- %s", err.what());
         throw err;
@@ -1443,7 +1443,8 @@ void MetaDataTableImp::rootRemoveColumn(DatabaseImp &database, const ColumnName 
 void MetaDataTableImp::rootCommitLabel(DatabaseImp &database,
                                        const std::string &labelName,
                                        const Version &newLabelVersion,
-                                       const Json::Value &policy) {
+                                       const Json::Value &policy,
+                                       GarbageIntent &intent) {
     try {
         Context ctx("MetaDataTable::RootCommitLabel %s", labelName.c_str());
 
@@ -1456,8 +1457,6 @@ void MetaDataTableImp::rootCommitLabel(DatabaseImp &database,
         // (placeholder) version; its final (hashed) version is assigned
         // by DatabaseImp::updateGlobalRoot()
         mNodeAddress.newVersion();
-
-        std::set<Garbage::Entry> garbage;
 
         // walk root (this) -> intermediate Chunk layer(s) -> label-hash
         // leaf, updating each with labelName's new version -- mirrors
@@ -1541,13 +1540,13 @@ void MetaDataTableImp::rootCommitLabel(DatabaseImp &database,
             if (oldVersions[idx].valid()) {
                 NodeAddress oldTa = cur->getNodeAddress();
                 oldTa.setVersion(oldVersions[idx]);
-                garbage.insert(Garbage::Entry(oldTa, cur->isDirectory() ? FileType::eColumnMap : FileType::eMetaData));
+                intent.recordOld(Garbage::Entry(oldTa, cur->isDirectory() ? FileType::eColumnMap : FileType::eMetaData));
             }
 
             Cache::get().remove(holders[idx]);
             cur->mNodeAddress.setVersion(freshVersion);
             Cache::get().put(holders[idx]);
-            cur->persist(database);
+            cur->persist(database, intent);
 
             // update the parent's entry (root if d == depth-1, else the
             // next intermediate layer we already hold) to point at this
@@ -1558,9 +1557,6 @@ void MetaDataTableImp::rootCommitLabel(DatabaseImp &database,
             Chunk parentKey = labelRow.at(depth - idx - 1);
             (*parent->mMetaDataMap)[parentKey] = MetaData(cur->getPath(), freshVersion);
         }
-
-        // safe to delete garbage created by this commit
-        database.getGarbage().insert(garbage);
     } catch (cor::Exception &err) {
         err.setWhat("MetaDataTableImp::RootCommitLabel() -- %s", err.what());
         throw err;
@@ -1568,7 +1564,7 @@ void MetaDataTableImp::rootCommitLabel(DatabaseImp &database,
 }
 
 
-size_t MetaDataTableImp::deleteUnused(DatabaseImp &database) {
+size_t MetaDataTableImp::deleteUnused(DatabaseImp &database, GarbageCheck &check) {
     DEBUG_LOCAL("MetaDataTableImp::DeleteUnused() layer %zu\n", mNodeAddress.getLayer());
 
     size_t removed = 0;
@@ -1587,28 +1583,23 @@ size_t MetaDataTableImp::deleteUnused(DatabaseImp &database) {
                 continue; // table already deleted
 
             if (!database.versionInUse(sub->getNodeAddress())) {
-                removed += sub->deleteUnused(database);
-                {
-                    std::string s = database.getFileNamer().nameOf(sub->getNodeAddress(), FileType::eMetaData);
-                    removed += cor::filesystem::remove(s);
-                    // remove the table from the cache
-                    Cache::get().remove(sub);
-                }
+                removed += sub->deleteUnused(database, check);
+                removed += check.remove(sub->getNodeAddress(), FileType::eMetaData);
+                // remove the table from the cache
+                Cache::get().remove(sub);
             }
         } else {
             NodeAddress ta(i->second.mPath, i->second.mVersion);
             ta.setColumn(mNodeAddress.getColumn());
-            if (!database.versionInUse(ta)) {
-                std::string s = database.getFileNamer().nameOf(ta, FileType::eData);
-                removed += cor::filesystem::remove(s);
-            }
+            if (!database.versionInUse(ta))
+                removed += check.remove(ta, FileType::eData);
         }
     }
     return removed;
 }
 
 
-size_t MetaDataTableImp::chainDeleteUnused(DatabaseImp &database) {
+size_t MetaDataTableImp::chainDeleteUnused(DatabaseImp &database, GarbageCheck &check) {
     DEBUG_LOCAL("MetaDataTableImp::chainDeleteUnused() layer %zu\n", mNodeAddress.getLayer());
 
     size_t removed = 0;
@@ -1632,10 +1623,9 @@ size_t MetaDataTableImp::chainDeleteUnused(DatabaseImp &database) {
             continue; // table already deleted
 
         if (!database.versionInUse(sub->getNodeAddress())) {
-            removed += sub->chainDeleteUnused(database);
-            std::string s = database.getFileNamer().nameOf(sub->getNodeAddress(),
-                                                            sub->isDirectory() ? FileType::eColumnMap : FileType::eMetaData);
-            removed += cor::filesystem::remove(s);
+            removed += sub->chainDeleteUnused(database, check);
+            removed += check.remove(sub->getNodeAddress(),
+                                    sub->isDirectory() ? FileType::eColumnMap : FileType::eMetaData);
             Cache::get().remove(sub);
         }
     }
@@ -1643,7 +1633,7 @@ size_t MetaDataTableImp::chainDeleteUnused(DatabaseImp &database) {
 }
 
 
-size_t MetaDataTableImp::rootDeleteUnused(DatabaseImp &database) {
+size_t MetaDataTableImp::rootDeleteUnused(DatabaseImp &database, GarbageCheck &check) {
     DEBUG_LOCAL("MetaDataTableImp::rootDeleteUnused()%s\n", "");
 
     // DEFENSIVE
@@ -1679,9 +1669,8 @@ size_t MetaDataTableImp::rootDeleteUnused(DatabaseImp &database) {
             continue; // already deleted
 
         if (!database.versionInUse(columnTop->getNodeAddress())) {
-            removed += columnTop->deleteUnused(database);
-            std::string s = database.getFileNamer().nameOf(columnTop->getNodeAddress(), FileType::eMetaData);
-            removed += cor::filesystem::remove(s);
+            removed += columnTop->deleteUnused(database, check);
+            removed += check.remove(columnTop->getNodeAddress(), FileType::eMetaData);
             Cache::get().remove(columnTop);
         }
     }
@@ -1689,7 +1678,7 @@ size_t MetaDataTableImp::rootDeleteUnused(DatabaseImp &database) {
     // now that data has been deleted, do the same for the column-hash
     // chain itself (root, its Chunk layer(s), and the directory leaf),
     // which is what this root holds
-    removed += chainDeleteUnused(database);
+    removed += chainDeleteUnused(database, check);
 
     return removed;
 }
@@ -2442,9 +2431,11 @@ size_t MetaDataTableImp::rootTotalSize(const DatabaseImp &database) {
 }
 
 
-void MetaDataTableImp::persist(const Database &database) {
+void MetaDataTableImp::persist(const Database &database, GarbageIntent &intent) {
     DEBUG_LOCAL("MetaDataTableImp::persist() -- %s\n", getLiteral().c_str());
     Context ctx("MetaDataTable::persist");
+
+    intent.recordNew(Garbage::Entry(mNodeAddress, isDirectory() ? FileType::eColumnMap : FileType::eMetaData));
 
     if (isDirectory())
         database.persistDirectory(mDirectory, mNodeAddress);

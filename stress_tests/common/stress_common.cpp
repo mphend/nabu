@@ -474,6 +474,17 @@ std::set<std::string> collectRelativePaths(const std::string &root) {
 
 namespace {
 
+// Whatever a prior run left unused, even one that was killed, is in the
+// garbage intents that initialize() queued: once the collector has dealt
+// with them, cleanOrphans() -- here only a check -- must find nothing.
+void checkStartupOrphans(DatabaseImpPtr db, const std::string &label) {
+    db->getGarbage().emptyAll();
+    AsyncStatus orphanStats = db->cleanOrphans(std::cout);
+    if (orphanStats.count() != 0)
+        throw cor::Exception("%s: %zu orphan(s) found at startup", label.c_str(), orphanStats.count());
+}
+
+
 std::vector<unsigned char> readFileBytes(const fs::path &path) {
     std::ifstream file(path, std::ios::binary);
     if (!file)
@@ -578,10 +589,7 @@ int ConcurrentRWStress::run() {
             std::cout << "opening existing database at " << cfg.root << std::endl;
         }
         db->initialize();
-
-        // clean up any leftover mess from a prior, interrupted run before
-        // adding fresh load
-        db->cleanOrphans(std::cout);
+        checkStartupOrphans(db, "database");
 
         std::vector<ColumnName> columns;
         for (int i = 0; i < cfg.writers; i++)
@@ -868,7 +876,7 @@ int BranchTagSyncStress::run() {
             std::cout << "opening existing original database at " << originalRoot << std::endl;
         }
         original->initialize();
-        original->cleanOrphans(std::cout);
+        checkStartupOrphans(original, "original");
 
         std::vector<DatabaseImpPtr> copies;
         std::vector<std::string> copyRoots;
@@ -887,7 +895,7 @@ int BranchTagSyncStress::run() {
                 std::cout << "opening existing copy database at " << copyRoot << std::endl;
             }
             copy->initialize();
-            copy->cleanOrphans(std::cout);
+            checkStartupOrphans(copy, "copy" + std::to_string(i + 1));
             copies.push_back(copy);
             copyRoots.push_back(copyRoot);
         }

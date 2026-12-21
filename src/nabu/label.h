@@ -74,6 +74,8 @@ public:
     // append newData to column, ignoring data that is already present (has
     // identical or later time). Returns number of items appended.
     virtual size_t append(const ColumnName& column, const RecordVector& newData) = 0;
+    // moves the head and persists the move; for a sync only, so it
+    // requires garbage collection to be disabled
     virtual void moveHead(const Version& newHeadVersion) = 0;
     // remove the given column from the label; requires a write open
     virtual void deleteColumn(const ColumnName& column) = 0;

@@ -51,7 +51,10 @@ public:
     // sufficient on its own.
 
     // used for persisting on local filesystem
-    void persist(const std::string& filename, size_t depth, size_t kind, const std::string& column) const;
+    // written first to 'tempName' (next to 'filename' if empty), then
+    // renamed into place
+    void persist(const std::string& filename, size_t depth, size_t kind, const std::string& column,
+                 const std::string& tempName = std::string()) const;
     void persistDocument(std::string& document, size_t depth, size_t kind, const std::string& column) const;
     void load(const std::string& filename, size_t depth, size_t kind, const std::string& column) {
         size_t d = depth; size_t k = kind; std::string c = column; loadImp(filename, d, k, c, false);

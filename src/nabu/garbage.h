@@ -7,8 +7,13 @@
 
 #pragma once
 
+#include <cstdint>
 #include <list>
+#include <map>
+#include <memory>
+#include <set>
 #include <string>
+#include <vector>
 
 
 #include <mcor/lockout.h>
@@ -23,9 +28,17 @@ namespace nabu
 {
 
 class DatabaseImp;
+class GarbageCheck;
+class GarbageIntent;
+class PendingHead;
+typedef std::shared_ptr<GarbageIntent> GarbageIntentPtr;
 
-/** class Garbage : Singleton threadsafe set of files to be deleted
+/** class Garbage : Singleton threadsafe set of files to be considered for deletion
+ *  because they have dropped at least one reference; files without any references
+ *  are permanently deleted.
  *
+ *  Every queued entry comes from a GarbageIntent, the on-disk record
+ *  that keeps it from being lost if the process dies first.
  */
 class Garbage : public cor::Thread, public cor::lockout<std::string>
 {
@@ -44,17 +57,12 @@ public:
     };
     typedef std::map<NodeAddress, Garbage::Entry> EntryMap;
 
-    void insert(const Entry& entry);
-    void insert(const std::set<Entry>& entries);
+    // a new intent, for one operation's files
+    GarbageIntentPtr newIntent();
 
-    // protects 'ta' from reclamation regardless of tree-reachability, for
-    // as long as any pin on it remains outstanding (refcounted -- see
-    // the comment above pin()'s definition for why). Used by an in-flight
-    // write to hold a newly-written, content-addressed file open against
-    // concurrent collection before its metadata commit has published a
-    // tree reference to it.
-    void pin(const NodeAddress& ta);
-    void unpin(const NodeAddress& ta);
+    // queues every entry of every intent left on disk by an earlier
+    // process; called at startup
+    void recover();
 
     size_t size() const;
     bool isEmpty() const;
@@ -79,11 +87,22 @@ public:
     void onUnlock();
 
 private:
+    friend class GarbageCheck;
+    friend class GarbageIntent;
+    friend class PendingHead;
+
     Garbage(const Garbage& other);
+
+    // queues 'entry', recorded in 'intent', to be deleted if unused
+    void insert(const Entry& entry, const GarbageIntentPtr& intent);
 
     DatabaseImp& mDataBase;
 
-    typedef std::list<Entry> EntryList;
+    struct Item {
+        Entry mEntry;
+        GarbageIntentPtr mIntent;
+    };
+    typedef std::list<Item> EntryList;
 
     // this mutex is not held by the background thread except to
     // access iterators. This is made safe by the public functions
@@ -98,16 +117,80 @@ private:
     size_t deleteEntries(size_t maxDelete);
 \
     // deletes file for the given entry
-    bool deleteSingleEntry(const Entry& entry);
-
-    bool isPinned(const NodeAddress& ta) const;
+    bool deleteSingleEntry(const Entry& entry, GarbageCheck& check);
 
     // list of some recently deleted files, for debugging use only
     typedef std::list<std::string> HistoryList;
     HistoryList mHistory;
 
-    // refcount per pinned address -- see pin()'s comment
-    std::map<NodeAddress, size_t> mPinned;
+    // Files written by operations whose commits are not yet published,
+    // by name, and the checks under way -- see claim()
+    struct Claim {
+        size_t mCount = 0;          // intents claiming the file now
+        uint64_t mReleased = 0;     // mLastCheck when last released
+    };
+    mutable cor::MMutex mClaimMutex;
+    std::map<std::string, Claim> mClaims;
+    // Heads being adopted by new labels, by number -- see addPendingHead()
+    struct Pending {
+        Version mHead;
+        bool mActive = true;
+        uint64_t mReleased = 0;     // mLastCheck when released
+    };
+    std::map<uint64_t, Pending> mPendingHeads;
+    uint64_t mLastPendingHead;
+    uint64_t mLastCheck;
+    std::multiset<uint64_t> mChecks;
+
+    void claim(const std::string& fileName);
+    void release(const std::string& fileName);
+    uint64_t addPendingHead(const Version& head);
+    void releasePendingHead(uint64_t pending);
+    uint64_t beginCheck();
+    void endCheck(uint64_t check);
+    bool removeUnclaimed(const NodeAddress& ta, FileType type, uint64_t check);
+    void dropReleased();
+};
+
+
+/** class GarbageCheck : one check of whether files are unused, from
+ *  before it reads any label's head until after its last removal
+ */
+class GarbageCheck
+{
+public:
+    GarbageCheck(Garbage& garbage);
+    ~GarbageCheck();
+
+    // removes the file of 'ta', of 'type', unless an operation in flight
+    // has written it, or a label is adopting a head that uses it; returns
+    // whether it was removed
+    bool remove(const NodeAddress& ta, FileType type);
+
+private:
+    GarbageCheck(const GarbageCheck&) = delete;
+    GarbageCheck& operator=(const GarbageCheck&) = delete;
+
+    Garbage& mGarbage;
+    const uint64_t mCheck;
+};
+
+
+/** class PendingHead : a branch's head that a new label is taking, kept
+ *  from collection until the label has it
+ */
+class PendingHead
+{
+public:
+    PendingHead(Garbage& garbage, const Version& head);
+    ~PendingHead();
+
+private:
+    PendingHead(const PendingHead&) = delete;
+    PendingHead& operator=(const PendingHead&) = delete;
+
+    Garbage& mGarbage;
+    const uint64_t mPending;
 };
 
 bool operator>(const Garbage::Entry& e1, const Garbage::Entry& e2);

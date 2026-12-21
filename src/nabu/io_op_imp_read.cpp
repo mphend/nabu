@@ -47,6 +47,9 @@ IOOperationImp::IOOperationImp(DatabaseImp &database,
     // this verifies the timerange is within that of the access
     mAccessImp->addOperation(this);
 
+    if (mAccessImp->isWrite())
+        mIntent = mDataBase.getGarbage().newIntent();
+
     LeakDetector::get().increment("IOOperationImp");
 }
 

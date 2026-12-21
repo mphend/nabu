@@ -114,20 +114,21 @@ cor::TimeRange limits(int first, int final) {
 }
 
 
-TEST_CASE("a time-limited tag of a version holds that version within its limits", "[limited_tag]") {
+TEST_CASE("a time-limited tag of an earlier version holds that version within its limits", "[limited_tag]") {
     TempDatabaseRoot root;
     TestDatabase db(root.mPath);
     REQUIRE(db.tryCreateNew(AddressResolver::singleDimension({60, 60, 24})));
 
     writeTimes(db, nabu::mainBranchName(), {1, 2, 3, 4, 5, 6, 7, 8});
-    nabu::Version before = db.openLabel(nabu::mainBranchName())->getVersion();
+    REQUIRE(db.createTagOfBranchHead("before", nabu::mainBranchName(), false).second);
     // main moves on; the tag must be of 'before', not of main's head
     writeTimes(db, nabu::mainBranchName(), {100});
 
-    auto [isNew, tag] = db.createTagAtVersion("t", before, false, limits(3, 6));
+    auto [isNew, tag] = db.createTagFromTag("t", "before", false, limits(3, 6));
     REQUIRE(isNew);
     REQUIRE(tag);
     tag.reset();
+    REQUIRE(db.deleteTag("before"));
 
     CHECK(tagTimes(db, "t") == std::vector<double>{3, 4, 5, 6});
     CHECK(branchTimes(db, nabu::mainBranchName()) == std::vector<double>{100});

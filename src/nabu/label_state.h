@@ -69,8 +69,10 @@ public:
     // be Invalid
     cor::BigNumberRange extents(const ColumnName& column, Label::ExtentsType extentsType);
 
-    // move the head version
+    // move the head version, and persist the move
     void moveHead(const Version& newHead);
+    // move the head to 'origin's current head, and persist the move
+    void moveHeadToHeadOf(LabelState& origin);
 
     // persist head version
     void persist();
@@ -85,7 +87,8 @@ public:
     // commits pending to current; branch-only
     void commit(const ColumnName& columnName, const AddressResolver& resolver,
                 const std::map<ChunkRow, Garbage::Entry>& writtenLeaves,
-                const cor::TimeRange& extent);
+                const cor::TimeRange& extent,
+                GarbageIntent& intent);
 
     // Blocks until 'leaf' (within 'column') is not held by any other
     // caller, then marks it held by this caller. Must be paired with a
@@ -183,7 +186,10 @@ private:
 
     // replicates the head, applies 'change' to the replica, and makes it
     // the new head; the caller holds mMutex
-    void commitHead(const std::function<void(MetaDataTableImp*)>& change);
+    void commitHead(GarbageIntent& intent, const std::function<void(MetaDataTableImp*)>& change);
+
+    // persist(), recording the files it writes and replaces in 'intent'
+    void persist(GarbageIntent& intent);
 
     AccessTable mAccessTable;
     LabelLifetime mLifetime;

@@ -13,6 +13,7 @@
 #include <openssl/evp.h>
 
 #include "column_hash_map.h"
+#include "crash_point.h"
 #include "exception.h"
 #include "leak_detector.h"
 #include "profiler.h"
@@ -73,10 +74,12 @@ void DirectoryImp::persistDocument(std::string &document, size_t depth, size_t k
 }
 
 
-void DirectoryImp::persist(const std::string &filename, size_t depth, size_t kind) const {
+void DirectoryImp::persist(const std::string &filename, size_t depth, size_t kind,
+                           const std::string &temporaryName) const {
     cor::filesystem::makePath(filename);
 
-    std::string tempName = filename + "." + muuid::uuid::random().string();
+    std::string tempName = temporaryName.empty() ? filename + "." + muuid::uuid::random().string() : temporaryName;
+    cor::filesystem::makePath(tempName);
     {
         std::ofstream ofs(tempName);
 
@@ -91,7 +94,9 @@ void DirectoryImp::persist(const std::string &filename, size_t depth, size_t kin
         }
     }
 
+    crashPoint();
     cor::filesystem::rename(tempName, filename);
+    crashPoint();
     cor::filesystem::remove(tempName);
 
     cor::filesystem::sync(filename);

@@ -71,6 +71,14 @@ public:
     // return the root directory
     std::string getRoot() const;
 
+    // where garbage intents are kept (see GarbageIntent)
+    std::string intentDirectory() const;
+    // where files are written before being renamed into place; anything
+    // in it at startup was left by a process that died
+    std::string temporaryDirectory() const;
+    // a new, unique name in temporaryDirectory()
+    std::string temporaryName() const;
+
     // returns the version expressed in the filename at path, or throws if
     // the path does not contain such a version
     static Version extractVersion(const std::string& path);

@@ -100,15 +100,17 @@ public:
     void rootCommit(DatabaseImp& database,
                     const ColumnName& columnName, const AddressResolver& resolver,
                     const std::map<ChunkRow, Garbage::Entry>& writtenLeaves,
-                    const cor::TimeRange& extent);
+                    const cor::TimeRange& extent,
+                    GarbageIntent& intent);
 
     // creates a column, with no data, in this freshly replicated root;
     // throws if it already exists
-    void rootCreateColumn(DatabaseImp& database, const ColumnName& columnName, const AddressResolver& resolver);
+    void rootCreateColumn(DatabaseImp& database, const ColumnName& columnName, const AddressResolver& resolver,
+                          GarbageIntent& intent);
 
     // removes an empty column's directory entry from this freshly
     // replicated root; throws if it has no entry, or still has data
-    void rootRemoveColumn(DatabaseImp& database, const ColumnName& columnName);
+    void rootRemoveColumn(DatabaseImp& database, const ColumnName& columnName, GarbageIntent& intent);
 
     // commits a single label's version change into the label-hash chain.
     // Valid only on the single global root (must already be a freshly
@@ -117,7 +119,8 @@ public:
     void rootCommitLabel(DatabaseImp& database,
                          const std::string& labelName,
                          const Version& newLabelVersion,
-                         const Json::Value& policy);
+                         const Json::Value& policy,
+                         GarbageIntent& intent);
 
     // sets timePath to point to first data in column either before
     // (eIterateBackwards) or after (eIterateForwards) the time 'mark'
@@ -206,7 +209,8 @@ public:
     size_t empty() const;
 
     // save this object to a file
-    void persist(const Database& database);
+    // records this node as new in 'intent', then writes it
+    void persist(const Database& database, GarbageIntent& intent);
     // loads this object; returns true if successful, false if this metadata does
     // not exist
     bool load(const Database& database);
@@ -236,7 +240,7 @@ public:
     // Walks each column in this root's own column directory into its
     // time-tree and deletes it too, if unused.
     // Valid only on root MetaDataTable
-    size_t rootDeleteUnused(DatabaseImp& database);
+    size_t rootDeleteUnused(DatabaseImp& database, GarbageCheck& check);
 
     // each column in this root's own column directory has its time-tree
     // synced too -- the column-hash chain's own sync (below) cannot reach
@@ -285,15 +289,15 @@ protected:
     // node not otherwise in use in the database.
     // Returns number of nodes removed. Stops at a directory leaf without
     // descending into any column's own tree
-    size_t deleteUnused(DatabaseImp& database);
+    size_t deleteUnused(DatabaseImp& database, GarbageCheck& check);
     // mirrors deleteUnused(), but for walking a hash chain
-    size_t chainDeleteUnused(DatabaseImp& database);
+    size_t chainDeleteUnused(DatabaseImp& database, GarbageCheck& check);
 
     // walks the column-hash chain to 'columnName''s directory leaf,
     // applies 'edit' to it, and re-persists the chain up to root
     void updateColumnEntry(DatabaseImp& database,
                            const ColumnName& columnName,
-                           std::set<Garbage::Entry>& garbage,
+                           GarbageIntent& intent,
                            const std::function<void(DirectoryImp&, const cor::HashValue&)>& edit);
 
     // recursive worker for rootEnumerateColumns(); no isRoot() check, so

@@ -93,7 +93,13 @@ size_t LabelImp::append(const ColumnName &column, const RecordVector &newData) {
 }
 
 
+// Only a sync may move a branch to a version given by number: see
+// DatabaseImp::createTagAtVersion(). The database's own creators, which
+// take the version from a label held open, call LabelState::moveHead().
 void LabelImp::moveHead(const Version &newHeadVersion) {
+    if (!getDatabaseImp().getGarbage().isLocked())
+        throw cor::Exception("Label::moveHead() -- '%s' moved while garbage collection is enabled",
+                             mState->getLiteral().c_str());
     mState->moveHead(newHeadVersion);
 }
 

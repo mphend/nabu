@@ -16,6 +16,7 @@
 #include "filenamer.h"
 #include "garbage.h"
 #include "leak_detector.h"
+#include "crash_point.h"
 #include "metadata_map.h"
 #include "profiler.h"
 #include "version.h"
@@ -64,12 +65,14 @@ void MetaDataMapImp::persistDocument(std::string &document, size_t depth, size_t
 }
 
 
-void MetaDataMapImp::persist(const std::string &filename, size_t depth, size_t kind, const std::string &column) const {
+void MetaDataMapImp::persist(const std::string &filename, size_t depth, size_t kind, const std::string &column,
+                             const std::string &temporaryName) const {
     // create any necessary directories
     cor::filesystem::makePath(filename);
 
     // create a temporary unique file
-    std::string tempName = filename + "." + muuid::uuid::random().string();
+    std::string tempName = temporaryName.empty() ? filename + "." + muuid::uuid::random().string() : temporaryName;
+    cor::filesystem::makePath(tempName);
     {
         std::ofstream ofs(tempName);
 
@@ -85,7 +88,9 @@ void MetaDataMapImp::persist(const std::string &filename, size_t depth, size_t k
     }
 
     //printf("renaming %s -> %s\n", tempName.c_str(), filename.c_str());
+    crashPoint();
     cor::filesystem::rename(tempName, filename);
+    crashPoint();
     cor::filesystem::remove(tempName);
 
     // persistence of metadata to disk is ordered to avoid incoherency in the

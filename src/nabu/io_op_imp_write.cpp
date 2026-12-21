@@ -9,6 +9,7 @@
 #include "cache.h"
 #include "context.h"
 #include "database_imp.h"
+#include "garbage_intent.h"
 #include "exception.h"
 #include "io_op_imp.h"
 #include "leak_detector.h"
@@ -16,6 +17,7 @@
 #include <algorithm>
 
 #include "trace.h"
+#include "crash_point.h"
 
 #include <mcor/profiler.h>
 
@@ -385,6 +387,9 @@ IOOperationImp::commit()
         // use post-increment because pre-C++11 no iterator is returned
         mWriteImpMap.erase(i++);
     }
+
+    // every file written is now in use, or was queued as it was replaced
+    mIntent->finish();
     DEBUG_LOCAL("IOOperation::Commit() -- %s committed %zu files\n", mHandle.string().c_str(), total);
 }
 
@@ -412,7 +417,15 @@ IOOperationImp::commitColumn(const ColumnName &columnName, const AddressResolver
     try
     {
         flushEdges(columnName, resolver);
-        getLabelState()->commit(columnName, resolver, imp.mNewFiles, mCalendarRange);
+
+        // recorded before the commit, and queued once it is durable (by
+        // LabelState::commitHead()), along with the metadata it replaces
+        std::set<Garbage::Entry> oldFiles;
+        for (auto j = imp.mOldFiles.begin(); j != imp.mOldFiles.end(); j++)
+            oldFiles.insert(j->second);
+        mIntent->recordOld(oldFiles);
+
+        getLabelState()->commit(columnName, resolver, imp.mNewFiles, mCalendarRange, *mIntent);
     } catch (const cor::Exception& err)
     {
         printf("Exception committing column %s: %s\n", columnName.getLiteral().c_str(), err.what());
@@ -422,27 +435,16 @@ IOOperationImp::commitColumn(const ColumnName &columnName, const AddressResolver
         printf("IO range %s\n", mCalendarRange.print().c_str());
 
         // the commit that would have published tree references to these
-        // files never landed. Their pins are left for abort() (run at the
-        // latest by the destructor), which finds this column's WriteImp
-        // still in mWriteImpMap, queues the files for deletion, and only
-        // then unpins them -- unpinning here as well would unpin twice.
+        // files never landed. They are left for abort() (run at the
+        // latest by the destructor), which queues them for deletion.
         unlockLeaves(columnName, imp);
         throw err;
     }
-
-    // the metadata commit above is done -- these files are now reachable
-    // from the tree itself, so the pins that held them open against
-    // collection before that commit landed are no longer needed
-    unpinNewFiles(imp);
 
     // any writer now reading this leaf's version will see this commit's
     // result, so these leaves no longer need to be held
     unlockLeaves(columnName, imp);
 
-    for (auto j = imp.mOldFiles.begin(); j != imp.mOldFiles.end(); j++)
-    {
-        mDataBase.getGarbage().insert(j->second);
-    }
     total += imp.mNewFiles.size();
 
     DEBUG_LOCAL("IOOperation::CommitImp() -- %s committed %zu files\n", mHandle.string().c_str(), total);
@@ -468,17 +470,7 @@ IOOperationImp::abort()
         {
             cor::ObjectLocker iol(imp.mMutex);
 
-            std::map<ChunkRow, Garbage::Entry>::const_iterator j = imp.mNewFiles.begin();
-            for (; j != imp.mNewFiles.end(); j++)
-            {
-                mDataBase.getGarbage().insert(j->second);
-                total++;
-            }
-
-            // these files are now queued for deletion rather than ever
-            // becoming tree-reachable -- release the pins that held them
-            // open against collection while this write was in flight
-            unpinNewFiles(imp);
+            total += imp.mNewFiles.size();
 
             unlockLeaves(i->first, imp);
         }
@@ -486,6 +478,10 @@ IOOperationImp::abort()
         // use post-increment because pre-C++11 no iterator is returned
         mWriteImpMap.erase(i++);
     }
+
+    // every file this operation wrote, including any of a column already
+    // committed, which the collector finds in use
+    mIntent->aborted();
 
     DEBUG_LOCAL("IOOperationImp::Abort() %s aborted %zu files\n", mHandle.string().c_str(), total);
 }
@@ -502,28 +498,59 @@ IOOperationImp::unlockLeaves(const ColumnName& columnName, WriteImp& imp)
 }
 
 
+// A timePath is flushed once per operation (flushEdges() skips one
+// already written). Should one ever be flushed again, the file it
+// replaces is queued, since nothing will ever use it -- unless it is the
+// very same file.
 void
 IOOperationImp::setNewFile(WriteImp* imp, const ChunkRow& key, const Garbage::Entry& entry)
 {
-    // the same timePath can be flushed more than once within one write
-    // operation (e.g. flushEdges() re-flushing a chunk writeAllToFile()
-    // already touched); unpin whatever was previously recorded here
-    // before replacing it, so its pin isn't orphaned
+    mIntent->recordNew(entry);
+
     std::map<ChunkRow, Garbage::Entry>::iterator existing = imp->mNewFiles.find(key);
     if (existing != imp->mNewFiles.end())
-        mDataBase.getGarbage().unpin(existing->second.mNodeAddress);
-
-    imp->mNewFiles[key] = entry;
-    mDataBase.getGarbage().pin(entry.mNodeAddress);
+    {
+        Garbage::Entry replaced = existing->second;
+        existing->second = entry;
+        if (replaced != entry)
+            mIntent->queueNew(replaced);
+    }
+    else
+        imp->mNewFiles[key] = entry;
 }
 
 
+// Writes 'records' as the data file of 'timePath', named by its own
+// content. It is written under a temporary name, then recorded and
+// claimed (setNewFile()), and only then renamed into place: under its own
+// name it may be a file another label is done with, already queued, which
+// the collector must not delete now that this write is about to use it.
 void
-IOOperationImp::unpinNewFiles(WriteImp& imp)
+IOOperationImp::writeDataFile(WriteImp* imp, const ColumnName& columnName, const ChunkRow& timePath,
+                              const RecordVector& records, IterationDirection direction,
+                              const NodeAddress& placeholder)
 {
-    for (std::map<ChunkRow, Garbage::Entry>::const_iterator j = imp.mNewFiles.begin(); j != imp.mNewFiles.end(); j++)
-        mDataBase.getGarbage().unpin(j->second.mNodeAddress);
+    std::string tempName = mDataBase.getFileNamer().temporaryName();
+    cor::filesystem::makePath(tempName);
+    DataFile dataFile(tempName);
+    Version v;
+    try
+    {
+        v = dataFile.write(records, direction, placeholder);
+    } catch (...)
+    {
+        cor::filesystem::remove(tempName);
+        throw;
+    }
+    crashPoint();
+
+    NodeAddress ta(timePath, v);
+    ta.setColumn(columnName);
+    setNewFile(imp, timePath, Garbage::Entry(ta, FileType::eData));
+    dataFile.rename(mDataBase.getFileNamer().nameOf(ta, FileType::eData));
+    crashPoint();
 }
+
 
 void
 IOOperationImp::flushEdges(const ColumnName &columnName, const AddressResolver &resolver)
@@ -613,7 +640,6 @@ IOOperationImp::writeAllToFile(WriteImp* imp,
     // add the old file to potential garbage collection
     imp->mOldFiles[taOld.getTimePath()] = Garbage::Entry(taOld, FileType::eData);
 
-    Version v;
     if (!records.empty())
     {
         DEBUG_LOCAL("WriteAllToFile : file = '%s', %zu records from %s to %s\n",
@@ -622,14 +648,7 @@ IOOperationImp::writeAllToFile(WriteImp* imp,
                     records.front().getTime().print().c_str(),
                     records.back().getTime().print().c_str());
 
-        DataFile dataFile(newFileName);
-        v = dataFile.write(records, mDirection, taNew);
-
-        taNew = NodeAddress(timePath, v);
-        taNew.setColumn(columnName);
-        dataFile.rename( mDataBase.getFileNamer().nameOf(taNew, FileType::eData));
-
-        setNewFile(imp, taNew.getTimePath(), Garbage::Entry(taNew, FileType::eData));
+        writeDataFile(imp, columnName, timePath, records, mDirection, taNew);
     }
 }
 
@@ -720,7 +739,6 @@ IOOperationImp::flushToFile(const ColumnName &columnName, const AddressResolver 
         return; // nothing to do
     }
 
-    setNewFile(imp, taNew.getTimePath(), Garbage::Entry(taNew, FileType::eData));
     imp->mOldFiles[taOld.getTimePath()] = Garbage::Entry(taOld, FileType::eData);
 
     DEBUG_LOCAL("IOOperationImp::FlushToFile() -- writing file '%s', %zu records from %s to %s\n",
@@ -728,14 +746,7 @@ IOOperationImp::flushToFile(const ColumnName &columnName, const AddressResolver 
                 imp->mWriteBuffer.size(),
                 imp->mWriteBuffer.front().getTime().print().c_str(),
                 imp->mWriteBuffer.back().getTime().print().c_str());
-    DataFile dataFile(newFileName);
-    Version v = dataFile.write(imp->mWriteBuffer, eIterateForwards, taNew);
-
-    taNew = NodeAddress(path, v);
-    taNew.setColumn(columnName);
-    dataFile.rename(mDataBase.getFileNamer().nameOf(taNew, FileType::eData));
-
-    setNewFile(imp, taNew.getTimePath(), Garbage::Entry(taNew, FileType::eData));
+    writeDataFile(imp, columnName, path, imp->mWriteBuffer, eIterateForwards, taNew);
 
     imp->mWriteBuffer.clear();
 }

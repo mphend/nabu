@@ -105,7 +105,7 @@ TEST_CASE("DatabaseImp's global root resolves a tag to its current head Version"
     {
         // released before deleteTag() below, which waits for every open
         // of the tag to close
-        auto [isNewTag, tag] = db.createTagAtVersion("snap1", main->getVersion(), false);
+        auto [isNewTag, tag] = db.createTagOfBranchHead("snap1", nabu::mainBranchName(), false);
         REQUIRE(tag);
         CHECK(db.lookupGlobalLabel("snap1") == tag->getVersion());
     }

@@ -322,6 +322,23 @@ bool FileNamer::validateLabelName(const std::string &candidate, std::string &pro
 }
 
 
+// Both directories are under ".nabu", which parse() (and so the orphan
+// check) ignores.
+std::string FileNamer::intentDirectory() const {
+    return mRoot + "/.nabu/garbage";
+}
+
+
+std::string FileNamer::temporaryDirectory() const {
+    return mRoot + "/.nabu/tmp";
+}
+
+
+std::string FileNamer::temporaryName() const {
+    return temporaryDirectory() + "/" + muuid::uuid::random().string();
+}
+
+
 std::string FileNamer::uniqueLabelName() {
     cor::Time t;
     // want 2PM on March 15, 1971 to be:

@@ -14,6 +14,7 @@
 #include "cache.h"
 #include "context.h"
 #include "database_imp.h"
+#include "garbage_intent.h"
 #include "io_op_imp.h"
 #include "journal.h"
 #include "label_imp.h"
@@ -149,28 +150,60 @@ cor::BigNumberRange LabelState::extents(const ColumnName &columnName, Label::Ext
 }
 
 
+// The move is persisted before mMutex is released, and only then is the
+// old head queued for collection. The collector reads every label's
+// head through mMutex (versionInUse()), so it never sees the new head
+// before it is durable, and never collects the old one while the saved
+// database still points at it.
 void LabelState::moveHead(const Version &newHead) {
     requireBranch("moveHead");
     DEBUG_LOCAL("LabelState::MoveHead label %s moving head to %s\n",
                 getLiteral().c_str(),
                 newHead.getLiteral().c_str());
 
+    GarbageIntentPtr intent = mDatabase.getGarbage().newIntent();
     cor::ObjectLocker ol(mMutex, "DB " + mDatabase.getLiteral() + " MoveHead");
 
-    Version discarded = mVersion;
-    mVersion = newHead;
-
-    // put contents of old head, if present, into garbage
+    // the old head, if present, is garbage once the move is durable
     // (unless the head didn't move!)
-    if (discarded.valid() && (discarded != newHead)) {
-        NodeAddress ta(ChunkRow(), discarded);
-        Garbage::Entry entry(ta, FileType::eRoot);
-        mDatabase.getGarbage().insert(entry);
+    Version discarded = mVersion;
+    if (discarded.valid() && (discarded != newHead))
+        intent->recordOld(Garbage::Entry(NodeAddress(ChunkRow(), discarded), FileType::eRoot));
+
+    mVersion = newHead;
+    try {
+        persist(*intent);
+    } catch (...) {
+        mVersion = discarded;
+        throw;
     }
+    intent->committed();
+    intent->finish();
+}
+
+
+// The origin's mMutex is held across the whole move, so its head can't
+// move on, and the version copied can't be collected, before this
+// label's own reference to it is durable. The head is pending meanwhile
+// (see Garbage::addPendingHead()): this label is already in the label
+// table, but a collector check under way may have read it before the
+// move, and may read the origin after it moves on.
+void LabelState::moveHeadToHeadOf(LabelState &origin) {
+    cor::ObjectLocker ol(origin.mMutex, "DB " + mDatabase.getLiteral() + " MoveHeadToHeadOf");
+    PendingHead pending(mDatabase.getGarbage(), origin.mVersion);
+    moveHead(origin.mVersion);
 }
 
 
 void LabelState::persist() {
+    GarbageIntentPtr intent = mDatabase.getGarbage().newIntent();
+    persist(*intent);
+    intent->committed();
+    intent->finish();
+}
+
+
+void LabelState::persist(GarbageIntent &intent) {
     DEBUG_LOCAL("LabelState::Persist() label %s, version %s\n", getLiteral().c_str(),
                 getVersion().getLiteral().c_str());
 
@@ -187,13 +220,14 @@ void LabelState::persist() {
     // the lifetime's key is still "tagType", as written by existing
     // databases -- a label's policy is fixed at its first commit
     policy["tagType"] = labelLifetimeToString(mLifetime);
-    mDatabase.updateGlobalRoot(getLiteral(), getVersion(), policy);
+    mDatabase.updateGlobalRoot(getLiteral(), getVersion(), policy, intent);
 }
 
 
 void LabelState::commit(const ColumnName &columnName, const AddressResolver &resolver,
                   const std::map<ChunkRow, Garbage::Entry> &writtenLeaves,
-                  const cor::TimeRange &extent) {
+                  const cor::TimeRange &extent,
+                  GarbageIntent &intent) {
     requireBranch("commit");
     DEBUG_LOCAL("LabelState::Commit %s %s\n", columnName.getLiteral().c_str(), extent.print().c_str());
     cor::ObjectLocker ol(mMutex, "DB " + mDatabase.getLiteral() + " Commit");
@@ -202,16 +236,25 @@ void LabelState::commit(const ColumnName &columnName, const AddressResolver &res
                 columnName.getLiteral().c_str(),
                 extent.print().c_str());
 
-    commitHead([&](MetaDataTableImp *newHead) {
-        newHead->rootCommit(mDatabase, columnName, resolver, writtenLeaves, extent);
+    commitHead(intent, [&](MetaDataTableImp *newHead) {
+        newHead->rootCommit(mDatabase, columnName, resolver, writtenLeaves, extent, intent);
     });
+
+    // still under mMutex, so no later head change can stop using one of
+    // these files before its claim is released
+    for (const auto &kv : writtenLeaves)
+        intent.published(kv.second);
 }
 
 
 // The one sequence by which this label's head changes through a
 // metadata commit (data, column creation, column removal): every caller
-// holds mMutex, so head changes are serialized against each other.
-void LabelState::commitHead(const std::function<void(MetaDataTableImp*)> &change) {
+// holds mMutex, so head changes are serialized against each other. Every
+// file written, and every file the new head stops using, is recorded in
+// 'intent' before the commit is persisted (made durable); the old files
+// are queued only after that. The collector reads this label's head
+// through mMutex, so it never sees the new head before it is durable.
+void LabelState::commitHead(GarbageIntent &intent, const std::function<void(MetaDataTableImp*)> &change) {
     NodeAddress ta(ChunkRow(), mVersion);
     ta.setLayer(AddressResolver::columnChainDepth());
     ta.setKind(AddressKind::eGeneric);
@@ -223,17 +266,24 @@ void LabelState::commitHead(const std::function<void(MetaDataTableImp*)> &change
 
     change(newHead);
     newHead->hashVersion();
-    newHead->persist(mDatabase);
+    newHead->persist(mDatabase, intent);
 
     // add new version to cache
     Cache::get().put(MetaDataTable(newHead));
 
-    // update info about label, and persist
-    mVersion = newHead->getNodeAddress().getVersion();
-    persist();
+    intent.recordOld(Garbage::Entry(head->getNodeAddress(), FileType::eMetaData));
 
-    // put old version of this root in garbage
-    mDatabase.getGarbage().insert(Garbage::Entry(head->getNodeAddress(), FileType::eMetaData));
+    // update info about label, and persist
+    Version previous = mVersion;
+    mVersion = newHead->getNodeAddress().getVersion();
+    try {
+        persist(intent);
+    } catch (...) {
+        mVersion = previous;
+        throw;
+    }
+
+    intent.committed();
 }
 
 
@@ -354,10 +404,12 @@ void LabelState::deleteColumn(const ColumnName &columnName) {
         }
 
         // then remove the (now empty) column's directory entry
+        GarbageIntentPtr intent = mDatabase.getGarbage().newIntent();
         cor::ObjectLocker ol(mMutex, "DeleteColumn (erase)");
-        commitHead([&](MetaDataTableImp *newHead) {
-            newHead->rootRemoveColumn(mDatabase, columnName);
+        commitHead(*intent, [&](MetaDataTableImp *newHead) {
+            newHead->rootRemoveColumn(mDatabase, columnName, *intent);
         });
+        intent->finish();
     } catch (cor::Exception &err) {
         err.setWhat("LabelState::DeleteColumn() -- %s", err.what());
         throw err;
@@ -399,9 +451,11 @@ bool LabelState::resolveColumn(const ColumnName &columnName,
 
     requireBranch("resolveColumn");
     resolver = templateResolver ? *templateResolver : mDatabase.getAddressResolver();
-    commitHead([&](MetaDataTableImp *newHead) {
-        newHead->rootCreateColumn(mDatabase, columnName, resolver);
+    GarbageIntentPtr intent = mDatabase.getGarbage().newIntent();
+    commitHead(*intent, [&](MetaDataTableImp *newHead) {
+        newHead->rootCreateColumn(mDatabase, columnName, resolver, *intent);
     });
+    intent->finish();
     return true;
 }
 
@@ -619,6 +673,11 @@ LabelImpPtr LabelState::tagHead(const std::string &tagName, bool temporary, Labe
         return LabelImpPtr();
     }
 
+    // until the tag is in the label table, a collector check under way
+    // can't see it, and may read this branch after it moves on (see
+    // Garbage::addPendingHead())
+    PendingHead pending(mDatabase.getGarbage(), tagVersion);
+
     LabelStatePtr r = std::make_shared<LabelState>(mDatabase,
                                                 tagName,
                                                 eTag,
@@ -638,6 +697,19 @@ LabelImpPtr LabelState::tagHead(const std::string &tagName, bool temporary, Labe
     // If another creator already holds the name, nothing is registered and
     // 'existing' is that label instead, for the caller to open once it has
     // released this branch's mMutex (opening blocks).
-    return mDatabase.claimLabel(r, existing);
+    LabelImpPtr creator = mDatabase.claimLabel(r, existing);
+    if (!creator)
+        return creator;
+
+    // persisted before mMutex is released: once the head moves on, the
+    // collector would find the old head unused but for this tag, and it
+    // must not pass over files the saved database doesn't yet keep
+    try {
+        creator->persist();
+    } catch (...) {
+        mDatabase.abandonCreate(creator);
+        throw;
+    }
+    return creator;
 }
 }
