@@ -111,11 +111,17 @@ public:
     // (root, and however many layers sit below it before the .clm leaf)
     static size_t columnHashDepth();
 
+    // bits of a column name's hash that key each column-hash layer
+    static size_t columnHashBits();
+
     // number of Chunk-keyed layers in the label-hash layers -- the
     // database-wide set one level above columnHashDepth(), whose
     // leaf holds each label's own current head Version keyed by the full
     // hash of its name
     static size_t labelHashDepth();
+
+    // bits of a label name's hash that key each label-hash layer
+    static size_t labelHashBits();
 
     // layer of the label-hash layers' hash-keyed leaf. Deliberately one
     // layer above columnHashDepth() (rather than reusing it) so that a
@@ -132,8 +138,8 @@ public:
     // directory-leaf first, root's chunk last) -- mirroring resolveRow()'s
     // finest-first convention. Independent of any dimension/period
     // configuration on this AddressResolver (a hash is not a physical
-    // quantity); uses a fixed bit-based split of the hash of the column's
-    // name (cor::Hash::of()), exactly like resolveLabelRow() below.
+    // quantity); splits the hash of the column's name (cor::Hash::of())
+    // into columnHashDepth() layers of columnHashBits() bits.
     // Collisions -- distinct columns resolving to the same row -- are
     // expected and are disambiguated by the directory leaf, which is keyed
     // by the full hash.
@@ -190,11 +196,9 @@ private:
                                  int64_t& first, int64_t& final);
 
     // shared core of resolveColumnRow()/resolveLabelRow(): splits a raw
-    // hash's upper bits into 'depth' Chunk-keyed layers, finest first. A
-    // hash is not a physical quantity, so (unlike resolveDimension()) a
-    // direct bit shift of the raw bytes is fine regardless of what was
-    // hashed.
-    static ChunkRow resolveHashRow(const cor::HashValue& hash, size_t depth);
+    // hash's upper bits into 'depth' Chunk-keyed layers of 'bits' bits
+    // each, finest first
+    static ChunkRow resolveHashRow(const cor::HashValue& hash, size_t depth, size_t bits);
 
     size_t mDimensionality;
 

@@ -314,3 +314,22 @@ TEST_CASE("AddressResolver::resolveColumnRow", "[address][resolver]") {
               AddressResolver::resolveColumnRow(col).getLiteral());
     }
 }
+
+
+// Each set of hash layers has its own depth and width: a row has one
+// Chunk per layer, each below 2^width.
+TEST_CASE("column and label hash rows use their own depth and width", "[address][resolver]") {
+    for (int i = 0; i < 200; i++) {
+        const std::string name = "name" + std::to_string(i);
+
+        nabu::ChunkRow column = AddressResolver::resolveColumnRow(nabu::ColumnName(name));
+        REQUIRE(column.size() == AddressResolver::columnHashDepth());
+        for (size_t l = 0; l < column.size(); l++)
+            CHECK(column.at(l) < (nabu::Chunk(1) << AddressResolver::columnHashBits()));
+
+        nabu::ChunkRow label = AddressResolver::resolveLabelRow(name);
+        REQUIRE(label.size() == AddressResolver::labelHashDepth());
+        for (size_t l = 0; l < label.size(); l++)
+            CHECK(label.at(l) < (nabu::Chunk(1) << AddressResolver::labelHashBits()));
+    }
+}

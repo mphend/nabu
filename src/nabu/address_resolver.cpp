@@ -17,16 +17,6 @@
 
 namespace {
 
-// this directly controls the number of tables used to hold column hashes
-// e.g., 4 bits yields 16 tables of columns
-// If a column table is OK up to around 100 columns, this means such a
-// database can hold 1600 columns
-// Don't know "how big is OK" yet and this number can be adjusted on a
-// per-database number. Since columns are hashed, the number space is
-// fully used, and if you allow 128 tables, you will have 128 tables,
-// even if you only have, say, 150 columns.
-const unsigned char numberOfColumnTableBits = 4;
-
 // one past the highest legal value of BigNumber::fractionalPart()
 const int64_t attosPerInteger = 1000000000000000000ll;
 
@@ -337,13 +327,30 @@ cor::BigNumberRange AddressResolver::reconstruct(size_t dimension, const std::ve
 }
 
 
+// The column-hash and label-hash layers are sized independently, though
+// both are fixed and happen to be the same for now. Each layer's width
+// sets its fan-out (4 bits gives 16 buckets per layer), and depth x width
+// bits of a name's hash select its leaf directory: 2 x 4 bits gives 256
+// leaves per set. Names are hashed, so every bucket is used even when
+// there are few names, and a leaf holds every name whose hash lands
+// there. depth x width may not exceed the 64 bits resolveHashRow() reads.
 size_t AddressResolver::columnHashDepth() {
     return 2;
 }
 
 
+size_t AddressResolver::columnHashBits() {
+    return 4;
+}
+
+
 size_t AddressResolver::labelHashDepth() {
     return 2;
+}
+
+
+size_t AddressResolver::labelHashBits() {
+    return 4;
 }
 
 
@@ -357,18 +364,23 @@ size_t AddressResolver::globalRootLayer() {
 }
 
 
-ChunkRow AddressResolver::resolveHashRow(const cor::HashValue &hash, size_t depth) {
-    // top bits of the 128-bit hash select the buckets of each layer,
-    // 'numberOfColumnTableBits' bits per layer. A hash is not a physical
-    // quantity -- there is no sign, no decimal scaling, and no normalize()
-    // to worry about corrupting, so a direct bit shift of the raw bytes is
-    // fine here (unlike anywhere else in this class).
+// The top bits of the 128-bit hash select the buckets, 'bits' per layer,
+// coarsest (root's) first. A hash is not a physical quantity -- there is
+// no sign, no decimal scaling, and no normalize() to worry about
+// corrupting, so a direct bit shift of the raw bytes is fine here (unlike
+// anywhere else in this class).
+ChunkRow AddressResolver::resolveHashRow(const cor::HashValue &hash, size_t depth, size_t bits) {
+    // DEFENSIVE
+    if ((bits == 0) || (bits > 32) || (depth * bits > 64))
+        throw cor::Exception("AddressResolver::resolveHashRow() -- %zu layers of %zu bits do not fit in 64",
+                             depth, bits);
+
     uint64_t upper = cor::unpack64(hash.mValue);
 
     ChunkRow r(depth);
-    Chunk mask = (Chunk(1) << numberOfColumnTableBits) - 1;
+    uint64_t mask = (uint64_t(1) << bits) - 1;
     for (size_t i = 0; i < depth; i++) {
-        unsigned int shift = 64 - numberOfColumnTableBits * (unsigned int) (i + 1);
+        unsigned int shift = 64 - (unsigned int) (bits * (i + 1));
         r[depth - 1 - i] = (Chunk) ((upper >> shift) & mask);
     }
     return r;
@@ -376,12 +388,12 @@ ChunkRow AddressResolver::resolveHashRow(const cor::HashValue &hash, size_t dept
 
 
 ChunkRow AddressResolver::resolveColumnRow(const ColumnName &columnName) {
-    return resolveHashRow(cor::Hash::of(columnName.getLiteral()), columnHashDepth());
+    return resolveHashRow(cor::Hash::of(columnName.getLiteral()), columnHashDepth(), columnHashBits());
 }
 
 
 ChunkRow AddressResolver::resolveLabelRow(const std::string &labelName) {
-    return resolveHashRow(cor::Hash::of(labelName), labelHashDepth());
+    return resolveHashRow(cor::Hash::of(labelName), labelHashDepth(), labelHashBits());
 }
 
 
