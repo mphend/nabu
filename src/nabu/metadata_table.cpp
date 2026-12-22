@@ -1286,6 +1286,7 @@ void MetaDataTableImp::updateColumnEntry(DatabaseImp &database,
     MetaDataTableImp *node = this;
     std::vector<MetaDataTable> holders;
     std::vector<Version> oldVersions; // version each holder had before being replicated here
+    std::vector<Chunk> keys;          // key of each holder in its parent
     for (size_t d = 0; d < depth; d++) {
         Chunk key = columnRow.at(node->layerAddressed());
         MetaDataMapImp::iterator ci = node->mMetaDataMap->find(key);
@@ -1318,39 +1319,67 @@ void MetaDataTableImp::updateColumnEntry(DatabaseImp &database,
 
         holders.push_back(childNew);
         oldVersions.push_back(oldVersion);
+        keys.push_back(key);
         node = childNew.get();
     }
 
     // 'node' is now the (replicated) column-hash leaf
     edit(*node->mDirectory, cor::Hash::of(columnName.getLiteral()));
 
-    // hash/persist/rename the chain from the leaf back up to
-    // (but not including) root, whose own entries are updated as we
-    // go and whose own hash/persist happens in LabelState::commit()
-    for (size_t d = 0; d < depth; d++) {
-        size_t idx = depth - 1 - d;
-        MetaDataTableImp *cur = holders[idx].get();
+    // root's own hash/persist happens in LabelState::commit()
+    commitChain(database, holders, oldVersions, keys, intent);
+}
 
-        Version freshVersion;
-        cur->hash(freshVersion);
 
-        if (oldVersions[idx].valid()) {
+// Hashes and persists each node of a hash chain replicated below this
+// node (root), from the leaf in 'holders' back up, pointing each parent
+// at its child's new version as it goes; this node's own hash/persist is
+// the caller's job. Every node it replaced has its old version recorded
+// in 'intent', to be queued once the commit is durable.
+//
+// A node left empty -- a directory whose last entry was removed (a
+// deleted label or column), or a chain node whose last child was -- is
+// not persisted: its entry is erased from its parent instead, which can
+// leave the parent empty in turn. The chain's files then depend only on
+// the names it holds now, not on every name it ever held, so two
+// databases with the same labels and heads have identical files (and a
+// commit that adds then removes a name restores the earlier versions).
+//
+// Pruning deletes no file itself: a pruned node's old version is recorded
+// like any replaced node's, and reaches the collector the same way, after
+// the commit is durable and through its usual checks. A node that returns
+// to an earlier version (the same content, so the same name) is claimed
+// by persist() like any new file (see Garbage::claim()).
+void MetaDataTableImp::commitChain(DatabaseImp &database,
+                                   const std::vector<MetaDataTable> &holders,
+                                   const std::vector<Version> &oldVersions,
+                                   const std::vector<Chunk> &keys,
+                                   GarbageIntent &intent) {
+    for (size_t n = holders.size(); n-- > 0;) {
+        MetaDataTableImp *cur = holders[n].get();
+        MetaDataTableImp *parent = (n == 0) ? this : holders[n - 1].get();
+
+        if (oldVersions[n].valid()) {
             NodeAddress oldTa = cur->getNodeAddress();
-            oldTa.setVersion(oldVersions[idx]);
+            oldTa.setVersion(oldVersions[n]);
             intent.recordOld(Garbage::Entry(oldTa, cur->isDirectory() ? FileType::eColumnMap : FileType::eMetaData));
         }
 
-        Cache::get().remove(holders[idx]);
+        // the placeholder version cached on the way down
+        Cache::get().remove(holders[n]);
+
+        if (cur->empty()) {
+            parent->mMetaDataMap->erase(keys[n]);
+            continue;
+        }
+
+        Version freshVersion;
+        cur->hash(freshVersion);
         cur->mNodeAddress.setVersion(freshVersion);
-        Cache::get().put(holders[idx]);
+        Cache::get().put(holders[n]);
         cur->persist(database, intent);
 
-        // update the parent's entry (root if d == depth-1, else the
-        // next intermediate layer we already hold) to point at this
-        // freshly hashed version
-        MetaDataTableImp *parent = (d == depth - 1) ? this : holders[idx - 1].get();
-        Chunk parentKey = columnRow.at(parent->layerAddressed());
-        (*parent->mMetaDataMap)[parentKey] = MetaData(cur->getPath(), freshVersion);
+        (*parent->mMetaDataMap)[keys[n]] = MetaData(cur->getPath(), freshVersion);
     }
 }
 
@@ -1471,6 +1500,7 @@ void MetaDataTableImp::rootCommitLabel(DatabaseImp &database,
         MetaDataTableImp *node = this;
         std::vector<MetaDataTable> holders;
         std::vector<Version> oldVersions; // version each holder had before being replicated here
+        std::vector<Chunk> keys;          // key of each holder in its parent
         for (size_t d = 0; d < depth; d++) {
             Chunk key = labelRow.at(depth - d - 1);
             MetaDataMapImp::iterator ci = node->mMetaDataMap->find(key);
@@ -1503,6 +1533,7 @@ void MetaDataTableImp::rootCommitLabel(DatabaseImp &database,
 
             holders.push_back(childNew);
             oldVersions.push_back(oldVersion);
+            keys.push_back(key);
             node = childNew.get();
         }
 
@@ -1527,36 +1558,8 @@ void MetaDataTableImp::rootCommitLabel(DatabaseImp &database,
             node->mDirectory->erase(hash); // label deleted -- clear its entry
         }
 
-        // hash/persist/rename the chain from the leaf back up to (but not
-        // including) root, whose own entry is updated as we go and whose
-        // own hash/persist happens in DatabaseImp::updateGlobalRoot()
-        for (size_t d = 0; d < depth; d++) {
-            size_t idx = depth - 1 - d;
-            MetaDataTableImp *cur = holders[idx].get();
-
-            Version freshVersion;
-            cur->hash(freshVersion);
-
-            if (oldVersions[idx].valid()) {
-                NodeAddress oldTa = cur->getNodeAddress();
-                oldTa.setVersion(oldVersions[idx]);
-                intent.recordOld(Garbage::Entry(oldTa, cur->isDirectory() ? FileType::eColumnMap : FileType::eMetaData));
-            }
-
-            Cache::get().remove(holders[idx]);
-            cur->mNodeAddress.setVersion(freshVersion);
-            Cache::get().put(holders[idx]);
-            cur->persist(database, intent);
-
-            // update the parent's entry (root if d == depth-1, else the
-            // next intermediate layer we already hold) to point at this
-            // freshly hashed version. 'idx' is cur's own hop count from
-            // root (see the descent loop above), which is exactly the key
-            // index parent used to reach it.
-            MetaDataTableImp *parent = (d == depth - 1) ? this : holders[idx - 1].get();
-            Chunk parentKey = labelRow.at(depth - idx - 1);
-            (*parent->mMetaDataMap)[parentKey] = MetaData(cur->getPath(), freshVersion);
-        }
+        // root's own hash/persist happens in DatabaseImp::updateGlobalRoot()
+        commitChain(database, holders, oldVersions, keys, intent);
     } catch (cor::Exception &err) {
         err.setWhat("MetaDataTableImp::RootCommitLabel() -- %s", err.what());
         throw err;

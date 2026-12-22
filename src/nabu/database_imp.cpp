@@ -843,6 +843,10 @@ bool DatabaseImp::tryCreateNew(const nabu::AddressResolver &addressResolver, muu
         getMainBranch()->commit(ColumnName(), getAddressResolver(), std::map<ChunkRow, Garbage::Entry>(),
                                 cor::TimeRange(), *intent);
         intent->finish();
+
+        // The above commit replaces the bootstrap's empty global root. GC
+        // is not yet running, so just delete the replaced file now explicitly
+        mGarbageCollector.emptyAll();
     } catch (cor::Exception &err) {
         err.setWhat("DatabaseImp::CreateNew -- %s", err.what());
         throw err;

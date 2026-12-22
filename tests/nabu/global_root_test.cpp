@@ -6,9 +6,11 @@
 //
 // Tests for the M2 global root / label-hash chain: DatabaseImp's single,
 // database-wide root resolves every label's name to its current head
-// Version, and a deleted label's entry is cleared.
+// Version, and a deleted label's entry is cleared -- leaving no trace in
+// the chain's files.
 
 #include <filesystem>
+#include <set>
 #include <string>
 #include <vector>
 
@@ -19,6 +21,7 @@
 #include <nabu/column_name.h>
 #include <nabu/database_imp.h>
 #include <nabu/io_op.h>
+#include <nabu/label.h>
 #include <nabu/record.h>
 
 #include <mcor/muuid.h>
@@ -42,6 +45,31 @@ struct TempDatabaseRoot {
     TempDatabaseRoot() : mPath("/tmp/nabu_global_root_test_" + muuid::uuid::random().string()) {}
     ~TempDatabaseRoot() { std::filesystem::remove_all(mPath); }
 };
+
+void write(DatabaseImp &db, const std::string &column, int time) {
+    RecordVector written(1);
+    written[0].setTime(time);
+    AccessPtr access = db.createAccess(nabu::mainBranchName(), cor::BigNumberRange::infinity(), eWrite);
+    REQUIRE(access->open(5));
+    IOOperationPtr iop = access.createIOOperation(cor::BigNumberRange::infinity());
+    iop->write(ColumnName(column), written);
+    iop->commit();
+}
+
+// the database's files, outside .nabu, with what root.head points to
+std::set<std::string> files(const std::string &path) {
+    std::set<std::string> r;
+    for (const auto &entry : std::filesystem::recursive_directory_iterator(path)) {
+        const std::string p = entry.path().string();
+        if ((p.find("/.nabu") != std::string::npos) || entry.is_directory())
+            continue;
+        if (entry.path().filename() == "root.head")
+            r.insert("root.head -> " + std::filesystem::read_symlink(entry.path()).string());
+        else
+            r.insert(entry.path().filename().string());
+    }
+    return r;
+}
 
 }
 
@@ -112,4 +140,42 @@ TEST_CASE("DatabaseImp's global root resolves a tag to its current head Version"
 
     REQUIRE(db.deleteTag("snap1"));
     CHECK_FALSE(db.lookupGlobalLabel("snap1").valid());
+}
+
+
+// A removed label or column leaves no empty bucket behind in its hash
+// chain, so the chain's files depend only on what it holds now: removing
+// what was added restores the very files there were before. Each is done
+// twice, once with the collector run between the add and the remove (so
+// the earlier files are deleted, then written again) and once without
+// (so they are queued, then back in use).
+TEST_CASE("removing a label or column restores the files from before it was added",
+          "[database][global_root]") {
+    TempDatabaseRoot root;
+    DatabaseImp db(root.mPath);
+    REQUIRE(db.tryCreateNew(AddressResolver::singleDimension({60, 60, 24})));
+    write(db, "a", 0);
+    db.getGarbage().emptyAll();
+    const std::set<std::string> before = files(root.mPath);
+    const Version mainBefore = db.lookupGlobalLabel(nabu::mainBranchName());
+
+    for (bool collectBetween : {true, false}) {
+        db.createOrReturnBranch("gone");
+        if (collectBetween)
+            db.getGarbage().emptyAll();
+        REQUIRE(db.deleteBranch("gone"));
+        db.getGarbage().emptyAll();
+        CHECK(files(root.mPath) == before);
+
+        write(db, "b", 0);
+        if (collectBetween)
+            db.getGarbage().emptyAll();
+        {
+            nabu::LabelPtr main = db.openLabel(nabu::mainBranchName(), nabu::eWrite, 0);
+            main->deleteColumn(ColumnName("b"));
+        }
+        db.getGarbage().emptyAll();
+        CHECK(db.lookupGlobalLabel(nabu::mainBranchName()) == mainBefore);
+        CHECK(files(root.mPath) == before);
+    }
 }

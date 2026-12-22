@@ -299,6 +299,13 @@ protected:
                            const ColumnName& columnName,
                            GarbageIntent& intent,
                            const std::function<void(DirectoryImp&, const cor::HashValue&)>& edit);
+    // re-persists a hash chain replicated below this node, leaf last in
+    // 'holders', each reached from its parent by the same index of 'keys'
+    void commitChain(DatabaseImp& database,
+                     const std::vector<MetaDataTable>& holders,
+                     const std::vector<Version>& oldVersions,
+                     const std::vector<Chunk>& keys,
+                     GarbageIntent& intent);
 
     // recursive worker for rootEnumerateColumns(); no isRoot() check, so
     // it can be called on any node of the column-hash chain

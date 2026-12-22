@@ -80,6 +80,13 @@ int main(int argc, const char *argv[]) {
                     dbe.mDatabase->initialize();
                     dbe.mDatabase->setCacheLimit(Options().cacheSizeLimit());
 
+                    // files left unused by a process that died are queued
+                    // from its intents by initialize(); the collector deletes
+                    // them before cleanOrphans() looks, so that anything it
+                    // finds is a real orphan
+                    printf("Collecting garbage left by the previous run...\n");
+                    dbe.mDatabase->getGarbage().emptyAll();
+
                     // clean orphans
                     printf("Cleaning orphans...\n");
                     nabu::AsyncStatus status = dbe.mDatabase->cleanOrphans(std::cout);
