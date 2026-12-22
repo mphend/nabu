@@ -256,7 +256,7 @@ void LabelState::commit(const ColumnName &columnName, const AddressResolver &res
 // through mMutex, so it never sees the new head before it is durable.
 void LabelState::commitHead(GarbageIntent &intent, const std::function<void(MetaDataTableImp*)> &change) {
     NodeAddress ta(ChunkRow(), mVersion);
-    ta.setLayer(AddressResolver::columnChainDepth());
+    ta.setLayer(AddressResolver::columnHashDepth());
     ta.setKind(AddressKind::eGeneric);
     MetaDataTable head = Cache::get().find(mDatabase, ta);
 
@@ -637,7 +637,7 @@ MetaDataTable LabelState::getHead() {
     cor::ObjectLocker ol(mMutex, "DB " + mDatabase.getLiteral() + " getHead");
 
     NodeAddress ta(ChunkRow(), mVersion);
-    ta.setLayer(AddressResolver::columnChainDepth());
+    ta.setLayer(AddressResolver::columnHashDepth());
     ta.setKind(AddressKind::eGeneric);
     return Cache::get().find(mDatabase, ta);
 }

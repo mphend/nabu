@@ -246,7 +246,7 @@ std::pair<bool, LabelPtr> DatabaseImp::createTagAtVersion(const std::string &tag
 
     // create new tag
     NodeAddress ta(ChunkRow(), version);
-    ta.setLayer(AddressResolver::columnChainDepth());
+    ta.setLayer(AddressResolver::columnHashDepth());
     ta.setKind(AddressKind::eGeneric);
     MetaDataTable tagHead = Cache::get().find(*this, ta);
 
@@ -320,7 +320,7 @@ std::pair<bool, LabelPtr> DatabaseImp::createTagFromTag(const std::string &tagNa
 
     // create new tag
     NodeAddress ta(ChunkRow(), sourceTag->getVersion());
-    ta.setLayer(AddressResolver::columnChainDepth());
+    ta.setLayer(AddressResolver::columnHashDepth());
     ta.setKind(AddressKind::eGeneric);
     MetaDataTable tagHead = Cache::get().find(*this, ta);
 
@@ -1595,7 +1595,7 @@ size_t DatabaseImp::deleteRoot(const NodeAddress &rootAddress, GarbageCheck &che
         return 0;
 
     NodeAddress ta = rootAddress;
-    ta.setLayer(AddressResolver::columnChainDepth());
+    ta.setLayer(AddressResolver::columnHashDepth());
     ta.setKind(AddressKind::eGeneric);
     MetaDataTable root = Cache::get().at(*this, ta);
 
@@ -1603,7 +1603,7 @@ size_t DatabaseImp::deleteRoot(const NodeAddress &rootAddress, GarbageCheck &che
     if (root) {
         // delete anything this root references that nothing else does --
         // every column in the root's own column directory, then the
-        // column-hash chain itself (versionInUse() checks each node
+        // column-hash layers themselves (versionInUse() checks each node
         // against every live label)
         r += root->rootDeleteUnused(*this, check);
 
@@ -2162,7 +2162,7 @@ void DatabaseImp::updateGlobalRoot(const std::string &labelName, const Version &
 
     // FileType::eRoot (not used here) tells Garbage::deleteSingleEntry()
     // to run the full per-label deleteRoot()/rootDeleteUnused() treatment,
-    // which assumes per-label column-hash-chain semantics and would
+    // which assumes per-label column-hash-layer semantics and would
     // misinterpret the global root as one, corrupting/crashing. The
     // global root's old version is just a stale ordinary metadata node --
     // nothing descends from it the way a label's own data does.
@@ -2220,8 +2220,8 @@ std::pair<bool, LabelPtr> DatabaseImp::getBranch(const std::string &branchName, 
 Version DatabaseImp::lookupInHead(MetaDataTable head, const NodeAddress &nodeAddress) {
     const ColumnName &columnName = nodeAddress.getColumn();
 
-    // a node of the column-hash chain itself: any resolver will do (see
-    // MetaDataTableImp::chainDepth())
+    // a node of the column-hash layers themselves: any resolver will do (see
+    // MetaDataTableImp::treeDepth())
     if (columnName.empty())
         return head->lookupVersion(*this, columnName, getAddressResolver(), nodeAddress.getTimePath());
 
@@ -2239,7 +2239,7 @@ bool DatabaseImp::headUses(const Version &head, const NodeAddress &nodeAddress) 
     if (!head.valid() || !nodeAddress.getVersion().valid())
         return false;
     NodeAddress ta(ChunkRow(), head);
-    ta.setLayer(AddressResolver::columnChainDepth());
+    ta.setLayer(AddressResolver::columnHashDepth());
     ta.setKind(AddressKind::eGeneric);
     return lookupInHead(Cache::get().find(*this, ta), nodeAddress) == nodeAddress.getVersion();
 }
@@ -2256,11 +2256,11 @@ bool DatabaseImp::versionInUse(const NodeAddress &nodeAddress) {
     if (!nodeAddress.getVersion().valid())
         return false;
 
-    // check the global root's own small, fixed-shape chain (the root
-    // itself, its labelChainDepth() intermediate layer(s), and its leaf)
+    // check the global root's own small, fixed-shape hash layers (the root
+    // itself, its labelHashDepth() intermediate layer(s), and its leaf)
     // -- not reachable from any label's own head, so the per-label checks
     // below would otherwise never recognize these files as in use. This
-    // is deliberately narrow (just this one chain, not a full
+    // is deliberately narrow (just these hash layers, not a full
     // reachability walk through every label into it) -- see M7 for that.
     {
         cor::ObjectLocker gl(mGlobalRootMutex, "DB " + getLiteral() + " VersionInUse (global root)");

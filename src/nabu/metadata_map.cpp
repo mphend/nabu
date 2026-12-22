@@ -154,7 +154,7 @@ void MetaDataMapImp::loadDocument(const std::string &document, size_t depth, siz
 
 // A node's content hash used to be computed from its entries alone, which
 // meant a freshly-created, still-empty node hashed identically regardless
-// of which chain or depth it belonged to -- the global root and a brand
+// of which tree or depth it belonged to -- the global root and a brand
 // new per-label root, both momentarily empty, could land on the exact
 // same Version and collide in Cache (whose own identity deliberately
 // excludes layer -- see NodeAddress::getLayer()). Folding depth into the
@@ -174,7 +174,7 @@ void MetaDataMapImp::loadDocument(const std::string &document, size_t depth, siz
 // NodeAddress::getColumn()), so two different columns' nodes with
 // identical content -- not unusual, e.g. two freshly-created, still-empty
 // trees -- would otherwise collide on the same Version and filename.
-// Chain-level nodes (any node above a resolved column's own tree) always
+// Hash-layer nodes (any node above a resolved column's own tree) always
 // pass an empty column, which is folded in just as deterministically.
 void MetaDataMapImp::hash(unsigned char (*hash)[EVP_MAX_MD_SIZE], size_t depth, size_t kind, const std::string &column) const {
     EVP_MD_CTX* ctx = EVP_MD_CTX_new();
@@ -239,7 +239,7 @@ void MetaDataMapImp::loadDocument(std::istream &ifs, size_t &depth, size_t &kind
         if (ifs.fail() || ifs.bad())
             throw cor::Exception("incomplete (or corrupted) kind on line %ld", lineNo);
 
-        // the column may legitimately be empty (any chain-level node), so
+        // the column may legitimately be empty (any hash-layer node), so
         // it cannot be read with '>>' (which would silently skip an empty
         // line and misread the next field as the column name) -- consume
         // the rest of the KIND line, then take the whole COLUMN line as-is

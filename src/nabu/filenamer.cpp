@@ -65,7 +65,7 @@ std::string FileNamer::nameOf(const NodeAddress &ta, FileType type, int fileVers
     }
 
     // one flat, content-addressed namespace for every data/metadata/
-    // directory file, regardless of column or chain -- see the class
+    // directory file, regardless of column or layer -- see the class
     // comment. getLiteral() returns "root" for an empty timepath (the
     // true root), "<coarsest>_..._<finest>" otherwise
     return mRoot + "/" + ta.getTimePath().getLiteral('_') + "." + ta.getVersion().getLiteral() + "." + extension(type);
@@ -187,7 +187,7 @@ bool FileNamer::parse(const std::string &filePath, NodeAddress &ta, FileType &ty
                     if (colonFields[0] == "root") {
                         DEBUG_LOCAL("   this is a root%s\n", "");
                         // a bare 'root' means an empty path (the true
-                        // root); 'root_<chunks>' means a column-hash-chain
+                        // root); 'root_<chunks>' means a column-hash-layer
                         // node with a path -- its chunks were already
                         // pushed by the i>0 iterations above, in the
                         // correct finest-first order
@@ -359,7 +359,7 @@ std::string FileNamer::extension(FileType t) {
     else if (t == eJournal)
         return "jou";
     else // eMetaData, eRoot, or eColumnMap -- one extension throughout the
-         // unified metadata tree; which hash-chain leaf (if any) a node is
+         // unified metadata tree; which hash-layer leaf (if any) a node is
          // belongs to its NodeAddress (depth-from-root), not its filename
         return "met";
 }

@@ -243,7 +243,7 @@ public:
     static void abandonCreate(LabelImpPtr& creator);
 
     // propagates a single label's version change into the single,
-    // database-wide global root (the label-hash chain), persisting the
+    // database-wide global root (the label-hash layers), persisting the
     // new root's "root.head" pointer. newLabelVersion invalid means the
     // label was deleted -- its leaf entry is cleared, and 'policy' is
     // ignored. The files written and replaced are recorded in 'intent',
@@ -263,7 +263,7 @@ protected:
     FileNamer mFileNamer;
 
     // the current version of the single, database-wide global root (the
-    // top of the label-hash chain); see updateGlobalRoot()
+    // top of the label-hash layers); see updateGlobalRoot()
     Version mGlobalRootVersion;
     // guards mGlobalRootVersion and the global root's commit. Deliberately
     // separate from mLabelTableMutex: updateGlobalRoot() is called from
@@ -353,7 +353,7 @@ protected:
     LabelStatePtr getMainBranch();
 
     // populates mLabelStateTable by walking the global root's label-hash
-    // chain (MetaDataTableImp::rootEnumerateLabels()), reading each
+    // layers (MetaDataTableImp::rootEnumerateLabels()), reading each
     // entry's policy to decide branch-vs-tag -- replaces the old
     // per-label ".head" symlink glob-scan now that there is only the one
     // "root.head" symlink in the whole system

@@ -4,10 +4,10 @@
 // version of the MIT License.
 // https://www.opensource.org/licenses/MIT
 //
-// Tests for the M2 global root / label-hash chain: DatabaseImp's single,
+// Tests for the M2 global root / label-hash layers: DatabaseImp's single,
 // database-wide root resolves every label's name to its current head
 // Version, and a deleted label's entry is cleared -- leaving no trace in
-// the chain's files.
+// the hash layers' files.
 
 #include <filesystem>
 #include <set>
@@ -144,7 +144,7 @@ TEST_CASE("DatabaseImp's global root resolves a tag to its current head Version"
 
 
 // A removed label or column leaves no empty bucket behind in its hash
-// chain, so the chain's files depend only on what it holds now: removing
+// layers, so their files depend only on what they hold now: removing
 // what was added restores the very files there were before. Each is done
 // twice, once with the collector run between the add and the remove (so
 // the earlier files are deleted, then written again) and once without

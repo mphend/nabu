@@ -28,7 +28,7 @@ public:
     ~NodeAddress();
 
     std::string getLiteral() const;
-    // true for the single root table: no path into the column-hash chain yet
+    // true for the single root table: no path into the column-hash layers yet
     bool isRoot() const;
 
     void toJson(Json::Value& v) const;
@@ -62,8 +62,8 @@ public:
     void setKind(AddressKind kind) { mKind = kind; }
 
     // which column's own tree this address sits in; empty for any
-    // chain-level node (the global root, a per-label root, or either
-    // hash-chain's own intermediate/leaf nodes -- see isDirectory()), set
+    // hash-layer node (the global root, a per-label root, or either
+    // set of hash layers' own intermediate/leaf nodes -- see isDirectory()), set
     // once a caller has descended into a specific column's resolved tree.
     // Like layer/kind above, this is a construction-time hint excluded
     // from this address's own identity (getHash(), the comparison

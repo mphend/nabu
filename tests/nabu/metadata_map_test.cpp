@@ -106,7 +106,7 @@ TEST_CASE("MetaDataMapImp::load() rejects a depth that doesn't match what was pe
 
     // an empty table at depth 2 and an empty table at depth 5 are the
     // degenerate case the depth field exists to tell apart -- same
-    // (empty) content, different chains/roots. Without folding depth into
+    // (empty) content, different trees/roots. Without folding depth into
     // the hash/checksum, these would be indistinguishable, which is
     // exactly the bug this field fixes (see metadata_map.cpp's hash()).
     MetaDataMapImp written;

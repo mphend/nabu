@@ -21,7 +21,7 @@ namespace nabu
 
 /** class FileNamer : codifies the names of files
  *
- *  Every data/metadata/directory file, for every column and every chain,
+ *  Every data/metadata/directory file, for every column and every layer,
  *  shares one flat, content-addressed namespace directly under root --
  *  there is no per-column subdirectory, deliberately enabling
  *  cross-column/cross-label deduplication of byte-identical content (see

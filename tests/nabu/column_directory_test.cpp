@@ -4,7 +4,7 @@
 // version of the MIT License.
 // https://www.opensource.org/licenses/MIT
 //
-// Tests for the M3 column-hash chain directory: a column's name/id/scheme
+// Tests for the M3 column-hash directory: a column's name/id/scheme
 // is discoverable from the tree alone (no on-disk ColumnTable glob), and
 // survives a process restart; a new branch/tag created locally from
 // another inherits its column directory without an explicit copy.

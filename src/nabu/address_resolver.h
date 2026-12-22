@@ -107,28 +107,28 @@ public:
     // values that would resolve to that same row.
     cor::BigNumberRange reconstruct(size_t dimension, const std::vector<Chunk>& row) const;
 
-    // number of Chunk-keyed layers in the column-hash resolution chain
+    // number of Chunk-keyed layers in the column-hash layers
     // (root, and however many layers sit below it before the .clm leaf)
-    static size_t columnChainDepth();
+    static size_t columnHashDepth();
 
-    // number of Chunk-keyed layers in the label-hash resolution chain --
-    // the database-wide chain one level above columnChainDepth(), whose
+    // number of Chunk-keyed layers in the label-hash layers -- the
+    // database-wide set one level above columnHashDepth(), whose
     // leaf holds each label's own current head Version keyed by the full
     // hash of its name
-    static size_t labelChainDepth();
+    static size_t labelHashDepth();
 
-    // layer of the label-hash chain's hash-keyed leaf. Deliberately one
-    // layer above columnChainDepth() (rather than reusing it) so that a
-    // per-label root (empty column, layer == columnChainDepth()) and a
+    // layer of the label-hash layers' hash-keyed leaf. Deliberately one
+    // layer above columnHashDepth() (rather than reusing it) so that a
+    // per-label root (empty column, layer == columnHashDepth()) and a
     // label-hash leaf (also empty column) are never confused by layer
     // alone -- isLabelHashLeaf()/isColumnHashLeaf() rely on this gap.
     static size_t labelHashLeafLayer();
 
-    // layer of the single global root: the top of the label-hash chain
+    // layer of the single global root: the top of the label-hash layers
     static size_t globalRootLayer();
 
     // resolves a column's name into the row of Chunks that select its
-    // column-hash chain bucket, one entry per layer (finest/nearest-the-
+    // column-hash bucket, one entry per layer (finest/nearest-the-
     // directory-leaf first, root's chunk last) -- mirroring resolveRow()'s
     // finest-first convention. Independent of any dimension/period
     // configuration on this AddressResolver (a hash is not a physical
@@ -140,7 +140,7 @@ public:
     static ChunkRow resolveColumnRow(const ColumnName& columnName);
 
     // same idea as resolveColumnRow(), one level up: resolves a label's
-    // name into the row of Chunks that select its label-hash chain bucket.
+    // name into the row of Chunks that select its label-hash-layer bucket.
     // Collisions are disambiguated the same way, by the label-hash leaf,
     // which is keyed by the full hash of the name.
     static ChunkRow resolveLabelRow(const std::string& labelName);

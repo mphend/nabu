@@ -27,14 +27,14 @@
 namespace nabu {
 
 namespace {
-// constructs the address of a node one layer below a hash-chain node
+// constructs the address of a node one layer below a hash-layer node
 // already being walked (root -> intermediate Chunk layer(s) -> directory
 // leaf). 'kind' is eDirectory only for the one step that lands exactly on
-// the chain's own leaf -- this cannot be inferred from the address alone
-// (see MetaDataTableImp::getTable()'s comment), so every chain-walking
-// caller here supplies it explicitly, already knowing which one specific
-// chain, and how deep, it is walking.
-NodeAddress chainChildAddress(const ChunkRow &path, const Version &version, size_t layer, AddressKind kind) {
+// the hash layers' own leaf -- this cannot be inferred from the address
+// alone (see MetaDataTableImp::getTable()'s comment), so every caller
+// walking hash layers supplies it explicitly, already knowing which set
+// of hash layers, and how deep, it is walking.
+NodeAddress hashLayerChildAddress(const ChunkRow &path, const Version &version, size_t layer, AddressKind kind) {
     NodeAddress ta(path, version);
     ta.setLayer(layer);
     ta.setKind(kind);
@@ -55,42 +55,42 @@ void print(const MetaDataTableImp::TouchedMetaDataMap &map) {
 //
 // NodeAddress carries no identity beyond (timepath, version) plus two
 // construction-time hints: layer (depth from root) and AddressKind.
-// AddressKind is a minimal 2-valued discriminator, not a "which chain"
+// AddressKind is a minimal 2-valued discriminator, not a "which tree"
 // marker -- address resolution itself has no awareness of walking a
 // label, a column, or a numeric time coordinate; a node's role is
 // entirely a matter of which entry point and which recursive walk
 // reached it, known by the caller, never inspected from the address
-// alone (see getTable()'s two overloads and the chain-prefixed sweep
+// alone (see getTable()'s two overloads and the hashLayer-prefixed sweep
 // methods for where that caller knowledge is supplied explicitly):
 //
 //  - eGeneric: an ordinary Chunk-bucket node -- mMetaDataMap holds
 //    (bucket -> child version). This covers every root, every
-//    intermediate layer of either hash chain, and every node of a
+//    intermediate layer of either set of hash layers, and every node of a
 //    resolved column's own tree down to (but not including) its
 //    leaf-adjacent layer, whose entries address DataFiles directly
 //    rather than further tables (isLeaf()).
-//  - eDirectory: the hash-keyed leaf of a hash-resolution chain --
+//  - eDirectory: the hash-keyed leaf of a set of hash layers --
 //    mDirectory holds (full hash -> DirectoryEntry{name, version,
 //    policy}), so that distinct names colliding on the same Chunk-bucket
-//    path are still told apart. The label-hash chain's single leaf
+//    path are still told apart. The label-hash layers' single leaf
 //    enumerates the database's labels; each label's own column-hash
-//    chain leaf enumerates that label's columns. Same format, same
+//    leaf enumerates that label's columns. Same format, same
 //    class (isDirectory()) -- labels and columns differ only in the
 //    opaque 'policy' blob a caller who already knows which one it's
 //    looking at chooses to interpret.
 //
-// Two chains share the eGeneric/eDirectory shape above a resolved
-// column's own tree: the label-hash chain (the single global root, see
+// Two sets of hash layers share the eGeneric/eDirectory shape above a resolved
+// column's own tree: the label-hash layers (the single global root, see
 // DatabaseImp::updateGlobalRoot()) and, one level down from each label's
-// own root, that label's column-hash chain (the single, fixed entry
+// own root, that label's column-hash layers (the single, fixed entry
 // point for every per-label lookup -- the only meaning of
 // NodeAddress::isRoot()/MetaDataTableImp::isRoot()). Methods that walk
-// one of these chains (chainDeleteUnused(), chainPullUniqueNodes(),
-// chainPushUniqueNodes(), chainCountMissing(), chainTotalSize()) are
+// one of these sets of hash layers (hashLayerDeleteUnused(), hashLayerPullUniqueNodes(),
+// hashLayerPushUniqueNodes(), hashLayerCountMissing(), hashLayerTotalSize()) are
 // named distinctly from their resolved-column-tree counterparts
 // (deleteUnused(), pullUniqueNodes(), etc.) rather than sharing one
 // method disambiguated by a flag or inferred from the node's own
-// address -- a hash chain's children are always more metadata, never
+// address -- a hash layer's children are always more metadata, never
 // raw data, which a resolved column's tree's children can be once
 // isLeaf() is reached.
 
@@ -147,8 +147,8 @@ bool MetaDataTableImp::valid() const {
 }
 
 
-size_t MetaDataTableImp::chainDepth(const AddressResolver &resolver) const {
-    return mNodeAddress.getColumn().empty() ? AddressResolver::columnChainDepth() : resolver.layerCount(0);
+size_t MetaDataTableImp::treeDepth(const AddressResolver &resolver) const {
+    return mNodeAddress.getColumn().empty() ? AddressResolver::columnHashDepth() : resolver.layerCount(0);
 }
 
 
@@ -174,7 +174,7 @@ Version MetaDataTableImp::lookupVersion(const DatabaseImp &database,
 
         // unless this is the requested version layer, invoke this call hierarchically
         // to the next layer down, with the correct key and version for that layer
-        if ((chainDepth(resolver) - fullPath.size() + 1) == layerOfThis()) {
+        if ((treeDepth(resolver) - fullPath.size() + 1) == layerOfThis()) {
             return i->second.mVersion;
         } else {
             MetaDataTable sub = getTable(database, i->second);
@@ -186,7 +186,7 @@ Version MetaDataTableImp::lookupVersion(const DatabaseImp &database,
             }
 
             size_t pathIndex = layerAddressed() - 1; // next layer down's chunk
-            pathIndex -= chainDepth(resolver) - fullPath.size(); // if partial address for non-leaf is requested
+            pathIndex -= treeDepth(resolver) - fullPath.size(); // if partial address for non-leaf is requested
             Chunk subordinateKey = fullPath.at(pathIndex);
             return sub->lookupVersion(database, resolver, subordinateKey, fullPath);
         }
@@ -197,7 +197,7 @@ Version MetaDataTableImp::lookupVersion(const DatabaseImp &database,
 }
 
 
-// resolves 'column' (if not empty) via the column-hash chain first, then
+// resolves 'column' (if not empty) via the column-hash layers first, then
 // descends into its own time-tree. Used by garbage-collection/sync code
 // that only has a bare NodeAddress to check for reachability.
 Version MetaDataTableImp::lookupVersion(const DatabaseImp &database,
@@ -221,15 +221,15 @@ Version MetaDataTableImp::lookupVersion(const DatabaseImp &database,
             return mNodeAddress.getVersion();
 
         if (columnName.empty()) {
-            // querying a node within the column-hash chain itself (root, an
+            // querying a node within the column-hash layers themselves (root, an
             // intermediate Chunk layer, or the directory leaf) -- used only
             // by garbage-collection/sync code walking a bare NodeAddress.
             // fullPath is whatever length that node's own path happens to
-            // be (not necessarily the full chain depth), so the key to
+            // be (not necessarily the full hash depth), so the key to
             // consult at this node is always its last (coarsest-remaining)
             // entry -- see the analogous case just below.
             Chunk key = fullPath.back();
-            // any resolver is fine here -- see chainDepth()
+            // any resolver is fine here -- see treeDepth()
             return lookupVersion(database, resolver, key, fullPath);
         }
 
@@ -263,7 +263,7 @@ Version MetaDataTableImp::lookupColumn(const Database &database, const ColumnNam
 }
 
 
-// walks the column-hash chain down to columnName's hash-keyed leaf;
+// walks the column-hash layers down to columnName's hash-keyed leaf;
 // returns a default (invalid-version) entry if the column has never
 // been written
 DirectoryEntry MetaDataTableImp::lookupColumnEntry(const Database &database, const ColumnName &columnName) {
@@ -278,7 +278,7 @@ DirectoryEntry MetaDataTableImp::lookupColumnEntry(const Database &database, con
         // turn the column's name into a multi-tier address of bucket
         // numbers (chunks)
         ChunkRow columnRow = AddressResolver::resolveColumnRow(columnName);
-        size_t depth = AddressResolver::columnChainDepth();
+        size_t depth = AddressResolver::columnHashDepth();
 
         // iterate the multi-tier address to find the version of the column root
         MetaDataTableImp *node = this;
@@ -291,7 +291,7 @@ DirectoryEntry MetaDataTableImp::lookupColumnEntry(const Database &database, con
 
             // the last hop lands exactly on the directory leaf
             AddressKind kind = (d == depth - 1) ? AddressKind::eDirectory : AddressKind::eGeneric;
-            NodeAddress ta = chainChildAddress(i->second.mPath, i->second.mVersion, node->layerAddressed(), kind);
+            NodeAddress ta = hashLayerChildAddress(i->second.mPath, i->second.mVersion, node->layerAddressed(), kind);
             holder = Cache::get().find(database, ta);
             node = holder.get();
         }
@@ -339,20 +339,20 @@ void MetaDataTableImp::enumerateColumns(const Database &database, std::vector<Di
         return;
     }
 
-    // the column-hash chain's leaf always sits at absolute layer 0 (unlike
-    // the label-hash chain's -- see lookupLabel()), so the child is the
+    // the column-hash layers' leaf always sits at absolute layer 0 (unlike
+    // the label-hash layers' -- see lookupLabel()), so the child is the
     // leaf exactly when this node's own child layer is 0
     AddressKind childKind = (layerAddressed() == 0) ? AddressKind::eDirectory : AddressKind::eGeneric;
     for (MetaDataMapImp::const_iterator i = mMetaDataMap->begin(); i != mMetaDataMap->end(); ++i) {
-        NodeAddress ta = chainChildAddress(i->second.mPath, i->second.mVersion, layerAddressed(), childKind);
+        NodeAddress ta = hashLayerChildAddress(i->second.mPath, i->second.mVersion, layerAddressed(), childKind);
         MetaDataTable child = Cache::get().find(database, ta);
         child->enumerateColumns(database, entries);
     }
 }
 
 
-// resolves labelName through the label-hash chain (the database-wide
-// chain one level above columnChainDepth()) down to its hash-keyed leaf
+// resolves labelName through the label-hash layers (the database-wide
+// set one level above columnHashDepth()) down to its hash-keyed leaf
 // (see DatabaseImp::updateGlobalRoot())
 Version MetaDataTableImp::lookupLabel(const Database &database, const std::string &labelName) {
     try {
@@ -366,14 +366,14 @@ Version MetaDataTableImp::lookupLabel(const Database &database, const std::strin
         // turn the label's name into a multi-tier address of bucket numbers
         // (chunks), exactly as lookupColumnEntry() does for a column's name
         ChunkRow labelRow = AddressResolver::resolveLabelRow(labelName);
-        size_t depth = AddressResolver::labelChainDepth();
+        size_t depth = AddressResolver::labelHashDepth();
 
         // iterate the multi-tier address to find the version of the label's
         // own root. Indexed by (depth - d - 1), the hop count from root --
-        // unlike the column-hash chain, this chain's leaf does not sit at
+        // unlike the column-hash layers, these layers' leaf does not sit at
         // absolute layer 0 (see AddressResolver::labelHashLeafLayer()), so
         // node->layerAddressed() (the child's own absolute layer, used for
-        // chainChildAddress() below exactly as lookupColumnEntry() uses it)
+        // hashLayerChildAddress() below exactly as lookupColumnEntry() uses it)
         // does not coincide with labelRow's own (relative) indices here.
         MetaDataTableImp *node = this;
         MetaDataTable holder; // keeps 'node' alive once we leave 'this'
@@ -385,7 +385,7 @@ Version MetaDataTableImp::lookupLabel(const Database &database, const std::strin
 
             // the last hop lands exactly on the directory leaf
             AddressKind kind = (d == depth - 1) ? AddressKind::eDirectory : AddressKind::eGeneric;
-            NodeAddress ta = chainChildAddress(i->second.mPath, i->second.mVersion, node->layerAddressed(), kind);
+            NodeAddress ta = hashLayerChildAddress(i->second.mPath, i->second.mVersion, node->layerAddressed(), kind);
             holder = Cache::get().find(database, ta);
             node = holder.get();
         }
@@ -433,19 +433,19 @@ void MetaDataTableImp::enumerateLabels(const Database &database, std::vector<Dir
         return;
     }
 
-    // the label-hash chain's leaf always sits at labelHashLeafLayer()
-    // (unlike the column-hash chain's -- see enumerateColumns())
+    // the label-hash layers' leaf always sits at labelHashLeafLayer()
+    // (unlike the column-hash layers' -- see enumerateColumns())
     AddressKind childKind = (layerAddressed() == AddressResolver::labelHashLeafLayer()) ?
                             AddressKind::eDirectory : AddressKind::eGeneric;
     for (MetaDataMapImp::const_iterator i = mMetaDataMap->begin(); i != mMetaDataMap->end(); ++i) {
-        NodeAddress ta = chainChildAddress(i->second.mPath, i->second.mVersion, layerAddressed(), childKind);
+        NodeAddress ta = hashLayerChildAddress(i->second.mPath, i->second.mVersion, layerAddressed(), childKind);
         MetaDataTable child = Cache::get().find(database, ta);
         child->enumerateLabels(database, entries);
     }
 }
 
 
-// deliberately narrow -- just this one small, fixed-shape chain, not a
+// deliberately narrow -- just these few fixed-shape hash layers, not a
 // full reachability walk through every label's own tree into it (that
 // is M7's job) -- used only to keep
 // DatabaseImp::versionInUse()/cleanOrphans() from treating the global
@@ -459,13 +459,13 @@ bool MetaDataTableImp::globalRootReaches(const Database &database, const NodeAdd
     if (isDirectory())
         return false;
 
-    // only ever called on the global root and its own label-hash chain
-    // (never a column-hash chain or a resolved column's tree -- see the
+    // only ever called on the global root and its own label-hash layers
+    // (never a label's column-hash layers or a resolved column's tree -- see the
     // class comment), whose leaf always sits at labelHashLeafLayer()
     AddressKind childKind = (layerAddressed() == AddressResolver::labelHashLeafLayer()) ?
                             AddressKind::eDirectory : AddressKind::eGeneric;
     for (MetaDataMapImp::const_iterator i = mMetaDataMap->begin(); i != mMetaDataMap->end(); ++i) {
-        NodeAddress ta = chainChildAddress(i->second.mPath, i->second.mVersion, layerAddressed(), childKind);
+        NodeAddress ta = hashLayerChildAddress(i->second.mPath, i->second.mVersion, layerAddressed(), childKind);
         MetaDataTable child = Cache::get().find(database, ta);
         if (child->globalRootReaches(database, target))
             return true;
@@ -605,7 +605,7 @@ bool MetaDataTableImp::hasColumn(const DatabaseImp &database, const ColumnName &
 
 
 namespace {
-// the two chain-relative helpers rootFind()/rootAdvance() delegate to, and
+// the two column-relative helpers rootFind()/rootAdvance() delegate to, and
 // which rootCommit() also uses directly against a columnTop it already
 // holds, so the column resolution done once by rootCommit() is not redone
 bool rootFindImp(const DatabaseImp &database, const AddressResolver &addressResolver,
@@ -691,12 +691,13 @@ bool MetaDataTableImp::rootAdvance(const DatabaseImp &database,
 
 
 // an ordinary descent step: the child inherits this node's own column
-// (see NodeAddress::getColumn()) and is always eGeneric. A chain's own
-// descent (including the step onto its directory leaf) is always done
-// by constructing the child's address directly instead, since only the
-// caller -- already walking one specific, known chain -- knows which
-// depth is the leaf (see rootCommit()'s column-hash-chain-update block
-// for the pattern, and the chain-prefixed sweep methods /
+// (see NodeAddress::getColumn()) and is always eGeneric. A descent
+// through hash layers (including the step onto its directory leaf) is
+// always done by constructing the child's address directly instead,
+// since only the caller -- already walking one specific, known set of
+// hash layers -- knows which
+// depth is the leaf (see rootCommit()'s column-hash-layer update block
+// for the pattern, and the hashLayer-prefixed sweep methods /
 // lookupColumnEntry() / lookupLabel() / enumerateColumns() /
 // globalRootReaches() for callers that use it).
 MetaDataTable MetaDataTableImp::getTable(const Database &database, const MetaData &metaData) const {
@@ -958,7 +959,7 @@ void MetaDataTableImp::rootCommit(DatabaseImp &database,
         //   and adding paths to visited metadata tables along with the
         //   incremented version number for that table to a set in the process
         // * Iterate the set and persist each table with the version
-        // * Finally, walk the column-hash chain (this root, its
+        // * Finally, walk the column-hash layers (this root, its
         //   intermediate Chunk layer(s), and the directory leaf), updating
         //   each with the new topmost-table version
 
@@ -1150,7 +1151,7 @@ void MetaDataTableImp::rootCommit(DatabaseImp &database,
                 addressOnly.zero(); // zero out version, leaving just column+path
 
                 // this table is columnTop itself: capture its final version
-                // for the column-hash-chain update below, and stop -- there
+                // for the column-hash-layer update below, and stop -- there
                 // is no further parent within this touched-map machinery
                 if (isColumnTop) {
                     newColumnTopVersion = newVersion;
@@ -1240,7 +1241,7 @@ void MetaDataTableImp::rootCommit(DatabaseImp &database,
             }
         }
 
-        // ---- column-hash chain update: the directory leaf's entry for
+        // ---- column-hash-layer update: the directory leaf's entry for
         // ---- this column gets the new columnTop version. A brand-new
         // ---- column writes its full identity once; an existing column's
         // ---- commit only ever changes its version (invalid once emptied)
@@ -1270,10 +1271,10 @@ void MetaDataTableImp::rootCommit(DatabaseImp &database,
 
 // Walks root (this) -> intermediate Chunk layer(s) -> the column-hash
 // directory leaf for 'columnName', replicating each node, lets 'edit'
-// change the leaf's directory, then hashes/persists/renames the chain
-// back up to (but not including) root, whose own entries are updated as
+// change the leaf's directory, then hashes/persists/renames the
+// layers back up to (but not including) root, whose own entries are updated as
 // it goes; root's own hash/persist is the caller's (LabelState's) job.
-// New and old versions of the chain nodes are recorded in 'intent'. Shared by
+// New and old versions of the hash layer nodes are recorded in 'intent'. Shared by
 // rootCommit() (a column's version changes), rootCreateColumn() and
 // rootRemoveColumn().
 void MetaDataTableImp::updateColumnEntry(DatabaseImp &database,
@@ -1281,7 +1282,7 @@ void MetaDataTableImp::updateColumnEntry(DatabaseImp &database,
                                          GarbageIntent &intent,
                                          const std::function<void(DirectoryImp &, const cor::HashValue &)> &edit) {
     ChunkRow columnRow = AddressResolver::resolveColumnRow(columnName);
-    size_t depth = AddressResolver::columnChainDepth();
+    size_t depth = AddressResolver::columnHashDepth();
 
     MetaDataTableImp *node = this;
     std::vector<MetaDataTable> holders;
@@ -1300,11 +1301,11 @@ void MetaDataTableImp::updateColumnEntry(DatabaseImp &database,
             // brand-new bucket at this depth
             ChunkRow childPath = columnRow.rootDownTo(depth - d - 1);
 
-            NodeAddress ta = chainChildAddress(childPath, Version(), node->layerAddressed(), kind);
+            NodeAddress ta = hashLayerChildAddress(childPath, Version(), node->layerAddressed(), kind);
             ta.newVersion();
             childOld = MetaDataTable(new MetaDataTableImp(ta));
         } else {
-            NodeAddress ta = chainChildAddress(ci->second.mPath, ci->second.mVersion, node->layerAddressed(), kind);
+            NodeAddress ta = hashLayerChildAddress(ci->second.mPath, ci->second.mVersion, node->layerAddressed(), kind);
             childOld = Cache::get().find(database, ta);
             oldVersion = childOld->getNodeAddress().getVersion();
         }
@@ -1327,21 +1328,21 @@ void MetaDataTableImp::updateColumnEntry(DatabaseImp &database,
     edit(*node->mDirectory, cor::Hash::of(columnName.getLiteral()));
 
     // root's own hash/persist happens in LabelState::commit()
-    commitChain(database, holders, oldVersions, keys, intent);
+    commitHashLayers(database, holders, oldVersions, keys, intent);
 }
 
 
-// Hashes and persists each node of a hash chain replicated below this
+// Hashes and persists each node of the hash layers replicated below this
 // node (root), from the leaf in 'holders' back up, pointing each parent
 // at its child's new version as it goes; this node's own hash/persist is
 // the caller's job. Every node it replaced has its old version recorded
 // in 'intent', to be queued once the commit is durable.
 //
 // A node left empty -- a directory whose last entry was removed (a
-// deleted label or column), or a chain node whose last child was -- is
+// deleted label or column), or an intermediate layer node whose last child was -- is
 // not persisted: its entry is erased from its parent instead, which can
-// leave the parent empty in turn. The chain's files then depend only on
-// the names it holds now, not on every name it ever held, so two
+// leave the parent empty in turn. The layers' files then depend only on
+// the names they hold now, not on every name they ever held, so two
 // databases with the same labels and heads have identical files (and a
 // commit that adds then removes a name restores the earlier versions).
 //
@@ -1350,11 +1351,11 @@ void MetaDataTableImp::updateColumnEntry(DatabaseImp &database,
 // the commit is durable and through its usual checks. A node that returns
 // to an earlier version (the same content, so the same name) is claimed
 // by persist() like any new file (see Garbage::claim()).
-void MetaDataTableImp::commitChain(DatabaseImp &database,
-                                   const std::vector<MetaDataTable> &holders,
-                                   const std::vector<Version> &oldVersions,
-                                   const std::vector<Chunk> &keys,
-                                   GarbageIntent &intent) {
+void MetaDataTableImp::commitHashLayers(DatabaseImp &database,
+                                        const std::vector<MetaDataTable> &holders,
+                                        const std::vector<Version> &oldVersions,
+                                        const std::vector<Chunk> &keys,
+                                        GarbageIntent &intent) {
     for (size_t n = holders.size(); n-- > 0;) {
         MetaDataTableImp *cur = holders[n].get();
         MetaDataTableImp *parent = (n == 0) ? this : holders[n - 1].get();
@@ -1458,7 +1459,7 @@ void MetaDataTableImp::rootRemoveColumn(DatabaseImp &database, const ColumnName 
 }
 
 
-// mirrors rootCommit()'s column-hash-chain-update block one layer up:
+// mirrors rootCommit()'s column-hash-layer update block one layer up:
 // walks root -> intermediate Chunk layer(s) -> hash-keyed leaf, and
 // updates (or, if newLabelVersion is invalid, erases -- supporting label
 // deletion) the leaf entry for labelName, propagating the
@@ -1489,14 +1490,14 @@ void MetaDataTableImp::rootCommitLabel(DatabaseImp &database,
 
         // walk root (this) -> intermediate Chunk layer(s) -> label-hash
         // leaf, updating each with labelName's new version -- mirrors
-        // rootCommit()'s column-hash chain update one layer up, with the
+        // rootCommit()'s column-hash-layer update one layer up, with the
         // leaf placed at AddressResolver::labelHashLeafLayer() (not 0)
         ChunkRow labelRow = AddressResolver::resolveLabelRow(labelName);
-        size_t depth = AddressResolver::labelChainDepth();
+        size_t depth = AddressResolver::labelHashDepth();
 
         // labelRow is indexed by (depth - d - 1), the hop count from root
-        // -- see lookupLabel() for why that differs from this chain's own
-        // absolute layer numbers (used below via chainChildAddress())
+        // -- see lookupLabel() for why that differs from these layers' own
+        // absolute layer numbers (used below via hashLayerChildAddress())
         MetaDataTableImp *node = this;
         std::vector<MetaDataTable> holders;
         std::vector<Version> oldVersions; // version each holder had before being replicated here
@@ -1514,11 +1515,11 @@ void MetaDataTableImp::rootCommitLabel(DatabaseImp &database,
                 // brand-new bucket at this depth
                 ChunkRow childPath = labelRow.rootDownTo(depth - d - 1);
 
-                NodeAddress ta = chainChildAddress(childPath, Version(), node->layerAddressed(), kind);
+                NodeAddress ta = hashLayerChildAddress(childPath, Version(), node->layerAddressed(), kind);
                 ta.newVersion();
                 childOld = MetaDataTable(new MetaDataTableImp(ta));
             } else {
-                NodeAddress ta = chainChildAddress(ci->second.mPath, ci->second.mVersion, node->layerAddressed(), kind);
+                NodeAddress ta = hashLayerChildAddress(ci->second.mPath, ci->second.mVersion, node->layerAddressed(), kind);
                 childOld = Cache::get().find(database, ta);
                 oldVersion = childOld->getNodeAddress().getVersion();
             }
@@ -1559,7 +1560,7 @@ void MetaDataTableImp::rootCommitLabel(DatabaseImp &database,
         }
 
         // root's own hash/persist happens in DatabaseImp::updateGlobalRoot()
-        commitChain(database, holders, oldVersions, keys, intent);
+        commitHashLayers(database, holders, oldVersions, keys, intent);
     } catch (cor::Exception &err) {
         err.setWhat("MetaDataTableImp::RootCommitLabel() -- %s", err.what());
         throw err;
@@ -1602,8 +1603,8 @@ size_t MetaDataTableImp::deleteUnused(DatabaseImp &database, GarbageCheck &check
 }
 
 
-size_t MetaDataTableImp::chainDeleteUnused(DatabaseImp &database, GarbageCheck &check) {
-    DEBUG_LOCAL("MetaDataTableImp::chainDeleteUnused() layer %zu\n", mNodeAddress.getLayer());
+size_t MetaDataTableImp::hashLayerDeleteUnused(DatabaseImp &database, GarbageCheck &check) {
+    DEBUG_LOCAL("MetaDataTableImp::hashLayerDeleteUnused() layer %zu\n", mNodeAddress.getLayer());
 
     size_t removed = 0;
 
@@ -1612,13 +1613,13 @@ size_t MetaDataTableImp::chainDeleteUnused(DatabaseImp &database, GarbageCheck &
     if (isDirectory())
         return removed;
 
-    // only ever called walking the column-hash chain (see
+    // only ever called walking the column-hash layers (see
     // rootDeleteUnused()), whose leaf always sits at absolute layer 0
     AddressKind childKind = (layerAddressed() == 0) ? AddressKind::eDirectory : AddressKind::eGeneric;
 
     MetaDataMapImp::iterator i = mMetaDataMap->begin();
     for (; i != mMetaDataMap->end(); i++) {
-        NodeAddress ta = chainChildAddress(i->second.mPath, i->second.mVersion, layerAddressed(), childKind);
+        NodeAddress ta = hashLayerChildAddress(i->second.mPath, i->second.mVersion, layerAddressed(), childKind);
         // Directly access cache, rather than Cache::get().find(), so that
         // if the table is already deleted, a new empty one is not created
         MetaDataTable sub = Cache::get().at(database, ta);
@@ -1626,7 +1627,7 @@ size_t MetaDataTableImp::chainDeleteUnused(DatabaseImp &database, GarbageCheck &
             continue; // table already deleted
 
         if (!database.versionInUse(sub->getNodeAddress())) {
-            removed += sub->chainDeleteUnused(database, check);
+            removed += sub->hashLayerDeleteUnused(database, check);
             removed += check.remove(sub->getNodeAddress(),
                                     sub->isDirectory() ? FileType::eColumnMap : FileType::eMetaData);
             Cache::get().remove(sub);
@@ -1646,7 +1647,7 @@ size_t MetaDataTableImp::rootDeleteUnused(DatabaseImp &database, GarbageCheck &c
 
     size_t removed = 0;
 
-    // the column-hash chain below cannot reach per-column data on its own
+    // the column-hash layers below cannot reach per-column data on their own
     // (a directory entry has no column context beyond its own name) -- so
     // walk each known column's own time-tree too, exactly as
     // rootPullUniqueNodes()/rootCountMissing()/rootTotalSize() do
@@ -1679,9 +1680,9 @@ size_t MetaDataTableImp::rootDeleteUnused(DatabaseImp &database, GarbageCheck &c
     }
 
     // now that data has been deleted, do the same for the column-hash
-    // chain itself (root, its Chunk layer(s), and the directory leaf),
+    // layers themselves (root, its Chunk layer(s), and the directory leaf),
     // which is what this root holds
-    removed += chainDeleteUnused(database, check);
+    removed += hashLayerDeleteUnused(database, check);
 
     return removed;
 }
@@ -1699,7 +1700,7 @@ CopyStats MetaDataTableImp::rootPullUniqueNodes(const Database &source,
 
     CopyStats copied;
     if (!destination.versionInUse(getNodeAddress())) {
-        copied += chainPullUniqueNodes(source, destination);
+        copied += hashLayerPullUniqueNodes(source, destination);
 
         destination.copyFileFrom(source, getNodeAddress(), FileType::eMetaData);
 
@@ -1707,7 +1708,7 @@ CopyStats MetaDataTableImp::rootPullUniqueNodes(const Database &source,
     }
     copied.mCompared++;
 
-    // the column-hash chain above cannot reach per-column data on its own
+    // the column-hash layers above cannot reach per-column data on their own
     // (a directory entry has no column context beyond its own name) -- so
     // walk each known column's own time-tree independently, entered via
     // lookupColumn()
@@ -1773,9 +1774,9 @@ CopyStats MetaDataTableImp::pullUniqueNodes(const Database &source,
 }
 
 
-CopyStats MetaDataTableImp::chainPullUniqueNodes(const Database &source,
+CopyStats MetaDataTableImp::hashLayerPullUniqueNodes(const Database &source,
                                   DatabaseImp &destination) {
-    DEBUG_LOCAL("MetaDataTableImp::chainPullUniqueNodes() layer %zu\n", mNodeAddress.getLayer());
+    DEBUG_LOCAL("MetaDataTableImp::hashLayerPullUniqueNodes() layer %zu\n", mNodeAddress.getLayer());
 
     CopyStats copied;
 
@@ -1791,16 +1792,16 @@ CopyStats MetaDataTableImp::chainPullUniqueNodes(const Database &source,
     destination.getUnusedVersions(mNodeAddress, diffs);
     copied.mCompared++;
 
-    // only ever called walking the column-hash chain (see
+    // only ever called walking the column-hash layers (see
     // rootPullUniqueNodes()), whose leaf always sits at absolute layer 0
     AddressKind childKind = (layerAddressed() == 0) ? AddressKind::eDirectory : AddressKind::eGeneric;
 
     MetaDataMapImp::iterator i = diffs->begin();
     for (; i != diffs->end(); i++) {
-        NodeAddress ta = chainChildAddress(i->second.mPath, i->second.mVersion, layerAddressed(), childKind);
+        NodeAddress ta = hashLayerChildAddress(i->second.mPath, i->second.mVersion, layerAddressed(), childKind);
         if (!destination.versionInUse(ta)) {
             MetaDataTable sub = Cache::get().find(source, ta);
-            copied += sub->chainPullUniqueNodes(source, destination);
+            copied += sub->hashLayerPullUniqueNodes(source, destination);
 
             destination.copyFileFrom(source, ta, sub->isDirectory() ? FileType::eColumnMap : FileType::eMetaData);
         }
@@ -1823,7 +1824,7 @@ CopyStats MetaDataTableImp::rootPushUniqueNodes(const DatabaseImp &source,
 
     CopyStats copied;
     if (!destination.versionInUse(getNodeAddress())) {
-        copied += chainPushUniqueNodes(source, destination);
+        copied += hashLayerPushUniqueNodes(source, destination);
 
         source.copyFileTo(destination, getNodeAddress(), FileType::eMetaData);
 
@@ -1831,7 +1832,7 @@ CopyStats MetaDataTableImp::rootPushUniqueNodes(const DatabaseImp &source,
     }
     copied.mCompared++;
 
-    // see rootPullUniqueNodes() -- the column-hash chain alone cannot reach
+    // see rootPullUniqueNodes() -- the column-hash layers alone cannot reach
     // per-column data, so walk each known column's own time-tree too
     std::vector<DirectoryEntry> entries;
     enumerateColumns(source, entries);
@@ -1895,9 +1896,9 @@ CopyStats MetaDataTableImp::pushUniqueNodes(const DatabaseImp &source,
 }
 
 
-CopyStats MetaDataTableImp::chainPushUniqueNodes(const DatabaseImp &source,
+CopyStats MetaDataTableImp::hashLayerPushUniqueNodes(const DatabaseImp &source,
                                   Database &destination) {
-    DEBUG_LOCAL("MetaDataTableImp::chainPushUniqueNodes() layer %zu, table %s\n", mNodeAddress.getLayer(), getLiteral().c_str());
+    DEBUG_LOCAL("MetaDataTableImp::hashLayerPushUniqueNodes() layer %zu, table %s\n", mNodeAddress.getLayer(), getLiteral().c_str());
 
     CopyStats copied;
 
@@ -1912,16 +1913,16 @@ CopyStats MetaDataTableImp::chainPushUniqueNodes(const DatabaseImp &source,
     destination.getUnusedVersions(mNodeAddress, diffs);
     copied.mCompared++;
 
-    // only ever called walking the column-hash chain (see
+    // only ever called walking the column-hash layers (see
     // rootPushUniqueNodes()), whose leaf always sits at absolute layer 0
     AddressKind childKind = (layerAddressed() == 0) ? AddressKind::eDirectory : AddressKind::eGeneric;
 
     MetaDataMapImp::iterator i = diffs->begin();
     for (; i != diffs->end(); i++) {
-        NodeAddress ta = chainChildAddress(i->second.mPath, i->second.mVersion, layerAddressed(), childKind);
+        NodeAddress ta = hashLayerChildAddress(i->second.mPath, i->second.mVersion, layerAddressed(), childKind);
         if (!destination.versionInUse(ta)) {
             MetaDataTable sub = Cache::get().find(source, ta);
-            copied += sub->chainPushUniqueNodes(source, destination);
+            copied += sub->hashLayerPushUniqueNodes(source, destination);
             source.copyFileTo(destination, ta, sub->isDirectory() ? FileType::eColumnMap : FileType::eMetaData);
         }
     }
@@ -1943,13 +1944,13 @@ void MetaDataTableImp::rootCountMissing(const DatabaseImp &database, AsyncStatus
     std::string s = database.getFileNamer().nameOf(getNodeAddress(), FileType::eMetaData);
     stats.processedInc(1); // ++
     if (cor::filesystem::exists(s)) {
-        chainCountMissing(database, stats);
+        hashLayerCountMissing(database, stats);
     } else {
         stats.countInc(1); // ++
         DEBUG_LOCAL("MetaDataTableImp::rootCountMissing() -- missing root metadata '%s'\n", s.c_str());
     }
 
-    // the column-hash chain above cannot reach per-column data on its own
+    // the column-hash layers above cannot reach per-column data on their own
     // (see rootTotalSize()), so check each known column's own time-tree too
     std::vector<DirectoryEntry> entries;
     enumerateColumns(database, entries);
@@ -2014,19 +2015,19 @@ void MetaDataTableImp::countMissing(const DatabaseImp &database, AsyncStatus &st
 }
 
 
-void MetaDataTableImp::chainCountMissing(const DatabaseImp &database, AsyncStatus &stats) {
-    DEBUG_LOCAL("MetaDataTableImp::chainCountMissing() layer %zu\n", mNodeAddress.getLayer());
+void MetaDataTableImp::hashLayerCountMissing(const DatabaseImp &database, AsyncStatus &stats) {
+    DEBUG_LOCAL("MetaDataTableImp::hashLayerCountMissing() layer %zu\n", mNodeAddress.getLayer());
 
     if (isDirectory())
         return;
 
-    // only ever called walking the column-hash chain (see
+    // only ever called walking the column-hash layers (see
     // rootCountMissing()), whose leaf always sits at absolute layer 0
     AddressKind childKind = (layerAddressed() == 0) ? AddressKind::eDirectory : AddressKind::eGeneric;
 
     MetaDataMapImp::iterator i = mMetaDataMap->begin();
     for (; i != mMetaDataMap->end(); i++) {
-        NodeAddress ta = chainChildAddress(i->second.mPath, i->second.mVersion, layerAddressed(), childKind);
+        NodeAddress ta = hashLayerChildAddress(i->second.mPath, i->second.mVersion, layerAddressed(), childKind);
         std::string s = database.getFileNamer().nameOf(ta, childKind == AddressKind::eDirectory ? FileType::eColumnMap : FileType::eMetaData);
         stats.processedInc(1); // ++
         if (cor::filesystem::exists(s)) {
@@ -2036,11 +2037,11 @@ void MetaDataTableImp::chainCountMissing(const DatabaseImp &database, AsyncStatu
             // DEFENSIVE
             if (!sub) {
                 // this should be impossible unless the file is corrupted
-                throw cor::Exception("chainCountMissing: NULL table returned");
+                throw cor::Exception("hashLayerCountMissing: NULL table returned");
             }
-            sub->chainCountMissing(database, stats);
+            sub->hashLayerCountMissing(database, stats);
         } else {
-            printf("MetaDataTableImp::chainCountMissing() -- missing metadata '%s'\n", s.c_str());
+            printf("MetaDataTableImp::hashLayerCountMissing() -- missing metadata '%s'\n", s.c_str());
             stats.countInc(1); // ++
         }
     }
@@ -2051,7 +2052,7 @@ void MetaDataTableImp::chainCountMissing(const DatabaseImp &database, AsyncStatu
 // hash below -- see MetaDataMapImp::hash()'s comment for why: without
 // them, a freshly created, still-empty node (e.g. a brand-new per-label
 // root, or the global root right after bootstrapGlobalRoot()) hashes
-// identically no matter which chain/depth/kind it belongs to, and
+// identically no matter which tree/depth/kind it belongs to, and
 // NodeAddress's Cache identity (deliberately excluding both -- see
 // NodeAddress::getLayer()/getKind()) then cannot tell two such nodes
 // apart. 'column' is folded in for the same reason, now that FileNamer no
@@ -2312,8 +2313,8 @@ void MetaDataTableImp::printAll(const DatabaseImp &database, std::ostream &os, u
 
     // debug-only; its one caller (rootWriteExtents()'s catch block) only
     // ever dumps a resolved column's own tree, so recursion here assumes
-    // that context (via the no-column getTable() overload) rather than a
-    // hash chain
+    // that context (via the no-column getTable() overload) rather than
+    // hash layers
     if (isDirectory()) {
         if (mDirectory->empty())
             os << std::endl << sindent << "    empty" << std::endl;
@@ -2346,7 +2347,7 @@ void MetaDataTableImp::printAll(const DatabaseImp &database, std::ostream &os, u
 }
 
 
-// for root, this only covers the column-hash chain itself (root, its
+// for root, this only covers the column-hash layers themselves (root, its
 // Chunk layer(s), the leaf) -- a leaf's entries are hash -> Version only,
 // so there is no column identity to descend further with here
 size_t MetaDataTableImp::totalSize(const DatabaseImp &database) {
@@ -2376,8 +2377,8 @@ size_t MetaDataTableImp::totalSize(const DatabaseImp &database) {
 }
 
 
-size_t MetaDataTableImp::chainTotalSize(const DatabaseImp &database) {
-    DEBUG_LOCAL("MetaDataTableImp::chainTotalSize() layer %zu\n", mNodeAddress.getLayer());
+size_t MetaDataTableImp::hashLayerTotalSize(const DatabaseImp &database) {
+    DEBUG_LOCAL("MetaDataTableImp::hashLayerTotalSize() layer %zu\n", mNodeAddress.getLayer());
     CacheLocker cl(this);
 
     size_t count = 1; // one for this table itself
@@ -2385,25 +2386,25 @@ size_t MetaDataTableImp::chainTotalSize(const DatabaseImp &database) {
     if (isDirectory())
         // its entries are hash -> DirectoryEntry only, so there is no way
         // to reach the column each one refers to from here; nothing
-        // beyond this leaf itself is walkable, matching chainCountMissing()
+        // beyond this leaf itself is walkable, matching hashLayerCountMissing()
         return count;
 
-    // only ever called walking the column-hash chain (see
+    // only ever called walking the column-hash layers (see
     // rootTotalSize()), whose leaf always sits at absolute layer 0
     AddressKind childKind = (layerAddressed() == 0) ? AddressKind::eDirectory : AddressKind::eGeneric;
 
     MetaDataMapImp::iterator i = mMetaDataMap->begin();
     for (; i != mMetaDataMap->end(); i++) {
-        NodeAddress ta = chainChildAddress(i->second.mPath, i->second.mVersion, layerAddressed(), childKind);
+        NodeAddress ta = hashLayerChildAddress(i->second.mPath, i->second.mVersion, layerAddressed(), childKind);
         MetaDataTable sub = Cache::get().find(database, ta);
 
         // DEFENSIVE
         if (!sub) {
             throw FatalException(database.getUrl(),
-                                 "MetaDataTable::chainTotalSize() -- empty table returned");
+                                 "MetaDataTable::hashLayerTotalSize() -- empty table returned");
         }
 
-        count += sub->chainTotalSize(database);
+        count += sub->hashLayerTotalSize(database);
     }
     return count;
 }
@@ -2415,7 +2416,7 @@ size_t MetaDataTableImp::rootTotalSize(const DatabaseImp &database) {
         throw cor::Exception("MetaDataTable::rootTotalSize -- table '%s' is not root", getLiteral().c_str());
     }
 
-    size_t count = chainTotalSize(database); // the column-hash chain itself
+    size_t count = hashLayerTotalSize(database); // the column-hash layers themselves
 
     std::vector<DirectoryEntry> entries;
     enumerateColumns(database, entries);
@@ -2514,7 +2515,7 @@ bool MetaDataTableImp::load(const Database &database) {
 
             // every child's own path is its key prepended to this table's
             // path -- including root's children (the mid Chunk layer(s) of
-            // the column-hash chain), which are ordinary nodes, not the
+            // the column-hash layers), which are ordinary nodes, not the
             // start of a fresh per-column numbering the way root's direct
             // entries used to be
             ci->second.mPath = newPath;
@@ -2558,8 +2559,8 @@ void MetaDataTableImp::fromJson(const Json::Value &root) {
     mNodeAddress.setKind((AddressKind) cor::readInt("kind", root));
     mNodeAddress.setColumn(ColumnName(root["column"].asString()));
     // no longer persisted: this table's resolver is always its owning
-    // column's (or, for the column-hash chain, any resolver at all -- see
-    // chainDepth()), so there is nothing to load here. A "periods" key in
+    // column's (or, for the column-hash layers, any resolver at all -- see
+    // treeDepth()), so there is nothing to load here. A "periods" key in
     // an old file, if present, is simply ignored.
 
     size_t depth = mNodeAddress.getLayer();

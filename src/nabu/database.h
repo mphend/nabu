@@ -123,9 +123,9 @@ public:
     virtual bool getMetadata(MetaDataMap metaDataMap, const NodeAddress& ta) const = 0;
     virtual void persistMetadata(MetaDataMap metaDataMap, const NodeAddress& ta) const = 0;
 
-    // loads/persists the hash-keyed leaf of either hash chain (see
+    // loads/persists the hash-keyed leaf of either set of hash layers (see
     // MetaDataTableImp::isDirectory()) -- one shared format for both
-    // chains now, so one method pair suffices
+    // now, so one method pair suffices
     virtual bool getDirectory(Directory directory, const NodeAddress& ta) const = 0;
     virtual void persistDirectory(Directory directory, const NodeAddress& ta) const = 0;
 

@@ -297,15 +297,15 @@ TEST_CASE("AddressResolver::resolve", "[address][resolver]") {
 
 
 // ---------------------------------------------------------------------------
-// AddressResolver::resolveColumnRow / columnChainDepth
+// AddressResolver::resolveColumnRow / columnHashDepth
 // ---------------------------------------------------------------------------
 
 TEST_CASE("AddressResolver::resolveColumnRow", "[address][resolver]") {
-    SECTION("resolves to a row of columnChainDepth() Chunks") {
+    SECTION("resolves to a row of columnHashDepth() Chunks") {
         nabu::ColumnName col("mycolumn");
         nabu::ChunkRow row = AddressResolver::resolveColumnRow(col);
 
-        REQUIRE(row.size() == AddressResolver::columnChainDepth());
+        REQUIRE(row.size() == AddressResolver::columnHashDepth());
     }
 
     SECTION("is deterministic for the same column") {

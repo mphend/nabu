@@ -39,10 +39,10 @@ struct DirectoryEntry
 };
 
 
-/** class DirectoryImp : the leaf of either hash-resolution chain (see
- *  MetaDataTableImp::isDirectory()) -- the column-hash chain's leaf (one
+/** class DirectoryImp : the leaf of either set of hash layers (see
+ *  MetaDataTableImp::isDirectory()) -- the column-hash layers' leaf (one
  *  per label, enumerating that label's columns) and the label-hash
- *  chain's leaf (the single one, enumerating the database's labels) share
+ *  layers' leaf (the single one, enumerating the database's labels) share
  *  this one format, now that both are just named entities distinguished
  *  only by an opaque policy blob.
  *

@@ -44,7 +44,7 @@ public:
 
     // 'depth' is this node's own layer and 'kind' its AddressKind
     // (MetaDataTableImp::getNodeAddress().getLayer()/getKind()); 'column' is
-    // the owning column's name, empty for any chain-level node (see
+    // the owning column's name, empty for any hash-layer node (see
     // NodeAddress::getColumn()) -- all three passed as plain types so this
     // header need not depend on node_address.h. See the comment above
     // persistDocument()'s definition for why a node's content is no longer

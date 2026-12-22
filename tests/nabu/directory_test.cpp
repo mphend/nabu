@@ -6,7 +6,7 @@
 //
 // Tests for nabu/column_hash_map's DirectoryImp/DirectoryEntry -- the
 // unified hash-keyed directory leaf format shared by the column-hash
-// chain and the label-hash chain (M4's collapse of ColumnDirectoryImp and
+// layers and the label-hash layers (M4's collapse of ColumnDirectoryImp and
 // ColumnHashMapImp into one format).
 
 #include <cstring>
