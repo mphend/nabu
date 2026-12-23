@@ -66,6 +66,44 @@ void AddressResolver::checkPeriod(unsigned int period) const {
 }
 
 
+// Fractional periods divide one whole second, so the product of a
+// dimension's fractional periods is the number of leaves per second. It
+// must divide the attoseconds in a second exactly, so that every leaf has
+// the same whole number of attoseconds and none straddles two. A product
+// that divides 10^18 has every prefix product dividing it too, so checking
+// as each period is pushed rejects exactly the chains that would fail.
+// The periods already in 'fractional' passed this check, so their product
+// divides 10^18; dividing first, rather than multiplying by 'period',
+// cannot overflow.
+void AddressResolver::checkFractional(const std::vector<unsigned int> &fractional, unsigned int period) {
+    int64_t prefix = 1;
+    for (unsigned int f : fractional)
+        prefix *= f;
+    if ((attosPerInteger / prefix) % period != 0) {
+        throw cor::Exception("AddressResolver -- fractional period %u after periods with product %" PRId64
+                             " does not divide a second evenly", period, prefix);
+    }
+}
+
+
+// The fractional chain divides one whole second, so the integer layer
+// directly above it must be one second wide: a dimension with fractional
+// periods must have an integer chain whose first (leaf-size) period is 1.
+// Without it, a row would hold the fraction of the second but not which
+// second it is, and moments in different seconds would share a row. This
+// depends on both chains, which are pushed independently and in any
+// order, so it is checked where the resolver is used rather than on push.
+void AddressResolver::checkChains(size_t dimension) const {
+    const DimensionPeriods &dp = mPeriods[dimension];
+    if (dp.mFractional.empty())
+        return;
+    if (dp.mInteger.empty() || (dp.mInteger[0] != 1)) {
+        throw cor::Exception("AddressResolver -- dimension %zu has fractional periods, so its first integer "
+                             "period must be 1 (one whole second)", dimension);
+    }
+}
+
+
 void AddressResolver::pushIntegerRadix(const std::vector<unsigned int> &periods) {
     checkDimension();
 
@@ -99,8 +137,10 @@ void AddressResolver::pushFractionalRadix(const std::vector<unsigned int> &perio
                              periods.size(), mDimensionality);
     }
 
-    for (size_t d = 0; d < mDimensionality; d++)
+    for (size_t d = 0; d < mDimensionality; d++) {
         checkPeriod(periods[d]);
+        checkFractional(mPeriods[d].mFractional, periods[d]);
+    }
 
     for (size_t d = 0; d < mDimensionality; d++)
         mPeriods[d].mFractional.push_back(periods[d]);
@@ -111,6 +151,7 @@ void AddressResolver::pushFractionalRadix(size_t dimension, unsigned int period)
     checkDimension();
     checkDimensionIndex(dimension);
     checkPeriod(period);
+    checkFractional(mPeriods[dimension].mFractional, period);
 
     mPeriods[dimension].mFractional.push_back(period);
 }
@@ -186,6 +227,49 @@ void AddressResolver::reconstructChain(const std::vector<Chunk> &chunks, const s
 }
 
 
+// The fractional periods are fan-outs dividing one whole second, coarsest
+// last: the second is split into periods.back() parts, each of those into
+// the next-to-last period's parts, and so on down to periods[0], whose
+// parts are the leaves. Each chunk therefore lies in [0, periods[i]). The
+// leaf width, 10^18 / product attoseconds, is exact (see
+// checkFractional()). fractionalPart() is never negative, so no floor
+// correction is needed, unlike resolveChain().
+void AddressResolver::resolveFractionalChain(int64_t value, const std::vector<unsigned int> &periods,
+                                             std::vector<Chunk> &out) {
+    out.assign(periods.size(), 0);
+    if (periods.empty())
+        return;
+
+    int64_t product = 1;
+    for (unsigned int p : periods)
+        product *= p;
+
+    int64_t leaf = value / (attosPerInteger / product);
+    for (size_t i = 0; i < periods.size(); i++) {
+        out[i] = (Chunk) (leaf % periods[i]);
+        leaf /= periods[i];
+    }
+}
+
+
+// the inverse of resolveFractionalChain(): the [first, final] attoseconds
+// of the leaf that 'chunks' selects within its second
+void AddressResolver::reconstructFractionalChain(const std::vector<Chunk> &chunks,
+                                                 const std::vector<unsigned int> &periods,
+                                                 int64_t &first, int64_t &final) {
+    int64_t leaf = 0;
+    int64_t scale = 1;
+    for (size_t i = 0; i < chunks.size(); i++) {
+        leaf += (int64_t) chunks[i] * scale;
+        scale *= periods[i];
+    }
+
+    const int64_t width = attosPerInteger / scale;
+    first = leaf * width;
+    final = first + width - 1;
+}
+
+
 ChunkPath AddressResolver::resolve(const Coordinate &coordinate) const {
     checkDimension();
 
@@ -225,6 +309,8 @@ ChunkRow AddressResolver::resolveRow(size_t dimension, const BigNumber &value) c
 // itself, and ~0 is -1 as a signed key: reads and writes over all time
 // started at the origin and missed everything before it.)
 ChunkRow AddressResolver::resolveDimension(size_t dimension, const BigNumber &value) const {
+    checkChains(dimension);
+
     const DimensionPeriods &dp = mPeriods[dimension];
     const size_t total = dp.mFractional.size() + dp.mInteger.size();
 
@@ -236,15 +322,13 @@ ChunkRow AddressResolver::resolveDimension(size_t dimension, const BigNumber &va
     }
     if (value.isPositiveInfinite()) {
         ChunkRow r(total);
-        for (size_t i = 0; i + 1 < total; i++)
-            r[i] = periodAt(dimension, i) - 1;
-        if (total > 0)
-            r[total - 1] = (Chunk) std::numeric_limits<int32_t>::max(); // the root layer has no period of its own
+        for (size_t i = 0; i < total; i++)
+            r[i] = lastChunk(dimension, i);
         return r;
     }
 
     std::vector<Chunk> fractional, integer;
-    resolveChain(value.fractionalPart(), dp.mFractional, fractional);
+    resolveFractionalChain(value.fractionalPart(), dp.mFractional, fractional);
     resolveChain(value.integerPart(), dp.mInteger, integer);
 
     ChunkRow r;
@@ -263,20 +347,29 @@ size_t AddressResolver::layerCount(size_t dimension) const {
 }
 
 
-unsigned int AddressResolver::periodAt(size_t dimension, size_t layerIndex) const {
+// The fractional periods are fan-outs, so a fractional layer's chunks lie
+// in [0, its own period). An integer period is instead the size of its
+// layer's buckets in units of the layer below, so an integer layer's
+// chunks lie in [0, the next coarser period): {24, 60, 60} has 60 leaves of
+// 24 seconds per 1440-second bucket, not 24. The root's chunk is
+// unbounded, so its last chunk is the most positive signed key, which
+// sorts after every real one (see resolveDimension()).
+Chunk AddressResolver::lastChunk(size_t dimension, size_t layerIndex) const {
     checkDimension();
     checkDimensionIndex(dimension);
 
     const DimensionPeriods &dp = mPeriods[dimension];
-    if (layerIndex < dp.mFractional.size())
-        return dp.mFractional[layerIndex];
-
-    size_t integerIndex = layerIndex - dp.mFractional.size();
-    if (integerIndex >= dp.mInteger.size()) {
-        throw cor::Exception("AddressResolver::periodAt() -- layer %ld exceeds dimension %ld's %ld layers",
-                             layerIndex, dimension, dp.mFractional.size() + dp.mInteger.size());
+    const size_t total = dp.mFractional.size() + dp.mInteger.size();
+    if (layerIndex >= total) {
+        throw cor::Exception("AddressResolver::lastChunk() -- layer %ld exceeds dimension %ld's %ld layers",
+                             layerIndex, dimension, total);
     }
-    return dp.mInteger[integerIndex];
+
+    if (layerIndex + 1 == total)
+        return (Chunk) std::numeric_limits<int32_t>::max();
+    if (layerIndex < dp.mFractional.size())
+        return dp.mFractional[layerIndex] - 1;
+    return dp.mInteger[layerIndex - dp.mFractional.size() + 1] - 1;
 }
 
 
@@ -307,13 +400,14 @@ void AddressResolver::setToLast(ChunkRow &row, size_t dimension, size_t layer) c
     }
 
     for (size_t i = 0; i < layer; i++)
-        row[i] = periodAt(dimension, i) - 1;
+        row[i] = lastChunk(dimension, i);
 }
 
 
 cor::BigNumberRange AddressResolver::reconstruct(size_t dimension, const std::vector<Chunk> &row) const {
     checkDimension();
     checkDimensionIndex(dimension);
+    checkChains(dimension);
 
     const DimensionPeriods &dp = mPeriods[dimension];
 
@@ -333,7 +427,7 @@ cor::BigNumberRange AddressResolver::reconstruct(size_t dimension, const std::ve
     // of a whole-second bucket
     int64_t fractionalFinal = attosPerInteger - 1;
     if (!dp.mFractional.empty())
-        reconstructChain(fractionalChunks, dp.mFractional, fractionalFirst, fractionalFinal);
+        reconstructFractionalChain(fractionalChunks, dp.mFractional, fractionalFirst, fractionalFinal);
 
     int64_t integerFirst = 0, integerFinal = 0;
     if (!dp.mInteger.empty())
@@ -444,13 +538,19 @@ void AddressResolver::fromJson(const Json::Value &v) {
         const Json::Value &fractional = dv["fractional"];
         const Json::Value &integer = dv["integer"];
 
-        mPeriods[d].mFractional.resize(fractional.size());
-        for (size_t i = 0; i < fractional.size(); i++)
-            mPeriods[d].mFractional[i] = fractional[(int) i].asUInt();
+        mPeriods[d].mFractional.clear();
+        for (size_t i = 0; i < fractional.size(); i++) {
+            unsigned int period = fractional[(int) i].asUInt();
+            checkPeriod(period);
+            checkFractional(mPeriods[d].mFractional, period);
+            mPeriods[d].mFractional.push_back(period);
+        }
 
         mPeriods[d].mInteger.resize(integer.size());
         for (size_t i = 0; i < integer.size(); i++)
             mPeriods[d].mInteger[i] = integer[(int) i].asUInt();
+
+        checkChains(d);
     }
 }
 

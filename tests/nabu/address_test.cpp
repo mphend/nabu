@@ -8,6 +8,7 @@
 // Coordinate, PhysicalAddress, AddressResolver.
 
 #include <iostream>
+#include <limits>
 #include <string>
 
 #include <catch2/catch_test_macros.hpp>
@@ -176,7 +177,7 @@ TEST_CASE("AddressResolver::pushIntegerRadix / pushFractionalRadix", "[address][
 
     SECTION("integer and fractional chains are independent") {
         AddressResolver ar(1);
-        ar.pushIntegerRadix({10});
+        ar.pushIntegerRadix({1});
         ar.pushFractionalRadix({10});
         ar.pushFractionalRadix({10});
 
@@ -350,4 +351,108 @@ TEST_CASE("AddressResolver resolves infinities beyond every real value", "[addre
         CHECK(negative < root(BigNumber(t, 0)));
         CHECK(positive > root(BigNumber(t, 0)));
     }
+}
+
+
+// Fractional periods are fan-outs dividing one whole second, finest first:
+// {10, 10, 10} splits a second into tenths, each tenth into hundredths, and
+// each hundredth into millisecond leaves. The integer chain starts at one
+// second, so {1, 60} holds the second within its minute, then the minute.
+TEST_CASE("AddressResolver resolves a fractional chain within its second", "[address][resolver]") {
+    AddressResolver ar(1);
+    ar.pushFractionalRadix(0, 10);
+    ar.pushFractionalRadix(0, 10);
+    ar.pushFractionalRadix(0, 10);
+    ar.pushIntegerRadix(0, 1);
+    ar.pushIntegerRadix(0, 60);
+
+    const int64_t ms = 1000000000000000ll;
+    struct Case { int64_t seconds, attos; nabu::Chunk expected[5]; };
+    const Case cases[] = {
+        {0, 0, {0, 0, 0, 0, 0}},
+        {5, 123 * ms, {3, 2, 1, 5, 0}},
+        {5, 123 * ms + ms - 1, {3, 2, 1, 5, 0}},
+        {5, 124 * ms, {4, 2, 1, 5, 0}},
+        {6, 123 * ms, {3, 2, 1, 6, 0}},
+        {65, 999 * ms, {9, 9, 9, 5, 1}},
+        {-1, 500 * ms, {0, 0, 5, 59, (nabu::Chunk) -1}},
+    };
+
+    for (const Case &c : cases) {
+        nabu::ChunkRow row = ar.resolveRow(0, BigNumber(c.seconds, c.attos));
+        REQUIRE(row.size() == 5);
+        for (size_t i = 0; i < 5; i++)
+            CHECK(row[i] == c.expected[i]);
+
+        // and each row spans exactly its own millisecond
+        int64_t leaf = c.attos / ms * ms;
+        cor::BigNumberRange span = ar.reconstruct(0, row);
+        CHECK(span.first() == BigNumber(c.seconds, leaf));
+        CHECK(span.final() == BigNumber(c.seconds, leaf + ms - 1));
+    }
+}
+
+
+TEST_CASE("AddressResolver rejects fractional chains that do not divide a second", "[address][resolver]") {
+    SECTION("a product of fractional periods must divide 10^18") {
+        AddressResolver ar(1);
+        CHECK_THROWS_AS(ar.pushFractionalRadix(0, 3), cor::Exception);
+        ar.pushFractionalRadix(0, 1000000000);
+        ar.pushFractionalRadix(0, 1000000000);
+        CHECK_THROWS_AS(ar.pushFractionalRadix(0, 10), cor::Exception);
+        CHECK_THROWS_AS(ar.pushFractionalRadix({2}), cor::Exception);
+    }
+
+    SECTION("the integer chain above a fractional chain must start at one second") {
+        AddressResolver ar(1);
+        ar.pushFractionalRadix(0, 1000);
+        CHECK_THROWS_AS(ar.resolveRow(0, BigNumber(5, 0)), cor::Exception);
+        ar.pushIntegerRadix(0, 60);
+        CHECK_THROWS_AS(ar.resolveRow(0, BigNumber(5, 0)), cor::Exception);
+        CHECK_THROWS_AS(ar.reconstruct(0, nabu::ChunkRow(2)), cor::Exception);
+
+        Json::Value v;
+        ar.toJson(v);
+        AddressResolver loaded;
+        CHECK_THROWS_AS(loaded.fromJson(v), cor::Exception);
+    }
+
+    SECTION("a fractional period that does not divide a second is rejected from JSON") {
+        AddressResolver ar(1);
+        ar.pushIntegerRadix(0, 1);
+        Json::Value v;
+        ar.toJson(v);
+        v[0]["fractional"].append(7);
+        AddressResolver loaded;
+        CHECK_THROWS_AS(loaded.fromJson(v), cor::Exception);
+    }
+}
+
+
+// An integer period is the size of its layer's buckets, so a layer's
+// chunks run up to the next coarser period; a fractional period is a
+// fan-out, so its chunks run up to the period itself.
+TEST_CASE("AddressResolver::lastChunk is the largest chunk each layer holds", "[address][resolver]") {
+    AddressResolver integer = AddressResolver::singleDimension({24, 60, 60});
+    CHECK(integer.lastChunk(0, 0) == 59);
+    CHECK(integer.lastChunk(0, 1) == 59);
+    CHECK((int32_t) integer.lastChunk(0, 2) == std::numeric_limits<int32_t>::max());
+    CHECK_THROWS_AS(integer.lastChunk(0, 3), cor::Exception);
+
+    AddressResolver mixed(1);
+    mixed.pushFractionalRadix(0, 10);
+    mixed.pushFractionalRadix(0, 100);
+    mixed.pushIntegerRadix(0, 1);
+    mixed.pushIntegerRadix(0, 60);
+    mixed.pushIntegerRadix(0, 24);
+    CHECK(mixed.lastChunk(0, 0) == 9);
+    CHECK(mixed.lastChunk(0, 1) == 99);
+    CHECK(mixed.lastChunk(0, 2) == 59);
+    CHECK(mixed.lastChunk(0, 3) == 23);
+    CHECK((int32_t) mixed.lastChunk(0, 4) == std::numeric_limits<int32_t>::max());
+
+    // every real moment lies within the last chunks
+    nabu::ChunkRow row = mixed.resolveRow(0, BigNumber(86399, 999999999999999999ll));
+    for (size_t i = 0; i + 1 < row.size(); i++)
+        CHECK(row[i] == mixed.lastChunk(0, i));
 }

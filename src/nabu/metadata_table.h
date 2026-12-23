@@ -181,7 +181,7 @@ public:
     // initialize a timePath by finding the given item at start; index into
     // ChunkRow start is passed in for efficiency (so to not have to manipulate it).
     // 'resolver' must be this column's own resolver -- unlike the other
-    // instance methods here, this one still needs it directly (periodAt(),
+    // instance methods here, this one still needs it directly (lastChunk(),
     // setToLast()), not just to feed getTable().
     bool find(const DatabaseImp& database,
               const AddressResolver& resolver,

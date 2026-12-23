@@ -35,11 +35,10 @@ const size_t kMaxReportsPrinted = 20;
 // can include a fractional (sub-one-second) chain, not just an integer
 // one: 'fractionalPeriods' (may be empty) are pushed via
 // pushFractionalRadix(), finest first, same as 'integerPeriods' pushed
-// via pushIntegerRadix() (see AddressResolver's own class comment on
-// resolve()/resolveRow() for why fractional chunks always sit finer than
-// every integer chunk in the resolved row: a column's leaf is its
-// finest fractional period if it has any, otherwise its finest integer
-// period). When a column is first created, preCreateColumns() assigns
+// via pushIntegerRadix(). Fractional periods are fan-outs dividing one
+// second, so a scheme with any must start its integer chain at 1 (one
+// whole second), and its leaf is its finest fractional layer. When a
+// column is first created, preCreateColumns() assigns
 // it one of these, chosen at random, as its own resolver -- rather than
 // every column sharing one hard-coded scheme.
 //
@@ -62,10 +61,10 @@ const size_t kMaxReportsPrinted = 20;
 // don't yet exercise fractional-time collisions the way the integer
 // schemes exercise integer-time ones. What they do exercise is simply
 // that a per-column resolver built with a non-empty fractional chain
-// commits and persists correctly at all -- including, deliberately, one
-// four-layer case ({10, 10, 10} under {100} below), the same leaf-count
-// depth that previously exposed the rootCommit() parent-path bug fixed
-// alongside this feature (see metadata_table.cpp).
+// commits and persists correctly at all -- including, deliberately,
+// five-layer cases ({10, 10, 10} under {1, 100} below), deeper than the
+// four-layer depth that previously exposed the rootCommit() parent-path
+// bug (see metadata_table.cpp).
 struct RadixScheme {
     std::vector<unsigned int> fractionalPeriods; // sub-one-second chain, finest first (may be empty)
     std::vector<unsigned int> integerPeriods;    // whole-second-and-up chain, finest first
@@ -92,15 +91,12 @@ const std::vector<RadixScheme> kRadixSchemes = {
                                // land on identical leaf-bucket boundaries, even
                                // though the layers stacked above the leaf differ
     {{}, {10, 10, 10, 10}},    // four matched, much finer decimal layers
-    {{1000}, {60, 60, 24}},    // one fractional layer (sub-second, below whole
-                               // seconds) under the familiar seconds/minutes/
-                               // hours chain -- this column's actual leaf is
-                               // that fractional layer, not the integer second
-    {{10, 10, 10}, {100}},     // three fine fractional layers under one coarse
-                               // integer layer -- entirely fractional below the
-                               // one-second mark, same four-layer depth as the
-                               // {10, 10, 10, 10} entry above but reached via
-                               // the fractional chain instead of the integer one
+    {{1000}, {1, 60, 60, 24}}, // millisecond leaves under seconds, minutes and
+                               // hours
+    {{10, 10, 10}, {1, 100}},  // the same millisecond leaves, reached through
+                               // tenths and hundredths of a second, under
+                               // seconds and 100-second buckets
+    {{4, 1000}, {1, 60}},      // leaves of a quarter millisecond
 };
 
 // ---------------------------------------------------------------------

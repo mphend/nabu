@@ -2144,7 +2144,7 @@ bool MetaDataTableImp::find(const DatabaseImp &database,
         if (earlier) {
             start[layerAddressed()] = first;
             for (size_t i = 0; i < layerAddressed(); i++)
-                start[i] = resolver.periodAt(0, i + 1);
+                start[i] = resolver.lastChunk(0, i);
         }
     }
 

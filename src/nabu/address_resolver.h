@@ -30,14 +30,10 @@ namespace nabu
  *  latitude/longitude, etc.) into a ChunkPath: an address into the
  *  hierarchical, directory-like storage layout, one row per dimension.
  *
- *  Each dimension decomposes independently into two independent chains of
- *  mixed-radix decimal buckets -- one over the dimension's integer part, one
- *  over its fractional part -- exactly as UtcTimeScheme decomposed seconds,
- *  just done twice per dimension and generalized past seconds. A period does
- *  not straddle the integer/fractional boundary. Resolving a dimension's
- *  fractional chain never risks corrupting a BigNumber's normalize()
- *  invariant, since fractionalPart() is always non-negative and division
- *  (not bit-masking) is used throughout.
+ *  Each dimension decomposes into two chains of mixed-radix buckets: an
+ *  integer chain of whole units (seconds, for time) and above, and a
+ *  fractional chain that subdivides one whole unit. A period does not
+ *  straddle the integer/fractional boundary.
  *
  *  A column's hash is resolved separately, by resolveColumn(), using a
  *  fixed, unrelated bit-based split of the column's hash bytes -- a hash
@@ -66,9 +62,13 @@ public:
     void pushIntegerRadix(const std::vector<unsigned int>& periods);
     void pushIntegerRadix(size_t dimension, unsigned int period);
 
-    // same, but over dimension d's fractional part. Independent of the
-    // integer chain -- a period never straddles the integer/fractional
-    // boundary.
+    // claims the next fractional layer, finest (leaf) first. Fractional
+    // periods are fan-outs: one whole unit divides into the last-pushed
+    // period's parts, each of those into the parts of the period pushed
+    // before it, and so on down to the leaves. The product of a
+    // dimension's fractional periods must divide 10^18 (attoseconds per
+    // unit), and a dimension with fractional periods must have an integer
+    // chain whose first period is 1.
     void pushFractionalRadix(const std::vector<unsigned int>& periods);
     void pushFractionalRadix(size_t dimension, unsigned int period);
 
@@ -88,10 +88,9 @@ public:
     // expect for that dimension's row
     size_t layerCount(size_t dimension) const;
 
-    // the period governing layerIndex (0 = finest -- a ChunkRow index, as
-    // produced by resolveRow()/resolve(): the fractional chain's periods,
-    // then the integer chain's)
-    unsigned int periodAt(size_t dimension, size_t layerIndex) const;
+    // the largest chunk layerIndex can hold (0 = finest -- a ChunkRow
+    // index, as produced by resolveRow()/resolve())
+    Chunk lastChunk(size_t dimension, size_t layerIndex) const;
 
     // the periods pushed to dimension's integer chain, in the order pushed
     // (finest first)
@@ -165,6 +164,14 @@ private:
     // throws if period is zero
     void checkPeriod(unsigned int period) const;
 
+    // throws if pushing period onto 'fractional' would leave a product of
+    // fractional periods that does not divide one unit evenly
+    static void checkFractional(const std::vector<unsigned int>& fractional, unsigned int period);
+
+    // throws if dimension's fractional and integer chains do not fit
+    // together
+    void checkChains(size_t dimension) const;
+
     // one dimension's independent integer-part and fractional-part period
     // chains, finest (leaf) first in each
     struct DimensionPeriods
@@ -173,10 +180,7 @@ private:
         std::vector<unsigned int> mFractional;
     };
 
-    // resolves a single chain (either mInteger or mFractional of some
-    // dimension) against 'value' (either integerPart() or fractionalPart()
-    // of the dimension's coordinate), skipping the first (leaf) period, as
-    // resolve() has always done
+    // resolves a dimension's integer chain against its integerPart()
     static void resolveChain(int64_t value, const std::vector<unsigned int>& periods, std::vector<Chunk>& out);
 
     // resolves one dimension's value into its row, special-casing +/-
@@ -192,6 +196,15 @@ private:
     // skip of the leaf period)
     static void reconstructChain(const std::vector<Chunk>& chunks, const std::vector<unsigned int>& periods,
                                  int64_t& first, int64_t& final);
+
+    // resolves a dimension's fractional chain against its fractionalPart()
+    static void resolveFractionalChain(int64_t value, const std::vector<unsigned int>& periods,
+                                       std::vector<Chunk>& out);
+
+    // the inverse of resolveFractionalChain(): the [first, final]
+    // attoseconds of the leaf that 'chunks' selects
+    static void reconstructFractionalChain(const std::vector<Chunk>& chunks, const std::vector<unsigned int>& periods,
+                                           int64_t& first, int64_t& final);
 
     // shared core of resolveColumnRow()/resolveLabelRow(): splits a raw
     // hash's upper bits into 'depth' Chunk-keyed layers of 'bits' bits
