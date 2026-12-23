@@ -61,7 +61,9 @@
 // 2) Self-describing records
 //
 //    Each record's payload spells out its own provenance in a short,
-//    human-readable string: "generation 4, record 7 of 61, time -123".
+//    human-readable string: "generation 4, record 7 of 61, time -123,
+//    attoseconds 250000000000000". Records written before times had
+//    fractions lack the attoseconds, and are read as whole seconds.
 //    Deliberately, the batch size (61 above) is embedded in the record
 //    itself rather than assumed from the CURRENT run's --batch-size flag.
 //    That is what lets data written by one run (with one batch size) be
@@ -98,6 +100,15 @@
 //    the side branch at random each iteration, so the collector, sync and
 //    the final checks all meet one column name laid out two different ways
 //    in two labels at once. See prepareSideBranch().
+//
+// 5) Times partway through a second
+//
+//    Each record falls at a random fraction of its second, in steps of a
+//    quarter millisecond, and each write or read range starts and ends at
+//    a random fraction too. A write therefore replaces part of the seconds
+//    at its ends and keeps the rest, which leaves records of two
+//    generations in one second, and sometimes in one millisecond leaf of
+//    a column with fractional layers.
 //
 // ===========================================================================
 // WHAT THIS MODULE DOES NOT COVER
@@ -191,12 +202,12 @@ struct RecordMeta {
     int64_t generation = 0;
     int64_t position = 0;
     int64_t batchSize = 0;
-    int64_t time = 0;
+    BigNumber time;
 };
 
-std::string formatRecordPayload(int64_t generation, int64_t position, int64_t batchSize, int64_t time);
+std::string formatRecordPayload(int64_t generation, int64_t position, int64_t batchSize, const BigNumber &time);
 RecordMeta parseRecord(const nabu::Record &r);
-nabu::Record makeRecord(int64_t time, int64_t generation, int64_t position, int64_t batchSize);
+nabu::Record makeRecord(const BigNumber &time, int64_t generation, int64_t position, int64_t batchSize);
 
 // Scans one read's worth of records (already in ascending time order, as
 // returned by a forward read()) for self-consistency and generation-

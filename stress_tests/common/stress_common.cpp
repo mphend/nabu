@@ -12,6 +12,7 @@
 
 #include <mcor/strutil.h>
 
+#include <algorithm>
 #include <cstdio>
 #include <fstream>
 #include <functional>
@@ -53,18 +54,11 @@ const size_t kMaxReportsPrinted = 20;
 // can be added, removed, or tuned here directly when experimenting,
 // without digging through preCreateColumns()'s logic.
 //
-// NOTE on the fractional-chain entries below: writer/readerThread()
-// always generate record times as whole simulation seconds (see
-// makeRecord()'s callers -- the fractional part of every BigNumber used
-// is always 0), so a fractional chunk always resolves to the same
-// (zero) value for every real write in this harness; these schemes
-// don't yet exercise fractional-time collisions the way the integer
-// schemes exercise integer-time ones. What they do exercise is simply
-// that a per-column resolver built with a non-empty fractional chain
-// commits and persists correctly at all -- including, deliberately,
-// five-layer cases ({10, 10, 10} under {1, 100} below), deeper than the
-// four-layer depth that previously exposed the rootCommit() parent-path
-// bug (see metadata_table.cpp).
+// Record times and write ranges fall partway through seconds (see
+// RATIONALE #5 in stress_common.h), so the fractional schemes put
+// records of different generations in the same second, and at times in
+// the same millisecond leaf, while the integer schemes put several
+// fractional moments in one leaf.
 struct RadixScheme {
     std::vector<unsigned int> fractionalPeriods; // sub-one-second chain, finest first (may be empty)
     std::vector<unsigned int> integerPeriods;    // whole-second-and-up chain, finest first
@@ -96,8 +90,25 @@ const std::vector<RadixScheme> kRadixSchemes = {
     {{10, 10, 10}, {1, 100}},  // the same millisecond leaves, reached through
                                // tenths and hundredths of a second, under
                                // seconds and 100-second buckets
-    {{4, 1000}, {1, 60}},      // leaves of a quarter millisecond
+    {{4, 1000}, {1, 60}},      // leaves of a quarter millisecond, exactly one
+                               // fraction step of the record times
 };
+
+namespace {
+
+// Record times and range boundaries are multiples of this step: a
+// quarter millisecond, so that moments land on the same millisecond leaf
+// often enough to collide there
+const int64_t kFractionSteps = 4000;
+const int64_t kAttosPerStep = 1000000000000000000ll / kFractionSteps;
+const int64_t kLastAttosecond = 1000000000000000000ll - 1;
+
+// a random fraction of a second, a whole number of steps, in [lowStep, highStep]
+int64_t pickFraction(std::mt19937 &rng, int64_t lowStep, int64_t highStep) {
+    return std::uniform_int_distribution<int64_t>(lowStep, highStep)(rng) * kAttosPerStep;
+}
+
+} // end anonymous namespace
 
 // ---------------------------------------------------------------------
 // ErrorLog
@@ -123,11 +134,12 @@ std::vector<std::string> ErrorLog::all() const {
 // record generation / parsing
 // ---------------------------------------------------------------------
 
-std::string formatRecordPayload(int64_t generation, int64_t position, int64_t batchSize, int64_t time) {
+std::string formatRecordPayload(int64_t generation, int64_t position, int64_t batchSize, const BigNumber &time) {
     return "generation " + std::to_string(generation) +
            ", record " + std::to_string(position) +
            " of " + std::to_string(batchSize) +
-           ", time " + std::to_string(time);
+           ", time " + std::to_string(time.integerPart()) +
+           ", attoseconds " + std::to_string(time.fractionalPart());
 }
 
 RecordMeta parseRecord(const Record &r) {
@@ -135,25 +147,28 @@ RecordMeta parseRecord(const Record &r) {
     for (size_t i = 0; i < r.mData->size(); i++)
         s[i] = (char) (*r.mData)[i];
 
+    // records written before times had fractions end at the whole second,
+    // and are read as having none
     RecordMeta meta;
-    long long generation, position, batchSize, time;
-    if (sscanf(s.c_str(), "generation %lld, record %lld of %lld, time %lld",
-              &generation, &position, &batchSize, &time) == 4) {
+    long long generation, position, batchSize, time, attoseconds = 0;
+    int fields = sscanf(s.c_str(), "generation %lld, record %lld of %lld, time %lld, attoseconds %lld",
+                        &generation, &position, &batchSize, &time, &attoseconds);
+    if (fields == 4 || fields == 5) {
         meta.valid = true;
         meta.generation = generation;
         meta.position = position;
         meta.batchSize = batchSize;
-        meta.time = time;
+        meta.time = BigNumber(time, attoseconds);
     }
     return meta;
 }
 
-Record makeRecord(int64_t time, int64_t generation, int64_t position, int64_t batchSize) {
+Record makeRecord(const BigNumber &time, int64_t generation, int64_t position, int64_t batchSize) {
     Record r;
     std::string payload = formatRecordPayload(generation, position, batchSize, time);
     for (char c : payload)
         r.mData->push_back((unsigned char) c);
-    r.setTime(BigNumber(time, 0));
+    r.setTime(time);
     return r;
 }
 
@@ -171,7 +186,7 @@ void verifyBatch(const RecordVector &records,
     for (const Record &r : records) {
         RecordMeta meta = parseRecord(r);
 
-        if (!meta.valid || meta.time != r.getTime().integerPart()) {
+        if (!meta.valid || meta.time != r.getTime()) {
             stats.corruptionCount++;
             if (stats.corruptionReportsPrinted++ < kMaxReportsPrinted) {
                 std::string s(r.mData->size(), '\0');
@@ -270,7 +285,18 @@ void writerThread(DatabaseImpPtr db,
             // writers landing on the same column here (see pickColumn
             // above) at disjoint regions proceed concurrently too, which
             // is the point: see RATIONALE #1.
-            cor::BigNumberRange range(BigNumber(start, 0), BigNumber(start + batchSize - 1, 0));
+            //
+            // Each record falls at a random fraction of its own second, and
+            // the range starts and ends at random fractions outside the
+            // first and last records, so that it covers only part of its
+            // first and last seconds (see RATIONALE #5).
+            std::vector<int64_t> fractions(batchSize);
+            for (int i = 0; i < batchSize; i++)
+                fractions[i] = pickFraction(rng, 0, kFractionSteps - 1);
+            const BigNumber first(start, pickFraction(rng, 0, fractions.front() / kAttosPerStep));
+            const int64_t finalStep = pickFraction(rng, fractions.back() / kAttosPerStep, kFractionSteps);
+            const BigNumber final(start + batchSize - 1, std::min(finalStep, kLastAttosecond));
+            cor::BigNumberRange range(first, final);
 
             AccessPtr access = db->createAccess(branch, range, eWrite);
             if (!access->open(openTimeoutSeconds)) {
@@ -300,14 +326,14 @@ void writerThread(DatabaseImpPtr db,
             int64_t generation = sharedGeneration.fetch_add(1);
 
             // a batch must itself be in strictly increasing time order;
-            // one record per consecutive integer time satisfies that
-            // trivially while still being randomly placed overall. Every
+            // one record per consecutive second satisfies that trivially
+            // while still being randomly placed overall. Every
             // record in the batch shares this iteration's generation
             // number, and self-describes its own position within it (see
             // verifyBatch()).
             RecordVector batch(batchSize);
             for (int i = 0; i < batchSize; i++)
-                batch[i] = makeRecord(start + i, generation, i + 1, batchSize);
+                batch[i] = makeRecord(BigNumber(start + i, fractions[i]), generation, i + 1, batchSize);
 
             IOOperationPtr iop = access.createIOOperation(range);
             iop->write(column, batch);
@@ -345,7 +371,10 @@ void readerThread(DatabaseImpPtr db,
             const std::string &branch = branches[pickBranch(rng)];
             const ColumnName &column = columns[pickColumn(rng)];
             int64_t start = pickStart(rng);
-            cor::BigNumberRange range(BigNumber(start, 0), BigNumber(start + readSpan - 1, 0));
+            // starting and ending partway through a second, as writes do
+            const int64_t finalStep = pickFraction(rng, 0, kFractionSteps);
+            cor::BigNumberRange range(BigNumber(start, pickFraction(rng, 0, kFractionSteps - 1)),
+                                      BigNumber(start + readSpan - 1, std::min(finalStep, kLastAttosecond)));
 
             AccessPtr access = db->createAccess(branch, range, eRead);
             if (!access->open(openTimeoutSeconds)) {
@@ -394,7 +423,7 @@ void writeSentinels(DatabaseImpPtr db,
         AddressResolver resolver = chooseScheme(column);
 
         RecordVector sentinel(1);
-        sentinel[0] = makeRecord(sentinelTime, -1, 1, 1);
+        sentinel[0] = makeRecord(BigNumber(sentinelTime, 0), -1, 1, 1);
 
         IOOperationPtr iop = setupAccess.createIOOperation(sentinelRange);
         iop->write(column, sentinel, &resolver);
