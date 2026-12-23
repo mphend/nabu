@@ -90,6 +90,15 @@
 //    slice. State is only persisted after a run is judged successful --
 //    see persistCrossRunState().
 //
+// 4) A side branch with the same columns under different radix schemes
+//
+//    Alongside main, a permanent branch (kSideBranch) holds columns of the
+//    same names as main's, each created on the branch with a radix scheme
+//    different from main's for that name. Writers and readers pick main or
+//    the side branch at random each iteration, so the collector, sync and
+//    the final checks all meet one column name laid out two different ways
+//    in two labels at once. See prepareSideBranch().
+//
 // ===========================================================================
 // WHAT THIS MODULE DOES NOT COVER
 // ===========================================================================
@@ -170,6 +179,9 @@ struct StressStats {
 
 extern const size_t kMaxReportsPrinted;
 
+// the side branch of RATIONALE #4
+extern const std::string kSideBranch;
+
 // ---------------------------------------------------------------------
 // record generation / parsing -- see RATIONALE #2 above
 // ---------------------------------------------------------------------
@@ -198,8 +210,8 @@ void verifyBatch(const nabu::RecordVector &records,
                  StressStats &stats,
                  ErrorLog &errors);
 
-// Opens a read access over the full simulated time range and runs
-// verifyBatch() against every column in 'columns', on 'db'. Meant to be
+// Opens a read access to 'branch' over the full simulated time range and
+// runs verifyBatch() against every column in 'columns', on 'db'. Meant to be
 // run twice against the same database -- once before a run's own traffic
 // starts, once after it ends -- so that a violation already present in
 // the baseline pass cannot have been caused by the run in between. An
@@ -209,6 +221,7 @@ void verifyBatch(const nabu::RecordVector &records,
 // an earlier one found.
 void checkColumnValidity(nabu::DatabaseImpPtr db,
                          const std::string &label,
+                         const std::string &branch,
                          const std::vector<nabu::ColumnName> &columns,
                          int openTimeoutSeconds,
                          StressStats &stats,
@@ -218,7 +231,8 @@ void checkColumnValidity(nabu::DatabaseImpPtr db,
 // writer / reader thread bodies
 // ---------------------------------------------------------------------
 //
-// Both pick a random column from a shared pool, and a random, narrow
+// Both pick a random branch from 'branches' (main and the side branch of
+// RATIONALE #4), a random column from a shared pool, and a random, narrow
 // sub-region of [regionMin, regionMax), each iteration, and scope their
 // Access *and* IOOperation to exactly that region (never
 // BigNumberRange::infinity(), which would intersect, and therefore
@@ -243,6 +257,7 @@ void checkColumnValidity(nabu::DatabaseImpPtr db,
 // it back (its value at that point is one past the last generation
 // actually used) to persist the new high-water mark.
 void writerThread(nabu::DatabaseImpPtr db,
+                  std::vector<std::string> branches,
                   std::vector<nabu::ColumnName> columns,
                   int batchSize,
                   int64_t regionMin,
@@ -255,9 +270,11 @@ void writerThread(nabu::DatabaseImpPtr db,
                   StressStats &stats,
                   ErrorLog &errors);
 
-// picks a random column from 'columns' and a random sub-region each
-// iteration, reads it, and verifies it via verifyBatch()
+// picks a random branch from 'branches', a random column from 'columns'
+// and a random sub-region each iteration, reads it, and verifies it via
+// verifyBatch()
 void readerThread(nabu::DatabaseImpPtr db,
+                  std::vector<std::string> branches,
                   std::vector<nabu::ColumnName> columns,
                   int readSpan,
                   int readBatchSize,
@@ -293,6 +310,19 @@ void preCreateColumns(nabu::DatabaseImpPtr db,
                       int64_t regionMin,
                       int openTimeoutSeconds,
                       unsigned int seed);
+
+// Makes the side branch of RATIONALE #4 ready: creates it from main if it
+// does not exist, and makes each of 'columns' exist on it, with a sentinel,
+// under a radix scheme different from main's for the same name. Call after
+// preCreateColumns(), from the main thread, before spawning any workers.
+void prepareSideBranch(nabu::DatabaseImpPtr db,
+                       const std::vector<nabu::ColumnName> &columns,
+                       int64_t regionMin,
+                       int openTimeoutSeconds,
+                       unsigned int seed);
+
+// whether 'db' has a branch named 'branch'
+bool hasBranch(nabu::DatabaseImpPtr db, const std::string &branch);
 
 // loaded cross-run state: the starting value to seed the shared generation
 // counter with (one past the last value any run has ever used against

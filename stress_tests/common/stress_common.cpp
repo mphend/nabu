@@ -214,21 +214,23 @@ void verifyBatch(const RecordVector &records,
 
 void checkColumnValidity(DatabaseImpPtr db,
                          const std::string &label,
+                         const std::string &branch,
                          const std::vector<ColumnName> &columns,
                          int openTimeoutSeconds,
                          StressStats &stats,
                          ErrorLog &errors) {
     for (const ColumnName &column : columns) {
-        AccessPtr access = db->createAccess(mainBranchName(), cor::BigNumberRange::infinity(), eRead);
+        AccessPtr access = db->createAccess(branch, cor::BigNumberRange::infinity(), eRead);
         if (!access->open(openTimeoutSeconds)) {
-            errors.report(label, "could not open read access to verify column '" + column.getLiteral() + "'");
+            errors.report(label, "could not open read access to verify column '" + column.getLiteral() +
+                                 "' on branch '" + branch + "'");
             continue; // still check every other column
         }
 
         IOOperationPtr iop = access.createIOOperation(cor::BigNumberRange::infinity());
         RecordVector records;
         iop->read(column, records);
-        verifyBatch(records, label, mainBranchName(), column, stats, errors);
+        verifyBatch(records, label, branch, column, stats, errors);
     }
 }
 
@@ -237,6 +239,7 @@ void checkColumnValidity(DatabaseImpPtr db,
 // ---------------------------------------------------------------------
 
 void writerThread(DatabaseImpPtr db,
+                  std::vector<std::string> branches,
                   std::vector<ColumnName> columns,
                   int batchSize,
                   int64_t regionMin,
@@ -250,10 +253,12 @@ void writerThread(DatabaseImpPtr db,
                   ErrorLog &errors) {
     try {
         std::mt19937 rng(seed);
+        std::uniform_int_distribution<size_t> pickBranch(0, branches.size() - 1);
         std::uniform_int_distribution<size_t> pickColumn(0, columns.size() - 1);
         std::uniform_int_distribution<int64_t> pickStart(regionMin, regionMax - batchSize);
 
         while (Clock::now() < deadline) {
+            const std::string &branch = branches[pickBranch(rng)];
             const ColumnName &column = columns[pickColumn(rng)];
             int64_t start = pickStart(rng);
 
@@ -271,7 +276,7 @@ void writerThread(DatabaseImpPtr db,
             // is the point: see RATIONALE #1.
             cor::BigNumberRange range(BigNumber(start, 0), BigNumber(start + batchSize - 1, 0));
 
-            AccessPtr access = db->createAccess(mainBranchName(), range, eWrite);
+            AccessPtr access = db->createAccess(branch, range, eWrite);
             if (!access->open(openTimeoutSeconds)) {
                 stats.openTimeouts++;
                 continue;
@@ -322,6 +327,7 @@ void writerThread(DatabaseImpPtr db,
 }
 
 void readerThread(DatabaseImpPtr db,
+                  std::vector<std::string> branches,
                   std::vector<ColumnName> columns,
                   int readSpan,
                   int readBatchSize,
@@ -335,15 +341,17 @@ void readerThread(DatabaseImpPtr db,
                   ErrorLog &errors) {
     try {
         std::mt19937 rng(seed);
+        std::uniform_int_distribution<size_t> pickBranch(0, branches.size() - 1);
         std::uniform_int_distribution<size_t> pickColumn(0, columns.size() - 1);
         std::uniform_int_distribution<int64_t> pickStart(regionMin, regionMax - readSpan);
 
         while (Clock::now() < deadline) {
+            const std::string &branch = branches[pickBranch(rng)];
             const ColumnName &column = columns[pickColumn(rng)];
             int64_t start = pickStart(rng);
             cor::BigNumberRange range(BigNumber(start, 0), BigNumber(start + readSpan - 1, 0));
 
-            AccessPtr access = db->createAccess(mainBranchName(), range, eRead);
+            AccessPtr access = db->createAccess(branch, range, eRead);
             if (!access->open(openTimeoutSeconds)) {
                 stats.openTimeouts++;
                 continue;
@@ -353,7 +361,7 @@ void readerThread(DatabaseImpPtr db,
             RecordVector records;
             iop->read(column, records, (size_t) readBatchSize);
 
-            verifyBatch(records, who, mainBranchName(), column, stats, errors);
+            verifyBatch(records, who, branch, column, stats, errors);
 
             stats.recordsRead += records.size();
         }
@@ -368,25 +376,26 @@ void readerThread(DatabaseImpPtr db,
 // column setup and cross-run state
 // ---------------------------------------------------------------------
 
-void preCreateColumns(DatabaseImpPtr db,
-                      const std::vector<ColumnName> &columns,
-                      int64_t regionMin,
-                      int openTimeoutSeconds,
-                      unsigned int seed) {
+namespace {
+
+// writes each column's sentinel (see preCreateColumns()) on 'branch',
+// with the resolver 'chooseScheme' gives it -- which takes effect only if
+// this write creates the column
+void writeSentinels(DatabaseImpPtr db,
+                    const std::string &branch,
+                    const std::vector<ColumnName> &columns,
+                    int64_t regionMin,
+                    int openTimeoutSeconds,
+                    const std::function<AddressResolver(const ColumnName &)> &chooseScheme) {
     int64_t sentinelTime = regionMin - 1;
     cor::BigNumberRange sentinelRange(BigNumber(sentinelTime, 0), BigNumber(sentinelTime, 0));
 
-    AccessPtr setupAccess = db->createAccess(mainBranchName(), sentinelRange, eWrite);
+    AccessPtr setupAccess = db->createAccess(branch, sentinelRange, eWrite);
     if (!setupAccess->open(openTimeoutSeconds))
-        throw cor::Exception("could not open setup access to pre-create columns");
-
-    std::mt19937 rng(seed);
-    std::uniform_int_distribution<size_t> pickScheme(0, kRadixSchemes.size() - 1);
+        throw cor::Exception("could not open setup access to pre-create columns on '%s'", branch.c_str());
 
     for (const ColumnName &column : columns) {
-        // only takes effect for this column's first-ever write -- see
-        // kRadixSchemes's own comment above
-        AddressResolver resolver = buildResolver(kRadixSchemes[pickScheme(rng)]);
+        AddressResolver resolver = chooseScheme(column);
 
         RecordVector sentinel(1);
         sentinel[0] = makeRecord(sentinelTime, -1, 1, 1);
@@ -395,6 +404,90 @@ void preCreateColumns(DatabaseImpPtr db,
         iop->write(column, sentinel, &resolver);
         iop->commit();
     }
+}
+
+} // end anonymous namespace
+
+const std::string kSideBranch = "stress_side";
+
+void preCreateColumns(DatabaseImpPtr db,
+                      const std::vector<ColumnName> &columns,
+                      int64_t regionMin,
+                      int openTimeoutSeconds,
+                      unsigned int seed) {
+    std::mt19937 rng(seed);
+    std::uniform_int_distribution<size_t> pickScheme(0, kRadixSchemes.size() - 1);
+
+    // only takes effect for each column's first-ever write -- see
+    // kRadixSchemes's own comment above
+    writeSentinels(db, mainBranchName(), columns, regionMin, openTimeoutSeconds,
+                   [&](const ColumnName &) { return buildResolver(kRadixSchemes[pickScheme(rng)]); });
+}
+
+bool hasBranch(DatabaseImpPtr db, const std::string &branch) {
+    std::set<std::string> branches;
+    db->getBranches(branches);
+    return branches.count(branch) != 0;
+}
+
+// The branch is made from main, so at first it shares main's columns, and
+// their schemes. Each column whose scheme on the branch is still main's is
+// deleted from the branch and created again, by its sentinel, under a
+// scheme chosen at random from the rest; one already different (from an
+// earlier run) is kept, so the branch's data carries over between runs
+// as main's does. Schemes are compared by AddressResolver::print().
+void prepareSideBranch(DatabaseImpPtr db,
+                       const std::vector<ColumnName> &columns,
+                       int64_t regionMin,
+                       int openTimeoutSeconds,
+                       unsigned int seed) {
+    ColumnMap mainColumns;
+    {
+        LabelPtr main = db->openLabel(mainBranchName(), eRead, openTimeoutSeconds);
+        if (!main)
+            throw cor::Exception("could not open main to read its columns");
+        main->getColumns(mainColumns);
+    }
+
+    db->createOrReturnBranch(kSideBranch, mainBranchName());
+
+    std::vector<ColumnName> toCreate;
+    {
+        LabelPtr side = db->openLabel(kSideBranch, eWrite, openTimeoutSeconds);
+        if (!side)
+            throw cor::Exception("could not open '%s' for write", kSideBranch.c_str());
+        ColumnMap sideColumns;
+        side->getColumns(sideColumns);
+
+        for (const ColumnName &column : columns) {
+            ColumnMap::const_iterator m = mainColumns.find(column);
+            if (m == mainColumns.end())
+                throw cor::Exception("column '%s' is not on main (call preCreateColumns() first)",
+                                     column.getLiteral().c_str());
+            ColumnMap::const_iterator s = sideColumns.find(column);
+            if ((s != sideColumns.end()) && (s->second.print() != m->second.print()))
+                continue;
+            if (s != sideColumns.end())
+                side->deleteColumn(column);
+            toCreate.push_back(column);
+        }
+    }
+
+    std::mt19937 rng(seed);
+    writeSentinels(db, kSideBranch, toCreate, regionMin, openTimeoutSeconds, [&](const ColumnName &column) {
+        const std::string mainScheme = mainColumns.at(column).print();
+        std::vector<AddressResolver> others;
+        for (const RadixScheme &scheme : kRadixSchemes) {
+            AddressResolver resolver = buildResolver(scheme);
+            if (resolver.print() != mainScheme)
+                others.push_back(resolver);
+        }
+        std::uniform_int_distribution<size_t> pick(0, others.size() - 1);
+        AddressResolver chosen = others[pick(rng)];
+        std::cout << kSideBranch << ": column '" << column.getLiteral() << "' created with " << chosen.print()
+                  << " (main has " << mainScheme << ")" << std::endl;
+        return chosen;
+    });
 }
 
 CrossRunState loadCrossRunState(DatabaseImpPtr db,
@@ -603,6 +696,9 @@ int ConcurrentRWStress::run() {
         // from its own independent stream
         preCreateColumns(db, columns, cfg.regionMin, cfg.openTimeoutSeconds,
                          cfg.seed + (unsigned int) (cfg.writers + cfg.readers));
+        prepareSideBranch(db, columns, cfg.regionMin, cfg.openTimeoutSeconds,
+                          cfg.seed + (unsigned int) (cfg.writers + cfg.readers + 1));
+        const std::vector<std::string> branches = {mainBranchName(), kSideBranch};
 
         // one counter shared by every writer thread -- see RATIONALE #1
         // in stress_common.h for why a per-thread counter no longer works
@@ -617,14 +713,14 @@ int ConcurrentRWStress::run() {
         // ---- spawn workers
         std::vector<std::thread> workers;
         for (int i = 0; i < cfg.writers; i++) {
-            workers.emplace_back(writerThread, db, columns, cfg.batchSize, cfg.regionMin, cfg.regionMax,
-                                 std::ref(sharedGeneration),
+            workers.emplace_back(writerThread, db, branches, columns, cfg.batchSize, cfg.regionMin,
+                                 cfg.regionMax, std::ref(sharedGeneration),
                                  cfg.openTimeoutSeconds, cfg.seed + (unsigned int) i, deadline,
                                  "writer" + std::to_string(i), std::ref(stats), std::ref(errors));
         }
         for (int i = 0; i < cfg.readers; i++) {
-            workers.emplace_back(readerThread, db, columns, cfg.readSpan, cfg.readBatchSize, cfg.regionMin,
-                                 cfg.regionMax, cfg.openTimeoutSeconds,
+            workers.emplace_back(readerThread, db, branches, columns, cfg.readSpan, cfg.readBatchSize,
+                                 cfg.regionMin, cfg.regionMax, cfg.openTimeoutSeconds,
                                  cfg.seed + (unsigned int) (cfg.writers + i), deadline,
                                  "reader" + std::to_string(i), std::ref(stats), std::ref(errors));
         }
@@ -636,6 +732,10 @@ int ConcurrentRWStress::run() {
                   << " records, read " << stats.recordsRead.load() << " records"
                   << " (" << stats.openTimeouts.load() << " access-open timeouts under contention)"
                   << std::endl;
+
+        // every column on both branches, read whole
+        for (const std::string &branch : branches)
+            checkColumnValidity(db, "final", branch, columns, cfg.openTimeoutSeconds, stats, errors);
 
         // empty the garbage generated by the load just run before checking
         // for orphans -- otherwise garbage still legitimately queued for
@@ -923,13 +1023,20 @@ int BranchTagSyncStress::run() {
         // passes are never confused for each other in the log. Reports via
         // 'stats'/'errors' and never stops the test; does not touch orphans/
         // missing-file checks, which run independently below either way.
-        printf("Baseline data-validity check on %s\n", original->getDescriptiveLiteral().c_str());
-        checkColumnValidity(original, "original-baseline", columns, cfg.openTimeoutSeconds, stats, errors);
-        for (int i = 0; i < (int) copies.size(); i++) {
-            printf("Baseline data-validity check on %s\n", copies[i]->getDescriptiveLiteral().c_str());
-            checkColumnValidity(copies[i], "copy" + std::to_string(i + 1) + "-baseline", columns,
-                                cfg.openTimeoutSeconds, stats, errors);
-        }
+        // The side branch (RATIONALE #4 in stress_common.h) exists only
+        // from a database's first run on, so the baseline checks it only
+        // where it is already there.
+        const std::vector<std::string> branches = {mainBranchName(), kSideBranch};
+        auto baseline = [&](DatabaseImpPtr db, const std::string &label) {
+            printf("Baseline data-validity check on %s\n", db->getDescriptiveLiteral().c_str());
+            for (const std::string &branch : branches) {
+                if (hasBranch(db, branch))
+                    checkColumnValidity(db, label, branch, columns, cfg.openTimeoutSeconds, stats, errors);
+            }
+        };
+        baseline(original, "original-baseline");
+        for (int i = 0; i < (int) copies.size(); i++)
+            baseline(copies[i], "copy" + std::to_string(i + 1) + "-baseline");
 
         CrossRunState priorState = loadCrossRunState(original, testStateColumn, cfg.openTimeoutSeconds);
 
@@ -937,6 +1044,8 @@ int BranchTagSyncStress::run() {
         // same convention as ConcurrentRWStress::run()
         preCreateColumns(original, columns, cfg.regionMin, cfg.openTimeoutSeconds,
                          cfg.seed + (unsigned int) (cfg.writers + cfg.readers));
+        prepareSideBranch(original, columns, cfg.regionMin, cfg.openTimeoutSeconds,
+                          cfg.seed + (unsigned int) (cfg.writers + cfg.readers + 1));
 
         std::atomic<int64_t> sharedGeneration(priorState.startingGeneration);
 
@@ -963,13 +1072,14 @@ int BranchTagSyncStress::run() {
         std::vector<std::thread> workers;
 
         for (int i = 0; i < cfg.writers; i++) {
-            workers.emplace_back(writerThread, original, columns, cfg.batchSize, cfg.regionMin, cfg.regionMax,
-                                 std::ref(sharedGeneration), cfg.openTimeoutSeconds, cfg.seed + (unsigned int) i,
+            workers.emplace_back(writerThread, original, branches, columns, cfg.batchSize, cfg.regionMin,
+                                 cfg.regionMax, std::ref(sharedGeneration), cfg.openTimeoutSeconds,
+                                 cfg.seed + (unsigned int) i,
                                  deadline, "writer" + std::to_string(i), std::ref(stats), std::ref(errors));
         }
         for (int i = 0; i < cfg.readers; i++) {
-            workers.emplace_back(readerThread, original, columns, cfg.readSpan, cfg.readBatchSize, cfg.regionMin,
-                                 cfg.regionMax, cfg.openTimeoutSeconds,
+            workers.emplace_back(readerThread, original, branches, columns, cfg.readSpan, cfg.readBatchSize,
+                                 cfg.regionMin, cfg.regionMax, cfg.openTimeoutSeconds,
                                  cfg.seed + (unsigned int) (cfg.writers + i), deadline,
                                  "reader" + std::to_string(i), std::ref(stats), std::ref(errors));
         }
@@ -1028,7 +1138,9 @@ int BranchTagSyncStress::run() {
             // during this run, or was already present and never got
             // cleaned up; comparing against the baseline pass's own
             // findings tells the two apart
-            checkColumnValidity(db, label, columns, cfg.openTimeoutSeconds, stats, errors);
+            // (the final sync has copied the side branch everywhere)
+            for (const std::string &branch : branches)
+                checkColumnValidity(db, label, branch, columns, cfg.openTimeoutSeconds, stats, errors);
         };
         printf("Final correctness check on %s\n", original->getDescriptiveLiteral().c_str());
         checkDatabase(original, "original");
