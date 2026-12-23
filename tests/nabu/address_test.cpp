@@ -333,3 +333,21 @@ TEST_CASE("column and label hash rows use their own depth and width", "[address]
             CHECK(label.at(l) < (nabu::Chunk(1) << AddressResolver::labelHashBits()));
     }
 }
+
+
+// The tree orders a row's root chunk as a signed value, so each infinity
+// must resolve beyond every real value, before the origin as well as after.
+TEST_CASE("AddressResolver resolves infinities beyond every real value", "[address][resolver]") {
+    AddressResolver r = AddressResolver::singleDimension({60, 60, 24});
+    auto root = [&](const BigNumber &v) {
+        nabu::ChunkRow row = r.resolveRow(0, v);
+        return (int32_t) row.at(row.size() - 1);
+    };
+    const int32_t negative = root(BigNumber::maxNegative());
+    const int32_t positive = root(BigNumber::maxPositive());
+    for (int64_t t : {(int64_t) -1000000000, (int64_t) -86401, (int64_t) -1, (int64_t) 0, (int64_t) 86400,
+                      (int64_t) 1000000000}) {
+        CHECK(negative < root(BigNumber(t, 0)));
+        CHECK(positive > root(BigNumber(t, 0)));
+    }
+}

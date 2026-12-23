@@ -6,6 +6,7 @@
 //
 
 #include <cinttypes>
+#include <limits>
 #include <sstream>
 
 #include <mcor/binary.h>
@@ -212,24 +213,33 @@ ChunkRow AddressResolver::resolveRow(size_t dimension, const BigNumber &value) c
 }
 
 
+// An infinite value's integerPart() would overflow a Chunk and alias a
+// real, small chunk if divided like an ordinary value, so each infinity
+// resolves instead to the row that sorts beyond every real value. The
+// tree orders the root layer's keys as signed 32-bit values (see
+// MetaDataMapImp's class comment), because moments before the origin have
+// a negative root chunk; so negative infinity takes the most negative
+// root key, with every finer chunk 0, and positive infinity the most
+// positive, with every finer chunk at its period's last value. (Zero and
+// ~0 served when no moment came before the origin, but zero is the origin
+// itself, and ~0 is -1 as a signed key: reads and writes over all time
+// started at the origin and missed everything before it.)
 ChunkRow AddressResolver::resolveDimension(size_t dimension, const BigNumber &value) const {
     const DimensionPeriods &dp = mPeriods[dimension];
     const size_t total = dp.mFractional.size() + dp.mInteger.size();
 
-    // dividing a +/-infinity sentinel's astronomically large integerPart()
-    // the same way as an ordinary value would produce a chunk that
-    // overflows Chunk (uint32_t) and silently aliases with a real, small,
-    // valid chunk -- special-case exactly as UtcTimeScheme did (origin()/
-    // termination())
     if (value.isNegativeInfinite()) {
-        return ChunkRow(total); // all zero
+        ChunkRow r(total); // all zero
+        if (total > 0)
+            r[total - 1] = (Chunk) std::numeric_limits<int32_t>::min();
+        return r;
     }
     if (value.isPositiveInfinite()) {
         ChunkRow r(total);
-        for (size_t i = 0; i < total; i++)
+        for (size_t i = 0; i + 1 < total; i++)
             r[i] = periodAt(dimension, i) - 1;
         if (total > 0)
-            r[total - 1] = ~uint32_t(0); // the root layer has no period of its own
+            r[total - 1] = (Chunk) std::numeric_limits<int32_t>::max(); // the root layer has no period of its own
         return r;
     }
 

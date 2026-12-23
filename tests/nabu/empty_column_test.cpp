@@ -497,3 +497,39 @@ TEST_CASE("a deleted column's files are collected", "[empty_column]") {
         CHECK_FALSE(std::filesystem::exists(f));
     CHECK(readAll(db, ColumnName("kept")).size() == 2);
 }
+
+
+
+// Reads and writes over all time reach data before the origin (negative
+// times) as well as after it, in both directions, and a column holding
+// only such data can be emptied and deleted.
+TEST_CASE("data before the origin is reached over all time", "[empty_column]") {
+    TempDatabaseRoot root;
+    DatabaseImp db(root.mPath);
+    createDatabase(db);
+    writeAll(db, ColumnName("col"), records({-5001, -3, 5}));
+
+    for (nabu::IterationDirection direction : {nabu::eIterateForwards, nabu::eIterateBackwards}) {
+        AccessPtr access = db.createAccess(nabu::mainBranchName(), cor::BigNumberRange::infinity(), eRead);
+        REQUIRE(access->open(5));
+        IOOperationPtr iop = access.createIOOperation(cor::BigNumberRange::infinity(), direction);
+        RecordVector r;
+        iop->read(ColumnName("col"), r);
+        CHECK(r.size() == 3);
+    }
+
+    // a write of nothing over all time empties the column completely
+    writeAll(db, ColumnName("col"), RecordVector());
+    CHECK(readAll(db, ColumnName("col")).empty());
+    CHECK_FALSE(directoryEntry(db, ColumnName("col")).mVersion.valid());
+
+    // and a column with data only before the origin can be deleted
+    writeAll(db, ColumnName("before"), records({-5001, -3}));
+    {
+        LabelPtr writer = db.openLabel(nabu::mainBranchName(), eWrite);
+        REQUIRE(writer);
+        writer->deleteColumn(ColumnName("before"));
+    }
+    CHECK(directoryEntry(db, ColumnName("before")).mName.empty());
+}
+
