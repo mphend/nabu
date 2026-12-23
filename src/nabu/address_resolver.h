@@ -97,9 +97,7 @@ public:
     // (finest first)
     const std::vector<unsigned int>& integerPeriods(size_t dimension) const;
 
-    // fill row, starting at layer, with the final chunk for each layer
-    // up to and including layer -- mirrors UtcTimeScheme::setToLast(),
-    // generalized to a dimension's combined (fractional-then-integer) chain
+    // set every layer of row below 'layer' to its last chunk
     void setToLast(ChunkRow& row, size_t dimension, size_t layer) const;
 
     // the inverse of resolve(): the BigNumberRange spanned by dimension d's

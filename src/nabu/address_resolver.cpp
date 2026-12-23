@@ -288,19 +288,25 @@ const std::vector<unsigned int>& AddressResolver::integerPeriods(size_t dimensio
 }
 
 
+// The bound is exclusive, matching ChunkRow::zeroOut(), its counterpart
+// for forward iteration. A backward find() that moves to the previous node
+// at some layer passes that layer + 1; filling through it, as this once
+// did, overwrote the parent's chunk in the row, which a deeper retry then
+// copied into the path it returned, naming a leaf that does not exist.
+// And at the root, where layer + 1 is the layer count, this did nothing,
+// so the previous root bucket was searched from the starting moment's own
+// finer chunks rather than from its end.
 void AddressResolver::setToLast(ChunkRow &row, size_t dimension, size_t layer) const {
     checkDimension();
     checkDimensionIndex(dimension);
 
     size_t total = layerCount(dimension);
-    if (layer == total)
-        return; // do nothing
-
-    if (layer >= total) {
-        throw cor::Exception("AddressResolver::setToLast() -- layer %ld >= size %ld\n", layer, total);
+    if ((layer > total) || (row.size() < layer)) {
+        throw cor::Exception("AddressResolver::setToLast() -- layer %zu exceeds %zu layers or row of %zu",
+                             layer, total, row.size());
     }
 
-    for (size_t i = 0; i <= layer; i++)
+    for (size_t i = 0; i < layer; i++)
         row[i] = periodAt(dimension, i) - 1;
 }
 

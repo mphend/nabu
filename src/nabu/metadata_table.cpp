@@ -2118,6 +2118,14 @@ bool MetaDataTableImp::find(const DatabaseImp &database,
 
     Chunk first = i->first;
 
+    // compared as signed, the way the map orders its keys: the root layer's
+    // chunk is negative before the origin, and compared unsigned, a root
+    // of -1 found before a root of 0 looked like one after it, so the finer
+    // layers kept the mark's own chunks, and a retry below rebuilt its path
+    // from the mark's root rather than the one found
+    const bool later = (int32_t) first > (int32_t) chunk;
+    const bool earlier = (int32_t) first < (int32_t) chunk;
+
     // if the table entry chunk is greater than that of its timePath counterpart,
     // then a later time period is being considered, so zero out the remaining
     // components of timePath.
@@ -2127,13 +2135,13 @@ bool MetaDataTableImp::find(const DatabaseImp &database,
     // Ex.) if the last month in 2020 is March, look for data from the 31st.
     // That is the latest data available before June 13 for that year.
     if (direction == eIterateForwards) {
-        if (first > chunk) {
+        if (later) {
             start[layerAddressed()] = first;
             for (size_t i = 0; i < layerAddressed(); i++)
                 start[i] = 0;
         }
     } else {
-        if (first < chunk) {
+        if (earlier) {
             start[layerAddressed()] = first;
             for (size_t i = 0; i < layerAddressed(); i++)
                 start[i] = resolver.periodAt(0, i + 1);
