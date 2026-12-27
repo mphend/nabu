@@ -541,22 +541,12 @@ CrossRunState loadCrossRunState(DatabaseImpPtr db,
     return state;
 }
 
-Json::Value persistCrossRunState(DatabaseImpPtr db,
-                                 const ColumnName &testStateColumn,
-                                 const CrossRunState &prior,
-                                 int64_t finalGeneration,
-                                 const StressStats &stats,
-                                 int openTimeoutSeconds) {
-    Json::Value newState;
-    newState["lastGeneration"] = (Json::Int64) finalGeneration;
-    newState["totalWritten"] = (Json::Int64) (prior.priorTotalWritten + (int64_t) stats.recordsWritten.load());
-    newState["totalRead"] = (Json::Int64) (prior.priorTotalRead + (int64_t) stats.recordsRead.load());
-    newState["totalCorruption"] =
-        (Json::Int64) (prior.priorTotalCorruption + (int64_t) stats.corruptionCount.load());
-    newState["totalReversion"] =
-        (Json::Int64) (prior.priorTotalReversion + (int64_t) stats.reversionCount.load());
-    newState["runs"] = (Json::Int64) (prior.priorRuns + 1);
+namespace {
 
+void writeCrossRunState(DatabaseImpPtr db,
+                        const ColumnName &testStateColumn,
+                        const Json::Value &newState,
+                        int openTimeoutSeconds) {
     cor::BigNumberRange stateRange = cor::BigNumberRange::infinity();
     AccessPtr access = db->createAccess(mainBranchName(), stateRange, eWrite);
     if (!access->open(openTimeoutSeconds))
@@ -569,7 +559,47 @@ Json::Value persistCrossRunState(DatabaseImpPtr db,
     IOOperationPtr iop = access.createIOOperation(stateRange);
     iop->write(testStateColumn, stateRecords);
     iop->commit();
+}
 
+}
+
+void reserveGenerations(DatabaseImpPtr db,
+                        const ColumnName &testStateColumn,
+                        const CrossRunState &prior,
+                        int openTimeoutSeconds) {
+    Json::Value newState;
+    newState["lastGeneration"] = (Json::Int64) (prior.startingGeneration + kGenerationReservation - 1);
+    newState["totalWritten"] = (Json::Int64) prior.priorTotalWritten;
+    newState["totalRead"] = (Json::Int64) prior.priorTotalRead;
+    newState["totalCorruption"] = (Json::Int64) prior.priorTotalCorruption;
+    newState["totalReversion"] = (Json::Int64) prior.priorTotalReversion;
+    newState["runs"] = (Json::Int64) prior.priorRuns;
+    writeCrossRunState(db, testStateColumn, newState, openTimeoutSeconds);
+}
+
+// A run that used more than its reservation has generation numbers that
+// the next run, had this one failed, would have reused; that is an error
+// in the test itself, so it throws rather than recording the state.
+Json::Value persistCrossRunState(DatabaseImpPtr db,
+                                 const ColumnName &testStateColumn,
+                                 const CrossRunState &prior,
+                                 int64_t finalGeneration,
+                                 const StressStats &stats,
+                                 int openTimeoutSeconds) {
+    if (finalGeneration >= prior.startingGeneration + kGenerationReservation)
+        throw cor::Exception("persistCrossRunState() -- generation %lld is past this run's reservation",
+                             (long long) finalGeneration);
+
+    Json::Value newState;
+    newState["lastGeneration"] = (Json::Int64) finalGeneration;
+    newState["totalWritten"] = (Json::Int64) (prior.priorTotalWritten + (int64_t) stats.recordsWritten.load());
+    newState["totalRead"] = (Json::Int64) (prior.priorTotalRead + (int64_t) stats.recordsRead.load());
+    newState["totalCorruption"] =
+        (Json::Int64) (prior.priorTotalCorruption + (int64_t) stats.corruptionCount.load());
+    newState["totalReversion"] =
+        (Json::Int64) (prior.priorTotalReversion + (int64_t) stats.reversionCount.load());
+    newState["runs"] = (Json::Int64) (prior.priorRuns + 1);
+    writeCrossRunState(db, testStateColumn, newState, openTimeoutSeconds);
     return newState;
 }
 
@@ -715,6 +745,7 @@ int ConcurrentRWStress::run() {
 
         ColumnName testStateColumn("test_state");
         CrossRunState priorState = loadCrossRunState(db, testStateColumn, cfg.openTimeoutSeconds);
+        reserveGenerations(db, testStateColumn, priorState, cfg.openTimeoutSeconds);
 
         // offset past every seed handed to a writer/reader thread below
         // (cfg.seed + 0..writers+readers-1), so scheme selection draws
@@ -808,10 +839,11 @@ int ConcurrentRWStress::run() {
             return 1;
         }
 
-        // persist cross-run state only on success: the final generation
-        // (so the next run resumes rather than restarting at 0, which
-        // would look like a spurious reversion), plus this run's counts
-        // folded into the all-time cumulative totals. sharedGeneration
+        // on success, replace the reservation made at the start with the
+        // final generation, and fold this run's counts into the all-time
+        // cumulative totals (a failed run leaves the reservation, so the
+        // next run still starts past every generation this one could have
+        // used -- see RATIONALE #3). sharedGeneration
         // always holds "the next value to hand out", so one less than
         // that is the last value actually used (or, if nothing was ever
         // written, one less than the starting value -- i.e. unchanged).
@@ -1064,6 +1096,7 @@ int BranchTagSyncStress::run() {
             baseline(copies[i], "copy" + std::to_string(i + 1) + "-baseline");
 
         CrossRunState priorState = loadCrossRunState(original, testStateColumn, cfg.openTimeoutSeconds);
+        reserveGenerations(original, testStateColumn, priorState, cfg.openTimeoutSeconds);
 
         // offset past every seed handed to a writer/reader thread below,
         // same convention as ConcurrentRWStress::run()

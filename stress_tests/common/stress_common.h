@@ -89,8 +89,12 @@
 //    totals (records written, read, corrupted, reverted, and a run count),
 //    so repeated invocations against the same database accumulate like one
 //    long-running test rather than being judged solely on their own short
-//    slice. State is only persisted after a run is judged successful --
-//    see persistCrossRunState().
+//    slice. The totals are only folded in after a run is judged successful
+//    -- see persistCrossRunState(). The generation high-water mark cannot
+//    wait for that: a run that fails, or is killed, would leave it behind,
+//    and the next run would reuse its generation numbers, so that correct
+//    overwrites look like reversions. So each run first reserves a block
+//    of generations (reserveGenerations()), before writing anything.
 //
 // 4) A side branch with the same columns under different radix schemes
 //
@@ -349,12 +353,23 @@ struct CrossRunState {
     int64_t priorRuns = 0;
 };
 
+// the number of generations one run may use -- see reserveGenerations()
+constexpr int64_t kGenerationReservation = int64_t(1) << 32;
+
 // reads 'testStateColumn' (creating nothing if this is the first run
 // against this database -- a fresh database simply yields all-zero/empty
 // defaults)
 CrossRunState loadCrossRunState(nabu::DatabaseImpPtr db,
                                 const nabu::ColumnName &testStateColumn,
                                 int openTimeoutSeconds);
+
+// records a generation high-water mark kGenerationReservation past
+// 'prior.startingGeneration', with the cumulative totals in 'prior'
+// unchanged. Call before any writer starts -- see RATIONALE #3.
+void reserveGenerations(nabu::DatabaseImpPtr db,
+                        const nabu::ColumnName &testStateColumn,
+                        const CrossRunState &prior,
+                        int openTimeoutSeconds);
 
 // persists updated cross-run state: 'finalGeneration' (the new high-water
 // mark -- see writerThread()'s own comment on 'sharedGeneration' for how
