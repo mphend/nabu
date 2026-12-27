@@ -1371,17 +1371,24 @@ AsyncStatus DatabaseImp::cleanOrphans(std::ostream &os) {
 }
 
 
+// 100 means the operation's thread has finished, not just that every file
+// has been processed: the thread still has work after the last file
+// (removing emptied directories, ending its garbage check), and a caller
+// that stops polling at 100 goes on to read the final counts, and may
+// destroy the database. Reading done() takes the status's mutex after the
+// thread's last update of it, so everything the thread did comes before
+// whatever the caller does next.
 double DatabaseImp::percentDoneAsynchronous(AsyncStatus &stats) {
-    if (mAsyncData.total() == 0)
-        return 100;
-
     stats = mAsyncData;
+    if (stats.done())
+        return 100.0;
 
     // DEFENSIVE -- avoid divide-by-zero
     if (stats.total() == 0)
-        return 100.0;
+        return 0.0;
 
-    return (double) stats.processed() * 100.0 / (double) stats.total();
+    double percent = (double) stats.processed() * 100.0 / (double) stats.total();
+    return (percent < 99.0) ? percent : 99.0;
 }
 
 
@@ -1414,38 +1421,48 @@ public:
 };
 
 
+// The results are zeroed field by field: assigning a fresh AsyncStatus
+// would also clear the running flag just set, so that the operation would
+// read as done while its thread still works.
 void
 DatabaseImp::countMissing() {
     if (mAsyncData.setRunning(true)) {
         throw cor::Exception("Operation is already in progress");
     }
 
-    verifyInitialized();
+    try {
+        verifyInitialized();
 
-    // zero out existing results
-    mAsyncData = AsyncStatus();
+        // zero out existing results
+        mAsyncData.setTotal(0);
+        mAsyncData.setProcessed(0);
+        mAsyncData.setCount(0);
 
-    // count the total nodes. Snapshot the LabelStatePtrs under the table
-    // lock, then release it before touching any label's own mMutex
-    // (getColumns()/getHead() each take it) -- holding mLabelTableMutex
-    // across that, as before M5, risks an AB-BA deadlock against
-    // anything that takes a label's mMutex before wanting
-    // mLabelTableMutex (e.g. LabelState::tagHead()'s own claimLabel() call).
-    size_t total = 0;
-    std::vector<LabelStatePtr> labels;
-    {
-        cor::ObjectLocker ol(mLabelTableMutex, "countMissing");
-        for (auto &kv : mLabelStateTable)
-            labels.push_back(kv.second);
+        // count the total nodes. Snapshot the LabelStatePtrs under the table
+        // lock, then release it before touching any label's own mMutex
+        // (getColumns()/getHead() each take it) -- holding mLabelTableMutex
+        // across that, as before M5, risks an AB-BA deadlock against
+        // anything that takes a label's mMutex before wanting
+        // mLabelTableMutex (e.g. LabelState::tagHead()'s own claimLabel() call).
+        size_t total = 0;
+        std::vector<LabelStatePtr> labels;
+        {
+            cor::ObjectLocker ol(mLabelTableMutex, "countMissing");
+            for (auto &kv : mLabelStateTable)
+                labels.push_back(kv.second);
+        }
+        for (const LabelStatePtr &label : labels) {
+            total += label->getHead()->rootTotalSize(*this);
+        }
+        mAsyncData.setTotal(total);
+
+        // spawn a thread to test all nodes
+        countMissingThread *thread = new countMissingThread(*this);
+        thread->startDetached();
+    } catch (...) {
+        mAsyncData.setRunning(false);
+        throw;
     }
-    for (const LabelStatePtr &label : labels) {
-        total += label->getHead()->rootTotalSize(*this);
-    }
-    mAsyncData.setTotal(total);
-
-    // spawn a thread to test all nodes
-    countMissingThread *thread = new countMissingThread(*this);
-    thread->startDetached();
 }
 
 
@@ -1525,28 +1542,36 @@ public:
 };
 
 
+// zeroes the results field by field -- see countMissing()
 void DatabaseImp::updateFiles() {
     if (mAsyncData.setRunning(true)) {
         throw cor::Exception("Operation is already in progress");
     }
 
-    // DEFENSIVE
-    verifyInitialized();
+    try {
+        // DEFENSIVE
+        verifyInitialized();
 
-    // zero out existing results
-    mAsyncData = AsyncStatus();
+        // zero out existing results
+        mAsyncData.setTotal(0);
+        mAsyncData.setProcessed(0);
+        mAsyncData.setCount(0);
 
-    // first, count the number of files
-    nftwData = &mAsyncData;
-    nftw(getFileNamer().getRoot().c_str(), countFileNode, maxNumberOpenFds, FTW_PHYS);
+        // first, count the number of files
+        nftwData = &mAsyncData;
+        nftw(getFileNamer().getRoot().c_str(), countFileNode, maxNumberOpenFds, FTW_PHYS);
 
-    // now iterate all files and delete them
-    mAsyncData.setCount(0);
-    mAsyncData.setProcessed(0);
+        // now iterate all files and delete them
+        mAsyncData.setCount(0);
+        mAsyncData.setProcessed(0);
 
-    // spawn a thread to test all nodes
-    UpdateFilesThread *thread = new UpdateFilesThread(*this, mAsyncData);
-    thread->startDetached();
+        // spawn a thread to test all nodes
+        UpdateFilesThread *thread = new UpdateFilesThread(*this, mAsyncData);
+        thread->startDetached();
+    } catch (...) {
+        mAsyncData.setRunning(false);
+        throw;
+    }
 }
 
 
