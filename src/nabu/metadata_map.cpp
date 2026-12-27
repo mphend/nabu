@@ -13,6 +13,7 @@
 #include <mcor/strutil.h>
 #include <openssl/evp.h>
 
+#include "digest_context.h"
 #include "filenamer.h"
 #include "garbage.h"
 #include "leak_detector.h"
@@ -111,7 +112,7 @@ void MetaDataMapImp::persistDocument(std::ostream &os, size_t depth, size_t kind
         throw cor::Exception("Could not write file header");
 
     // compute md5
-    EVP_MD_CTX* ctx = EVP_MD_CTX_new();
+    DigestContext ctx;
     EVP_DigestInit_ex(ctx, EVP_md5(), nullptr);
     EVP_DigestUpdate(ctx, &depth, sizeof(depth));
     EVP_DigestUpdate(ctx, &kind, sizeof(kind));
@@ -131,7 +132,6 @@ void MetaDataMapImp::persistDocument(std::ostream &os, size_t depth, size_t kind
 
     unsigned int md5Len = 0;
     EVP_DigestFinal_ex(ctx, md, &md5Len);
-    EVP_MD_CTX_free(ctx);
     char md5AsciiBuffer[EVP_MAX_MD_SIZE * 2]; // x2 to handle ASCII representation of each byte
     char *md5ptr = md5AsciiBuffer;
     for (size_t i = 0; i < md5Len; i++) {
@@ -177,7 +177,7 @@ void MetaDataMapImp::loadDocument(const std::string &document, size_t depth, siz
 // Hash-layer nodes (any node above a resolved column's own tree) always
 // pass an empty column, which is folded in just as deterministically.
 void MetaDataMapImp::hash(unsigned char (*hash)[EVP_MAX_MD_SIZE], size_t depth, size_t kind, const std::string &column) const {
-    EVP_MD_CTX* ctx = EVP_MD_CTX_new();
+    DigestContext ctx;
     EVP_DigestInit_ex(ctx, EVP_md5(), nullptr);
     EVP_DigestUpdate(ctx, &depth, sizeof(depth));
     EVP_DigestUpdate(ctx, &kind, sizeof(kind));
@@ -192,7 +192,6 @@ void MetaDataMapImp::hash(unsigned char (*hash)[EVP_MAX_MD_SIZE], size_t depth, 
     unsigned char md[EVP_MAX_MD_SIZE] = {};
     unsigned int md5Len = 0;
     EVP_DigestFinal_ex(ctx, md, &md5Len);
-    EVP_MD_CTX_free(ctx);
 
     memcpy(hash, md, EVP_MAX_MD_SIZE);
     //printf("MetadataMap:\n%s", print().c_str());
@@ -279,7 +278,7 @@ void MetaDataMapImp::loadDocument(std::istream &ifs, size_t &depth, size_t &kind
 
     DEBUG_LOCAL("MetaDataMapImp::Load -- format version %d, %zu entries\n", formatVersion, size);
 
-    EVP_MD_CTX* ctx = EVP_MD_CTX_new();
+    DigestContext ctx;
     EVP_DigestInit_ex(ctx, EVP_md5(), nullptr);
     EVP_DigestUpdate(ctx, &fileDepth, sizeof(fileDepth));
     EVP_DigestUpdate(ctx, &fileKind, sizeof(fileKind));
@@ -312,7 +311,6 @@ void MetaDataMapImp::loadDocument(std::istream &ifs, size_t &depth, size_t &kind
     unsigned char md5[EVP_MAX_MD_SIZE];
     unsigned int md5_len = 0;
     EVP_DigestFinal_ex(ctx, md5, &md5_len);
-    EVP_MD_CTX_free(ctx);
 
     std::string md5check;
     ifs >> md5check;

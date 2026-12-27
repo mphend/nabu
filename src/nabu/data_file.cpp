@@ -19,6 +19,7 @@
 #include <json/writer.h>
 #include <zlib.h>
 
+#include "digest_context.h"
 #include "exception.h"
 #include "context.h"
 #include "data_file.h"
@@ -106,12 +107,11 @@ const unsigned char magic[] = {0xed, 0xae, 0xfd, 0xaf};
  */
 
 void DataFile::readHeaderOnly() {
-    EVP_MD_CTX* ctx = EVP_MD_CTX_new();
+    DigestContext ctx;
     EVP_DigestInit_ex(ctx, EVP_md5(), nullptr);
 
     cor::File file(mName, O_RDONLY);
     readHeaderOnly(file, ctx);
-    EVP_MD_CTX_free(ctx);
 }
 
 
@@ -179,10 +179,9 @@ void DataFile::readHeaderOnly(cor::File &file, void *ctxPtr) {
         // snapshot via a duplicate context, so 'ctx' itself keeps
         // accumulating for the caller, exactly as the write side does for
         // its own header checksum
-        EVP_MD_CTX *headerCtx = EVP_MD_CTX_new();
+        DigestContext headerCtx;
         EVP_MD_CTX_copy_ex(headerCtx, ctx);
         EVP_DigestFinal_ex(headerCtx, md, &md5Len);
-        EVP_MD_CTX_free(headerCtx);
 
         // the checksum field on disk is a fixed EVP_MAX_MD_SIZE-byte width
         // (so the file format doesn't depend on which digest algorithm was
@@ -208,7 +207,7 @@ void DataFile::readHeaderOnly(cor::File &file, void *ctxPtr) {
 bool DataFile::checkIntegrity(std::string &problem) {
     try {
         // compute md5
-        EVP_MD_CTX* ctx = EVP_MD_CTX_new();
+        DigestContext ctx;
         EVP_DigestInit_ex(ctx, EVP_md5(), nullptr);
 
         cor::File file(mName, O_RDONLY);
@@ -236,7 +235,6 @@ bool DataFile::checkIntegrity(std::string &problem) {
             unsigned char md[EVP_MAX_MD_SIZE] = {};
             unsigned int md5Len = 0;
             EVP_DigestFinal_ex(ctx, md, &md5Len);
-            EVP_MD_CTX_free(ctx);
 
             for (size_t i = 0; i < md5Len; i++) {
                 if (md[i] != (unsigned char) buffer[i]) {
@@ -318,7 +316,6 @@ bool DataFile::checkIntegrity(std::string &problem) {
                 unsigned char md[EVP_MAX_MD_SIZE] = {};
                 unsigned int md5Len = 0;
                 EVP_DigestFinal_ex(ctx, md, &md5Len);
-                EVP_MD_CTX_free(ctx);
 
                 // only the first md5Len bytes of the fixed-width on-disk
                 // field are an actual digest; the rest is unspecified padding
@@ -359,7 +356,7 @@ void DataFile::read(RecordVector &records, IterationDirection direction) {
     getProfiler().count("DataFile::Read");
 
     // compute md5
-    EVP_MD_CTX* ctx = EVP_MD_CTX_new();
+    DigestContext ctx;
     EVP_DigestInit_ex(ctx, EVP_md5(), nullptr);
 
     cor::File file(mName, O_RDONLY);
@@ -664,7 +661,6 @@ void DataFile::readCompressedRecords(cor::File &file,
         unsigned char md[EVP_MAX_MD_SIZE] = {};
         unsigned int md5Len = 0;
         EVP_DigestFinal_ex(ctx, md, &md5Len);
-        EVP_MD_CTX_free(ctx);
         // only the first md5Len bytes of the fixed-width on-disk field are
         // an actual digest; the rest is unspecified padding
         for (size_t i = 0; i < md5Len; i++) {
@@ -806,7 +802,6 @@ void DataFile::readUncompressedRecords(cor::File &file,
     unsigned char md[EVP_MAX_MD_SIZE] = {};
     unsigned int md5Len = 0;
     EVP_DigestFinal_ex(ctx, md, &md5Len);
-    EVP_MD_CTX_free(ctx);
     // only the first md5Len bytes of the fixed-width on-disk field are an
     // actual digest; the rest is unspecified padding
     for (size_t i = 0; i < md5Len; i++) {
@@ -880,7 +875,7 @@ Version DataFile::write(const RecordVector &records,
             throw cor::Exception("EOF writing VERSION");
 
         // compute md5
-        EVP_MD_CTX* ctx = EVP_MD_CTX_new();
+        DigestContext ctx;
         EVP_DigestInit_ex(ctx, EVP_md5(), nullptr);
 
         // time ranges in file
@@ -931,10 +926,9 @@ Version DataFile::write(const RecordVector &records,
             // since MD5 is being used.
             unsigned char md[EVP_MAX_MD_SIZE] = {};
             unsigned int md5Len = 0;
-            EVP_MD_CTX *headerCtx = EVP_MD_CTX_new();
+            DigestContext headerCtx;
             EVP_MD_CTX_copy_ex(headerCtx, ctx);
             EVP_DigestFinal_ex(headerCtx, md, &md5Len);
-            EVP_MD_CTX_free(headerCtx);
             n = file.write((char *) md, EVP_MAX_MD_SIZE);
             //printf("header MD5: %s\n", cor::hexDump(md, EVP_MAX_MD_SIZE).c_str());
             if (n != EVP_MAX_MD_SIZE)
@@ -952,7 +946,6 @@ Version DataFile::write(const RecordVector &records,
         unsigned char md[EVP_MAX_MD_SIZE] = {};
         unsigned int md5Len = 0;
         EVP_DigestFinal_ex(ctx, md, &md5Len);
-        EVP_MD_CTX_free(ctx);
         n = file.write((char *) md, EVP_MAX_MD_SIZE);
         //printf("File MD5: %s\n", cor::hexDump(md, EVP_MAX_MD_SIZE).c_str());
         if (n != EVP_MAX_MD_SIZE)

@@ -14,6 +14,7 @@
 
 #include "column_hash_map.h"
 #include "crash_point.h"
+#include "digest_context.h"
 #include "exception.h"
 #include "leak_detector.h"
 #include "profiler.h"
@@ -153,7 +154,7 @@ void DirectoryImp::persistDocument(std::ostream &os, size_t depth, size_t kind) 
     if (os.fail() || os.bad())
         throw cor::Exception("Could not write file header");
 
-    EVP_MD_CTX* ctx = EVP_MD_CTX_new();
+    DigestContext ctx;
     EVP_DigestInit_ex(ctx, EVP_md5(), nullptr);
     EVP_DigestUpdate(ctx, &depth, sizeof(depth));
     EVP_DigestUpdate(ctx, &kind, sizeof(kind));
@@ -173,7 +174,6 @@ void DirectoryImp::persistDocument(std::ostream &os, size_t depth, size_t kind) 
 
     unsigned int md5Len = 0;
     EVP_DigestFinal_ex(ctx, md, &md5Len);
-    EVP_MD_CTX_free(ctx);
     char md5AsciiBuffer[EVP_MAX_MD_SIZE * 2];
     char *md5ptr = md5AsciiBuffer;
     for (size_t i = 0; i < md5Len; i++) {
@@ -194,7 +194,7 @@ void DirectoryImp::loadDocument(const std::string &document, size_t depth, size_
 
 
 void DirectoryImp::hash(unsigned char (*hash)[EVP_MAX_MD_SIZE], size_t depth, size_t kind) const {
-    EVP_MD_CTX* ctx = EVP_MD_CTX_new();
+    DigestContext ctx;
     EVP_DigestInit_ex(ctx, EVP_md5(), nullptr);
     EVP_DigestUpdate(ctx, &depth, sizeof(depth));
     EVP_DigestUpdate(ctx, &kind, sizeof(kind));
@@ -209,7 +209,6 @@ void DirectoryImp::hash(unsigned char (*hash)[EVP_MAX_MD_SIZE], size_t depth, si
     unsigned char md[EVP_MAX_MD_SIZE] = {};
     unsigned int md5Len = 0;
     EVP_DigestFinal_ex(ctx, md, &md5Len);
-    EVP_MD_CTX_free(ctx);
 
     memcpy(hash, md, EVP_MAX_MD_SIZE);
 }
@@ -276,7 +275,7 @@ void DirectoryImp::loadDocument(std::istream &ifs, size_t &depth, size_t &kind, 
                                  fileKind, kind);
     }
 
-    EVP_MD_CTX* ctx = EVP_MD_CTX_new();
+    DigestContext ctx;
     EVP_DigestInit_ex(ctx, EVP_md5(), nullptr);
     EVP_DigestUpdate(ctx, &fileDepth, sizeof(fileDepth));
     EVP_DigestUpdate(ctx, &fileKind, sizeof(fileKind));
@@ -307,7 +306,6 @@ void DirectoryImp::loadDocument(std::istream &ifs, size_t &depth, size_t &kind, 
     unsigned char md5[EVP_MAX_MD_SIZE];
     unsigned int md5_len = 0;
     EVP_DigestFinal_ex(ctx, md5, &md5_len);
-    EVP_MD_CTX_free(ctx);
 
     std::string md5check;
     ifs >> md5check;

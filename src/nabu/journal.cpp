@@ -12,6 +12,7 @@
 #include <mcor/binary.h>
 #include <nabu/record.h>
 
+#include "digest_context.h"
 #include "label_state.h"
 #include "data_file.h"
 #include "database_imp.h"
@@ -213,7 +214,7 @@ void JournalImp::parseFile(const std::string &filename) {
 
         while (true) {
             // compute md5
-            EVP_MD_CTX* ctx = EVP_MD_CTX_new();
+            DigestContext ctx;
             EVP_DigestInit_ex(ctx, EVP_md5(), nullptr);
 
             // read timestamp
@@ -257,7 +258,6 @@ void JournalImp::parseFile(const std::string &filename) {
             unsigned char md[EVP_MAX_MD_SIZE] = {};
             unsigned int md5Len = 0;
             EVP_DigestFinal_ex(ctx, md, &md5Len);
-            EVP_MD_CTX_free(ctx);
             for (size_t i = 0; i < EVP_MAX_MD_SIZE; i++) {
                 if (md[i] != buffer[i]) {
                     printf("Checksum error in record %zu, skipping\n", i);
@@ -348,7 +348,7 @@ void JournalImp::writeHeader(cor::File &file) {
 
 
 void JournalImp::writeRecord(cor::File &file, Record r) {
-    EVP_MD_CTX* ctx = EVP_MD_CTX_new();
+    DigestContext ctx;
     EVP_DigestInit_ex(ctx, EVP_md5(), nullptr);
 
     unsigned char buffer[20];
@@ -373,7 +373,6 @@ void JournalImp::writeRecord(cor::File &file, Record r) {
     unsigned char md[EVP_MAX_MD_SIZE] = {};
     unsigned int md5Len = 0;
     EVP_DigestFinal_ex(ctx, md, &md5Len);
-    EVP_MD_CTX_free(ctx);
     n = file.write((char *) md, EVP_MAX_MD_SIZE);
     if (n != EVP_MAX_MD_SIZE)
         throw cor::Exception("EOF writing checksum");
