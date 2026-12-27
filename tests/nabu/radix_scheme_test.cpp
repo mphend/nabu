@@ -274,10 +274,23 @@ TEST_CASE("random fractional writes read back as written", "[radix_scheme]") {
     REQUIRE(db.tryCreateNew(AddressResolver::singleDimension({60, 60, 24})));
 
     AddressResolver resolver(1);
-    resolver.pushFractionalRadix(0, 4);
-    resolver.pushFractionalRadix(0, 1000);
-    resolver.pushIntegerRadix(0, 1);
-    resolver.pushIntegerRadix(0, 60);
+    SECTION("quarter-millisecond leaves") {
+        resolver.pushFractionalRadix(0, 4);
+        resolver.pushFractionalRadix(0, 1000);
+        resolver.pushIntegerRadix(0, 1);
+        resolver.pushIntegerRadix(0, 60);
+    }
+    SECTION("100-second leaves") {
+        resolver.pushIntegerRadix(0, 100);
+    }
+    SECTION("minute leaves") {
+        for (unsigned int p : {60u, 60u, 24u})
+            resolver.pushIntegerRadix(0, p);
+    }
+    SECTION("24-second leaves") {
+        for (unsigned int p : {24u, 60u, 60u})
+            resolver.pushIntegerRadix(0, p);
+    }
 
     const ColumnName column("col");
     const int64_t steps = 4000;
