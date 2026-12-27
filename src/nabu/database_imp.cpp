@@ -2100,12 +2100,13 @@ void DatabaseImp::bootstrapGlobalRoot() {
     NodeAddress ta(ChunkRow(), bootstrapVersion);
     ta.setLayer(AddressResolver::globalRootLayer());
     ta.setKind(AddressKind::eGeneric);
-    MetaDataTableImp *root = new MetaDataTableImp(ta);
+    // a shared pointer of its own -- see updateGlobalRoot()
+    MetaDataTable root(new MetaDataTableImp(ta));
 
     GarbageIntentPtr intent = mGarbageCollector.newIntent();
     root->hashVersion();
     root->persist(*this, *intent);
-    Cache::get().put(MetaDataTable(root));
+    Cache::get().put(root);
 
     mGlobalRootVersion = root->getNodeAddress().getVersion();
     persistGlobalRoot();
@@ -2151,14 +2152,17 @@ void DatabaseImp::updateGlobalRoot(const std::string &labelName, const Version &
     ta.setKind(AddressKind::eGeneric);
     MetaDataTable root = Cache::get().findAndAssert(*this, ta);
 
-    MetaDataTableImp *newRoot = root->replicate();
+    // held by a shared pointer of its own: another database in this
+    // process can make a table with the same content at the same moment,
+    // and its put() then displaces this one from the Cache
+    MetaDataTable newRoot(root->replicate());
     Cache::get().remove(root);
 
     newRoot->rootCommitLabel(*this, labelName, newLabelVersion, policy, intent);
     newRoot->hashVersion();
     newRoot->persist(*this, intent);
 
-    Cache::get().put(MetaDataTable(newRoot));
+    Cache::get().put(newRoot);
 
     // FileType::eRoot (not used here) tells Garbage::deleteSingleEntry()
     // to run the full per-label deleteRoot()/rootDeleteUnused() treatment,

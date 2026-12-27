@@ -260,16 +260,19 @@ void LabelState::commitHead(GarbageIntent &intent, const std::function<void(Meta
     ta.setKind(AddressKind::eGeneric);
     MetaDataTable head = Cache::get().findAndAssert(mDatabase, ta);
 
-    MetaDataTableImp *newHead = head->replicate();
+    // held by a shared pointer of its own: another database in this
+    // process can make a table with the same content at the same moment,
+    // and its put() then displaces this one from the Cache
+    MetaDataTable newHead(head->replicate());
 
     Cache::get().remove(head);
 
-    change(newHead);
+    change(newHead.get());
     newHead->hashVersion();
     newHead->persist(mDatabase, intent);
 
     // add new version to cache
-    Cache::get().put(MetaDataTable(newHead));
+    Cache::get().put(newHead);
 
     intent.recordOld(Garbage::Entry(head->getNodeAddress(), FileType::eMetaData));
 
