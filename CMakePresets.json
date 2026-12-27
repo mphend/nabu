@@ -31,6 +31,24 @@
       "cacheVariables": { "VCPKG_TARGET_TRIPLET": "x64-linux" }
     },
     {
+      "name": "linux-x64-asan",
+      "inherits": "linux-x64",
+      "displayName": "Linux x86_64 with AddressSanitizer and UndefinedBehaviorSanitizer",
+      "cacheVariables": {
+        "CMAKE_CXX_FLAGS": "-fsanitize=address,undefined -fno-omit-frame-pointer -fno-sanitize-recover=undefined",
+        "CMAKE_EXE_LINKER_FLAGS": "-fsanitize=address,undefined"
+      }
+    },
+    {
+      "name": "linux-x64-tsan",
+      "inherits": "linux-x64",
+      "displayName": "Linux x86_64 with ThreadSanitizer",
+      "cacheVariables": {
+        "CMAKE_CXX_FLAGS": "-fsanitize=thread -fno-omit-frame-pointer",
+        "CMAKE_EXE_LINKER_FLAGS": "-fsanitize=thread"
+      }
+    },
+    {
       "name": "linux-arm64",
       "inherits": "linux-base",
       "displayName": "Linux arm64 (native — run this on an arm64 host/runner)",
@@ -87,6 +105,8 @@
   ],
   "buildPresets": [
     { "name": "linux-x64", "configurePreset": "linux-x64" },
+    { "name": "linux-x64-asan", "configurePreset": "linux-x64-asan" },
+    { "name": "linux-x64-tsan", "configurePreset": "linux-x64-tsan" },
     { "name": "linux-arm64", "configurePreset": "linux-arm64" },
     { "name": "linux-arm64-cross", "configurePreset": "linux-arm64-cross" },
     { "name": "linux-arm32-cross", "configurePreset": "linux-arm32-cross" },
@@ -95,6 +115,8 @@
   ],
   "testPresets": [
     { "name": "linux-x64", "configurePreset": "linux-x64", "output": { "outputOnFailure": true } },
+    { "name": "linux-x64-asan", "configurePreset": "linux-x64-asan", "output": { "outputOnFailure": true } },
+    { "name": "linux-x64-tsan", "configurePreset": "linux-x64-tsan", "output": { "outputOnFailure": true } },
     { "name": "linux-arm64", "configurePreset": "linux-arm64", "output": { "outputOnFailure": true } },
     { "name": "windows-x64", "configurePreset": "windows-x64", "output": { "outputOnFailure": true } }
   ]
