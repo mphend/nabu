@@ -95,11 +95,25 @@ bool AsyncStatus::setRunning(bool b) {
 }
 
 
+// 'other' is read under its own mutex, since another thread may be
+// updating it (a caller copies the status of work still running), and the
+// values are then stored under this one's. The two mutexes are never held
+// together, so no lock order between statuses arises, and copying a status
+// onto itself does not lock one mutex twice.
 void AsyncStatus::copy(const AsyncStatus &other) {
+    size_t total, processed, count;
+    bool running;
+    {
+        cor::ObjectLocker ol(other.mMutex);
+        total = other.mTotal;
+        processed = other.mProcessed;
+        count = other.mCount;
+        running = other.mRunning;
+    }
     cor::ObjectLocker ol(mMutex);
-    mTotal = other.mTotal;
-    mProcessed = other.mProcessed;
-    mCount = other.mCount;
-    mRunning = other.mRunning;
+    mTotal = total;
+    mProcessed = processed;
+    mCount = count;
+    mRunning = running;
 }
 } //  end namespace
