@@ -308,8 +308,11 @@ protected:
                           GarbageIntent& intent);
 
     // recursive worker for rootEnumerateColumns(); no isRoot() check, so
-    // it can be called on any node of the column-hash layers
-    void enumerateColumns(const Database& database, std::vector<DirectoryEntry>& entries) const;
+    // it can be called on any node of the column-hash layers.
+    // 'skipCollected' skips child tables that no longer exist instead of
+    // throwing, for garbage collector walks.
+    void enumerateColumns(const Database& database, std::vector<DirectoryEntry>& entries,
+                          bool skipCollected = false) const;
 
     // recursive worker for rootEnumerateLabels(); no isRoot() check, so it
     // can be called on any node of the label-hash layers

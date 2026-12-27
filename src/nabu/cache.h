@@ -16,6 +16,8 @@
 #include <mcor/mcondition.h>
 #include <mcor/timerange.h>
 
+#include "database.h"
+#include "exception.h"
 #include "node_address.h"
 #include "metadata_table.h"
 
@@ -47,9 +49,27 @@ public:
     // shared pointer will be NULL
     std::shared_ptr<MetaDataTableImp> at(const DatabaseImp& database, const NodeAddress& ga);
 
-    // find the MetaDataTable at the given address; if it does not exist, a
-    // new empty table will be returned
+    // find the MetaDataTable at the given address. A table is returned for:
+    //   * a nil version -- a brand-new, empty table is born;
+    //   * a version already in the Cache -- read from disk earlier, or
+    //     created in memory and not yet persisted;
+    //   * a version with a file on disk in 'database'.
+    // Anything else -- a real version with no file and not in the Cache --
+    // returns a NULL shared pointer; no empty table is made for it.
     std::shared_ptr<MetaDataTableImp> find(const Database& database, const NodeAddress& ga);
+
+    // find(), for callers to which a missing table is damage: throws a
+    // FatalException rather than returning NULL. Only a garbage collector
+    // walk, to which a missing table means one already collected, uses
+    // find() directly.
+    std::shared_ptr<MetaDataTableImp> findAndAssert(const Database& database, const NodeAddress& ga)
+    {
+        std::shared_ptr<MetaDataTableImp> table = find(database, ga);
+        if (!table)
+            throw FatalException(database.getUrl(), "Cache::findAndAssert() -- no table at '%s'",
+                                 ga.getLiteral().c_str());
+        return table;
+    }
 
     // update the given table to be most recently used
     void put(std::shared_ptr<MetaDataTableImp> table);

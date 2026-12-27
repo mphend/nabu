@@ -219,6 +219,18 @@ MetaDataTable Cache::FindImp(const Database &database, const NodeAddress &ta, bo
     DEBUG_LOCAL("Cache::Find (%s)\n", ta.getLiteral().c_str());
     cor::ObjectLocker ol(mMutex, "Cache::FindImp");
 
+    // a brand-new bucket has no file to load, and is neither looked up nor
+    // cached: its (path, nil version) identity is the same for every new
+    // bucket of that path in every column and database, and its owner
+    // replaces it at once with a table under a fresh version
+    if (ta.getVersion().invalid()) {
+        if (!enableCreate)
+            return MetaDataTable();
+        if (ta.getLayer() == NodeAddress::kInvalidLayer) // DEFENSIVE
+            throw cor::Exception("Cache::FindImp() -- table address '%s' has no layer set", ta.getLiteral().c_str());
+        return MetaDataTable(new MetaDataTableImp(ta));
+    }
+
     Map::iterator oi = mMap.find(ta);
     if (oi == mMap.end()) {
         DEBUG_LOCAL("Cache miss%s\n", "");
@@ -228,10 +240,13 @@ MetaDataTable Cache::FindImp(const Database &database, const NodeAddress &ta, bo
         if (ta.getLayer() == NodeAddress::kInvalidLayer)
             throw cor::Exception("Cache::FindImp() -- table address '%s' has no layer set", ta.getLiteral().c_str());
         MetaDataTable table = MetaDataTable(new MetaDataTableImp(ta));
-        //printf("Cache miss for %s\n", ta.getLiteral().c_str());
-        if (!table->load(database) && !enableCreate) {
+
+        // a real version that has no file is never stood in for by an empty
+        // table: the Cache is shared by every database in the process and
+        // keyed without the database, so an empty table cached here would be
+        // handed to any other database holding the same, intact node
+        if (!table->load(database))
             return MetaDataTable();
-        }
         //printf("Loaded %s\n", sub->getLiteral().c_str());
         //sub->PrintAll(std::cout);
         put(table);

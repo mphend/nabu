@@ -248,7 +248,7 @@ std::pair<bool, LabelPtr> DatabaseImp::createTagAtVersion(const std::string &tag
     NodeAddress ta(ChunkRow(), version);
     ta.setLayer(AddressResolver::columnHashDepth());
     ta.setKind(AddressKind::eGeneric);
-    MetaDataTable tagHead = Cache::get().find(*this, ta);
+    MetaDataTable tagHead = Cache::get().findAndAssert(*this, ta);
 
     // corner case; empty database
     if (tagHead->empty()) {
@@ -322,7 +322,7 @@ std::pair<bool, LabelPtr> DatabaseImp::createTagFromTag(const std::string &tagNa
     NodeAddress ta(ChunkRow(), sourceTag->getVersion());
     ta.setLayer(AddressResolver::columnHashDepth());
     ta.setKind(AddressKind::eGeneric);
-    MetaDataTable tagHead = Cache::get().find(*this, ta);
+    MetaDataTable tagHead = Cache::get().findAndAssert(*this, ta);
 
     // corner case; empty database
     if (tagHead->empty()) {
@@ -2015,7 +2015,7 @@ void DatabaseImp::initializeLabels() {
         NodeAddress ta(ChunkRow(), mGlobalRootVersion);
         ta.setLayer(AddressResolver::globalRootLayer());
         ta.setKind(AddressKind::eGeneric);
-        MetaDataTable root = Cache::get().find(*this, ta);
+        MetaDataTable root = Cache::get().findAndAssert(*this, ta);
 
         std::vector<DirectoryEntry> entries;
         root->rootEnumerateLabels(*this, entries);
@@ -2149,7 +2149,7 @@ void DatabaseImp::updateGlobalRoot(const std::string &labelName, const Version &
     NodeAddress ta(ChunkRow(), mGlobalRootVersion);
     ta.setLayer(AddressResolver::globalRootLayer());
     ta.setKind(AddressKind::eGeneric);
-    MetaDataTable root = Cache::get().find(*this, ta);
+    MetaDataTable root = Cache::get().findAndAssert(*this, ta);
 
     MetaDataTableImp *newRoot = root->replicate();
     Cache::get().remove(root);
@@ -2185,7 +2185,7 @@ Version DatabaseImp::lookupGlobalLabel(const std::string &labelName) {
     NodeAddress ta(ChunkRow(), mGlobalRootVersion);
     ta.setLayer(AddressResolver::globalRootLayer());
     ta.setKind(AddressKind::eGeneric);
-    MetaDataTable root = Cache::get().find(*this, ta);
+    MetaDataTable root = Cache::get().findAndAssert(*this, ta);
 
     return root->lookupLabel(*this, labelName);
 }
@@ -2241,7 +2241,7 @@ bool DatabaseImp::headUses(const Version &head, const NodeAddress &nodeAddress) 
     NodeAddress ta(ChunkRow(), head);
     ta.setLayer(AddressResolver::columnHashDepth());
     ta.setKind(AddressKind::eGeneric);
-    return lookupInHead(Cache::get().find(*this, ta), nodeAddress) == nodeAddress.getVersion();
+    return lookupInHead(Cache::get().findAndAssert(*this, ta), nodeAddress) == nodeAddress.getVersion();
 }
 
 
@@ -2267,7 +2267,7 @@ bool DatabaseImp::versionInUse(const NodeAddress &nodeAddress) {
         NodeAddress ta(ChunkRow(), mGlobalRootVersion);
         ta.setLayer(AddressResolver::globalRootLayer());
         ta.setKind(AddressKind::eGeneric);
-        MetaDataTable globalRoot = Cache::get().find(*this, ta);
+        MetaDataTable globalRoot = Cache::get().findAndAssert(*this, ta);
         if (globalRoot->globalRootReaches(*this, nodeAddress))
             return true;
     }

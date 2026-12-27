@@ -258,7 +258,7 @@ void LabelState::commitHead(GarbageIntent &intent, const std::function<void(Meta
     NodeAddress ta(ChunkRow(), mVersion);
     ta.setLayer(AddressResolver::columnHashDepth());
     ta.setKind(AddressKind::eGeneric);
-    MetaDataTable head = Cache::get().find(mDatabase, ta);
+    MetaDataTable head = Cache::get().findAndAssert(mDatabase, ta);
 
     MetaDataTableImp *newHead = head->replicate();
 
@@ -639,7 +639,7 @@ MetaDataTable LabelState::getHead() {
     NodeAddress ta(ChunkRow(), mVersion);
     ta.setLayer(AddressResolver::columnHashDepth());
     ta.setKind(AddressKind::eGeneric);
-    return Cache::get().find(mDatabase, ta);
+    return Cache::get().findAndAssert(mDatabase, ta);
 }
 
 
