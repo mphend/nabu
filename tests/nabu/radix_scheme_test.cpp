@@ -280,6 +280,17 @@ TEST_CASE("random fractional writes read back as written", "[radix_scheme]") {
         resolver.pushIntegerRadix(0, 1);
         resolver.pushIntegerRadix(0, 60);
     }
+    SECTION("millisecond leaves under days") {
+        resolver.pushFractionalRadix(0, 1000);
+        for (unsigned int p : {1u, 60u, 60u, 24u})
+            resolver.pushIntegerRadix(0, p);
+    }
+    SECTION("millisecond leaves in three decimal layers") {
+        for (unsigned int p : {10u, 10u, 10u})
+            resolver.pushFractionalRadix(0, p);
+        resolver.pushIntegerRadix(0, 1);
+        resolver.pushIntegerRadix(0, 100);
+    }
     SECTION("100-second leaves") {
         resolver.pushIntegerRadix(0, 100);
     }
