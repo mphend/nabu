@@ -1949,9 +1949,9 @@ CopyStats DatabaseImp::push(const DatabasePtr remote, const std::string &label) 
 
     // tag at given label
     {
-        LabelStateTable::const_iterator i = mLabelStateTable.find(label);
-        if ((i != mLabelStateTable.end()) && i->second->isTag())
-            n += syncTag(i->second, this, remote.get(), ePush);
+        LabelStatePtr tag = findLabelState(label);
+        if (tag && tag->isTag())
+            n += syncTag(tag, this, remote.get(), ePush);
     }
 
     return n;
