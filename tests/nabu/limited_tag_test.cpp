@@ -49,6 +49,7 @@ struct TempDatabaseRoot {
 // persisted in the global root
 struct TestDatabase : public DatabaseImp {
     using DatabaseImp::DatabaseImp;
+    ~TestDatabase() { shutdown(); }
 
     std::vector<std::string> tableLabels() {
         cor::ObjectLocker ol(mLabelTableMutex, "tableLabels");

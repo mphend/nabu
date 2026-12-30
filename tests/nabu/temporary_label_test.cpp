@@ -53,6 +53,7 @@ struct TempDatabaseRoot {
 // branch the way createLimitedTag() does
 struct TestDatabase : public DatabaseImp {
     using DatabaseImp::DatabaseImp;
+    ~TestDatabase() { shutdown(); }
 
     std::vector<std::string> tableLabels() {
         cor::ObjectLocker ol(mLabelTableMutex, "tableLabels");

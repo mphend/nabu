@@ -54,6 +54,7 @@ struct TempDatabaseRoot {
 
 struct TestDatabase : public DatabaseImp {
     using DatabaseImp::DatabaseImp;
+    ~TestDatabase() { shutdown(); }
 
     size_t waitForCount() {
         nabu::AsyncStatus status;

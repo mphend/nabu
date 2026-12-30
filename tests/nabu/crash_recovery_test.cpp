@@ -62,6 +62,7 @@ struct TempDirectory {
 
 struct TestDatabase : public DatabaseImp {
     using DatabaseImp::DatabaseImp;
+    ~TestDatabase() { shutdown(); }
 
     // the synchronous forms poll every 250ms; this polls every 1ms
     size_t waitForCount() {

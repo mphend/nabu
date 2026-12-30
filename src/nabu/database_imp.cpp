@@ -49,10 +49,38 @@ DatabaseImp::DatabaseImp(const std::string &rootDirectory) : Database("file://" 
 }
 
 
+// Members are destroyed in the reverse of their order in the class, so
+// the label table and its mutex would go before the collector, whose own
+// destructor stops its thread; a walk under way meanwhile would use them
+// once gone. So the collector is stopped first -- see shutdown().
 DatabaseImp::~DatabaseImp() {
     DEBUG_LOCAL("DatabaseImp destructor%s\n", "");
 
+    shutdown();
     LeakDetector::get().decrement("DatabaseImp");
+}
+
+
+// Stops everything that works on this database from another thread,
+// while all of it is still here: the collector, and an asynchronous walk
+// (cleanOrphans(), countMissing(), updateFiles()), which runs on a
+// detached thread and uses the database until it clears the running
+// flag. Entries the collector has not dealt with stay in their intents'
+// files, for the next startup to queue again.
+//
+// ~DatabaseImp() calls this, but a subclass's destructor must call it
+// first: by the time ~DatabaseImp() runs, the subclass's part is gone,
+// and the collector may still be making virtual calls on this object.
+// It may be called more than once.
+void DatabaseImp::shutdown() {
+    try {
+        if (mGarbageCollector.isRunning())
+            mGarbageCollector.stop();
+    } catch (const std::exception &err) {
+        printf("DatabaseImp::shutdown() -- stopping the collector: %s\n", err.what());
+    }
+    while (!mAsyncData.done())
+        usleep(1000);
 }
 
 
@@ -1493,14 +1521,20 @@ void DatabaseImp::doCountMissing() {
     try {
         // snapshot under the table lock, then release it before calling
         // into any label's own mMutex -- see countMissing()'s comment
-        std::vector<LabelStatePtr> labels;
+        //
+        // The snapshot is let go before the running flag is cleared: once
+        // it is, the database may be destroyed, and the snapshot may hold
+        // the last reference to a deleted label.
         {
-            cor::ObjectLocker rl(mLabelTableMutex, "DB " + getLiteral() + " countMissing");
-            for (auto &kv : mLabelStateTable)
-                labels.push_back(kv.second);
+            std::vector<LabelStatePtr> labels;
+            {
+                cor::ObjectLocker rl(mLabelTableMutex, "DB " + getLiteral() + " countMissing");
+                for (auto &kv : mLabelStateTable)
+                    labels.push_back(kv.second);
+            }
+            for (const LabelStatePtr &label : labels)
+                label->countMissing(mAsyncData);
         }
-        for (const LabelStatePtr &label : labels)
-            label->countMissing(mAsyncData);
         mAsyncData.setRunning(false);
     } catch (cor::Exception &err) {
         err.setWhat("Error initializing branches: %s\n", err.what());

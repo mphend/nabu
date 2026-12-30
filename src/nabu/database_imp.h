@@ -30,6 +30,10 @@ public:
     DatabaseImp(const std::string& rootDirectory);
     virtual ~DatabaseImp();
 
+    // stops the garbage collector and waits for any asynchronous walk;
+    // a subclass's destructor calls this first
+    void shutdown();
+
     // ---- Database implementation
     const std::string& getInstanceName() const
     {

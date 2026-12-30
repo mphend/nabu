@@ -14,6 +14,7 @@
 #include <chrono>
 #include <filesystem>
 #include <fstream>
+#include <memory>
 #include <string>
 #include <thread>
 #include <vector>
@@ -55,9 +56,18 @@ struct TempDatabaseRoot {
 
 struct TestDatabase : public DatabaseImp {
     using DatabaseImp::DatabaseImp;
+    ~TestDatabase() { shutdown(); }
 
     size_t orphans() {
         cleanOrphans();
+        nabu::AsyncStatus status;
+        while (percentDoneAsynchronous(status) < 100)
+            usleep(1000);
+        return status.count();
+    }
+
+    size_t missing() {
+        countMissing();
         nabu::AsyncStatus status;
         while (percentDoneAsynchronous(status) < 100)
             usleep(1000);
@@ -329,4 +339,43 @@ TEST_CASE("taking the collector's lockout waits for a check under way", "[garbag
     CHECK(locked);
     CHECK_FALSE(fs::exists(file));
     db.getGarbage().unlock("test");
+}
+
+
+// A database destroyed while its collector works through a long queue
+// stops the collector before anything it uses is gone; what it had not
+// dealt with is still in the intents, and is deleted after the next
+// startup.
+TEST_CASE("destroying a database while its collector works loses nothing", "[garbage_intent]") {
+    TempDatabaseRoot root;
+    const cor::TimeRange everything(cor::Time(0), cor::Time(100000));
+    {
+        auto db = std::make_unique<TestDatabase>(root.mPath);
+        REQUIRE(db->tryCreateNew(AddressResolver::singleDimension({60, 60, 24})));
+
+        // a long queue: each rewrite leaves its old leaves and its old root
+        db->getGarbage().lock("test");
+        for (int i = 0; i < 100; i++) {
+            AccessPtr access = db->createAccess(nabu::mainBranchName(), everything, eWrite);
+            REQUIRE(access->open(5));
+            IOOperationPtr op = access.createIOOperation(everything);
+            std::vector<int> times;
+            for (int t = 0; t < 50; t++)
+                times.push_back(t * 97 + i);
+            op->write(ColumnName("a"), records(times));
+            op->commit();
+        }
+        REQUIRE(db->getGarbage().size() > 0);
+
+        db->getGarbage().start();
+        db->getGarbage().unlock("test");
+        usleep(2000); // part way through the queue
+    }
+
+    TestDatabase db(root.mPath);
+    db.initialize();
+    db.getGarbage().emptyAll();
+    CHECK(db.missing() == 0);
+    CHECK(db.orphans() == 0);
+    CHECK_FALSE(db.intentsLeft());
 }

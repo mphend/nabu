@@ -22,7 +22,9 @@ Database::Database(const std::string &rootDirectory, int selectTimeoutSec) : Dat
 }
 
 
+// see DatabaseImp::shutdown()
 Database::~Database() {
+    shutdown();
 }
 
 
