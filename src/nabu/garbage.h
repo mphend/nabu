@@ -82,6 +82,10 @@ public:
 
     void printHistory() const;
 
+    // takes the lockout, then waits until no check of files is under way,
+    // so that nothing is deleted from the time it returns until unlock()
+    void lock(const std::string& key);
+
     // cor::Lockout
     void onLock();
     void onUnlock();
@@ -141,6 +145,9 @@ private:
     uint64_t mLastPendingHead;
     uint64_t mLastCheck;
     std::multiset<uint64_t> mChecks;
+    // signalled when a check ends -- see lock()
+    cor::MMutex mCheckEndedMutex;
+    cor::MCondition mCheckEnded;
 
     void claim(const std::string& fileName);
     void release(const std::string& fileName);

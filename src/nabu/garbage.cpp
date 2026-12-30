@@ -243,9 +243,13 @@ uint64_t Garbage::beginCheck() {
 
 
 void Garbage::endCheck(uint64_t check) {
-    cor::ObjectLocker ol(mClaimMutex, "endCheck");
-    mChecks.erase(mChecks.find(check));
-    dropReleased();
+    {
+        cor::ObjectLocker ol(mClaimMutex, "endCheck");
+        mChecks.erase(mChecks.find(check));
+        dropReleased();
+    }
+    cor::ObjectLocker el(mCheckEndedMutex, "endCheck");
+    mCheckEnded.broadcast();
 }
 
 
@@ -319,6 +323,35 @@ PendingHead::~PendingHead() {
 }
 
 
+// A sync relies on the lockout to keep every file it finds in use on
+// the destination, and so does not copy, from being deleted before the
+// sync puts a label on it: a local commit can stop using such a file
+// meanwhile. Taking the lockout alone is not enough, as the collector
+// looks at it only before each queued entry, and one entry -- a root's
+// walk -- goes on checking and deleting files for some time; so does
+// cleanOrphans()'s walk. Every deletion is made within a check, and
+// every check is begun before the lockout is looked at, so once the
+// lockout is taken and no check is under way, none will delete
+// anything until it is released. A check begun after the lockout was
+// taken sees it, and ends at once.
+//
+// The wait must not be made by a thread holding a check, or anything a
+// check's walk takes (a label's mutex, the cache's).
+void Garbage::lock(const std::string &key) {
+    cor::lockout<std::string>::lock(key);
+
+    cor::ObjectLocker el(mCheckEndedMutex, "lock");
+    while (true) {
+        {
+            cor::ObjectLocker ol(mClaimMutex, "lock");
+            if (mChecks.empty())
+                return;
+        }
+        mCheckEnded.wait();
+    }
+}
+
+
 void Garbage::onLock() {
     //printf("Garbage collection disabled\n");
 }
@@ -338,7 +371,9 @@ Garbage::Garbage(DatabaseImp &database) : cor::Thread("Garbage"),
                                           mCondition("Garbage", mMutex),
                                           mClaimMutex("GarbageClaims"),
                                           mLastPendingHead(0),
-                                          mLastCheck(0) {
+                                          mLastCheck(0),
+                                          mCheckEndedMutex("GarbageCheckEnded", false),
+                                          mCheckEnded("GarbageCheckEnded", mCheckEndedMutex) {
 }
 
 
@@ -403,8 +438,9 @@ size_t Garbage::deleteEntries(size_t maxDelete) {
 
         while (fsi != stop) {
             // begun before the lockout is looked at: a sync that takes it
-            // after that claims each file it copies in, and the check
-            // sees the claim even once released
+            // after that waits for this check to end (see lock()), and
+            // claims each file it copies in, which the check sees even
+            // once released
             GarbageCheck check(*this);
             if (isLocked())
                 break;

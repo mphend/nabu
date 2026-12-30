@@ -10,9 +10,12 @@
 
 #include <unistd.h>
 
+#include <atomic>
+#include <chrono>
 #include <filesystem>
 #include <fstream>
 #include <string>
+#include <thread>
 #include <vector>
 
 #include <catch2/catch_test_macros.hpp>
@@ -21,6 +24,7 @@
 #include <nabu/address_resolver.h>
 #include <nabu/database_imp.h>
 #include <nabu/filenamer.h>
+#include <nabu/garbage.h>
 #include <nabu/garbage_intent.h>
 #include <nabu/io_op.h>
 #include <nabu/label.h>
@@ -285,5 +289,44 @@ TEST_CASE("a file under a head being taken by a new label is kept", "[garbage_in
         CHECK(after.remove(ta, nabu::FileType::eData));
         CHECK_FALSE(fs::exists(file));
     }
+    db.getGarbage().unlock("test");
+}
+
+
+// A sync takes the lockout and then relies on nothing being deleted
+// until it releases it. A check under way when the lockout is taken --
+// a root's walk, say -- goes on deleting files, so taking the lockout
+// waits for it to end.
+TEST_CASE("taking the collector's lockout waits for a check under way", "[garbage_intent]") {
+    TempDatabaseRoot root;
+    TestDatabase db(root.mPath);
+    REQUIRE(db.tryCreateNew(AddressResolver::singleDimension({60, 60, 24})));
+
+    // a file nothing uses
+    nabu::NodeAddress ta(nabu::ChunkRow(), nabu::Version().newVersion());
+    ta.setColumn(ColumnName("a"));
+    const std::string file = db.getFileNamer().nameOf(ta, nabu::FileType::eData);
+    fs::create_directories(fs::path(file).parent_path());
+    std::ofstream(file) << "unused";
+
+    std::atomic<bool> locked(false);
+    std::thread locker;
+    {
+        // a check under way, as a root's walk would be
+        nabu::GarbageCheck check(db.getGarbage());
+        locker = std::thread([&] {
+            db.getGarbage().lock("test");
+            locked = true;
+        });
+        std::this_thread::sleep_for(std::chrono::milliseconds(200));
+        CHECK_FALSE(locked);
+
+        // the walk goes on until it is done
+        CHECK(check.remove(ta, nabu::FileType::eData));
+        CHECK_FALSE(locked);
+    }
+    locker.join();
+    CHECK(locked);
+    CHECK_FALSE(fs::exists(file));
     db.getGarbage().unlock("test");
 }
