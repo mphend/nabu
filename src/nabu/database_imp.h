@@ -223,9 +223,6 @@ public:
 
     LabelPtr getTag(const std::string& tagName);
 
-    // fetch the named tag; if tag does not exit, table will be false
-    MetaDataTable getTagMetaData(const std::string& tagName);
-
     size_t totalNodeCount();
 
     DatabaseImp& getImp() { return *this; }

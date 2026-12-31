@@ -15,6 +15,8 @@
 #include <filesystem>
 #include <fstream>
 #include <memory>
+#include <optional>
+#include <set>
 #include <string>
 #include <thread>
 #include <vector>
@@ -303,6 +305,76 @@ TEST_CASE("a file under a head being taken by a new label is kept", "[garbage_in
 }
 
 
+// A released pending head counts for a check begun before its release
+// for as long as that check is open -- which, with a file it retired
+// waiting for reads, can be long enough for the head to be let go of
+// and a later check to delete it. The early check then can't look the
+// head up, and must take it to use nothing rather than fail.
+TEST_CASE("a check outliving a pending head the collector deleted goes on", "[garbage_intent]") {
+    TempDatabaseRoot root;
+    TestDatabase db(root.mPath);
+    const AddressResolver resolver = AddressResolver::singleDimension({60, 60, 24});
+    REQUIRE(db.tryCreateNew(resolver));
+
+    const cor::TimeRange everything(cor::Time(0), cor::Time(100000));
+    auto write = [&](const std::vector<int> &times) {
+        AccessPtr access = db.createAccess(nabu::mainBranchName(), everything, eWrite);
+        REQUIRE(access->open(5));
+        IOOperationPtr op = access.createIOOperation(everything);
+        op->write(ColumnName("a"), records(times));
+        op->commit();
+    };
+    // main's head, and its data file for the leaf holding time 10
+    auto headAndFile = [&](nabu::Version &head, nabu::NodeAddress &ta) {
+        ta = nabu::NodeAddress(resolver.resolveRow(0, cor::Time(10)), nabu::Version());
+        ta.setColumn(ColumnName("a"));
+        nabu::LabelPtr main = db.openLabel(nabu::mainBranchName());
+        head = main->getVersion();
+        ta.setVersion(db.lookupInHead(main->getImp().getState().getHead(), ta));
+        REQUIRE(ta.getVersion().valid());
+    };
+
+    db.getGarbage().lock("test"); // the collector thread stays out of this
+
+    // an old file, unused once main moves on to the head
+    write({9});
+    nabu::Version first;
+    nabu::NodeAddress old;
+    headAndFile(first, old);
+    const std::string oldFile = db.getFileNamer().nameOf(old, nabu::FileType::eData);
+    write({10});
+    nabu::Version head;
+    nabu::NodeAddress unused;
+    headAndFile(head, unused);
+    REQUIRE(fs::exists(oldFile));
+
+    {
+        nabu::GarbageCheck early(db.getGarbage());
+        // taken by a new label, released after the early check began
+        { nabu::PendingHead pending(db.getGarbage(), head); }
+
+        // main moves on, and a later check deletes the head
+        write({11});
+        {
+            nabu::GarbageCheck later(db.getGarbage());
+            CHECK(db.deleteRoot(nabu::NodeAddress(nabu::ChunkRow(), head), later) > 0);
+        }
+
+        // the early check still counts the released pending head, whose
+        // root is gone
+        CHECK_FALSE(db.versionInUse(old));
+        bool removed = false;
+        CHECK_NOTHROW(removed = early.remove(old, nabu::FileType::eData));
+        CHECK(removed);
+        CHECK_FALSE(fs::exists(oldFile));
+    }
+    db.getGarbage().unlock("test");
+
+    db.getGarbage().emptyAll();
+    CHECK(db.missing() == 0);
+}
+
+
 // A sync takes the lockout and then relies on nothing being deleted
 // until it releases it. A check under way when the lockout is taken --
 // a root's walk, say -- goes on deleting files, so taking the lockout
@@ -377,5 +449,67 @@ TEST_CASE("destroying a database while its collector works loses nothing", "[gar
     db.getGarbage().emptyAll();
     CHECK(db.missing() == 0);
     CHECK(db.orphans() == 0);
+    CHECK_FALSE(db.intentsLeft());
+}
+
+
+// A file a read may still be using -- one its head uses, though the
+// label's head has moved on -- is kept until every read that began
+// before the collector found it unused has ended. A read that began after
+// that holds nothing up.
+TEST_CASE("a file a read may still use is deleted only once that read is done", "[garbage_intent]") {
+    TempDatabaseRoot root;
+    TestDatabase db(root.mPath);
+    REQUIRE(db.tryCreateNew(AddressResolver::singleDimension({60, 60, 24})));
+
+    auto write = [&](const std::vector<int> &times) {
+        const cor::TimeRange everything(cor::Time(0), cor::Time(100000));
+        AccessPtr access = db.createAccess(nabu::mainBranchName(), everything, eWrite);
+        REQUIRE(access->open(5));
+        IOOperationPtr op = access.createIOOperation(everything);
+        op->write(ColumnName("a"), records(times));
+        op->commit();
+    };
+    // every node and data file, outside .nabu
+    auto files = [&] {
+        std::set<std::string> r;
+        for (const fs::directory_entry &entry : fs::recursive_directory_iterator(root.mPath)) {
+            const std::string p = entry.path().string();
+            if ((p.find("/.nabu") == std::string::npos) && entry.is_regular_file())
+                r.insert(p);
+        }
+        return r;
+    };
+
+    write({1, 2, 3, 70, 130});
+    db.getGarbage().emptyAll();
+    const std::set<std::string> before = files();
+
+    // a read under way across a rewrite of every leaf
+    std::optional<nabu::ReadGuard> early;
+    early.emplace(db.getGarbage());
+    write({4, 5, 6, 80, 140});
+    db.getGarbage().emptyAll();
+    for (const std::string &file : before) {
+        INFO(file);
+        CHECK(fs::exists(file));
+    }
+    CHECK_FALSE(db.getGarbage().isEmpty());
+
+    {
+        // begun after the collector found the old files unused
+        nabu::ReadGuard late(db.getGarbage());
+        early.reset();
+        db.getGarbage().emptyAll();
+        CHECK(db.getGarbage().isEmpty());
+
+        size_t gone = 0;
+        for (const std::string &file : before)
+            gone += !fs::exists(file);
+        CHECK(gone > 0);
+    }
+
+    CHECK(db.orphans() == 0);
+    CHECK(db.missing() == 0);
     CHECK_FALSE(db.intentsLeft());
 }

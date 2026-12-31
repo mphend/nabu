@@ -2106,22 +2106,6 @@ void DatabaseImp::initializeLabels() {
 }
 
 
-MetaDataTable DatabaseImp::getTagMetaData(const std::string &tagName) {
-    // release mLabelTableMutex before calling getHead() -- it takes the
-    // label's own mMutex; see countMissing()'s identical comment
-    LabelStatePtr tag;
-    {
-        cor::ObjectLocker rl(mLabelTableMutex, "DB " + getLiteral() + " getTagMetaData");
-        LabelStateTable::const_iterator i = mLabelStateTable.find(tagName);
-        if ((i == mLabelStateTable.end()) || i->second->isBranch())
-            return MetaDataTable();
-        tag = i->second;
-    }
-
-    return tag->getHead();
-}
-
-
 size_t DatabaseImp::totalNodeCount() {
     // snapshot under the table lock, then release it before calling
     // totalSize() (which takes the label's own mMutex via getHead()) --

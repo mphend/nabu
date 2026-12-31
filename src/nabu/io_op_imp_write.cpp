@@ -100,12 +100,17 @@ IOOperationImp::writeColumn(const ColumnName &columnName, const AddressResolver 
     {
         // overlap and out-of-bounds testing done in WriteImpl
 
+        // one head for both edges, taken under a ReadGuard -- see
+        // IOOperationImp::read()
+        ReadGuard guard(mDataBase.getGarbage());
+        MetaDataTable root = mAccessImp->getHead();
+
         // Test if initial existing TRR overlaps this timerange, but extends
         // before the beginning.
         // This is illegal because it would violate coherency by changing
         // the state of data outside the time range of the IO operation
         Record firstExistingTRR;
-        if (fetchLastRecord(columnName, resolver, mCalendarRange.first(), firstExistingTRR, eInclusive))
+        if (fetchLastRecord(root, columnName, resolver, mCalendarRange.first(), firstExistingTRR, eInclusive))
         {
             // XXX alternative policy is to do nothing with this first TRR
             if (mCalendarRange.intersects(firstExistingTRR.mTimeRange) &&
@@ -125,7 +130,7 @@ IOOperationImp::writeColumn(const ColumnName &columnName, const AddressResolver 
         // This is illegal because it would violate coherency by changing
         // the state of data outside the time range of the IO operation
         Record lastExistingTRR;
-        if (fetchLastRecord(columnName, resolver, mCalendarRange.final(), lastExistingTRR, eInclusive))
+        if (fetchLastRecord(root, columnName, resolver, mCalendarRange.final(), lastExistingTRR, eInclusive))
         {
             // XXX alternative policy is to do nothing with this final TRR
             if (mCalendarRange.intersects(lastExistingTRR.mTimeRange) &&
@@ -626,7 +631,9 @@ IOOperationImp::writeAllToFile(WriteImp* imp,
         imp->mLockedLeaves.insert(timePath);
     }
 
-    MetaDataTable root = getHead();
+    // the head is taken under a ReadGuard -- see IOOperationImp::read()
+    ReadGuard guard(mDataBase.getGarbage());
+    MetaDataTable root = mAccessImp->getHead();
     Version version = root->lookupVersion(mDataBase, columnName, resolver, timePath);
 
     // taNew is a temporary name at this point, to be changed to the hash of the data file just below
@@ -684,7 +691,10 @@ IOOperationImp::flushToFile(const ColumnName &columnName, const AddressResolver 
         imp->mLockedLeaves.insert(path);
     }
 
-    MetaDataTable root = getHead();
+    // the head is taken under a ReadGuard, held while the old file is read
+    // below too -- see IOOperationImp::read()
+    ReadGuard guard(mDataBase.getGarbage());
+    MetaDataTable root = mAccessImp->getHead();
     Version version = root->lookupVersion(mDataBase, columnName, resolver, path);
 
     // taNew is a temporary name at this point, to be changed to the hash of the data file just below

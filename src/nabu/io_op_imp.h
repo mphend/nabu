@@ -210,17 +210,20 @@ protected:
     // finds columnName's resolver; false if there is no such column
     bool resolveColumn(const ColumnName& columnName, AddressResolver& resolver);
 
-    void readImpl(const ColumnName& columnName, const AddressResolver& resolver,
+    void readImpl(const MetaDataTable& root,
+              const ColumnName& columnName, const AddressResolver& resolver,
               RecordVector& records,
               size_t count,
               cor::Time until);
 
     // Reads next file from disk into mReadBuffer
     // returns true if successful, false if end of data was reached
-    bool fetchFromFile(const ColumnName& columnName, const AddressResolver& resolver, ReadImp* imp);
+    bool fetchFromFile(const MetaDataTable& root,
+                       const ColumnName& columnName, const AddressResolver& resolver, ReadImp* imp);
 
     // Reads all records in file described by column and timepath
-    void fetchAllInFile(const ColumnName& columnName, const AddressResolver& resolver,
+    void fetchAllInFile(const MetaDataTable& root,
+                   const ColumnName& columnName, const AddressResolver& resolver,
                    const ChunkRow& timePath,
                    RecordVector& records);
 
@@ -228,7 +231,8 @@ protected:
     // respective of the direction of iteration for the IOOperation;
     // returns true if any such record exists, false otherwise
     enum Inclusivity { eInclusive, eExclusive };
-    bool fetchLastRecord(const ColumnName& columnName, const AddressResolver& resolver,
+    bool fetchLastRecord(const MetaDataTable& root,
+                        const ColumnName& columnName, const AddressResolver& resolver,
                         const cor::Time& mark,
                         nabu::Record& record,
                         Inclusivity inclusivity);
@@ -290,9 +294,6 @@ protected:
                    const cor::Time& stop);
 
     friend class DatabaseImp;
-
-    // return head table
-    MetaDataTable getHead();
 };
 
 typedef std::shared_ptr<IOOperationImp> IOOperationImpPtr;

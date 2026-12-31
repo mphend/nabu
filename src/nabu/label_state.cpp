@@ -132,7 +132,12 @@ cor::BigNumberRange LabelState::extents(const ColumnName &columnName, Label::Ext
             throw cor::Exception("Label %s has no column '%s'", getLiteral().c_str(), columnName.getLiteral().c_str());
         }
 
-        cor::TimeRange tr = getHead()->rootWriteExtents(mDatabase, columnName, resolver);
+        cor::TimeRange tr;
+        {
+            // the head is walked under a ReadGuard -- see IOOperationImp::read()
+            ReadGuard guard(mDatabase.getGarbage());
+            tr = getHead()->rootWriteExtents(mDatabase, columnName, resolver);
+        }
 
         // if looking for readable extents, include any records in the journal
         if (extentsType == Label::eReadable) {
@@ -350,10 +355,14 @@ void LabelState::unlockLeaf(const ColumnName &column, const ChunkRow &leaf) {
 
 
 // read from the head's column directory, the only record of which
-// columns exist
+// columns exist; the head is walked under a ReadGuard -- see
+// IOOperationImp::read()
 void LabelState::getColumns(ColumnMap &columns) {
     std::vector<DirectoryEntry> entries;
-    getHead()->rootEnumerateColumns(mDatabase, entries);
+    {
+        ReadGuard guard(mDatabase.getGarbage());
+        getHead()->rootEnumerateColumns(mDatabase, entries);
+    }
 
     columns.clear();
     for (const DirectoryEntry &entry : entries) {

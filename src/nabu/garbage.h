@@ -7,6 +7,7 @@
 
 #pragma once
 
+#include <atomic>
 #include <cstdint>
 #include <list>
 #include <map>
@@ -31,6 +32,7 @@ class DatabaseImp;
 class GarbageCheck;
 class GarbageIntent;
 class PendingHead;
+class ReadGuard;
 typedef std::shared_ptr<GarbageIntent> GarbageIntentPtr;
 
 /** class Garbage : Singleton threadsafe set of files to be considered for deletion
@@ -94,6 +96,7 @@ private:
     friend class GarbageCheck;
     friend class GarbageIntent;
     friend class PendingHead;
+    friend class ReadGuard;
 
     Garbage(const Garbage& other);
 
@@ -143,11 +146,39 @@ private:
     };
     std::map<uint64_t, Pending> mPendingHeads;
     uint64_t mLastPendingHead;
-    uint64_t mLastCheck;
+    // numbers checks and reads alike -- see beginRead()
+    std::atomic<uint64_t> mLastCheck;
     std::multiset<uint64_t> mChecks;
     // signalled when a check ends -- see lock()
     cor::MMutex mCheckEndedMutex;
     cor::MCondition mCheckEnded;
+
+    // A check under way, kept open while any file it retired waits
+    struct CheckHold {
+        CheckHold(Garbage& garbage);
+        ~CheckHold();
+        Garbage& mGarbage;
+        const uint64_t mCheck;
+    };
+    typedef std::shared_ptr<CheckHold> CheckHoldPtr;
+
+    // Reads under way, by number, and files found unused while an older
+    // read was under way -- see beginRead()
+    struct Retired {
+        NodeAddress mNodeAddress;
+        FileType mType;
+        CheckHoldPtr mHold;
+        GarbageIntentPtr mIntent;   // null for cleanOrphans()'s files
+    };
+    mutable cor::MMutex mReadMutex;
+    std::multiset<uint64_t> mReads;
+    std::list<Retired> mRetired;
+
+    uint64_t beginRead();
+    void endRead(uint64_t read);
+    // removes each retired file no read under way can still use; returns
+    // the number removed
+    size_t removeRetired();
 
     void claim(const std::string& fileName);
     void release(const std::string& fileName);
@@ -155,7 +186,11 @@ private:
     void releasePendingHead(uint64_t pending);
     uint64_t beginCheck();
     void endCheck(uint64_t check);
-    bool removeUnclaimed(const NodeAddress& ta, FileType type, uint64_t check);
+    // whether the file of 'ta' is claimed, or used by a pending head, for
+    // 'check'; mClaimMutex is held
+    bool isClaimed(const std::string& fileName, const NodeAddress& ta, uint64_t check);
+    bool removeUnclaimed(const NodeAddress& ta, FileType type, const CheckHoldPtr& hold,
+                         const GarbageIntentPtr& intent);
     void dropReleased();
 };
 
@@ -171,15 +206,39 @@ public:
 
     // removes the file of 'ta', of 'type', unless an operation in flight
     // has written it, or a label is adopting a head that uses it; returns
-    // whether it was removed
+    // whether it was removed, or will be once no read that may use it is
+    // under way
     bool remove(const NodeAddress& ta, FileType type);
+
+    // the intent whose entry this check deals with, kept until every file
+    // the check removes is gone
+    void setIntent(const GarbageIntentPtr& intent) { mIntent = intent; }
 
 private:
     GarbageCheck(const GarbageCheck&) = delete;
     GarbageCheck& operator=(const GarbageCheck&) = delete;
 
     Garbage& mGarbage;
-    const uint64_t mCheck;
+    Garbage::CheckHoldPtr mHold;
+    GarbageIntentPtr mIntent;
+};
+
+
+/** class ReadGuard : one read of label heads, from before it takes a head
+ *  until it is done with it; nothing such a head uses is deleted meanwhile
+ */
+class ReadGuard
+{
+public:
+    ReadGuard(Garbage& garbage);
+    ~ReadGuard();
+
+private:
+    ReadGuard(const ReadGuard&) = delete;
+    ReadGuard& operator=(const ReadGuard&) = delete;
+
+    Garbage& mGarbage;
+    const uint64_t mRead;
 };
 
 

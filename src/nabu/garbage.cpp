@@ -98,7 +98,13 @@ size_t Garbage::size() const {
 }
 
 
+// Files retired and not yet removed count as garbage still to deal with.
 bool Garbage::isEmpty() const {
+    {
+        cor::ObjectLocker rl(mReadMutex, "IsEmpty");
+        if (!mRetired.empty())
+            return false;
+    }
     cor::ObjectLocker ol(mMutex, "IsEmpty");
     return mCurrent.empty();
 }
@@ -114,7 +120,8 @@ void Garbage::waitUntilEmpty() {
 
 
 size_t Garbage::emptyAll() {
-    return deleteEntries(0); // delete everything
+    size_t n = deleteEntries(0); // delete everything
+    return n + removeRetired();
 }
 
 
@@ -275,15 +282,62 @@ void Garbage::dropReleased() {
 // A pending head's lookup reads metadata (through the cache), under
 // mClaimMutex; nothing that holds the cache's mutex, or a label's, takes
 // mClaimMutex, so this can't deadlock. There is seldom any head pending.
-bool Garbage::removeUnclaimed(const NodeAddress &ta, FileType type, uint64_t check) {
-    const std::string fileName = mDataBase.getFileNamer().nameOf(ta, type);
-    cor::ObjectLocker ol(mClaimMutex, "removeUnclaimed");
+//
+// A released pending head is kept while any check begun before its
+// release is open, and a check stays open while a file it retired waits
+// for reads (see removeUnclaimed()) -- long enough for the label that
+// took the head to move on, and a later check to delete parts of it. A
+// part of it can be gone only if no label uses it and no active pending
+// head does, so a released head missing a part is taken to use nothing;
+// whatever its label uses now, its current head shows, and every
+// removal looks at the current heads first.
+bool Garbage::isClaimed(const std::string &fileName, const NodeAddress &ta, uint64_t check) {
     std::map<std::string, Claim>::const_iterator i = mClaims.find(fileName);
     if ((i != mClaims.end()) && ((i->second.mCount != 0) || (i->second.mReleased >= check)))
-        return false;
+        return true;
     for (const auto &kv : mPendingHeads) {
-        if ((kv.second.mActive || (kv.second.mReleased >= check)) && mDataBase.headUses(kv.second.mHead, ta))
-            return false;
+        const Pending &pending = kv.second;
+        if (pending.mActive) {
+            if (mDataBase.headUses(pending.mHead, ta))
+                return true;
+        } else if (pending.mReleased >= check) {
+            try {
+                if (mDataBase.headUses(pending.mHead, ta))
+                    return true;
+            } catch (const cor::Exception &) {
+                // part of the head is gone -- see above
+            }
+        }
+    }
+    return false;
+}
+
+
+// A file no head uses may still be in use by a read: one that took an
+// older head, which the collector no longer sees. So a file is removed
+// at once only when every read under way began after the check did; a
+// read that began before it may hold any older head, and the file is
+// retired instead, and removed once every such read has ended (see
+// removeRetired()). A read that begins after the check takes a head
+// that is current after it, and a head that new can use the file only
+// through a claim or a pending head, which removeRetired() looks at
+// again, for the same check.
+//
+// A retired file keeps its check open (see CheckHold), so that the
+// claims and pending heads released after the check began still count
+// for it; and its intent, so that the intent's file outlives it.
+bool Garbage::removeUnclaimed(const NodeAddress &ta, FileType type, const CheckHoldPtr &hold,
+                              const GarbageIntentPtr &intent) {
+    const std::string fileName = mDataBase.getFileNamer().nameOf(ta, type);
+    cor::ObjectLocker ol(mClaimMutex, "removeUnclaimed");
+    if (isClaimed(fileName, ta, hold->mCheck))
+        return false;
+    {
+        cor::ObjectLocker rl(mReadMutex, "removeUnclaimed");
+        if (!mReads.empty() && (*mReads.begin() < hold->mCheck)) {
+            mRetired.push_back(Retired{ta, type, hold, intent});
+            return true;
+        }
     }
     bool removed = cor::filesystem::remove(fileName);
     if (removed)
@@ -292,19 +346,113 @@ bool Garbage::removeUnclaimed(const NodeAddress &ta, FileType type, uint64_t che
 }
 
 
-GarbageCheck::GarbageCheck(Garbage &garbage) :
+// Reads and checks are numbered by the one counter, so a read numbered
+// below a check began before it. A read takes its number before it takes
+// a head, so its head is at least as new as its number.
+uint64_t Garbage::beginRead() {
+    cor::ObjectLocker rl(mReadMutex, "beginRead");
+    uint64_t read = ++mLastCheck;
+    mReads.insert(read);
+    return read;
+}
+
+
+// Wakes the collector when retired files wait, as this read may have
+// been the last one they waited for.
+void Garbage::endRead(uint64_t read) {
+    bool waiting = false;
+    {
+        cor::ObjectLocker rl(mReadMutex, "endRead");
+        mReads.erase(mReads.find(read));
+        waiting = !mRetired.empty();
+    }
+    if (waiting) {
+        cor::ObjectLocker ol(mMutex, "endRead");
+        mCondition.signal();
+    }
+}
+
+
+// The ready files are taken out under mReadMutex, and dealt with outside
+// it: their claims are looked at under mClaimMutex, which is never taken
+// inside mReadMutex, and letting a file go can end its check or release
+// its intent. A file that can't be removed leaves its intent's file for
+// the next startup, as an entry that can't be dealt with does.
+size_t Garbage::removeRetired() {
+    std::list<Retired> ready;
+    {
+        cor::ObjectLocker rl(mReadMutex, "removeRetired");
+        const uint64_t oldest = mReads.empty() ? UINT64_MAX : *mReads.begin();
+        std::list<Retired>::iterator i = mRetired.begin();
+        while (i != mRetired.end()) {
+            std::list<Retired>::iterator next = std::next(i);
+            if (i->mHold->mCheck < oldest)
+                ready.splice(ready.end(), mRetired, i);
+            i = next;
+        }
+    }
+
+    size_t removed = 0;
+    for (Retired &retired : ready) {
+        const std::string fileName = mDataBase.getFileNamer().nameOf(retired.mNodeAddress, retired.mType);
+        try {
+            // a label that took a pending head since may use the file
+            // now; its current head shows it (see isClaimed())
+            if (mDataBase.versionInUse(retired.mNodeAddress))
+                continue;
+            cor::ObjectLocker ol(mClaimMutex, "removeRetired");
+            if (!isClaimed(fileName, retired.mNodeAddress, retired.mHold->mCheck) &&
+                cor::filesystem::remove(fileName)) {
+                removed++;
+                crashPoint();
+            }
+        } catch (const std::exception &err) {
+            printf("Garbage -- %s is left for the next startup: %s\n", fileName.c_str(), err.what());
+            if (retired.mIntent) {
+                cor::ObjectLocker il(retired.mIntent->mMutex, "removeRetired");
+                retired.mIntent->mAbandoned = true;
+            }
+        }
+    }
+    return removed;
+}
+
+
+Garbage::CheckHold::CheckHold(Garbage &garbage) :
     mGarbage(garbage),
     mCheck(garbage.beginCheck()) {
 }
 
 
-GarbageCheck::~GarbageCheck() {
+Garbage::CheckHold::~CheckHold() {
     mGarbage.endCheck(mCheck);
 }
 
 
+GarbageCheck::GarbageCheck(Garbage &garbage) :
+    mGarbage(garbage),
+    mHold(std::make_shared<Garbage::CheckHold>(garbage)) {
+}
+
+
+// The check itself ends once no file it retired is still waiting.
+GarbageCheck::~GarbageCheck() {
+}
+
+
 bool GarbageCheck::remove(const NodeAddress &ta, FileType type) {
-    return mGarbage.removeUnclaimed(ta, type, mCheck);
+    return mGarbage.removeUnclaimed(ta, type, mHold, mIntent);
+}
+
+
+ReadGuard::ReadGuard(Garbage &garbage) :
+    mGarbage(garbage),
+    mRead(garbage.beginRead()) {
+}
+
+
+ReadGuard::~ReadGuard() {
+    mGarbage.endRead(mRead);
 }
 
 
@@ -335,19 +483,26 @@ PendingHead::~PendingHead() {
 // anything until it is released. A check begun after the lockout was
 // taken sees it, and ends at once.
 //
-// The wait must not be made by a thread holding a check, or anything a
-// check's walk takes (a label's mutex, the cache's).
+// A check also stays open while a file it retired waits for reads to
+// end (see removeUnclaimed()), so the wait lasts until they have.
+//
+// The wait must not be made by a thread holding a check or a read, or
+// anything a check's walk takes (a label's mutex, the cache's).
 void Garbage::lock(const std::string &key) {
     cor::lockout<std::string>::lock(key);
 
-    cor::ObjectLocker el(mCheckEndedMutex, "lock");
     while (true) {
+        // a check stays open while a file it retired waits for reads to
+        // end, and the collector may not be running to remove it
+        removeRetired();
+
+        cor::ObjectLocker el(mCheckEndedMutex, "lock");
         {
             cor::ObjectLocker ol(mClaimMutex, "lock");
             if (mChecks.empty())
                 return;
         }
-        mCheckEnded.wait();
+        mCheckEnded.wait(100);
     }
 }
 
@@ -373,12 +528,13 @@ Garbage::Garbage(DatabaseImp &database) : cor::Thread("Garbage"),
                                           mLastPendingHead(0),
                                           mLastCheck(0),
                                           mCheckEndedMutex("GarbageCheckEnded", false),
-                                          mCheckEnded("GarbageCheckEnded", mCheckEndedMutex) {
+                                          mCheckEnded("GarbageCheckEnded", mCheckEndedMutex),
+                                          mReadMutex("GarbageReads", false) {
 }
 
 
-// Entries still queued are left in their intents' files, for the next
-// startup to queue again.
+// Entries still queued, and files still retired, are left in their
+// intents' files, for the next startup to queue again.
 Garbage::~Garbage() {
     if (isRunning())
         stop();
@@ -387,6 +543,13 @@ Garbage::~Garbage() {
         cor::ObjectLocker il(item.mIntent->mMutex, "Garbage destructor");
         item.mIntent->mAbandoned = true;
     }
+    for (Retired &retired : mRetired) {
+        if (!retired.mIntent)
+            continue;
+        cor::ObjectLocker il(retired.mIntent->mMutex, "Garbage destructor");
+        retired.mIntent->mAbandoned = true;
+    }
+    mRetired.clear();
 }
 
 
@@ -400,6 +563,7 @@ std::string Garbage::Entry::print() const {
 void Garbage::threadFunction() {
     while (!stopNow()) {
         try {
+            removeRetired();
             if (isLocked()) {
                 sleep(1);
             } else {
@@ -446,6 +610,7 @@ size_t Garbage::deleteEntries(size_t maxDelete) {
                 break;
 
             const Entry &entry = fsi->mEntry;
+            check.setIntent(fsi->mIntent);
             bool failed = false;
             try {
 
