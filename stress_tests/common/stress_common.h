@@ -133,6 +133,7 @@
 #include <atomic>
 #include <chrono>
 #include <cstdint>
+#include <deque>
 #include <filesystem>
 #include <mutex>
 #include <set>
@@ -178,6 +179,26 @@ private:
 // counters a stress test reports in its own final pass/fail summary
 // ---------------------------------------------------------------------
 
+// a read that came back empty: what it read, and the writers' generation
+// counter once its access was open -- see readerThread()
+struct EmptyRead {
+    std::string branch;
+    nabu::ColumnName column;
+    cor::BigNumberRange range;
+    int64_t generation;
+};
+
+// the most recent empty reads, up to a limit
+class EmptyReadLog {
+public:
+    void add(EmptyRead read);
+    std::vector<EmptyRead> all() const;
+
+private:
+    mutable std::mutex mMutex;
+    std::deque<EmptyRead> mReads;
+};
+
 struct StressStats {
     std::atomic<size_t> recordsWritten{0};
     std::atomic<size_t> recordsRead{0};
@@ -190,6 +211,8 @@ struct StressStats {
     // kMaxReportsPrinted so a systemic bug doesn't flood the terminal
     std::atomic<size_t> corruptionReportsPrinted{0};
     std::atomic<size_t> reversionReportsPrinted{0};
+
+    EmptyReadLog emptyReads;
 };
 
 extern const size_t kMaxReportsPrinted;
@@ -287,7 +310,8 @@ void writerThread(nabu::DatabaseImpPtr db,
 
 // picks a random branch from 'branches', a random column from 'columns'
 // and a random sub-region each iteration, reads it, and verifies it via
-// verifyBatch()
+// verifyBatch(); logs each empty read in stats.emptyReads, with
+// 'sharedGeneration' (the writers' counter) as it stood
 void readerThread(nabu::DatabaseImpPtr db,
                   std::vector<std::string> branches,
                   std::vector<nabu::ColumnName> columns,
@@ -295,12 +319,18 @@ void readerThread(nabu::DatabaseImpPtr db,
                   int readBatchSize,
                   int64_t regionMin,
                   int64_t regionMax,
+                  const std::atomic<int64_t> &sharedGeneration,
                   int openTimeoutSeconds,
                   unsigned int seed,
                   Clock::time_point deadline,
                   const std::string &who,
                   StressStats &stats,
                   ErrorLog &errors);
+
+// Reads again, once the writers have stopped, each read 'stats' logged
+// as empty; returns how many hold a record older than their logged
+// generation -- data the read should have found
+size_t countMissedReads(nabu::DatabaseImpPtr db, int openTimeoutSeconds, StressStats &stats, ErrorLog &errors);
 
 // ---------------------------------------------------------------------
 // column setup and cross-run state -- see RATIONALE #3 above

@@ -130,6 +130,22 @@ std::vector<std::string> ErrorLog::all() const {
     return mErrors;
 }
 
+// Only the most recent are kept: a sparse run can have tens of thousands
+// of empty reads, and the later ones, made once more data is in, are the
+// ones most likely to have missed some.
+void EmptyReadLog::add(EmptyRead read) {
+    const size_t kKept = 1000;
+    std::lock_guard<std::mutex> lock(mMutex);
+    mReads.push_back(std::move(read));
+    if (mReads.size() > kKept)
+        mReads.pop_front();
+}
+
+std::vector<EmptyRead> EmptyReadLog::all() const {
+    std::lock_guard<std::mutex> lock(mMutex);
+    return std::vector<EmptyRead>(mReads.begin(), mReads.end());
+}
+
 // ---------------------------------------------------------------------
 // record generation / parsing
 // ---------------------------------------------------------------------
@@ -355,6 +371,7 @@ void readerThread(DatabaseImpPtr db,
                   int readBatchSize,
                   int64_t regionMin,
                   int64_t regionMax,
+                  const std::atomic<int64_t> &sharedGeneration,
                   int openTimeoutSeconds,
                   unsigned int seed,
                   Clock::time_point deadline,
@@ -382,6 +399,14 @@ void readerThread(DatabaseImpPtr db,
                 continue;
             }
 
+            // Taken once the access is open: a writer takes its
+            // generation only once its own access is open, so a writer
+            // that overlaps this range and has a generation below this
+            // one had committed and closed before this access opened --
+            // its records, unless overwritten since, are there to read.
+            // See countMissedReads().
+            const int64_t generation = sharedGeneration.load();
+
             IOOperationPtr iop = access.createIOOperation(range);
             RecordVector records;
             iop->read(column, records, (size_t) readBatchSize);
@@ -389,12 +414,49 @@ void readerThread(DatabaseImpPtr db,
             verifyBatch(records, who, branch, column, stats, errors);
 
             stats.recordsRead += records.size();
+            if (records.empty())
+                stats.emptyReads.add(EmptyRead{branch, column, range, generation});
         }
     } catch (const cor::Exception &err) {
         errors.report(who, err.what());
     } catch (const std::exception &err) {
         errors.report(who, err.what());
     }
+}
+
+// A record found now, in an empty read's range, with a generation below
+// the one the read logged, was committed before the read's access opened
+// (see readerThread()), and was not overwritten before the read: an
+// overwrite that old would itself be below the logged generation, and a
+// newer one replaces it. So the read missed it. Records from earlier runs
+// have generations below this run's, and were there all along.
+size_t countMissedReads(DatabaseImpPtr db, int openTimeoutSeconds, StressStats &stats, ErrorLog &errors) {
+    size_t missed = 0;
+    for (const EmptyRead &read : stats.emptyReads.all()) {
+        AccessPtr access = db->createAccess(read.branch, read.range, eRead);
+        if (!access->open(openTimeoutSeconds)) {
+            errors.report("missed-reads", "could not open read access to re-read '" +
+                                          read.column.getLiteral() + "' on branch '" + read.branch + "'");
+            continue;
+        }
+        IOOperationPtr iop = access.createIOOperation(read.range);
+        RecordVector records;
+        iop->read(read.column, records);
+        for (const Record &r : records) {
+            RecordMeta meta = parseRecord(r);
+            if (meta.valid && (meta.generation < read.generation)) {
+                if (missed++ < kMaxReportsPrinted)
+                    errors.report("missed-reads", "MISSED: branch '" + read.branch + "', column '" +
+                                                  read.column.getLiteral() + "' read " + read.range.print() +
+                                                  " as empty, but it holds generation " +
+                                                  std::to_string(meta.generation) + " at " +
+                                                  r.getTime().print() + ", below " +
+                                                  std::to_string(read.generation));
+                break;
+            }
+        }
+    }
+    return missed;
 }
 
 // ---------------------------------------------------------------------
@@ -776,7 +838,7 @@ int ConcurrentRWStress::run() {
         }
         for (int i = 0; i < cfg.readers; i++) {
             workers.emplace_back(readerThread, db, branches, columns, cfg.readSpan, cfg.readBatchSize,
-                                 cfg.regionMin, cfg.regionMax, cfg.openTimeoutSeconds,
+                                 cfg.regionMin, cfg.regionMax, std::cref(sharedGeneration), cfg.openTimeoutSeconds,
                                  cfg.seed + (unsigned int) (cfg.writers + i), deadline,
                                  "reader" + std::to_string(i), std::ref(stats), std::ref(errors));
         }
@@ -829,9 +891,19 @@ int ConcurrentRWStress::run() {
             std::cerr << "FAIL: no writer ever made progress (possible starvation/deadlock)" << std::endl;
             ok = false;
         }
+        // every read coming back empty is a failure only if some read
+        // missed data that was there -- a wide region written sparsely
+        // can leave every read's range empty
         if (cfg.readers > 0 && stats.recordsRead.load() == 0) {
-            std::cerr << "FAIL: no reader ever made progress (possible starvation/deadlock)" << std::endl;
-            ok = false;
+            const size_t missed = countMissedReads(db, cfg.openTimeoutSeconds, stats, errors);
+            if (missed != 0) {
+                std::cerr << "FAIL: no reader ever made progress, and " << missed
+                          << " read(s) missed data that was there" << std::endl;
+                ok = false;
+            } else {
+                std::cout << "no read found data, but none missed any: " << stats.emptyReads.all().size()
+                          << " empty read(s) checked" << std::endl;
+            }
         }
 
         if (!ok) {
@@ -1137,7 +1209,7 @@ int BranchTagSyncStress::run() {
         }
         for (int i = 0; i < cfg.readers; i++) {
             workers.emplace_back(readerThread, original, branches, columns, cfg.readSpan, cfg.readBatchSize,
-                                 cfg.regionMin, cfg.regionMax, cfg.openTimeoutSeconds,
+                                 cfg.regionMin, cfg.regionMax, std::cref(sharedGeneration), cfg.openTimeoutSeconds,
                                  cfg.seed + (unsigned int) (cfg.writers + i), deadline,
                                  "reader" + std::to_string(i), std::ref(stats), std::ref(errors));
         }

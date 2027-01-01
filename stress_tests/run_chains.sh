@@ -130,11 +130,15 @@ chain() {
     local duration
     duration=$(echo "$args" | sed -n 's/.*--duration \([0-9]*\).*/\1/p')
 
+    # a replay is kept only once the chain has failed, and moved to
+    # failures/ -- so its paths name where it will be, in full
+    local kept=$WORK/failures/$id
     {
         echo "#!/bin/bash"
         echo "# chain $id -- replays its runs, in order, against a fresh database"
-        echo "# (./replay-db; ./db is the failing chain's own database, kept as it was)"
-        echo "rm -rf ./replay-db"
+        echo "# (replay-db beside this script; db is the failing chain's own"
+        echo "# database, kept as it was)"
+        echo "rm -rf $kept/replay-db"
     } > "$dir/replay"
     chmod +x "$dir/replay"
 
@@ -147,14 +151,14 @@ chain() {
 
         if [ "$n" -lt "$RUNS" ] && [ "$(rand 1 100)" -le "$KILL_PERCENT" ]; then
             local after=$(rand 2 $((duration + 5)))
-            echo "timeout -s KILL $after $BUILD/stress_tests/$binary $args --seed $seed ./replay-db  # killed" >> "$dir/replay"
+            echo "timeout -s KILL $after $BUILD/stress_tests/$binary $args --seed $seed $kept/replay-db  # killed" >> "$dir/replay"
             timeout -s KILL "$after" $cmd > "$log" 2>&1
             rc=$?
             # 124 is timeout's report that it killed the run -- the kill
             # itself, not a failure
             [ "$rc" = 124 ] && killed=1
         else
-            echo "$BUILD/stress_tests/$binary $args --seed $seed ./replay-db" >> "$dir/replay"
+            echo "$BUILD/stress_tests/$binary $args --seed $seed $kept/replay-db" >> "$dir/replay"
             $cmd > "$log" 2>&1
             rc=$?
         fi
